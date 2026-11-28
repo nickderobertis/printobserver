@@ -464,7 +464,8 @@ Every supervision turn the service runs is pointed at the same directory, so
 it uses that sign-in: an Obico failure webhook causes a turn using the installed
 skill, and every action the agent requests goes through the policy. Run the
 sign-in again if the harness's sign-in expires, or after changing
-`supervisor.harness`.
+`supervisor.harness`; `printobserver check-harness`, in step 9, says when it
+has.
 
 ### 8. Restart the server
 
@@ -497,6 +498,22 @@ brings the server back after a crash. On Windows use
 ```console
 printobserver --version
 ```
+
+Then ask the running server whether its agent's harness can run a turn, exactly
+as the server runs one — with the sign-in kept under the state directory, not
+whatever your own shell is signed in as:
+
+```console
+printobserver check-harness
+```
+
+It runs the harness's own status command and then one minimal turn, and sends
+nothing to the printer. `ready` is true only when the turn answered. Otherwise
+`reason` says why in one sentence and `next_step` says what to do:
+`printobserver sign-in` when a sign-in would fix it — a lapsed sign-in can
+report signed in and still fail the turn — or what to check before running the
+check again. Run it before an unattended print, so a print nothing would
+supervise is not started.
 
 Start a print through OctoPrint. Then ask the running supervisor which prints it
 holds. Every command reads the address and your credential from the client

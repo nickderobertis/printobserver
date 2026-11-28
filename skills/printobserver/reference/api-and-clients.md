@@ -570,6 +570,14 @@ A print's camera judged again on a fresh frame: its view, and its first-layer al
 
 Takes `print_id` (path), `actor` (body), `reason` (body). It answers `RecheckCameraAnswer`: `frame_path`, the fresh frame's absolute path on the server's own host; `alignment`, the print's `PrintAlignment` once judged; `view_correction`, the `ViewCorrection` in force, or `null`; and `image_kind` and `image_fallback`, which image a check would be shown of that frame and why. Each judgement is recorded in the print's history as `first_layer_alignment_judged`, `camera_view_judged` and, when a pass put a correction in force while the landmarks had moved, `camera_view_refit`, each naming the frame by `frame_sha256`. While the printer reports the print paused, only the view is judged. With no calibration configured nothing can be judged: the frame is kept as a look's `camera_look` is, and answered as the whole frame with `no_calibration`. A server with no camera configured, and a camera giving no good frame, are refused `503` in the server's own error shape, carrying no record because nothing was decided; a reason that is absent or blank `400`, and a claim to an actor the credential is not `403`. A turn handed an image is not allowed it.
 
+### check_harness
+
+Whether the supervising agent's harness can run a turn right now, exactly as the server runs one. Nothing is sent to the printer and nothing is recorded.
+
+`GET /v1/harness/check` — answers success.
+
+Takes nothing. It answers `HarnessReadiness`: `ready`, true only when `signed_in` is not `no` and `turn` is `answered`; `harness`, the configured `supervisor.harness`; `signed_in`, `yes`, `no` or `unknown` — what the harness's own status command says, run as the server's user with the harness's sign-in directory under the state directory, and `unknown` for a harness with no status command this program knows; `turn`, `answered`, `failed` or `not_tried` — one minimal turn through the port supervision uses, in no session, bounded by `supervisor.check_turn_timeout_s`, answered only when the reply carries the expected words, and not tried when the harness says it is not signed in; `reason`, one sentence, and `next_step`, `printobserver sign-in` when a sign-in would fix it and a sentence otherwise — both `null` when it is ready. Every field is always present. A harness that cannot run is this answer rather than an error, and nothing the harness printed is in it. A supervision turn's credential is refused `403`.
+
 ## The clients
 
 One entry per client this repository declares, and one entry per method that
@@ -822,6 +830,11 @@ returns `BedClearAnswer`.
 
 `client.recheck_camera(print_id, reason)` judges the print's camera again on a
 fresh frame and returns `RecheckCameraAnswer`.
+
+#### check_harness
+
+`client.check_harness()` asks whether the supervising agent's harness can run a
+turn right now and returns `HarnessReadiness`.
 
 #### call
 
