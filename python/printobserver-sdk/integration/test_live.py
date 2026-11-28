@@ -283,7 +283,7 @@ def step_check_camera(client: Client, world: Supervisor, proxy: Proxy) -> None:
 
     try:
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
-        client.check_camera("smooth-pei", 30.0)
+        client.check_camera("smooth-pei", 30.5)
     except RefusedError as declined:
         equal(declined.status, 503, describing="`check_camera`")
         equal(
@@ -295,7 +295,7 @@ def step_check_camera(client: Client, world: Supervisor, proxy: Proxy) -> None:
         equal(seen.method, "GET", describing="`check_camera`")
         equal(
             seen.target,
-            "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.0",
+            "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.5",
             describing="`check_camera`",
         )
         equal(seen.status, 503, describing="`check_camera`")

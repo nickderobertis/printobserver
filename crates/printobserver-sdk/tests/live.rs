@@ -347,7 +347,7 @@ fn step_check_camera(client: &Client, world: &supervisor::Supervisor, proxy: &li
     ready(client, &world.print_id, "");
 
     let declined = client
-        .check_camera(&"smooth-pei".to_owned(), 30.0)
+        .check_camera(&"smooth-pei".to_owned(), 30.5)
         .expect_err("`check_camera` is declined by this world's supervisor");
 
     let ClientError::Refused { status, detail } = declined else {
@@ -363,7 +363,7 @@ fn step_check_camera(client: &Client, world: &supervisor::Supervisor, proxy: &li
     let seen = proxy.last();
     assert_eq!(seen.method, "GET", "`check_camera`");
     assert_eq!(
-        seen.target, "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.0",
+        seen.target, "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.5",
         "`check_camera`"
     );
     assert_eq!(seen.status, 503, "`check_camera`");

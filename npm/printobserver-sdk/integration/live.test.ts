@@ -219,7 +219,7 @@ async function stepRecheckCamera(client: Client, proxy: Recording) {
 async function stepCheckCamera(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "");
 
-  const declined = await client.checkCamera("smooth-pei", 30.0).catch((raised: unknown) => raised);
+  const declined = await client.checkCamera("smooth-pei", 30.5).catch((raised: unknown) => raised);
 
   expect(declined).toBeInstanceOf(Refused);
   if (!(declined instanceof Refused)) {
@@ -231,7 +231,7 @@ async function stepCheckCamera(client: Client, proxy: Recording) {
   );
   const seen = proxy.last();
   expect(seen.method).toBe("GET");
-  expect(seen.target).toBe(`/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.0`);
+  expect(seen.target).toBe(`/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.5`);
   expect(seen.status).toBe(503);
   expect(seen.body).toBe("");
 }

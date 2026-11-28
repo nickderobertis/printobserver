@@ -381,7 +381,10 @@ LIVE_VALUES: dict[tuple[str, str], str] = {
     ("start_print", "override_sheet_check"): "bool:false",
     ("preflight", "sheet"): "text:sheet",
     ("check_camera", "sheet"): "text:sheet",
-    ("check_camera", "bed_z_mm"): "30.0",
+    # Not a whole number: Rust and JavaScript render a whole float without its
+    # `.0` and Python with it, so only a fractional height puts one target on
+    # the wire from all three clients.
+    ("check_camera", "bed_z_mm"): "30.5",
     ("*", "spool_id"): "world.spool_id",
     ("spools", "include_retired"): "bool:true",
     ("printer_history", "kinds"): "kinds:spool_registered",
