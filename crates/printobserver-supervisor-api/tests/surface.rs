@@ -67,6 +67,11 @@ fn supervisor_port_declares_exactly_the_stated_methods() {
             &[("print_id", "PrintId")],
             "BoxFuture<'_,Result<(),SupervisorError>>",
         ),
+        method(
+            "readiness_turn",
+            &[("prompt", "String"), ("timeout", "core::time::Duration")],
+            "BoxFuture<'_,Result<String,SupervisorError>>",
+        ),
     ];
     assert_eq!(trait_methods(&source, "SupervisorPort"), expected);
 }

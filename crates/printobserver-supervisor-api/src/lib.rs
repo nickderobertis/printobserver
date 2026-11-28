@@ -304,4 +304,29 @@ pub trait SupervisorPort: Send + Sync {
         let _ = print_id;
         Box::pin(core::future::ready(Ok(())))
     }
+
+    /// Run one turn that is no supervision turn: `prompt` alone, in no
+    /// session, bounded by `timeout`, through the harness every supervision
+    /// turn runs on — and answer what the agent replied.
+    ///
+    /// What proves the harness can run a turn right now, exactly as this port
+    /// runs one, without touching any print's conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`SupervisorError::IdentityRefused`] when the harness refused the
+    /// sign-in it ran under, [`SupervisorError::TimedOut`] when no reply came
+    /// inside `timeout`, and [`SupervisorError::Unavailable`] when the turn did
+    /// not run — which this default answers, for a port that runs no such
+    /// turn.
+    fn readiness_turn(
+        &self,
+        prompt: String,
+        timeout: core::time::Duration,
+    ) -> BoxFuture<'_, Result<String, SupervisorError>> {
+        let _ = (prompt, timeout);
+        Box::pin(core::future::ready(Err(SupervisorError::Unavailable {
+            detail: "this supervisor port runs no readiness turn".to_owned(),
+        })))
+    }
 }

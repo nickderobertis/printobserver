@@ -46,6 +46,7 @@ pub mod ingress;
 pub mod judgements;
 pub mod observation;
 pub mod operations;
+pub mod readiness;
 pub mod reconcile;
 pub mod server;
 pub mod turns;
@@ -76,9 +77,9 @@ pub use judgements::{
     CheckImageChangedPayload, FirstLayerAlignmentJudgedPayload,
 };
 pub use operations::{
-    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect,
-    IMAGE_PATH_FIELD, INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS, Operation,
-    PRINTER_LOOK, Parameter, RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS,
+    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CHECK_HARNESS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD,
+    Declared, Effect, IMAGE_PATH_FIELD, INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS,
+    Operation, PRINTER_LOOK, Parameter, RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS,
     RecoveryActionKind, SpoolCommandKind, VERSION_PREFIX, ValueKind, command_for, operation,
     printer_wide_of,
 };
@@ -88,6 +89,10 @@ pub use printobserver_core::MAX_LOOK_WAIT_S;
 /// them: the command-line program reads the table through this crate, which is
 /// the one edge it has to the adapter.
 pub use printobserver_oneharness::{HARNESS_DIRECTORY, HarnessSignIn, SIGN_INS};
+pub use readiness::{
+    EXPECTED_WORDS, HarnessCheck, HarnessReadiness, HarnessSignedIn, HarnessTurn, SIGN_IN_COMMAND,
+    STATUS_BOUND, check_prompt,
+};
 pub use reconcile::{
     ReconcileStores, Reconciliation, StartupOutcome, StartupReconciliationPayload,
     UnobservedAccounting, overdue, reconcile,

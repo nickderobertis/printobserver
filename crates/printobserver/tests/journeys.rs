@@ -28,6 +28,9 @@
 #[path = "support/announced.rs"]
 mod announced;
 #[cfg(unix)]
+#[path = "journeys/checking_harness.rs"]
+mod checking_harness;
+#[cfg(unix)]
 #[path = "support/harness.rs"]
 mod harness;
 #[cfg(unix)]

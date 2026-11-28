@@ -277,6 +277,21 @@ def step_recheck_camera(client: Client, world: Supervisor, proxy: Proxy) -> None
         truth(False, describing="`recheck_camera` to be declined")
 
 
+def step_check_harness(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`check_harness`, answered by a real supervisor."""
+    ready(client, world.print_id, "")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.check_harness()
+
+    seen = proxy.last()
+    equal(seen.method, "GET", describing="`check_harness`")
+    equal(seen.target, "/v1/harness/check", describing="`check_harness`")
+    equal(seen.status, 200, describing="`check_harness`")
+    equal(seen.body, "", describing="what `check_harness` sent")
+    same("check_harness", answered, seen.answer)
+
+
 def step_cancel(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`cancel`, answered by a real supervisor."""
     ready(client, world.print_id, "printing")
@@ -1152,6 +1167,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_look(client, world, proxy)
         step_printer_look(client, world, proxy)
         step_recheck_camera(client, world, proxy)
+        step_check_harness(client, world, proxy)
         step_cancel(client, world, proxy)
         step_recover_status(client, world, proxy)
         step_bed_clear(client, world, proxy)
@@ -1184,7 +1200,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 40,
+            proxy.calls() >= 41,
             describing="every call to have gone through the proxy",
         )
 

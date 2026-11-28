@@ -790,6 +790,18 @@ Reached at `POST /v1/prints/{print_id}/camera/recheck`.
 
 **Failures.** `image-elsewhere` when the frame's path names no file on the host this command ran on: the rest of the answer is printed and the path is replaced by a line saying why. `usage` when the reason is empty, before any request is made. `refused` for an `--actor` the credential is not, when no camera is configured, and when the camera gives no good frame. `unreachable` when nothing answers at the configured address.
 
+### check-harness
+
+Whether the supervising agent's harness can run a turn right now, exactly as the server runs one: as the server's own user, with the sign-in `sign-in` keeps under the state directory — not whatever sign-in the caller's own shell holds. The server runs the harness's own status command there and reads only whether it is signed in, then, unless it says it is not, one minimal turn through the same port supervision uses: a fixed one-line prompt, in no session, bounded by `supervisor.check_turn_timeout_s` (120 seconds by default), answered only when the reply carries the expected words. A lapsed sign-in can report signed in and still fail that turn. Nothing is sent to the printer and nothing is recorded. It is the operator's: a supervision turn's credential is refused it. A client's preflight runs it before starting a print, so a print nothing would supervise is not started.
+
+Reached at `GET /v1/harness/check`.
+
+**Arguments.** None of its own; the four global options are the whole of it.
+
+**Output.** `ready`, true only when `signed_in` is not `no` and `turn` is `answered`; `harness`, the configured harness; `signed_in` — `yes`, `no`, or `unknown` for a harness with no status command this program knows; `turn` — `answered`, `failed`, or `not_tried` when the harness says it is not signed in; `reason`, one sentence saying why it is not ready, and `next_step`, either `printobserver sign-in` when a sign-in would fix it or a sentence saying what to check and to run `printobserver check-harness` again — both `null` when it is ready. A harness that cannot run is this answer, under `success`; nothing the harness prints, and nothing of its credentials, is in it.
+
+**Failures.** `refused` when the supervisor answers something this program will not act on; `unreachable` when nothing answers at the configured address.
+
 ### watch
 
 Follows what the supervisor records as one stream, filtered by the supervisor rather than by the caller, until the watched print ends, a signal stops it, the supervisor cannot be reached, or the supervisor refuses it. It asks `events` again from its own cursor for as long as it runs, so a consumer runs no polling loop of its own.

@@ -2332,6 +2332,22 @@ test("recheck_camera makes no request when the reason is empty", async () => {
   }
 });
 
+test("check_harness sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"harness": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ready": true, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "signed_in": "yes", "turn": "answered"}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.checkHarness();
+
+  const received = host.received();
+  expect(received.method).toBe("GET");
+  expect(received.target).toBe("/v1/harness/check");
+  expect(received.body).toBe("");
+  expect(answered).toEqual(answer);
+});
+
 test("history carries a known and an unknown kind through the kind table", async () => {
   const answer = JSON.parse(
     '{"events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "kind_from_a_newer_server", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}]}',

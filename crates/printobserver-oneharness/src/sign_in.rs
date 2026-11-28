@@ -45,6 +45,43 @@ pub struct HarnessSignIn {
     /// leaves the next turn with no program to start.
     // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
     session_env: &'static [&'static str],
+    /// That harness's own command answering whether it is signed in, when
+    /// this program knows one; `None` for a harness it knows none of.
+    status: Option<SignInStatus>,
+}
+
+/// One harness's own command answering whether it is signed in, and the one
+/// field of its answer that says so.
+///
+/// Only that field is ever read. The rest of what the command prints — an
+/// account, an organization, whatever a later release adds — is never kept,
+/// logged or echoed, because a check that repeated it would be a way for the
+/// sign-in's own details to leave the directory it is kept in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SignInStatus {
+    /// The command's arguments, after the harness's own program.
+    arguments: &'static [&'static str],
+    /// The top-level field of its JSON answer that is `true` when signed in.
+    signed_in_field: &'static str,
+}
+
+impl SignInStatus {
+    /// The command's arguments, after the harness's own program.
+    #[must_use]
+    pub const fn arguments(&self) -> &'static [&'static str] {
+        self.arguments
+    }
+
+    /// Whether what the command printed says the harness is signed in: the
+    /// declared field when it is a boolean, and `None` when the answer is not
+    /// a JSON object carrying one — which says nothing either way.
+    #[must_use]
+    pub fn signed_in(&self, printed: &str) -> Option<bool> {
+        serde_json::from_str::<serde_json::Value>(printed.trim())
+            .ok()?
+            .get(self.signed_in_field)?
+            .as_bool()
+    }
 }
 
 /// Every harness identity this program can sign in, and there is no other.
@@ -64,6 +101,11 @@ pub const SIGN_INS: [HarnessSignIn; 2] = [
         npm_program: Some("node_modules/@anthropic-ai/claude-code/bin/claude.exe"),
         // llmlint: ignore[contracts_have_one_source_or_a_drift_gate] See suppressions.toml.
         session_env: &["DISABLE_AUTOUPDATER=1"],
+        // llmlint: ignore[contracts_have_one_source_or_a_drift_gate] A third-party CLI's status command has no machine-readable source: this is read from `claude auth status --help`, which answers a JSON object whose `loggedIn` says whether it is signed in, and a gate drift check would have to install and run the paid provider's CLI.
+        status: Some(SignInStatus {
+            arguments: &["auth", "status", "--json"],
+            signed_in_field: "loggedIn",
+        }),
     },
     HarnessSignIn {
         identity: "codex",
@@ -73,6 +115,9 @@ pub const SIGN_INS: [HarnessSignIn; 2] = [
         arguments: &["login", "--device-auth"],
         npm_program: None,
         session_env: &[],
+        // No status command this program knows the answer of: whether it is
+        // signed in is then decided by its turn alone.
+        status: None,
     },
 ];
 
@@ -127,6 +172,13 @@ impl HarnessSignIn {
     #[must_use]
     pub const fn arguments(&self) -> &'static [&'static str] {
         self.arguments
+    }
+
+    /// This harness's own command answering whether it is signed in, when
+    /// this program knows one.
+    #[must_use]
+    pub const fn status_command(&self) -> Option<&SignInStatus> {
+        self.status.as_ref()
     }
 
     /// The native program behind npm's launcher, when a search of `path` finds
@@ -308,6 +360,40 @@ mod tests {
         );
         assert_eq!(HarnessSignIn::of(&copilot), None);
         assert_eq!(HarnessSignIn::supported(), vec!["claude-code", "codex"]);
+    }
+
+    /// Claude Code is asked its own status command and read for `loggedIn`;
+    /// Codex declares none, so its sign-in is decided by its turn alone.
+    #[test]
+    fn claude_code_declares_its_status_command_and_codex_none() {
+        let claude = SIGN_INS[0]
+            .status_command()
+            .expect("Claude Code declares one");
+        assert_eq!(claude.arguments(), ["auth", "status", "--json"]);
+        assert_eq!(claude.signed_in(r#"{"loggedIn": true}"#), Some(true));
+        assert_eq!(
+            claude.signed_in("{\"loggedIn\": false, \"authMethod\": \"none\"}\n"),
+            Some(false)
+        );
+        assert_eq!(SIGN_INS[1].status_command(), None);
+    }
+
+    /// An answer that is not a JSON object carrying the field as a boolean
+    /// says nothing either way, rather than reading as signed out.
+    #[test]
+    fn an_answer_without_the_field_as_a_boolean_says_nothing() {
+        let claude = SIGN_INS[0]
+            .status_command()
+            .expect("Claude Code declares one");
+        for printed in [
+            "",
+            "Logged in as somebody",
+            r#"{"authMethod": "none"}"#,
+            r#"{"loggedIn": "yes"}"#,
+            r#"[{"loggedIn": true}]"#,
+        ] {
+            assert_eq!(claude.signed_in(printed), None, "{printed:?}");
+        }
     }
 
     /// The directory is created private under the state directory, and one

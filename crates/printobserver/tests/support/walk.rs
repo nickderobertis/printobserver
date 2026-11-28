@@ -274,6 +274,9 @@ fn ordered(world: &World) -> Vec<Entry> {
                 ("limit".to_owned(), "7".to_owned()),
             ],
         ),
+        // A check of the supervising agent's harness asks nothing of the
+        // machine, so it is answered wherever the machine is.
+        named("check-harness", Reports::Printing, vec![]),
     ];
     found.extend(recovery());
     found.extend(actions(world));

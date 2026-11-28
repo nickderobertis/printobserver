@@ -71,6 +71,13 @@
 //! harness-agnostic setting of that name. Each is a whole number from 1, and
 //! each left out does nothing.
 //!
+//! # The harness check
+//!
+//! `supervisor.check_turn_timeout_s` is how long the one turn a harness check
+//! runs may take before the check answers that it timed out — from 1 to 900
+//! seconds, [`DEFAULT_CHECK_TURN_TIMEOUT_S`] when left out. A value outside
+//! that range is refused naming its key.
+//!
 //! # The camera and `Obico`'s own API
 //!
 //! Both are optional. `camera.snapshot_url` is where a look fetches a fresh
@@ -172,6 +179,16 @@ pub const DEFAULT_UNATTENDED_WINDOW_S: u64 =
 /// The least and the most seconds `supervisor.unattended_window_s` admits.
 pub const UNATTENDED_WINDOW_RANGE_S: (u64, u64) = (60, 86_400);
 
+/// How long a harness check's one turn may take, in seconds, when the
+/// configuration names no bound: long enough for a signed-in harness to answer
+/// one line over a slow link from a small board, and short enough that a
+/// client's preflight waiting on it is told within two minutes.
+pub const DEFAULT_CHECK_TURN_TIMEOUT_S: u64 = 120;
+
+/// The least and the most seconds `supervisor.check_turn_timeout_s` admits:
+/// up to a supervision turn's own bound, which no check needs to outlast.
+pub const CHECK_TURN_TIMEOUT_RANGE_S: (u64, u64) = (1, 900);
+
 /// The timeout `Obico`'s own webhook notification plugin posts under.
 ///
 /// Read from the `Obico` release the `obico-fixture` node stands up — revision
@@ -239,6 +256,8 @@ pub enum ConfigField {
     /// The conversation size at or above which a session is compacted while
     /// idle, in tokens.
     IdleCompactTokens,
+    /// How long a harness check's one turn may take, in seconds.
+    CheckTurnTimeoutS,
     /// How long the ingress may take to answer, in milliseconds.
     IngressAnswerBoundMs,
     /// The shared secret the ingress requires of every post.
@@ -297,7 +316,7 @@ pub enum ConfigField {
 
 impl ConfigField {
     /// Every field this program takes, and there is no other.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::StateDir,
         Self::Listen,
         Self::OctoprintUrl,
@@ -313,6 +332,7 @@ impl ConfigField {
         Self::UnattendedWindowS,
         Self::AutoCompactTokens,
         Self::IdleCompactTokens,
+        Self::CheckTurnTimeoutS,
         Self::IngressAnswerBoundMs,
         Self::IngressSharedSecret,
         Self::ApiCredential,
@@ -360,6 +380,7 @@ impl ConfigField {
             Self::UnattendedWindowS => "supervisor.unattended_window_s",
             Self::AutoCompactTokens => "supervisor.auto_compact_tokens",
             Self::IdleCompactTokens => "supervisor.idle_compact_tokens",
+            Self::CheckTurnTimeoutS => "supervisor.check_turn_timeout_s",
             Self::IngressAnswerBoundMs => "ingress.answer_bound_ms",
             Self::IngressSharedSecret => "ingress.shared_secret",
             Self::ApiCredential => "api.credential",
@@ -555,6 +576,15 @@ pub struct SupervisorSection {
     /// is compacted while no turn of it runs. Left out, never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_compact_tokens: Option<i64>,
+    /// How long a harness check's one turn may take, in seconds: from 1 to
+    /// 900. Left out, two minutes.
+    #[serde(default = "default_check_turn_timeout_s")]
+    pub check_turn_timeout_s: u64,
+}
+
+/// The harness check's turn bound a configuration naming none takes.
+const fn default_check_turn_timeout_s() -> u64 {
+    DEFAULT_CHECK_TURN_TIMEOUT_S
 }
 
 /// The printer poll a configuration naming none takes.
@@ -584,6 +614,7 @@ impl Default for SupervisorSection {
             unattended_window_s: DEFAULT_UNATTENDED_WINDOW_S,
             auto_compact_tokens: None,
             idle_compact_tokens: None,
+            check_turn_timeout_s: DEFAULT_CHECK_TURN_TIMEOUT_S,
         }
     }
 }
@@ -1226,6 +1257,8 @@ pub struct ServerConfig {
     /// The conversation size at or above which a session is compacted while
     /// idle, when one is set.
     pub idle_compact_tokens: Option<NonZeroU64>,
+    /// How long a harness check's one turn may take.
+    pub check_turn_timeout: core::time::Duration,
     /// The grey-level spread at or below which a camera frame is blank.
     pub blank_frame_max_stddev: BlankFrameBound,
     /// Where the failure detector's own service answers its health check,
@@ -1382,6 +1415,7 @@ impl ServerConfig {
             unattended_window,
             auto_compact_tokens,
             idle_compact_tokens,
+            check_turn_timeout: check_turn_timeout(file.supervisor.check_turn_timeout_s)?,
             blank_frame_max_stddev,
             obico_ml_api_url,
             obico_printer_id,
@@ -2012,6 +2046,16 @@ fn tokens(field: ConfigField, count: Option<i64>) -> Result<Option<NonZeroU64>, 
                 })
         })
         .transpose()
+}
+
+/// How long a harness check's one turn may take, refused outside the range
+/// `supervisor.check_turn_timeout_s` admits.
+fn check_turn_timeout(seconds: u64) -> Result<core::time::Duration, ConfigError> {
+    seconds_within(
+        ConfigField::CheckTurnTimeoutS,
+        seconds,
+        CHECK_TURN_TIMEOUT_RANGE_S,
+    )
 }
 
 /// A number of seconds, refused outside the range its field admits.

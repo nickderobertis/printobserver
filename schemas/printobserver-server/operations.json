@@ -2263,6 +2263,22 @@
           "type": "RecheckCameraAnswer"
         }
       ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": null,
+      "method": "GET",
+      "name": "check_harness",
+      "parameters": [],
+      "path": "/v1/harness/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "HarnessReadiness"
+        }
+      ]
     }
   ],
   "version_prefix": "/v1"
