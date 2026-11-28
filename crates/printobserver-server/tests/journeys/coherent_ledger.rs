@@ -334,10 +334,8 @@ async fn a_warned_start_records_the_objection_it_let_through() {
     let asked_against = world.open_print().await;
     world.printer.in_state(PrinterState::Operational);
 
-    let manifest = printobserver_types::serde_json::to_value(
-        <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-    )
-    .expect("a manifest renders");
+    let manifest = printobserver_types::serde_json::to_value(crate::world::start_manifest())
+        .expect("a manifest renders");
     let start = json!({
         "reason": "a journey is asking",
         "actor": "operator",

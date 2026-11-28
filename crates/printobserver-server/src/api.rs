@@ -1022,6 +1022,11 @@ async fn check_camera(
              a finite number at or above zero",
         );
     }
+    // The store answers first, as it does for every operation: a log that
+    // cannot be read is this server's own failure, whatever the camera says.
+    if let Err(error) = state.events.newest_stored().await {
+        return refusal(store_status(&error), error);
+    }
     let Some(images) = state.check_images.clone() else {
         return refusal(
             StatusCode::SERVICE_UNAVAILABLE,

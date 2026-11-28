@@ -87,10 +87,10 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
                     &printobserver_core::SpoolId::new().to_string()
                 )
         );
-        let url = if operation.name == "preflight" {
-            format!("{url}?file_name=benchy.gcode")
-        } else {
-            url
+        let url = match operation.name {
+            "preflight" => format!("{url}?file_name=benchy.gcode"),
+            "check_camera" => format!("{url}?sheet=smooth-pei&bed_z_mm=30"),
+            _ => url,
         };
         let request = match operation.method {
             Method::Get => client.get(&url),
@@ -125,10 +125,8 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
 
 /// A manifest a write can carry.
 fn manifest() -> Value {
-    printobserver_types::serde_json::to_value(
-        <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-    )
-    .expect("a manifest renders")
+    printobserver_types::serde_json::to_value(crate::world::start_manifest())
+        .expect("a manifest renders")
 }
 
 /// A body one mutating operation takes, carrying whatever that action needs.

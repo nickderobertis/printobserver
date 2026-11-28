@@ -406,10 +406,8 @@ pub fn image_id() -> String {
 
 /// A manifest a write can carry.
 fn manifest() -> Value {
-    printobserver_types::serde_json::to_value(
-        <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-    )
-    .expect("a manifest renders")
+    printobserver_types::serde_json::to_value(crate::world::start_manifest())
+        .expect("a manifest renders")
 }
 
 /// A body one mutating operation takes, carrying whatever that action needs.
