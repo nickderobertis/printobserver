@@ -177,7 +177,7 @@ impl HarnessSignIn {
     /// This harness's own command answering whether it is signed in, when
     /// this program knows one.
     #[must_use]
-    pub const fn status(&self) -> Option<&SignInStatus> {
+    pub const fn status_command(&self) -> Option<&SignInStatus> {
         self.status.as_ref()
     }
 
@@ -366,21 +366,25 @@ mod tests {
     /// Codex declares none, so its sign-in is decided by its turn alone.
     #[test]
     fn claude_code_declares_its_status_command_and_codex_none() {
-        let claude = SIGN_INS[0].status().expect("Claude Code declares one");
+        let claude = SIGN_INS[0]
+            .status_command()
+            .expect("Claude Code declares one");
         assert_eq!(claude.arguments(), ["auth", "status", "--json"]);
         assert_eq!(claude.signed_in(r#"{"loggedIn": true}"#), Some(true));
         assert_eq!(
             claude.signed_in("{\"loggedIn\": false, \"authMethod\": \"none\"}\n"),
             Some(false)
         );
-        assert_eq!(SIGN_INS[1].status(), None);
+        assert_eq!(SIGN_INS[1].status_command(), None);
     }
 
     /// An answer that is not a JSON object carrying the field as a boolean
     /// says nothing either way, rather than reading as signed out.
     #[test]
     fn an_answer_without_the_field_as_a_boolean_says_nothing() {
-        let claude = SIGN_INS[0].status().expect("Claude Code declares one");
+        let claude = SIGN_INS[0]
+            .status_command()
+            .expect("Claude Code declares one");
         for printed in [
             "",
             "Logged in as somebody",

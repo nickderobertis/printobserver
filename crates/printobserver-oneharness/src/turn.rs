@@ -541,6 +541,12 @@ impl OneharnessSupervisor {
             Some(kind) => Err(SupervisorError::Unavailable {
                 detail: format!("the harness failed ({})", kind.as_str()),
             }),
+            None if result.status == Status::Skipped => Err(SupervisorError::Unavailable {
+                detail: "its program was not found".to_owned(),
+            }),
+            None if result.status == Status::SpawnError => Err(SupervisorError::Unavailable {
+                detail: "its program was found and could not be started".to_owned(),
+            }),
             None if result.status != Status::Ok => Err(SupervisorError::Unavailable {
                 detail: format!(
                     "the harness did not complete the turn ({:?})",

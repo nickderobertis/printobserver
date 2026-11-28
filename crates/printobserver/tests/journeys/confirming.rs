@@ -322,7 +322,8 @@ fn the_check_found_no_harness_to_run(said: &BTreeMap<String, String>) {
     assert_eq!(at(said, "signed_in"), "unknown", "{said:#?}");
     assert_eq!(at(said, "turn"), "failed", "{said:#?}");
     assert!(
-        at(said, "reason").starts_with("The claude-code harness could not run its check turn: "),
+        at(said, "reason")
+            == "The claude-code harness could not run its check turn: its program was not found.",
         "{said:#?}"
     );
     assert!(

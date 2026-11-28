@@ -241,7 +241,7 @@ impl HarnessCheck {
 
     /// What the harness's own status command says, read for its one field.
     fn status_of(&self, entry: &HarnessSignIn) -> HarnessSignedIn {
-        let Some(status) = entry.status() else {
+        let Some(status) = entry.status_command() else {
             return HarnessSignedIn::Unknown;
         };
         let directory = entry.directory(&self.state_dir);
