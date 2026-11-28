@@ -16,6 +16,7 @@
         "{projectRoot}/**/*",
         "{workspaceRoot}/crates/printobserver-panels/src/**/*",
         "{workspaceRoot}/crates/printobserver-panels/assets/**/*",
+        "{workspaceRoot}/crates/printobserver-panels/sheets/**/*",
         "{workspaceRoot}/crates/printobserver-panels/tests/fixtures/**/*",
         "{workspaceRoot}/crates/printobserver-core/src/**/*",
         "{workspaceRoot}/crates/printobserver-core/tests/fixtures/real-prints/**/*",

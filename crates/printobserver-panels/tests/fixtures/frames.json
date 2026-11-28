@@ -1,5 +1,5 @@
 {
- "about": "Plain copies of recorded real-print frames, outside the Git LFS paths: each entry names the case frame it was copied from, when it was captured, and the print height (z_mm) and file position the case records for it; a frame its case does not keep names the history it was stored in.",
+ "about": "Plain copies of recorded real-print frames, outside the Git LFS paths: each entry names the case frame it was copied from, when it was captured, and the print height (z_mm) and file position the case records for it; a frame its case does not keep names the history it was stored in. The empty-sheet frames' z_mm is the bed height the printer read back with M114 as each was taken.",
  "frames": [
   {
    "case": "jar-top-wrong-material-first-layer-detach",
@@ -414,6 +414,177 @@
    "z_mm": 10.8,
    "progress_pct": null,
    "file_position_bytes": 74248
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z002.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z002.jpg",
+   "captured_at": null,
+   "z_mm": 2.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z015.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z015.jpg",
+   "captured_at": null,
+   "z_mm": 15.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z030.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z030.jpg",
+   "captured_at": null,
+   "z_mm": 30.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z045.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z045.jpg",
+   "captured_at": null,
+   "z_mm": 45.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z060.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z060.jpg",
+   "captured_at": null,
+   "z_mm": 60.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z100.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z100.jpg",
+   "captured_at": null,
+   "z_mm": 100.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "smooth-pei-z150.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/smooth-pei-z150.jpg",
+   "captured_at": null,
+   "z_mm": 150.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z002.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z002.jpg",
+   "captured_at": null,
+   "z_mm": 2.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z015.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z015.jpg",
+   "captured_at": null,
+   "z_mm": 15.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z030.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z030.jpg",
+   "captured_at": null,
+   "z_mm": 30.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z045.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z045.jpg",
+   "captured_at": null,
+   "z_mm": 45.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z060.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z060.jpg",
+   "captured_at": null,
+   "z_mm": 60.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z100.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z100.jpg",
+   "captured_at": null,
+   "z_mm": 100.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "empty-sheets",
+   "file": "textured-pei-z150.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-empty-sheets/textured-pei-z150.jpg",
+   "captured_at": null,
+   "z_mm": 150.0,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-28",
+   "file": "065419-3f6e10c2a389.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/065419-3f6e10c2a389.jpg",
+   "captured_at": "2026-11-28 06:54:19",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-28",
+   "file": "065825-b697a36857aa.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/065825-b697a36857aa.jpg",
+   "captured_at": "2026-11-28 06:58:25",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-28",
+   "file": "070026-94b6cef20a02.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/070026-94b6cef20a02.jpg",
+   "captured_at": "2026-11-28 07:00:26",
+   "z_mm": 2.0,
+   "progress_pct": null,
+   "file_position_bytes": 24174
+  },
+  {
+   "case": "two-colour-box-2026-11-28",
+   "file": "070721-f07bf91246a3.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/070721-f07bf91246a3.jpg",
+   "captured_at": "2026-11-28 07:07:21",
+   "z_mm": 4.8,
+   "progress_pct": null,
+   "file_position_bytes": 39844
+  },
+  {
+   "case": "two-colour-box-2026-11-28",
+   "file": "070922-de189020b6f6.jpg",
+   "source": "tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/070922-de189020b6f6.jpg",
+   "captured_at": "2026-11-28 07:09:22",
+   "z_mm": 6.8,
+   "progress_pct": null,
+   "file_position_bytes": 51973
   }
  ]
 }

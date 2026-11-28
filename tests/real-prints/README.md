@@ -196,6 +196,32 @@ frame, and its agent paused the print because the head hid the part.
 Every text file under this directory is kept byte for byte, so
 `tests/real-prints/.gitattributes` turns line-ending conversion off here.
 
+## The empty sheets, and the camera checked before a print
+
+`cameras/core-one-2026-11-28-empty-sheets/` holds the frames the camera check
+(`printobserver check-camera`) was designed and is proven on: the empty smooth
+PEI sheet, wiped, and the empty textured PEI sheet, each at bed Z 2, 15, 30, 45,
+60, 100 and 150 mm, named `<sheet>-z<z>.jpg` with Z in whole millimetres. They
+were taken on 2026-11-28 with the CORE One's head parked out of view at the back
+right, the bed moved with `G1 Z<z>` and its height read back with `M114`, which
+returned each Z exactly; that read-back Z is the one each frame is judged at.
+The camera had not moved since `core-one-2026-11-27.json` was fitted: all four
+landmarks sit within 0.3 px of where it has them. At Z 2 the smooth sheet's
+back edge falls just off the top of the frame.
+
+`cameras/core-one-2026-11-28-two-colour-box/` holds a print of the two-colour
+box on the smooth sheet that day, cancelled at its second planned change, and
+the G-code `OctoPrint` printed. Its five frames are the stored frames of its
+checks; the three a first-layer judgement was made on are `070026-*` at Z 2.0
+(file position 24174), `070721-*` at Z 4.8 (39844) and `070922-*` at Z 6.8
+(51973). Each check was shown the whole frame: the first two judgements found
+the toolhead rather than the box, 46.04 and 42.38 px from where the calibration
+draws it, and the third found the box covered by the head's planned position.
+Under the calibration the uncorrected drawing lies on the box at those heights.
+
+The gate's tests read plain copies of both sets, under
+`crates/printobserver-panels/tests/fixtures/frames/`.
+
 ## Where the G-code and the crops are
 
 In this tree, as Git LFS objects beside the frames, in the directory of the
