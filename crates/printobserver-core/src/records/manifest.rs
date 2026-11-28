@@ -47,8 +47,9 @@ pub struct JobManifest {
     pub segment_spools: Vec<SegmentSpool>,
     /// The camera check, made on this manifest's `sheet` before the print, the
     /// print is drawn through from its first check: a start naming one it
-    /// does not find `aligned` on that sheet is refused. A manifest naming
-    /// none draws only once the print's first layer is clearly found.
+    /// does not find `aligned` on that sheet is refused. Only a start reads
+    /// it: a manifest set on a print already started draws as before. A print
+    /// naming none draws only once its first layer is clearly found.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_check: Option<CameraCheckId>,
 }

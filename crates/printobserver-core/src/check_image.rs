@@ -67,8 +67,8 @@ pub struct CheckImageRequest<'a> {
     /// Where the print stood in its G-code, when its job is its own file and
     /// reported a position the index was read for.
     pub plan: Option<PlanPosition>,
-    /// The record of the camera check the print's manifest names, which the
-    /// print is drawn through from its first check; none when it names none,
+    /// The record of the camera check the print started under, which it is
+    /// drawn through from its first check; none when it started under none,
     /// or for a look at the printer.
     pub camera_check: Option<EventRecord>,
 }
@@ -180,8 +180,8 @@ pub struct FreshView {
     pub plan: Option<PlanPosition>,
     /// Whether the printer reports the print paused.
     pub paused: bool,
-    /// The record of the camera check the print's manifest names, when it
-    /// names one.
+    /// The record of the camera check the print started under, when it
+    /// started under one.
     pub camera_check: Option<EventRecord>,
 }
 
@@ -222,18 +222,13 @@ impl Supervisor {
         })
     }
 
-    /// The record of the camera check one print's manifest names: none when
-    /// it names none, or when the manifest or the log cannot be read, which
+    /// The record of the camera check one print started under: the one its
+    /// `print_started` names, which the start held to being `aligned` on the
+    /// manifest's sheet — never a manifest written afterwards, which no start
+    /// checked. None when it names none, or when the log cannot be read, which
     /// leaves the print drawn as one naming none is.
     pub(crate) async fn print_camera_check(&self, print_id: PrintId) -> Option<EventRecord> {
-        let named = self
-            .stores()
-            .prints
-            .manifest(print_id)
-            .await
-            .ok()
-            .flatten()?
-            .camera_check?;
+        let named = self.print_started_of(print_id).await.ok()??.camera_check?;
         self.camera_check_record(named).await.ok().flatten()
     }
 

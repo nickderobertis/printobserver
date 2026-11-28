@@ -61,6 +61,8 @@ mod announcing;
 mod answers;
 #[path = "journeys/bed_clearing.rs"]
 mod bed_clearing;
+#[path = "journeys/camera_checking.rs"]
+mod camera_checking;
 #[path = "journeys/carrying.rs"]
 mod carrying;
 #[path = "journeys/closing.rs"]
@@ -226,6 +228,37 @@ fn a_recheck_judges_a_fresh_frame_and_each_look_says_which_image_and_why() {
 #[test]
 fn the_status_says_while_checks_are_shown_the_plain_frame_and_why() {
     falling_back::the_status_says_while_checks_are_shown_the_plain_frame_and_why();
+}
+
+/// `printobserver check-camera` answers `aligned` with a correction for every
+/// empty-sheet frame as captured and for copies moved within the tolerance,
+/// and `not_aligned` for every copy moved further, sending the machine
+/// nothing, starting no turn, and recording every check.
+///
+/// A world of its own, whose idle machine's camera is the 2026-11-28 one.
+#[test]
+fn every_empty_sheet_is_checked_aligned_and_every_moved_copy_is_refused() {
+    camera_checking::every_empty_sheet_is_checked_aligned_and_every_moved_copy_is_refused();
+}
+
+/// `printobserver check-camera` answers each reason it cannot say for, and
+/// none asks for a calibration run.
+#[test]
+fn every_reason_a_check_cannot_say_is_answered_and_none_asks_for_a_calibration() {
+    camera_checking::every_reason_a_check_cannot_say_is_answered_and_none_asks_for_a_calibration();
+}
+
+/// `printobserver check-camera` answers `aligned` for the print's frames with
+/// the head over the part, each at its own height.
+#[test]
+fn the_prints_frames_with_the_head_over_the_part_are_checked_aligned() {
+    camera_checking::the_prints_frames_with_the_head_over_the_part_are_aligned();
+}
+
+/// `printobserver start-print` is held to the camera check its manifest names.
+#[test]
+fn a_start_is_held_to_the_camera_check_it_names() {
+    camera_checking::a_start_is_held_to_the_camera_check_it_names();
 }
 
 /// `printobserver recheck-camera` against a supervisor with no camera is

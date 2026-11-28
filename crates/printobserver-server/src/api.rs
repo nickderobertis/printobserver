@@ -918,11 +918,8 @@ async fn recheck_camera(
     let captured_at = image
         .captured_at
         .unwrap_or_else(printobserver_types::Timestamp::now);
-    let alignment = if fresh.paused {
-        crate::alignment::AlignmentJudging::Never
-    } else {
-        crate::alignment::AlignmentJudging::Afresh
-    };
+    let alignment = crate::alignment::AlignmentJudging::of_recheck(fresh.paused);
+    images.adopt_camera_check(print_id, fresh.camera_check.as_ref());
     let judging = Arc::clone(&images);
     let plan = fresh.plan.clone();
     let bytes = image.bytes.as_slice().to_vec();

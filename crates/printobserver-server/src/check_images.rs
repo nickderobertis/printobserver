@@ -433,6 +433,9 @@ fn refusal_of(judged: &Judged) -> Result<(), WholeFrameReason> {
     if let Some(reason) = &judged.rejected {
         return Err(WholeFrameReason::ViewRefitRejected(reason.clone()));
     }
+    if judged.camera_check.is_some() {
+        return refusal_under_check(judged);
+    }
     match &judged.alignment {
         PrintAlignment::Passed { .. } => {}
         PrintAlignment::Pending => {
@@ -462,6 +465,31 @@ fn refusal_of(judged: &Judged) -> Result<(), WholeFrameReason> {
         }
         Some((ViewOutcome::Refit, _)) => Err(WholeFrameReason::CalibrationStale),
         Some((ViewOutcome::Unshifted, _)) | None => Ok(()),
+    }
+}
+
+/// Why a frame of a print started under a camera check may not be drawn on:
+/// only a frame that is not the calibration's, or whose landmarks the check's
+/// reference no longer finds, or finds moved again beyond it. Its first-layer
+/// verdict, whatever it is, is no reason: the check already placed the
+/// projection, and a first-layer search scores a toolhead over a small part as
+/// readily as the part.
+fn refusal_under_check(judged: &Judged) -> Result<(), WholeFrameReason> {
+    if let Some(reason) = &judged.mismatch {
+        return Err(WholeFrameReason::FrameMismatch(reason.clone()));
+    }
+    let said = |reason: &Option<String>| reason.clone().unwrap_or_default();
+    match &judged.view {
+        Some((ViewOutcome::LandmarksNotFound, reason)) => {
+            Err(WholeFrameReason::LandmarksNotFound(said(reason)))
+        }
+        Some((ViewOutcome::ViewRefitRejected, reason)) => {
+            Err(WholeFrameReason::ViewRefitRejected(said(reason)))
+        }
+        Some((ViewOutcome::FrameMismatch, reason)) => {
+            Err(WholeFrameReason::FrameMismatch(said(reason)))
+        }
+        Some((ViewOutcome::Refit | ViewOutcome::Unshifted, _)) | None => Ok(()),
     }
 }
 
@@ -566,6 +594,18 @@ impl PanelImages {
                 Some(whole_frame_note(reason)),
             )
         })
+    }
+
+    /// Keep the camera check a print started under, from its record, so its
+    /// checks are drawn through it from now on.
+    pub fn adopt_camera_check(
+        &self,
+        print_id: PrintId,
+        record: Option<&printobserver_types::EventRecord>,
+    ) {
+        if let Some(record) = record {
+            self.alignments.adopt_camera_check(print_id, record);
+        }
     }
 
     /// Judge one frame of a print — its view, and its first-layer alignment
@@ -784,16 +824,20 @@ impl CheckImages for PanelImages {
     fn composes(&self, print_id: PrintId) -> bool {
         self.alignments.calibration().is_some()
             && self.camera_snapshot_url.is_some()
-            && matches!(
-                self.alignments.print_alignment(print_id),
-                PrintAlignment::Passed { .. }
-            )
+            && (self.alignments.started_under_a_camera_check(print_id)
+                || matches!(
+                    self.alignments.print_alignment(print_id),
+                    PrintAlignment::Passed { .. }
+                ))
     }
 
     fn shown_image(&self, request: &CheckImageRequest<'_>) -> Result<ShownImage, String> {
         let Some(print_id) = request.print_id else {
             return self.whole_frame(request.frame, &WholeFrameReason::NoPrint);
         };
+        if let Some(record) = &request.camera_check {
+            self.alignments.adopt_camera_check(print_id, record);
+        }
         // A check taken while the printer reports the print paused is not
         // judged: its bed is lowered off the plan's height.
         let judged = if request.paused {
