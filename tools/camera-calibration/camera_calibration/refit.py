@@ -19,6 +19,7 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -341,6 +342,57 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _outputs(args: argparse.Namespace) -> dict[str, Path]:
+    return {
+        "--out": args.out,
+        "--marks-out": args.marks_out,
+        "--verification-image": args.verification_image,
+        "--report": args.report,
+    }
+
+
+def _same(one: Path, other: Path) -> bool:
+    """Whether two paths name one file: one resolved path, or one file under two names."""
+    if one.resolve() == other.resolve():
+        return True
+    try:
+        return one.exists() and other.exists() and one.samefile(other)
+    except OSError:
+        return False
+
+
+def _aliasing(outputs: dict[str, Path], inputs: dict[str, Path]) -> str | None:
+    """The sentence naming an output that is one of the run's inputs, or `None`."""
+    for option, output in outputs.items():
+        for source, path in inputs.items():
+            if _same(output, path):
+                return f"{option} {output} is the run's input {source}: it would be overwritten"
+    return None
+
+
+def _clear_stale(args: argparse.Namespace) -> None:
+    """Remove what an earlier run wrote that this run may refuse before rewriting.
+
+    A refusal writes no calibration and may stop before the verification image, so a
+    calibration or image left from an earlier run would read as this run's result.
+    Every output was checked to be a file, and none of the run's inputs, before this.
+    """
+    for stale in (args.out, args.verification_image):
+        stale.unlink(missing_ok=True)
+
+
+def _write_atomically(path: Path, text: str) -> None:
+    """Write `text` to `path` whole or not at all: a run stopped mid-write leaves no file."""
+    handle, partial = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".partial")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(text)
+        Path(partial).replace(path)
+    except BaseException:
+        Path(partial).unlink(missing_ok=True)
+        raise
+
+
 def _invocation_error(args: argparse.Namespace) -> str | None:
     """What makes the invocation one this tool cannot run, or `None`."""
     try:
@@ -352,12 +404,21 @@ def _invocation_error(args: argparse.Namespace) -> str | None:
         named = False
     if not named:
         return f"--snapshot-url {args.snapshot_url!r} is not an http(s) address"
-    outputs = (args.out, args.marks_out, args.verification_image, args.report)
-    for output in outputs:
+    outputs = _outputs(args)
+    for option, output in outputs.items():
         if not output.parent.is_dir():
             return f"{output.parent} is not a directory"
-    if len({output.resolve() for output in outputs}) != len(outputs):
-        return "--out, --marks-out, --verification-image and --report name one file twice"
+        if output.exists() and not output.is_file():
+            return f"{option} {output} is not a file this tool may replace"
+    named = list(outputs.items())
+    for at, (option, output) in enumerate(named):
+        for other, path in named[at + 1 :]:
+            if _same(output, path):
+                return f"{option} and {other} name one file, {output}"
+    inputs = {"--frames": args.frames, "--gcode": args.gcode, "--start": args.start}
+    clash = _aliasing(outputs, inputs)
+    if clash is not None:
+        return clash
     if args.verification_image.suffix.lower() not in (".jpg", ".jpeg"):
         return f"{args.verification_image} is not a .jpg path"
     return None
@@ -382,8 +443,16 @@ def main(argv: list[str]) -> int:
         walls = placement.walls(layers)
         layer_mm = next(layer.z for layer in layers if layer.segments)
         start_landmarks = _start_landmarks(args.start)
+        clash = _aliasing(_outputs(args), {f"frame {frame.path}": frame.path for frame in frames})
+        if clash is not None:
+            raise calibrating.CalibrationError(clash)
+        _clear_stale(args)
     except (MarksError, gcode.GcodeError, calibrating.CalibrationError) as error:
         print(f"plate-refit: {error}", file=sys.stderr)
+        return INVOCATION
+    except OSError as error:
+        where = f"{error.filename}: " if error.filename is not None else ""
+        print(f"plate-refit: {where}{error.strerror or error}", file=sys.stderr)
         return INVOCATION
     try:
         greys = [cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) for image in images]
@@ -425,7 +494,7 @@ def main(argv: list[str]) -> int:
             args.calibrated_at,
             drift_tolerance,
         )
-        args.out.write_text(json.dumps(asdict(written), indent=2) + "\n", encoding="utf-8")
+        _write_atomically(args.out, json.dumps(asdict(written), indent=2) + "\n")
         _write_report(report, args.report)
     except RefusedError as refusal:
         if marks is not None:

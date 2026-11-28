@@ -192,9 +192,14 @@ It exits with one of three statuses:
 - **0**: it wrote a calibration that passes every check. Put it in place as in
   step 7.
 - **1**: a check refused. One line on stderr says what to do, and `REPORT.json`
-  and `MARKS.json` are written, but no `OUT.json`.
+  and `MARKS.json` are written, but no `OUT.json`. An `OUT.json` or verification
+  image an earlier run left at those paths is removed once the inputs are read,
+  so neither can be taken for this run's result.
 - **2**: an invocation it cannot run: a missing or malformed option, a frame or
-  slice that is not there or cannot be read, or an output it cannot write.
+  slice that is not there or cannot be read, or an output it cannot write. An
+  output naming one of the run's inputs (`FRAMES.json`, a frame, the slice or the
+  start), under that name or another, is refused this way before anything is
+  removed or written.
 
 ## The marks file
 

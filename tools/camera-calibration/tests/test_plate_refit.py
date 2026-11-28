@@ -236,6 +236,7 @@ def runs(
         "uncovered": _without_front_left_corner,
         "too-few": _too_few_frames,
         "hidden": lambda directory: PLATE_FRAMES / "frames.json",
+        "rerun": lambda directory: PLATE_FRAMES / "frames.json",
     }
     directories = {name: tmp_path_factory.mktemp(name) for name in plans}
     frames = {name: plan(directories[name]) for name, plan in plans.items()}
@@ -244,8 +245,33 @@ def runs(
         done = {
             name: pool.submit(_run, directories[name], frames[name], **starts.get(name, {}))
             for name in plans
+            if name != "rerun"
         }
+        done["rerun"] = pool.submit(_rerun, directories["rerun"])
         return {name: (directories[name], future.result()) for name, future in done.items()}
+
+
+RERUN_FIRST: dict[str, Any] = {}
+"""What the rerun case's first, successful run left: its exit status and its outputs."""
+
+
+def _rerun(directory: Path) -> subprocess.CompletedProcess[str]:
+    """A successful refit into `directory`, then one over too few frames into the same paths.
+
+    The first run's exit status and outputs are kept in `RERUN_FIRST`; the second is returned.
+    """
+    first = _run(directory, PLATE_FRAMES / "frames.json")
+    RERUN_FIRST["returncode"] = first.returncode
+    RERUN_FIRST.update(
+        {
+            name: (directory / name).read_text(encoding="utf-8")
+            for name in ("MARKS.json", "REPORT.json")
+        }
+    )
+    RERUN_FIRST["calibration"] = (directory / "OUT.json").is_file()
+    inputs = directory / "inputs"
+    inputs.mkdir()
+    return _run(directory, _too_few_frames(inputs))
 
 
 def _planned_mark_points(zc_mm: float) -> np.ndarray:
@@ -370,6 +396,39 @@ def test_a_refit_a_check_refuses_writes_its_report_and_marks_but_no_calibration(
     expect.truth(not (directory / "OUT.json").exists(), describing="no calibration was written")
 
 
+def test_a_refusal_after_a_calibration_leaves_no_calibration_behind(
+    runs: dict[str, tuple[Path, subprocess.CompletedProcess[str]]],
+) -> None:
+    """A refused run into the outputs of an earlier successful one removes its calibration.
+
+    A client reading OUT.json after an exit 1 must not find the earlier run's calibration
+    and take it for this run's; the marks and the report are this run's own.
+    """
+    directory, run = runs["rerun"]
+    expect.equal(RERUN_FIRST["returncode"], 0, describing="the first run's exit status")
+    expect.truth(RERUN_FIRST["calibration"], describing="the first run wrote a calibration")
+    expect.equal(run.returncode, REFUSED, describing=f"the rerun's exit status ({run.stderr})")
+    expect.contains(run.stderr, "on 4 frames", describing="the refusal")
+    expect.contains(run.stderr, "run it again", describing="the refusal")
+    expect.truth(not (directory / "OUT.json").exists(), describing="no calibration is left")
+    expect.truth(not (directory / "CHECK.jpg").exists(), describing="no verification image")
+    report = json.loads((directory / "REPORT.json").read_text(encoding="utf-8"))
+    expect.equal(report["frames"], 4, describing="the rerun's report's frames")
+    expect.equal(report["rms_reprojection_px"], None, describing="the rerun's report's RMS")
+    expect.truth(
+        (directory / "REPORT.json").read_text(encoding="utf-8") != RERUN_FIRST["REPORT.json"],
+        describing="the report was rewritten",
+    )
+    marks = json.loads((directory / "MARKS.json").read_text(encoding="utf-8"))
+    expect.equal(len(marks["frames"]), 4, describing="the rerun's marks' frames")
+    expect.truth(
+        (directory / "MARKS.json").read_text(encoding="utf-8") != RERUN_FIRST["MARKS.json"],
+        describing="the marks were rewritten",
+    )
+    leftovers = [path.name for path in directory.iterdir() if path.name.endswith(".partial")]
+    expect.equal(leftovers, [], describing="partial files left behind")
+
+
 def test_an_invocation_missing_a_required_option_exits_2(tmp_path: Path) -> None:
     """Leaving out `--gcode` is a bad invocation: exit 2, naming it, and nothing written."""
     run = _run(tmp_path, PLATE_FRAMES / "frames.json", "--gcode")
@@ -404,11 +463,17 @@ def _a_start_without_landmarks(directory: Path, _: Path) -> dict[str, str]:
     return {"start": str(path)}
 
 
+def _an_output_directory(_: Path, out: Path) -> dict[str, str]:
+    (out / "OUT.json").mkdir()
+    return {}
+
+
 @pytest.mark.parametrize(
     ("invocation", "refusal"),
     [
         (lambda _, __: {"snapshot_url": "ftp://camera"}, "is not an http(s) address"),
-        (lambda _, out: {"report": str(out / "OUT.json")}, "name one file twice"),
+        (lambda _, out: {"report": str(out / "OUT.json")}, "--out and --report name one file"),
+        (_an_output_directory, "is not a file this tool may replace"),
         (lambda _, out: {"verification_image": str(out / "CHECK.png")}, "not a .jpg"),
         (lambda _, out: {"out": str(out / "absent" / "OUT.json")}, "is not a directory"),
         (_not_json, "frames.json"),
@@ -428,7 +493,62 @@ def test_an_invocation_it_cannot_run_exits_2_writing_nothing(
     run = _run(outputs, PLATE_FRAMES / "frames.json", **invocation(inputs, outputs))
     expect.equal(run.returncode, INVOCATION, describing=f"plate-refit's exit status ({run.stderr})")
     expect.contains(run.stderr, refusal, describing="the refusal")
+    expect.equal(
+        sorted(path for path in outputs.iterdir() if path.is_file()),
+        [],
+        describing="what the run wrote",
+    )
+
+
+def _inputs(directory: Path) -> Path:
+    """A copy of the plate's frames, slice, FRAMES.json and start, for outputs to alias."""
+    shutil.copytree(PLATE_FRAMES, directory)
+    shutil.copy(REFERENCE, directory / "start.json")
+    return directory
+
+
+@pytest.mark.parametrize(
+    ("option", "input_name"),
+    [
+        ("out", "start.json"),
+        ("report", "frames.json"),
+        ("marks_out", "calibration-plate-250x220.gcode"),
+        ("verification_image", "frame-z30.00.jpg"),
+    ],
+)
+def test_an_output_naming_an_input_is_refused_before_anything_is_touched(
+    tmp_path: Path, option: str, input_name: str
+) -> None:
+    """An output aliasing the start, FRAMES.json, the slice or a frame exits 2, inputs intact."""
+    inputs = _inputs(tmp_path / "inputs")
+    before = {path.name: path.read_bytes() for path in inputs.iterdir()}
+    outputs = tmp_path / "outputs"
+    outputs.mkdir()
+    run = _run(
+        outputs,
+        inputs / "frames.json",
+        start=str(inputs / "start.json"),
+        gcode=str(inputs / "calibration-plate-250x220.gcode"),
+        **{option: str(inputs / input_name)},
+    )
+    expect.equal(run.returncode, INVOCATION, describing=f"plate-refit's exit status ({run.stderr})")
+    expect.contains(run.stderr, "is the run's input", describing="the refusal")
+    after = {path.name: path.read_bytes() for path in inputs.iterdir()}
+    expect.truth(before == after, describing="every input is as it was")
     expect.equal(sorted(outputs.iterdir()), [], describing="what the run wrote")
+
+
+def test_an_output_linked_to_an_input_under_another_name_is_refused(tmp_path: Path) -> None:
+    """A second name for the start, a hard link, is the start: exit 2, the start intact."""
+    inputs = _inputs(tmp_path / "inputs")
+    original = (inputs / "start.json").read_bytes()
+    outputs = tmp_path / "outputs"
+    outputs.mkdir()
+    (outputs / "OUT.json").hardlink_to(inputs / "start.json")
+    run = _run(outputs, inputs / "frames.json", start=str(inputs / "start.json"))
+    expect.equal(run.returncode, INVOCATION, describing=f"plate-refit's exit status ({run.stderr})")
+    expect.contains(run.stderr, "is the run's input --start", describing="the refusal")
+    expect.equal((inputs / "start.json").read_bytes(), original, describing="the start")
 
 
 def _readme_block(phrase: str) -> str:
