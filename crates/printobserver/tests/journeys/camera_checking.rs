@@ -320,13 +320,6 @@ fn logged(world: &World) -> Vec<Value> {
     }
 }
 
-/// The frames every move is made on: both sheets, the lowest and highest
-/// heights captured and one between. Every move is made on all three rather
-/// than on all fourteen because each copy is a JPEG this unoptimised test
-/// encodes in about a second; the panels' fixture suite fits all fourteen as
-/// captured, and the fit is the same at every height.
-const MOVED_ON: [(&str, u32); 3] = [("smooth-pei", 2), ("textured-pei", 30), ("smooth-pei", 150)];
-
 /// The moves within the tolerance, each answered `aligned`: a 4 px shift and a
 /// quarter-degree turn.
 const WITHIN: [(f32, [f32; 2]); 2] = [(0.0, [4.0, 0.0]), (0.25, [0.0, 0.0])];
@@ -346,11 +339,28 @@ const BEYOND: [(f32, [f32; 2]); 10] = [
     (3.0, [0.0, 0.0]),
 ];
 
+/// Every move of [`WITHIN`] and then of [`BEYOND`] made on one frame, in that
+/// order. Each copy is a JPEG this unoptimised test encodes in about a second,
+/// so the copies of one frame are made side by side rather than one by one.
+fn copies_of(frame: &[u8]) -> Vec<Vec<u8>> {
+    std::thread::scope(|scope| {
+        let making: Vec<_> = WITHIN
+            .iter()
+            .chain(&BEYOND)
+            .map(|(degrees, shift)| scope.spawn(move || moved(frame, *degrees, *shift)))
+            .collect();
+        making
+            .into_iter()
+            .map(|copy| copy.join().expect("a copy is made"))
+            .collect()
+    })
+}
+
 /// Every empty frame as captured, on both sheets at every height from 2 to
-/// 150 mm, is checked `aligned` with a correction; copies moved within the
-/// tolerance are too; every copy moved further is `not_aligned`, and every
-/// one moved 12 px or more, or turned 1.5° or more, says its landmarks moved
-/// whether or not the sheet could be fitted. The machine is sent nothing, no
+/// 150 mm, is checked `aligned` with a correction; copies of each of those
+/// fourteen frames moved within the tolerance are too; every copy of them moved
+/// further is `not_aligned`, and every one moved 12 px or more, or turned 1.5°
+/// or more, says its landmarks moved whether or not the sheet could be fitted. The machine is sent nothing, no
 /// turn is started, and every check is a `camera_checked` event whose payload
 /// the committed schema admits.
 pub fn every_empty_sheet_is_checked_aligned_and_every_moved_copy_is_refused() {
@@ -370,23 +380,23 @@ pub fn every_empty_sheet_is_checked_aligned_and_every_moved_copy_is_refused() {
             checked += 1;
         }
     }
-    for (sheet, z) in MOVED_ON {
-        let frame = empty(sheet, z);
-        let z = f64::from(z);
-        for (degrees, shift) in WITHIN {
-            camera.shows(Shows::Frame(moved(&frame, degrees, shift)));
-            let within = check(&world, sheet, z);
-            assert_eq!(
-                within["verdict"], "aligned",
-                "{sheet} at Z {z} moved {degrees}° {shift:?}, within the tolerance: {within:#}"
-            );
-            checked += 1;
-        }
-        for (degrees, shift) in BEYOND {
-            camera.shows(Shows::Frame(moved(&frame, degrees, shift)));
-            let refused = check(&world, sheet, z);
-            the_move_is_refused(&refused, degrees, shift);
-            checked += 1;
+    for sheet in SHEETS {
+        for z in HEIGHTS_MM {
+            let copies = copies_of(&empty(sheet, z));
+            let z = f64::from(z);
+            for ((degrees, shift), copy) in WITHIN.iter().chain(&BEYOND).zip(copies) {
+                camera.shows(Shows::Frame(copy));
+                let answer = check(&world, sheet, z);
+                if WITHIN.contains(&(*degrees, *shift)) {
+                    assert_eq!(
+                        answer["verdict"], "aligned",
+                        "{sheet} at Z {z} moved {degrees}° {shift:?}, within the tolerance: {answer:#}"
+                    );
+                } else {
+                    the_move_is_refused(&answer, *degrees, *shift);
+                }
+                checked += 1;
+            }
         }
     }
     assert_eq!(
