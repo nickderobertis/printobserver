@@ -838,6 +838,11 @@ returns `BedClearAnswer`.
 `client.recheck_camera(print_id, reason)` judges the print's camera again on a
 fresh frame and returns `RecheckCameraAnswer`.
 
+#### check_camera
+
+`client.check_camera(sheet, bed_z_mm)` checks the camera on the empty sheet at
+the bed height `M114` read back while idle, and returns `CameraCheck`.
+
 #### call
 
 `client.call(method, path, query, body)` is the generic transport entry used by

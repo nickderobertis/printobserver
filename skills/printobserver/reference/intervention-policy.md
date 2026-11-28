@@ -134,6 +134,12 @@ under "The material and sheet a start is held to":
   its own cause.
 - `sheet_not_declared` — the start's manifest declares no sheet. It carries
   nothing, and no override lets it through.
+- `camera_check_refused` — the camera check the manifest names is not one
+  recorded as finding the camera aligned on the manifest's sheet. It carries
+  `camera_check`, the identifier named, and `objection`, saying whether no such
+  check is recorded, the check found the camera otherwise, naming what it found,
+  or it was made on another sheet, naming both. No override lets it through:
+  check the camera on the sheet that is down, and name that check.
 
 The command-line program exits with its rejected status on all of these and prints
 the record,
