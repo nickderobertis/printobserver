@@ -277,6 +277,33 @@ def step_recheck_camera(client: Client, world: Supervisor, proxy: Proxy) -> None
         truth(False, describing="`recheck_camera` to be declined")
 
 
+def step_check_camera(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`check_camera`, declined by a real supervisor for want of what it needs."""
+    ready(client, world.print_id, "")
+
+    try:
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        client.check_camera("smooth-pei", 30.0)
+    except RefusedError as declined:
+        equal(declined.status, 503, describing="`check_camera`")
+        equal(
+            declined.detail,
+            "no camera is configured to check: set the server's `[camera] snapshot_url`",
+            describing="`check_camera` declined",
+        )
+        seen = proxy.last()
+        equal(seen.method, "GET", describing="`check_camera`")
+        equal(
+            seen.target,
+            "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.0",
+            describing="`check_camera`",
+        )
+        equal(seen.status, 503, describing="`check_camera`")
+        equal(seen.body, "", describing="what `check_camera` sent")
+    else:
+        truth(False, describing="`check_camera` to be declined")
+
+
 def step_cancel(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`cancel`, answered by a real supervisor."""
     ready(client, world.print_id, "printing")
@@ -1152,6 +1179,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_look(client, world, proxy)
         step_printer_look(client, world, proxy)
         step_recheck_camera(client, world, proxy)
+        step_check_camera(client, world, proxy)
         step_cancel(client, world, proxy)
         step_recover_status(client, world, proxy)
         step_bed_clear(client, world, proxy)
@@ -1184,7 +1212,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 40,
+            proxy.calls() >= 41,
             describing="every call to have gone through the proxy",
         )
 

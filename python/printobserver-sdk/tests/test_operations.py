@@ -302,16 +302,17 @@ def test_manifest_get_sends_what_it_declares_and_answers_what_was_sent() -> None
     """`manifest_get` sends what it declares and answers what the server sent."""
     answer = json.loads(
         '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.'
-        '5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "m'
-        'aterial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata"'
-        ': {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "noz'
-        'zle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "sp'
-        'ool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": '
-        '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0'
-        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adju'
-        'stable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": '
-        '{"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1'
-        ".5}}]}"
+        '5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "mater'
+        'ial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"'
+        'feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_'
+        'diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_'
+        'id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f'
+        '0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustab'
+        'le": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"ma'
+        'x": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}'
+        "]}"
     )
 
     with Host(200, answer) as host:
@@ -454,16 +455,17 @@ def test_manifest_set_sends_what_it_declares_and_answers_what_was_sent() -> None
     """`manifest_set` sends what it declares and answers what the server sent."""
     answer = json.loads(
         '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.'
-        '5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "m'
-        'aterial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata"'
-        ': {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "noz'
-        'zle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "sp'
-        'ool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": '
-        '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0'
-        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adju'
-        'stable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": '
-        '{"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1'
-        ".5}}]}"
+        '5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "mater'
+        'ial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"'
+        'feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_'
+        'diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_'
+        'id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f'
+        '0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustab'
+        'le": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"ma'
+        'x": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}'
+        "]}"
     )
 
     with Host(200, answer) as host:
@@ -475,14 +477,15 @@ def test_manifest_set_sends_what_it_declares_and_answers_what_was_sent() -> None
             cast(
                 JobManifest,
                 json.loads(
-                    '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                    'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                    '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                    ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                    'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                    '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                    'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                    '7d4e-8f90-123456789abc"}'
+                    '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                    'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                    ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                    'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                    '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                    ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                    '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                    '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                    '-8f90-123456789abc"}'
                 ),
             ),
         )
@@ -494,14 +497,15 @@ def test_manifest_set_sends_what_it_declares_and_answers_what_was_sent() -> None
         json.loads(received.body),
         json.loads(
             '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.'
-            '5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "m'
-            'aterial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata"'
-            ': {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "noz'
-            'zle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "sp'
-            'ool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": '
-            '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0'
-            '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generate'
-            'd walk is asking"}'
+            '5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+            ' "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "mater'
+            'ial": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"'
+            'feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_'
+            'diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_'
+            'id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "019'
+            '8f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f'
+            '0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generated wa'
+            'lk is asking"}'
         ),
         describing="what this call sent",
     )
@@ -519,14 +523,15 @@ def test_manifest_set_makes_no_request_when_the_reason_is_empty() -> None:
                 cast(
                     JobManifest,
                     json.loads(
-                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                        'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                        '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                        'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                        'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                        '7d4e-8f90-123456789abc"}'
+                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                        'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                        'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                        ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                        '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                        '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                        '-8f90-123456789abc"}'
                     ),
                 ),
             )
@@ -545,14 +550,15 @@ def test_manifest_set_makes_no_request_when_the_reason_is_empty() -> None:
                 cast(
                     JobManifest,
                     json.loads(
-                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                        'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                        '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                        'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                        'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                        '7d4e-8f90-123456789abc"}'
+                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                        'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                        'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                        ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                        '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                        '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                        '-8f90-123456789abc"}'
                     ),
                 ),
             )
@@ -1071,14 +1077,15 @@ def test_start_print_sends_what_it_declares_and_answers_what_was_sent() -> None:
             cast(
                 JobManifest,
                 json.loads(
-                    '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                    'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                    '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                    ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                    'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                    '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                    'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                    '7d4e-8f90-123456789abc"}'
+                    '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                    'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                    ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                    'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                    '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                    ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                    '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                    '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                    '-8f90-123456789abc"}'
                 ),
             ),
             "a generated walk is asking",
@@ -1096,16 +1103,17 @@ def test_start_print_sends_what_it_declares_and_answers_what_was_sent() -> None:
             '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
             '0-123456789abc"}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123'
             '456789abc", "manifest": {"allowed": {"feedrate": {"max": 1.5'
-            ', "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456'
-            '789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
-            ' "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789'
-            'abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segme'
-            'nt": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}]'
-            ', "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_p'
-            'rofile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_'
-            'filament_check": true, "override_material_check": true, "ove'
-            'rride_sheet_check": true, "reason": "a generated walk is ask'
-            'ing"}'
+            ', "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123'
+            '456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+            'bc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "me'
+            'tadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"'
+            '}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment":'
+            ' 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "s'
+            'heet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profi'
+            'le": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_fila'
+            'ment_check": true, "override_material_check": true, "overrid'
+            'e_sheet_check": true, "reason": "a generated walk is asking"'
+            "}"
         ),
         describing="what this call sent",
     )
@@ -1147,14 +1155,15 @@ def test_start_print_surfaces_the_policys_own_refusal() -> None:
                 cast(
                     JobManifest,
                     json.loads(
-                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                        'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                        '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                        'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                        'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                        '7d4e-8f90-123456789abc"}'
+                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                        'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                        'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                        ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                        '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                        '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                        '-8f90-123456789abc"}'
                     ),
                 ),
                 "a generated walk is asking",
@@ -1185,14 +1194,15 @@ def test_start_print_makes_no_request_when_the_reason_is_empty() -> None:
                 cast(
                     JobManifest,
                     json.loads(
-                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                        'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                        '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                        'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                        'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                        '7d4e-8f90-123456789abc"}'
+                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                        'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                        'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                        ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                        '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                        '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                        '-8f90-123456789abc"}'
                     ),
                 ),
                 "",
@@ -1215,14 +1225,15 @@ def test_start_print_makes_no_request_when_the_reason_is_empty() -> None:
                 cast(
                     JobManifest,
                     json.loads(
-                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_na'
-                        'me": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "01'
-                        '98f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate"'
-                        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_'
-                        'mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "019'
-                        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3'
-                        'c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-'
-                        '7d4e-8f90-123456789abc"}'
+                        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_'
+                        'check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name":'
+                        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0'
+                        'a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0'
+                        '198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm":'
+                        ' 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a'
+                        '1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d'
+                        '4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e'
+                        '-8f90-123456789abc"}'
                     ),
                 ),
                 "   ",
@@ -3495,6 +3506,41 @@ def test_recheck_camera_makes_no_request_when_the_reason_is_empty() -> None:
             truth(False, describing="a blank reason to be refused")
 
         equal(host.requests(), 0, describing="what a blank reason sent")
+
+
+def test_check_camera_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`check_camera` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"bed_z_mm": 1.5, "checked_at": "0198f0a1-2b3c-7d4e-8f90-123'
+        '456789abc", "correction": {"landmarks": [{"name": "0198f0a1-'
+        '2b3c-7d4e-8f90-123456789abc", "offset_px": [1.5, 1.5], "scor'
+        'e": 1.5}], "matrix": [[1.5, 1.5, 1.5], [1.5, 1.5, 1.5], [1.5'
+        ', 1.5, 1.5]], "model": "translation", "residual_px": 1.5}, "'
+        'frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha2'
+        '56": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "id": "0198f0a'
+        '1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c'
+        '-7d4e-8f90-123456789abc", "landmarks_moved": 7, "message": "'
+        '0198f0a1-2b3c-7d4e-8f90-123456789abc", "offset_limit_px": 1.'
+        '5, "offset_px": 1.5, "residual_limit_px": 1.5, "residual_px"'
+        ': 1.5, "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "una'
+        'vailable_reason": "no_frame", "unjudgeable_cause": "too_litt'
+        'le_sheet_in_view", "verdict": "aligned"}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.check_camera(
+            cast(SheetId, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')), 1.5
+        )
+        received = host.received()
+
+    equal(received.method, "GET")
+    equal(
+        received.target, "/v1/camera/check?sheet=0198f0a1-2b3c-7d4e-8f90-123456789abc&bed_z_mm=1.5"
+    )
+    equal(received.body, "")
+    equal(answered, answer, describing="what this call answered")
 
 
 def test_history_carries_a_known_and_an_unknown_kind_through_the_kind_table() -> None:

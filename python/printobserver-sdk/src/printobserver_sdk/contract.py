@@ -104,6 +104,7 @@ OPERATION_NAMES: tuple[str, ...] = (
     "recover_home_z",
     "bed_clear",
     "recheck_camera",
+    "check_camera",
 )
 
 
@@ -565,6 +566,111 @@ class BedTemperature(TypedDict):
     # What it is driving towards, in degrees Celsius, `null` when not
     # reported.
     target_c: float | None
+
+
+class CameraCheck(TypedDict):
+    """`CameraCheck`, as the contracts declare it.
+
+    One check of the camera's alignment with its calibration, on the empty
+    sheet: the answer to `check_camera` and the record a start names.
+
+    An answer, so it admits fields beside its own the way every answer of
+    the
+    server does: a client that could not open `image_path` says so in a
+    field
+    of its own beside the rest.
+    """
+
+    # The bed's height the check was judged at, as given, in millimetres.
+    bed_z_mm: float
+    # When it was made.
+    checked_at: Timestamp
+    # The correction a print started under this check is drawn through,
+    # its reference the landmarks found on this frame; present only when
+    # `aligned`.
+    correction: NotRequired[ViewCorrection | None]
+    # The stored frame; null when there is none.
+    frame: NotRequired[ImageRef | None]
+    # The check.
+    id: CameraCheckId
+    # The absolute path, on the server's host, of the frame with the fitted
+    # sheet outline and the landmarks drawn; null when there is no frame.
+    image_path: NotRequired[str | None]
+    # How many visible landmarks lie beyond the calibration's drift
+    # tolerance; null when there was no frame of the calibration's to
+    # search.
+    landmarks_moved: NotRequired[int | None]
+    # What was found and what to do next, in one sentence.
+    message: str
+    # The translation `aligned` is held to, in pixels.
+    offset_limit_px: float
+    # The fitted translation's length, in pixels; null when the sheet could
+    # not be fitted.
+    offset_px: NotRequired[float | None]
+    # The residual above which the frame is unjudgeable, in pixels.
+    residual_limit_px: float
+    # The RMS distance of the sheet's found edges from the translated
+    # outline, in pixels; null when the sheet could not be fitted.
+    residual_px: NotRequired[float | None]
+    # The sheet it was made on.
+    sheet: SheetId
+    # Why it could not say; null unless the verdict is `unavailable`.
+    unavailable_reason: NotRequired[UnavailableReason | None]
+    # What the fit could not judge; null unless the reason is `unjudgeable`,
+    # so never set on a frame whose landmarks show the camera moved.
+    unjudgeable_cause: NotRequired[UnjudgeableCause | None]
+    # What it found.
+    verdict: CameraCheckVerdict
+
+
+# A lowercase hyphenated version 7 UUID identifying one check of the
+# camera's alignment on the empty build sheet.
+CameraCheckId: TypeAlias = str
+
+
+class CameraCheckObjectionNotAligned(TypedDict):
+    """The `not_aligned` arm of `CameraCheckObjection`.
+
+    The check did not find the camera aligned.
+    """
+
+    objection: Literal["not_aligned"]
+    # What it found instead.
+    verdict: CameraCheckVerdict
+
+
+class CameraCheckObjectionOtherSheet(TypedDict):
+    """The `other_sheet` arm of `CameraCheckObjection`.
+
+    The check was made on another sheet than the one the manifest
+    declares.
+    """
+
+    objection: Literal["other_sheet"]
+    # The sheet the check was made on.
+    checked_on: SheetId
+    # The sheet the manifest declares.
+    declared: SheetId
+
+
+# Why a start naming a camera check was refused.
+CameraCheckObjection: TypeAlias = (
+    CameraCheckObjectionNotAligned | CameraCheckObjectionOtherSheet | Literal["unknown"]
+)
+
+
+# What one camera check found.
+CameraCheckVerdict: TypeAlias = Literal["aligned", "not_aligned", "unavailable"]
+
+
+class CameraCheckedPayload(TypedDict):
+    """`CameraCheckedPayload`, as the contracts declare it.
+
+    One camera check, written into the printer timeline.
+    """
+
+    # The check, as it was answered.
+    camera_check: CameraCheck
 
 
 class CameraDegradedPayload(TypedDict):
@@ -1548,6 +1654,12 @@ class JobManifest(TypedDict):
 
     # The range each named adjustable may take, inclusive.
     allowed: dict[str, Range]
+    # The camera check, made on this manifest's `sheet` before the print,
+    # the
+    # print is drawn through from its first check: a start naming one it
+    # does not find `aligned` on that sheet is refused. A manifest naming
+    # none draws only once the print's first layer is clearly found.
+    camera_check: NotRequired[CameraCheckId | None]
     # The file this manifest is about, as the slicer named it.
     file_name: str
     # The material the job is sliced for.
@@ -2807,6 +2919,9 @@ class PrintStartedPayload(TypedDict):
     A print started.
     """
 
+    # The camera check its manifest named, which every check of the print is
+    # drawn through; absent when it named none.
+    camera_check: NotRequired[CameraCheckId | None]
     # The file being printed, when it is known.
     file_name: NotRequired[str | None]
     # The spool loaded on each tool as it started.
@@ -3634,6 +3749,31 @@ class RejectionReasonSheetRefused(TypedDict):
     sheet_refused: RejectionReasonSheetRefusedPayload
 
 
+class RejectionReasonCameraCheckRefusedPayload(TypedDict):
+    """What the `camera_check_refused` arm of `RejectionReason` carries.
+
+    A start was refused because the camera check its manifest names is not
+    one recorded `aligned` on the sheet the manifest declares. No override
+    lets this through: a start naming no check draws as it always did.
+    """
+
+    # The check the manifest names.
+    camera_check: CameraCheckId
+    # What is wrong with it.
+    objection: CameraCheckObjection
+
+
+class RejectionReasonCameraCheckRefused(TypedDict):
+    """The `camera_check_refused` arm of `RejectionReason`.
+
+    A start was refused because the camera check its manifest names is not
+    one recorded `aligned` on the sheet the manifest declares. No override
+    lets this through: a start naming no check draws as it always did.
+    """
+
+    camera_check_refused: RejectionReasonCameraCheckRefusedPayload
+
+
 class RejectionReasonPrintStillActivePayload(TypedDict):
     """What the `print_still_active` arm of `RejectionReason` carries.
 
@@ -3766,6 +3906,7 @@ RejectionReason: TypeAlias = (
     | RejectionReasonAnalysisUnavailable
     | RejectionReasonMaterialRefused
     | RejectionReasonSheetRefused
+    | RejectionReasonCameraCheckRefused
     | RejectionReasonPrintStillActive
     | RejectionReasonInterventionStillActive
     | RejectionReasonPrintNotResumable
@@ -4792,6 +4933,22 @@ class UnattendedPrinterActivityPayload(TypedDict):
     tools: list[HeatedTool]
 
 
+# Why a camera check could not say whether the camera is aligned.
+UnavailableReason: TypeAlias = Literal[
+    "no_frame", "look_failed", "frame_mismatch", "no_calibration", "unjudgeable"
+]
+
+
+# Why a frame could not show whether the camera is aligned.
+UnjudgeableCause: TypeAlias = Literal[
+    "too_little_sheet_in_view",
+    "no_sheet_found",
+    "sheet_occluded",
+    "landmarks_hidden",
+    "fit_inconsistent",
+]
+
+
 class UnverifiedMark(TypedDict):
     """`UnverifiedMark`, as the contracts declare it.
 
@@ -4982,6 +5139,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "agent_assessment": AgentAssessmentPayload,
     "agent_stop_unacted": AgentStopUnactedPayload,
     "bed_clear_asserted": BedClearAssertedPayload,
+    "camera_checked": CameraCheckedPayload,
     "camera_degraded": CameraDegradedPayload,
     "camera_look": CameraLookPayload,
     "camera_retry": CameraRetryPayload,
@@ -5062,6 +5220,12 @@ def payload_of(
 def payload_of(
     event: EventRecord, kind: Literal["bed_clear_asserted"]
 ) -> BedClearAssertedPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["camera_checked"]
+) -> CameraCheckedPayload | None: ...
 
 
 @overload
@@ -6085,6 +6249,214 @@ SHAPES: dict[str, object] = json.loads(
       "nullable": {
        "scalar": "number"
       }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "CameraCheck": {
+  "struct": {
+   "fields": {
+    "bed_z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "checked_at": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    },
+    "correction": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ViewCorrection"
+      }
+     }
+    },
+    "frame": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ImageRef"
+      }
+     }
+    },
+    "id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheckId"
+     }
+    },
+    "image_path": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "landmarks_moved": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "offset_limit_px": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "offset_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "residual_limit_px": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "residual_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "sheet": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "SheetId"
+     }
+    },
+    "unavailable_reason": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "UnavailableReason"
+      }
+     }
+    },
+    "unjudgeable_cause": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "UnjudgeableCause"
+      }
+     }
+    },
+    "verdict": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheckVerdict"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "CameraCheckId": {
+  "alias": {
+   "scalar": "string"
+  }
+ },
+ "CameraCheckObjection": {
+  "union": {
+   "tag_field": "objection",
+   "variants": {
+    "not_aligned": {
+     "fields": {
+      "verdict": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckVerdict"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "other_sheet": {
+     "fields": {
+      "checked_on": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "SheetId"
+       }
+      },
+      "declared": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "SheetId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "unknown": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "CameraCheckVerdict": {
+  "enum": [
+   "aligned",
+   "not_aligned",
+   "unavailable"
+  ]
+ },
+ "CameraCheckedPayload": {
+  "struct": {
+   "fields": {
+    "camera_check": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheck"
      }
     }
    },
@@ -7721,6 +8093,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "map": {
        "ref": "Range"
+      }
+     }
+    },
+    "camera_check": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraCheckId"
       }
      }
     },
@@ -9986,6 +10367,15 @@ SHAPES: dict[str, object] = json.loads(
  "PrintStartedPayload": {
   "struct": {
    "fields": {
+    "camera_check": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraCheckId"
+      }
+     }
+    },
     "file_name": {
      "paired_with": "",
      "required": false,
@@ -10964,6 +11354,26 @@ SHAPES: dict[str, object] = json.loads(
        "required": true,
        "shape": {
         "scalar": "integer"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "camera_check_refused": {
+     "fields": {
+      "camera_check": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckId"
+       }
+      },
+      "objection": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckObjection"
        }
       }
      },
@@ -13137,6 +13547,24 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "UnavailableReason": {
+  "enum": [
+   "no_frame",
+   "look_failed",
+   "frame_mismatch",
+   "no_calibration",
+   "unjudgeable"
+  ]
+ },
+ "UnjudgeableCause": {
+  "enum": [
+   "too_little_sheet_in_view",
+   "no_sheet_found",
+   "sheet_occluded",
+   "landmarks_hidden",
+   "fit_inconsistent"
+  ]
+ },
  "UnverifiedMark": {
   "struct": {
    "fields": {
@@ -14499,3 +14927,26 @@ class GeneratedClient(GeneratedSurface):
         # `call` has held the answer to the type `operations.json` declares
         # for it, so this cast names that type.
         return cast(RecheckCameraAnswer, answered)
+
+    def check_camera(self, sheet: SheetId, bed_z_mm: float) -> CameraCheck:
+        """Call `check_camera` on the configured supervisor.
+
+        Raises:
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+        """
+        target = "/v1/camera/check"
+        asked: list[tuple[str, str]] = []
+        if sheet is not None:
+            asked.append(("sheet", str(sheet)))
+        if bed_z_mm is not None:
+            asked.append(("bed_z_mm", str(bed_z_mm)))
+        sending = None
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("GET", target, asked, sending, "CameraCheck")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(CameraCheck, answered)

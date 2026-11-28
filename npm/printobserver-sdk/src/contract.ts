@@ -108,6 +108,7 @@ export const OPERATION_NAMES = [
   "recover_home_z",
   "bed_clear",
   "recheck_camera",
+  "check_camera",
 ] as const;
 
 /** What an operator's acknowledgement of a failure event asks for next. */
@@ -458,6 +459,89 @@ export interface BedTemperature {
    * reported.
    */
   target_c: number | null;
+}
+
+/**
+ * One check of the camera's alignment with its calibration, on the empty
+ * sheet: the answer to `check_camera` and the record a start names.
+ *
+ * An answer, so it admits fields beside its own the way every answer of the
+ * server does: a client that could not open `image_path` says so in a field
+ * of its own beside the rest.
+ */
+export interface CameraCheck {
+  /** The bed's height the check was judged at, as given, in millimetres. */
+  bed_z_mm: number;
+  /** When it was made. */
+  checked_at: Timestamp;
+  /**
+   * The correction a print started under this check is drawn through,
+   * its reference the landmarks found on this frame; present only when
+   * `aligned`.
+   */
+  correction?: ViewCorrection | null;
+  /** The stored frame; null when there is none. */
+  frame?: ImageRef | null;
+  /** The check. */
+  id: CameraCheckId;
+  /**
+   * The absolute path, on the server's host, of the frame with the fitted
+   * sheet outline and the landmarks drawn; null when there is no frame.
+   */
+  image_path?: string | null;
+  /**
+   * How many visible landmarks lie beyond the calibration's drift
+   * tolerance; null when there was no frame of the calibration's to search.
+   */
+  landmarks_moved?: number | null;
+  /** What was found and what to do next, in one sentence. */
+  message: string;
+  /** The translation `aligned` is held to, in pixels. */
+  offset_limit_px: number;
+  /**
+   * The fitted translation's length, in pixels; null when the sheet could
+   * not be fitted.
+   */
+  offset_px?: number | null;
+  /** The residual above which the frame is unjudgeable, in pixels. */
+  residual_limit_px: number;
+  /**
+   * The RMS distance of the sheet's found edges from the translated
+   * outline, in pixels; null when the sheet could not be fitted.
+   */
+  residual_px?: number | null;
+  /** The sheet it was made on. */
+  sheet: SheetId;
+  /** Why it could not say; null unless the verdict is `unavailable`. */
+  unavailable_reason?: UnavailableReason | null;
+  /**
+   * What the fit could not judge; null unless the reason is `unjudgeable`,
+   * so never set on a frame whose landmarks show the camera moved.
+   */
+  unjudgeable_cause?: UnjudgeableCause | null;
+  /** What it found. */
+  verdict: CameraCheckVerdict;
+}
+
+/**
+ * A lowercase hyphenated version 7 UUID identifying one check of the
+ * camera's alignment on the empty build sheet.
+ */
+export type CameraCheckId = string;
+
+/** Why a start naming a camera check was refused. */
+export type CameraCheckObjection =
+  | { objection: "unknown" }
+  | { objection: "not_aligned"; verdict: CameraCheckVerdict }
+  | { objection: "other_sheet"; checked_on: SheetId; declared: SheetId };
+
+/** What one camera check found. */
+export type CameraCheckVerdict = "aligned" | "not_aligned" | "unavailable";
+
+/** One camera check, written into the printer timeline. */
+export interface CameraCheckedPayload {
+  /** The check, as it was answered. */
+  camera_check: CameraCheck;
 }
 
 /**
@@ -1190,6 +1274,13 @@ export interface JobError {
 export interface JobManifest {
   /** The range each named adjustable may take, inclusive. */
   allowed: Record<string, Range>;
+  /**
+   * The camera check, made on this manifest's `sheet` before the print, the
+   * print is drawn through from its first check: a start naming one it
+   * does not find `aligned` on that sheet is refused. A manifest naming
+   * none draws only once the print's first layer is clearly found.
+   */
+  camera_check?: CameraCheckId | null;
   /** The file this manifest is about, as the slicer named it. */
   file_name: string;
   /** The material the job is sliced for. */
@@ -2032,6 +2123,11 @@ export interface PrintSegmentKey {
 
 /** A print started. */
 export interface PrintStartedPayload {
+  /**
+   * The camera check its manifest named, which every check of the print is
+   * drawn through; absent when it named none.
+   */
+  camera_check?: CameraCheckId | null;
   /** The file being printed, when it is known. */
   file_name?: string | null;
   /** The spool loaded on each tool as it started. */
@@ -2409,6 +2505,7 @@ export type RejectionReason =
   | { material_refused: { objection: MaterialObjection } }
   | { sheet_refused: { objection: SheetObjection } }
   | "sheet_not_declared"
+  | { camera_check_refused: { camera_check: CameraCheckId; objection: CameraCheckObjection } }
   | "print_already_ended"
   | { print_still_active: { state: PrinterState } }
   | { intervention_still_active: { intervention_id: InterventionId } }
@@ -3020,6 +3117,22 @@ export interface UnattendedPrinterActivityPayload {
   tools: Array<HeatedTool>;
 }
 
+/** Why a camera check could not say whether the camera is aligned. */
+export type UnavailableReason =
+  | "no_frame"
+  | "look_failed"
+  | "frame_mismatch"
+  | "no_calibration"
+  | "unjudgeable";
+
+/** Why a frame could not show whether the camera is aligned. */
+export type UnjudgeableCause =
+  | "too_little_sheet_in_view"
+  | "no_sheet_found"
+  | "sheet_occluded"
+  | "landmarks_hidden"
+  | "fit_inconsistent";
+
 /** One reason a spool's figure is in doubt, and since when. */
 export interface UnverifiedMark {
   /** Why the figure is in doubt. */
@@ -3119,6 +3232,7 @@ export interface EventPayloads {
   agent_assessment: AgentAssessmentPayload;
   agent_stop_unacted: AgentStopUnactedPayload;
   bed_clear_asserted: BedClearAssertedPayload;
+  camera_checked: CameraCheckedPayload;
   camera_degraded: CameraDegradedPayload;
   camera_look: CameraLookPayload;
   camera_retry: CameraRetryPayload;
@@ -3172,6 +3286,7 @@ export const EVENT_KINDS = [
   "agent_assessment",
   "agent_stop_unacted",
   "bed_clear_asserted",
+  "camera_checked",
   "camera_degraded",
   "camera_look",
   "camera_retry",
@@ -3991,6 +4106,214 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "nullable": {
        "scalar": "number"
       }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "CameraCheck": {
+  "struct": {
+   "fields": {
+    "bed_z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "checked_at": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    },
+    "correction": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ViewCorrection"
+      }
+     }
+    },
+    "frame": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ImageRef"
+      }
+     }
+    },
+    "id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheckId"
+     }
+    },
+    "image_path": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "landmarks_moved": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "offset_limit_px": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "offset_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "residual_limit_px": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "residual_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "sheet": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "SheetId"
+     }
+    },
+    "unavailable_reason": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "UnavailableReason"
+      }
+     }
+    },
+    "unjudgeable_cause": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "UnjudgeableCause"
+      }
+     }
+    },
+    "verdict": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheckVerdict"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "CameraCheckId": {
+  "alias": {
+   "scalar": "string"
+  }
+ },
+ "CameraCheckObjection": {
+  "union": {
+   "tag_field": "objection",
+   "variants": {
+    "not_aligned": {
+     "fields": {
+      "verdict": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckVerdict"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "other_sheet": {
+     "fields": {
+      "checked_on": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "SheetId"
+       }
+      },
+      "declared": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "SheetId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "unknown": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "CameraCheckVerdict": {
+  "enum": [
+   "aligned",
+   "not_aligned",
+   "unavailable"
+  ]
+ },
+ "CameraCheckedPayload": {
+  "struct": {
+   "fields": {
+    "camera_check": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "CameraCheck"
      }
     }
    },
@@ -5627,6 +5950,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "map": {
        "ref": "Range"
+      }
+     }
+    },
+    "camera_check": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraCheckId"
       }
      }
     },
@@ -7892,6 +8224,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
  "PrintStartedPayload": {
   "struct": {
    "fields": {
+    "camera_check": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraCheckId"
+      }
+     }
+    },
     "file_name": {
      "paired_with": "",
      "required": false,
@@ -8870,6 +9211,26 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "required": true,
        "shape": {
         "scalar": "integer"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "camera_check_refused": {
+     "fields": {
+      "camera_check": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckId"
+       }
+      },
+      "objection": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "CameraCheckObjection"
        }
       }
      },
@@ -11043,6 +11404,24 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "UnavailableReason": {
+  "enum": [
+   "no_frame",
+   "look_failed",
+   "frame_mismatch",
+   "no_calibration",
+   "unjudgeable"
+  ]
+ },
+ "UnjudgeableCause": {
+  "enum": [
+   "too_little_sheet_in_view",
+   "no_sheet_found",
+   "sheet_occluded",
+   "landmarks_hidden",
+   "fit_inconsistent"
+  ]
+ },
  "UnverifiedMark": {
   "struct": {
    "fields": {
@@ -12236,5 +12615,25 @@ export class GeneratedClient extends GeneratedSurface {
       sending,
       "RecheckCameraAnswer",
     );
+  }
+
+  /**
+   * Call `check_camera` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no.
+   */
+  async checkCamera(sheet: SheetId, bedZMm: number): Promise<CameraCheck> {
+    const target = `/v1/camera/check`;
+    const asked: Array<[string, string]> = [];
+    if (sheet !== undefined) {
+      asked.push(["sheet", String(sheet)]);
+    }
+    if (bedZMm !== undefined) {
+      asked.push(["bed_z_mm", String(bedZMm)]);
+    }
+    const sending = undefined;
+    return await this.call<CameraCheck>("GET", target, asked, sending, "CameraCheck");
   }
 }

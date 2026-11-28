@@ -204,7 +204,7 @@ fn events_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `manifest_get` sends what it declares and answers what the server sent.
 #[test]
 fn manifest_get_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}"#)
+    let answer: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
@@ -279,12 +279,12 @@ fn printer_look_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `manifest_set` sends what it declares and answers what the server sent.
 #[test]
 fn manifest_set_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}"#)
+    let answer: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
 
-    let answered = client.manifest_set("0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking", &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#))
+    let answered = client.manifest_set("0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking", &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#))
         .expect("`manifest_set` is answered");
 
     let received = host.received();
@@ -293,7 +293,7 @@ fn manifest_set_sends_what_it_declares_and_answers_what_the_server_sent() {
         received.target,
         "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/manifest"
     );
-    let sent: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generated walk is asking"}"#)
+    let sent: Value = serde_json::from_str(r#"{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generated walk is asking"}"#)
         .expect("a generated body is a document");
     assert_eq!(
         serde_json::from_str::<Value>(&received.body).expect("a body"),
@@ -313,7 +313,7 @@ fn manifest_set_makes_no_request_when_the_reason_is_empty() {
     let host = Host::answering(200, "{}");
     let client = Client::new(host.address(), actor());
 
-    let refused = client.manifest_set("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ", &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#))
+    let refused = client.manifest_set("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ", &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#))
         .expect_err("a call with no reason is refused");
 
     assert!(matches!(refused, ClientError::NoReason));
@@ -694,7 +694,7 @@ fn start_print_sends_what_it_declares_and_answers_what_the_server_sent() {
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
 
-    let answered = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "a generated walk is asking", Some(true), Some(true), Some(true))
+    let answered = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "a generated walk is asking", Some(true), Some(true), Some(true))
         .expect("`start_print` is answered");
 
     let received = host.received();
@@ -703,7 +703,7 @@ fn start_print_sends_what_it_declares_and_answers_what_the_server_sent() {
         received.target,
         "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/start_print"
     );
-    let sent: Value = serde_json::from_str(r#"{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_filament_check": true, "override_material_check": true, "override_sheet_check": true, "reason": "a generated walk is asking"}"#)
+    let sent: Value = serde_json::from_str(r#"{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_filament_check": true, "override_material_check": true, "override_sheet_check": true, "reason": "a generated walk is asking"}"#)
         .expect("a generated body is a document");
     assert_eq!(
         serde_json::from_str::<Value>(&received.body).expect("a body"),
@@ -725,7 +725,7 @@ fn start_print_surfaces_the_policys_own_refusal() {
     let host = Host::answering(409, &refusal.to_string());
     let client = Client::new(host.address(), actor());
 
-    let refused = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "a generated walk is asking", Some(true), Some(true), Some(true))
+    let refused = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "a generated walk is asking", Some(true), Some(true), Some(true))
         .expect_err("`start_print` is refused");
 
     let ClientError::Rejected(rejection) = refused else {
@@ -755,7 +755,7 @@ fn start_print_makes_no_request_when_the_reason_is_empty() {
     let host = Host::answering(200, "{}");
     let client = Client::new(host.address(), actor());
 
-    let refused = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "   ", Some(true), Some(true), Some(true))
+    let refused = client.start_print("0198f0a1-2b3c-7d4e-8f90-123456789abc", &parsed::<FileName>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#), &parsed::<JobManifest>(r#"{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#), "   ", Some(true), Some(true), Some(true))
         .expect_err("a call with no reason is refused");
 
     assert!(matches!(refused, ClientError::NoReason));
@@ -2472,6 +2472,35 @@ fn recheck_camera_makes_no_request_when_the_reason_is_empty() {
 
     assert!(matches!(refused, ClientError::NoReason));
     assert_eq!(host.requests(), 0, "this call reached the server");
+}
+
+/// `check_camera` sends what it declares and answers what the server sent.
+#[test]
+fn check_camera_sends_what_it_declares_and_answers_what_the_server_sent() {
+    let answer: Value = serde_json::from_str(r#"{"bed_z_mm": 1.5, "checked_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "correction": {"landmarks": [{"name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "offset_px": [1.5, 1.5], "score": 1.5}], "matrix": [[1.5, 1.5, 1.5], [1.5, 1.5, 1.5], [1.5, 1.5, 1.5]], "model": "translation", "residual_px": 1.5}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "landmarks_moved": 7, "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "offset_limit_px": 1.5, "offset_px": 1.5, "residual_limit_px": 1.5, "residual_px": 1.5, "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "unavailable_reason": "no_frame", "unjudgeable_cause": "too_little_sheet_in_view", "verdict": "aligned"}"#)
+        .expect("a generated answer is a document");
+    let host = Host::answering(200, &answer.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let answered = client
+        .check_camera(
+            &parsed::<SheetId>(r#""0198f0a1-2b3c-7d4e-8f90-123456789abc""#),
+            1.5,
+        )
+        .expect("`check_camera` is answered");
+
+    let received = host.received();
+    assert_eq!(received.method, "GET");
+    assert_eq!(
+        received.target,
+        "/v1/camera/check?sheet=0198f0a1-2b3c-7d4e-8f90-123456789abc&bed_z_mm=1.5"
+    );
+    assert_eq!(received.body, "");
+    assert_eq!(
+        serde_json::to_value(&answered).expect("an answer is a document"),
+        answer,
+        "this call answered something other than what the server sent"
+    );
 }
 
 /// `history` carries every event through, and the kind table reads a
