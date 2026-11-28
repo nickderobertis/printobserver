@@ -1332,6 +1332,36 @@ image_kind: whole_frame
 view_correction: null
 ```
 
+### check_camera
+
+Check the camera on the empty sheet, as the operator, before a print: one
+fresh look, judged against the calibration at the bed's height, which the
+printer reads back with `M114` while idle. `aligned` carries the correction a
+print started naming the check's `id` as its manifest's `camera_check` is drawn
+through from its first check; `not_aligned` is a calibration run owed;
+`unavailable` says why the camera, or the frame, could not show it. This
+server configures no calibration, so the frame is kept and nothing is judged.
+
+```console
+$ printobserver check-camera --sheet smooth-pei --bed-z-mm 30
+bed_z_mm: 30.0
+checked_at: TIMESTAMP
+frame.id: ID
+frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
+id: ID
+image_path: STATE_DIR/images/4f/4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
+landmarks_moved: null
+message: The camera cannot be checked: no calibration is configured for this camera; deploy this printer's calibration in the server's `[camera] calibration`, or run a calibration to create one, then check again.
+offset_limit_px: 10.0
+offset_px: null
+residual_limit_px: 5.0
+residual_px: null
+sheet: smooth-pei
+unavailable_reason: no_calibration
+unjudgeable_cause: null
+verdict: unavailable
+```
+
 ### check_harness
 
 Ask, as the operator, whether the supervising agent's harness can run a turn

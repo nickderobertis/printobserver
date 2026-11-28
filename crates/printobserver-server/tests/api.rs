@@ -40,6 +40,11 @@ mod authenticating;
 mod bed_clear;
 #[path = "journeys/binding.rs"]
 mod binding;
+// The responder binary this journey runs is built only under the feature this
+// crate's own test target is run with.
+#[cfg(feature = "test-responder")]
+#[path = "journeys/camera_checked.rs"]
+mod camera_checked;
 #[path = "journeys/checking.rs"]
 mod checking;
 #[path = "journeys/coherent_ledger.rs"]

@@ -215,6 +215,27 @@ async function stepRecheckCamera(client: Client, proxy: Recording) {
   expect(sent.reason).toEqual(REASON);
 }
 
+/** `check_camera`, declined by a real supervisor for want of what it needs. */
+async function stepCheckCamera(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "");
+
+  const declined = await client.checkCamera("smooth-pei", 30.5).catch((raised: unknown) => raised);
+
+  expect(declined).toBeInstanceOf(Refused);
+  if (!(declined instanceof Refused)) {
+    throw new Error("`check_camera`: the refusal arrived in no words of the server");
+  }
+  expect(declined.status).toBe(503);
+  expect(declined.detail).toBe(
+    "no camera is configured to check: set the server's `[camera] snapshot_url`",
+  );
+  const seen = proxy.last();
+  expect(seen.method).toBe("GET");
+  expect(seen.target).toBe(`/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.5`);
+  expect(seen.status).toBe(503);
+  expect(seen.body).toBe("");
+}
+
 /** `check_harness`, answered by a real supervisor. */
 async function stepCheckHarness(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "");
@@ -794,6 +815,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepLook(client, proxy);
   await stepPrinterLook(client, proxy);
   await stepRecheckCamera(client, proxy);
+  await stepCheckCamera(client, proxy);
   await stepCheckHarness(client, proxy);
   await stepCancel(client, proxy);
   await stepRecoverStatus(client, proxy);
@@ -826,7 +848,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepRetireSpool(client, proxy);
   await stepPrints(client, proxy);
 
-  expect(proxy.calls()).toBeGreaterThanOrEqual(41);
+  expect(proxy.calls()).toBeGreaterThanOrEqual(42);
 }, 900_000);
 
 /** `cancel`, refused by a real supervisor's own policy. */

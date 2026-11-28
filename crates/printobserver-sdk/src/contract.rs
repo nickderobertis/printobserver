@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 41] = [
+pub const OPERATION_NAMES: [&str; 42] = [
     "prints",
     "status",
     "context",
@@ -60,6 +60,7 @@ pub const OPERATION_NAMES: [&str; 41] = [
     "recover_home_z",
     "bed_clear",
     "recheck_camera",
+    "check_camera",
     "check_harness",
 ];
 
@@ -586,6 +587,116 @@ pub struct BedTemperature {
     /// What it is driving towards, in degrees Celsius, `null` when not
     /// reported.
     pub target_c: Option<f64>,
+}
+
+/// One check of the camera's alignment with its calibration, on the empty
+/// sheet: the answer to `check_camera` and the record a start names.
+///
+/// An answer, so it admits fields beside its own the way every answer of the
+/// server does: a client that could not open `image_path` says so in a field
+/// of its own beside the rest.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CameraCheck {
+    /// The bed's height the check was judged at, as given, in millimetres.
+    pub bed_z_mm: f64,
+    /// When it was made.
+    pub checked_at: Timestamp,
+    /// The correction a print started under this check is drawn through,
+    /// its reference the landmarks found on this frame; present only when
+    /// `aligned`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub correction: Option<ViewCorrection>,
+    /// The stored frame; null when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<ImageRef>,
+    /// The check.
+    pub id: CameraCheckId,
+    /// The absolute path, on the server's host, of the frame with the fitted
+    /// sheet outline and the landmarks drawn; null when there is no frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_path: Option<String>,
+    /// How many visible landmarks lie beyond the calibration's drift
+    /// tolerance; null when there was no frame of the calibration's to
+    /// search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landmarks_moved: Option<i64>,
+    /// What was found and what to do next, in one sentence.
+    pub message: String,
+    /// The translation `aligned` is held to, in pixels.
+    pub offset_limit_px: f64,
+    /// The fitted translation's length, in pixels; null when the sheet could
+    /// not be fitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_px: Option<f64>,
+    /// The residual above which the frame is unjudgeable, in pixels.
+    pub residual_limit_px: f64,
+    /// The RMS distance of the sheet's found edges from the translated
+    /// outline, in pixels; null when the sheet could not be fitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub residual_px: Option<f64>,
+    /// The sheet it was made on.
+    pub sheet: SheetId,
+    /// Why it could not say; null unless the verdict is `unavailable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable_reason: Option<UnavailableReason>,
+    /// What the fit could not judge; null unless the reason is `unjudgeable`,
+    /// so never set on a frame whose landmarks show the camera moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unjudgeable_cause: Option<UnjudgeableCause>,
+    /// What it found.
+    pub verdict: CameraCheckVerdict,
+}
+
+/// A lowercase hyphenated version 7 UUID identifying one check of the
+/// camera's alignment on the empty build sheet.
+// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+pub type CameraCheckId = String;
+
+/// Why a start naming a camera check was refused.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "objection")]
+pub enum CameraCheckObjection {
+    /// No camera check of that identifier is recorded.
+    #[serde(rename = "unknown")]
+    Unknown,
+    /// The check did not find the camera aligned.
+    #[serde(rename = "not_aligned")]
+    NotAligned {
+        /// What it found instead.
+        verdict: CameraCheckVerdict,
+    },
+    /// The check was made on another sheet than the one the manifest
+    /// declares.
+    #[serde(rename = "other_sheet")]
+    OtherSheet {
+        /// The sheet the check was made on.
+        checked_on: SheetId,
+        /// The sheet the manifest declares.
+        declared: SheetId,
+    },
+}
+
+/// What one camera check found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CameraCheckVerdict {
+    /// The camera is aligned with its calibration, and the check carries the
+    /// correction a print started under it is drawn through.
+    #[serde(rename = "aligned")]
+    Aligned,
+    /// The camera moved, or the sheet lies beyond the tolerance: a
+    /// calibration run is owed.
+    #[serde(rename = "not_aligned")]
+    NotAligned,
+    /// The camera gave no frame that can show it.
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+/// One camera check, written into the printer timeline.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CameraCheckedPayload {
+    /// The check, as it was answered.
+    pub camera_check: CameraCheck,
 }
 
 /// The camera gave no usable frame for a look or a periodic observation,
@@ -1536,6 +1647,14 @@ pub struct JobError {
 pub struct JobManifest {
     /// The range each named adjustable may take, inclusive.
     pub allowed: BTreeMap<String, Range>,
+    /// The camera check, made on this manifest's `sheet` before the print,
+    /// the
+    /// print is drawn through from its first check: a start naming one it
+    /// does not find `aligned` on that sheet is refused. Only a start reads
+    /// it: a manifest set on a print already started draws as before. A print
+    /// naming none draws only once its first layer is clearly found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_check: Option<CameraCheckId>,
     /// The file this manifest is about, as the slicer named it.
     pub file_name: String,
     /// The material the job is sliced for.
@@ -2736,6 +2855,10 @@ pub struct PrintSegmentKey {
 /// A print started.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PrintStartedPayload {
+    /// The camera check its manifest named, which every check of the print is
+    /// drawn through; absent when it named none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_check: Option<CameraCheckId>,
     /// The file being printed, when it is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_name: Option<String>,
@@ -3339,6 +3462,16 @@ pub enum RejectionReason {
     /// override lets this through.
     #[serde(rename = "sheet_not_declared")]
     SheetNotDeclared,
+    /// A start was refused because the camera check its manifest names is not
+    /// one recorded `aligned` on the sheet the manifest declares. No override
+    /// lets this through: a start naming no check draws as it always did.
+    #[serde(rename = "camera_check_refused")]
+    CameraCheckRefused {
+        /// The check the manifest names.
+        camera_check: CameraCheckId,
+        /// What is wrong with it.
+        objection: CameraCheckObjection,
+    },
     /// A close was refused because the print record has already ended.
     #[serde(rename = "print_already_ended")]
     PrintAlreadyEnded,
@@ -4232,6 +4365,47 @@ pub struct UnattendedPrinterActivityPayload {
     pub tools: Vec<HeatedTool>,
 }
 
+/// Why a camera check could not say whether the camera is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnavailableReason {
+    /// The camera gave no frame.
+    #[serde(rename = "no_frame")]
+    NoFrame,
+    /// The look failed or timed out.
+    #[serde(rename = "look_failed")]
+    LookFailed,
+    /// The frame is not the calibration's size or stream.
+    #[serde(rename = "frame_mismatch")]
+    FrameMismatch,
+    /// No calibration is configured for this camera, so no frame can be held
+    /// to one.
+    #[serde(rename = "no_calibration")]
+    NoCalibration,
+    /// The fit could not judge the frame.
+    #[serde(rename = "unjudgeable")]
+    Unjudgeable,
+}
+
+/// Why a frame could not show whether the camera is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnjudgeableCause {
+    /// Too few of the outline's samples project into the frame.
+    #[serde(rename = "too_little_sheet_in_view")]
+    TooLittleSheetInView,
+    /// Almost none of the outline is found: no sheet, or no picture.
+    #[serde(rename = "no_sheet_found")]
+    NoSheetFound,
+    /// Too little of the outline is found, or on too few edges.
+    #[serde(rename = "sheet_occluded")]
+    SheetOccluded,
+    /// Fewer than two of the calibration's landmarks are found.
+    #[serde(rename = "landmarks_hidden")]
+    LandmarksHidden,
+    /// The found edges disagree with any one translation of the outline.
+    #[serde(rename = "fit_inconsistent")]
+    FitInconsistent,
+}
+
 /// One reason a spool's figure is in doubt, and since when.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnverifiedMark {
@@ -4473,6 +4647,10 @@ impl EventPayloadKind for BedClearAssertedPayload {
     const KIND: &'static str = "bed_clear_asserted";
 }
 
+impl EventPayloadKind for CameraCheckedPayload {
+    const KIND: &'static str = "camera_checked";
+}
+
 impl EventPayloadKind for CameraDegradedPayload {
     const KIND: &'static str = "camera_degraded";
 }
@@ -4646,13 +4824,14 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 49] = [
+pub const EVENT_KINDS: [&str; 50] = [
     "action_executed",
     "action_rejected",
     "action_requested",
     "agent_assessment",
     "agent_stop_unacted",
     "bed_clear_asserted",
+    "camera_checked",
     "camera_degraded",
     "camera_look",
     "camera_retry",
@@ -5720,6 +5899,22 @@ impl Client {
         sending.insert("reason".to_owned(), crate::as_value(&reason)?);
         let sending = Some(serde_json::Value::Object(sending));
         self.call("POST", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `check_camera` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read.
+    pub fn check_camera(&self, sheet: &SheetId, bed_z_mm: f64) -> Result<CameraCheck, ClientError> {
+        let target = String::from("/v1/camera/check");
+        let asked: Vec<(String, String)> = vec![
+            ("sheet".to_owned(), sheet.to_owned()),
+            ("bed_z_mm".to_owned(), bed_z_mm.to_string()),
+        ];
+        let sending: Option<serde_json::Value> = None;
+        self.call("GET", &target, &asked, sending.as_ref())
     }
 
     /// Call `check_harness` on the configured supervisor.

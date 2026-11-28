@@ -51,6 +51,7 @@ pub mod accounting;
 pub mod actions;
 pub mod block_on;
 pub mod bounds;
+pub mod camera_check;
 pub mod check_image;
 pub mod clock;
 pub mod closing;
@@ -130,12 +131,15 @@ pub use kinds::{
     SpoolUnverifiedPayload, TIMELINE_KINDS, UnaccountedPrintPayload,
     UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
 };
-pub use look::{CameraRetry, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look};
+pub use look::{
+    CameraRetry, CheckLook, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look,
+};
 pub use observation::Observed;
 pub use preflight::ANALYSIS_POLL;
 pub use records::{
     AcknowledgementDisposition, ActionId, ActionKind, ActionRecord, ActionRequest, Actor,
-    ActorClass, ChargeKey, ChargeMethod, ChargedFilament, ClearedMark, DoubtedSpool,
+    ActorClass, CAMERA_CHECKED_KIND, CameraCheckId, CameraCheckObjection, CameraCheckStanding,
+    CameraCheckVerdict, ChargeKey, ChargeMethod, ChargedFilament, ClearedMark, DoubtedSpool,
     EffectiveBounds, ExecutionOutcome, FilePosition, ImageRecord, Intervention, InterventionId,
     InterventionOutcome, JobManifest, LoadedSpool, ManifestNarrowing, MaterialComparison,
     MaterialName, MaterialObjection, MaterialResult, PendingCharge, PendingTaken, PolicyDecision,

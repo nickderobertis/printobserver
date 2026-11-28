@@ -13,3 +13,7 @@ use printobserver_types::identifier;
 identifier!(ActionId, "one requested action");
 identifier!(SpoolId, "one registered spool");
 identifier!(InterventionId, "one bounded intervention");
+identifier!(
+    CameraCheckId,
+    "one check of the camera's alignment on the empty build sheet"
+);

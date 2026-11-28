@@ -153,7 +153,7 @@ test("events sends what it declares and answers what the server sent", async () 
 
 test("manifest_get sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}',
+    '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -201,7 +201,7 @@ test("printer_look sends what it declares and answers what the server sent", asy
 
 test("manifest_set sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}',
+    '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}]}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -210,7 +210,7 @@ test("manifest_set sends what it declares and answers what the server sent", asy
     "0198f0a1-2b3c-7d4e-8f90-123456789abc",
     "a generated walk is asking",
     JSON.parse(
-      '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+      '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
     ) as JobManifest,
   );
 
@@ -219,7 +219,7 @@ test("manifest_set sends what it declares and answers what the server sent", asy
   expect(received.target).toBe("/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/manifest");
   expect(JSON.parse(received.body)).toEqual(
     JSON.parse(
-      '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generated walk is asking"}',
+      '{"manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "reason": "a generated walk is asking"}',
     ),
   );
   expect(answered).toEqual(answer);
@@ -235,7 +235,7 @@ test("manifest_set makes no request when the reason is empty", async () => {
         "0198f0a1-2b3c-7d4e-8f90-123456789abc",
         "",
         JSON.parse(
-          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
         ) as JobManifest,
       );
     } catch (raised) {
@@ -253,7 +253,7 @@ test("manifest_set makes no request when the reason is empty", async () => {
         "0198f0a1-2b3c-7d4e-8f90-123456789abc",
         "   ",
         JSON.parse(
-          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
         ) as JobManifest,
       );
     } catch (raised) {
@@ -578,7 +578,7 @@ test("start_print sends what it declares and answers what the server sent", asyn
     "0198f0a1-2b3c-7d4e-8f90-123456789abc",
     JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as FileName,
     JSON.parse(
-      '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+      '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
     ) as JobManifest,
     "a generated walk is asking",
     true,
@@ -593,7 +593,7 @@ test("start_print sends what it declares and answers what the server sent", asyn
   );
   expect(JSON.parse(received.body)).toEqual(
     JSON.parse(
-      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_filament_check": true, "override_material_check": true, "override_sheet_check": true, "reason": "a generated walk is asking"}',
+      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "manifest": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "override_filament_check": true, "override_material_check": true, "override_sheet_check": true, "reason": "a generated walk is asking"}',
     ),
   );
   expect(answered).toEqual(answer);
@@ -612,7 +612,7 @@ test("start_print surfaces the policy's own refusal", async () => {
       "0198f0a1-2b3c-7d4e-8f90-123456789abc",
       JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as FileName,
       JSON.parse(
-        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+        '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
       ) as JobManifest,
       "a generated walk is asking",
       true,
@@ -644,7 +644,7 @@ test("start_print makes no request when the reason is empty", async () => {
         "0198f0a1-2b3c-7d4e-8f90-123456789abc",
         JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as FileName,
         JSON.parse(
-          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
         ) as JobManifest,
         "",
         true,
@@ -666,7 +666,7 @@ test("start_print makes no request when the reason is empty", async () => {
         "0198f0a1-2b3c-7d4e-8f90-123456789abc",
         JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as FileName,
         JSON.parse(
-          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+          '{"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}, "camera_check": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "material": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "metadata": {"feedrate": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "nozzle_diameter_mm": 1.5, "segment_spools": [{"segment": 7, "spool_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "slicer_profile": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
         ) as JobManifest,
         "   ",
         true,
@@ -2330,6 +2330,27 @@ test("recheck_camera makes no request when the reason is empty", async () => {
     expect(refused).toBeInstanceOf(NoReason);
     expect(host.requests()).toBe(0);
   }
+});
+
+test("check_camera sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"bed_z_mm": 1.5, "checked_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "correction": {"landmarks": [{"name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "offset_px": [1.5, 1.5], "score": 1.5}], "matrix": [[1.5, 1.5, 1.5], [1.5, 1.5, 1.5], [1.5, 1.5, 1.5]], "model": "translation", "residual_px": 1.5}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "landmarks_moved": 7, "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "offset_limit_px": 1.5, "offset_px": 1.5, "residual_limit_px": 1.5, "residual_px": 1.5, "sheet": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "unavailable_reason": "no_frame", "unjudgeable_cause": "too_little_sheet_in_view", "verdict": "aligned"}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.checkCamera(
+    JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as SheetId,
+    1.5,
+  );
+
+  const received = host.received();
+  expect(received.method).toBe("GET");
+  expect(received.target).toBe(
+    "/v1/camera/check?sheet=0198f0a1-2b3c-7d4e-8f90-123456789abc&bed_z_mm=1.5",
+  );
+  expect(received.body).toBe("");
+  expect(answered).toEqual(answer);
 });
 
 test("check_harness sends what it declares and answers what the server sent", async () => {

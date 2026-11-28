@@ -59,7 +59,7 @@ use crate::error::CoreError;
 use crate::filament::{buffer_g, grams_for_length};
 use crate::gcode_index::{GcodeIndex, IndexBuilder, PlannedSegment};
 use crate::records::{
-    ActionKind, Actor, ActorClass, DoubtedSpool, MaterialComparison, MaterialName,
+    ActionKind, Actor, ActorClass, CameraCheckId, DoubtedSpool, MaterialComparison, MaterialName,
     MaterialObjection, MaterialResult, Preflight, PreflightNeed, PreflightObjection,
     PreflightSegment, PreflightSpool, PreflightTool, PreflightToolResult, PreflightVerdict,
     RejectionReason, SegmentSpool, SheetComparison, SheetId, SheetObjection, SheetResult,
@@ -660,7 +660,8 @@ impl Supervisor {
     /// turns the decision into when it makes one.
     ///
     /// A manifest declaring no sheet is refused whatever the mode and whoever
-    /// overrides. Otherwise mode `off` checks nothing and records `unchecked`,
+    /// overrides, and so is one naming a camera check that is not recorded
+    /// `aligned` on the sheet it declares. Otherwise mode `off` checks nothing and records `unchecked`,
     /// and a short, unverified or still-unanalysed tool, a material mismatch
     /// or a sheet the table does not allow refuses the start in mode `refuse`
     /// — unless an operator overrode every check that refused, each by its own
@@ -675,6 +676,7 @@ impl Supervisor {
         file_name: &FileName,
         sheet: Option<&str>,
         segment_spools: &[SegmentSpool],
+        camera_check: Option<CameraCheckId>,
         actor: &Actor,
         asked: Overrides,
     ) -> Result<(Preflight, Option<RejectionReason>), CoreError> {
@@ -697,9 +699,14 @@ impl Supervisor {
             self.preflight_for(file_name, declared, segment_spools)
                 .await?
         };
-        if declared.is_none() {
+        let Some(declared) = declared else {
             preflight.sheet = Some(SheetResult::Undeclared);
             return Ok((preflight, Some(RejectionReason::SheetNotDeclared)));
+        };
+        if let Some(camera_check) = camera_check
+            && let Some(refused) = self.camera_check_refusal(camera_check, declared).await?
+        {
+            return Ok((preflight, Some(refused)));
         }
         if policy.preflight == PreflightMode::Off {
             return Ok((preflight, None));

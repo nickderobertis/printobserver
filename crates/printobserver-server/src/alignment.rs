@@ -446,13 +446,17 @@ impl Alignments {
         }
     }
 
-    /// The correction in force for one print: the one its last pass took, or,
+    /// The correction in force for one print: the camera check's it started
+    /// under, when it started under one; else the one its last pass took, or,
     /// for a pass an earlier release recorded with no reference, its
     /// correction held against the calibration's own landmarks where it
     /// placed them. Nothing unless the print's alignment passed.
     #[must_use]
     pub fn correction_in_force(&self, print_id: PrintId) -> Option<ViewCorrection> {
         let calibration = self.calibration.as_deref()?;
+        if let Some(checked) = self.view_state(print_id).camera_check {
+            return Some(checked.correction);
+        }
         let PrintAlignment::Passed { correction_px, .. } = self.print_alignment(print_id) else {
             return None;
         };
@@ -470,6 +474,49 @@ impl Alignments {
                     .collect(),
             )
         }))
+    }
+
+    /// Keep the camera check a print started under, from its record, so every
+    /// check of the print is drawn through its correction from now on: once,
+    /// on the first check handed it. A record that is no `aligned` check
+    /// carrying a correction — which a start refuses to name — puts nothing in
+    /// force.
+    pub fn adopt_camera_check(&self, print_id: PrintId, record: &printobserver_types::EventRecord) {
+        let mut state = self.view_state(print_id);
+        let Some(Ok(payload)) = record.payload_as::<crate::camera_check::CameraCheckedPayload>()
+        else {
+            return;
+        };
+        let check = payload.camera_check;
+        if state
+            .camera_check
+            .as_ref()
+            .is_some_and(|kept| kept.id == check.id)
+        {
+            return;
+        }
+        let (printobserver_core::CameraCheckVerdict::Aligned, Some(correction)) =
+            (check.verdict, check.correction)
+        else {
+            return;
+        };
+        eprintln!(
+            "printobserver: print {print_id}: drawn through camera check {} from its first check, corrected by [{:.1}, {:.1}] px",
+            check.id,
+            correction.shift_px()[0],
+            correction.shift_px()[1]
+        );
+        state.camera_check = Some(CheckedCamera {
+            id: check.id,
+            correction,
+        });
+        self.keep_view_state(print_id, &state);
+    }
+
+    /// Whether a print is drawn through the camera check it started under.
+    #[must_use]
+    pub fn started_under_a_camera_check(&self, print_id: PrintId) -> bool {
+        self.view_state(print_id).camera_check.is_some()
     }
 
     /// Why the print's alignment was last left pending, when the frame judged
@@ -544,37 +591,7 @@ impl Alignments {
         ) {
             Ok(landmarks) => landmarks,
             Err(error @ ComposeError::FrameMismatch { .. }) => {
-                let reason = error.to_string();
-                judged
-                    .records
-                    .extend(body_of(&crate::judgements::CameraViewJudgedPayload {
-                        frame_sha256: sha.to_owned(),
-                        outcome: ViewOutcome::FrameMismatch,
-                        view_correction: in_force.clone(),
-                        reason: Some(reason.clone()),
-                    }));
-                if Self::alignment_due(&judged.alignment, judging).is_some() {
-                    let failure = failure_of(&error, calibration);
-                    judged.records.extend(body_of(
-                        &crate::judgements::FirstLayerAlignmentJudgedPayload {
-                            verdict: crate::judgements::AlignmentJudgedVerdict::Failed,
-                            offset_px: None,
-                            correction_px: None,
-                            match_strength: None,
-                            reason: failure_sentence(&failure),
-                            frame_sha256: sha.to_owned(),
-                            view_correction: in_force.clone(),
-                        },
-                    ));
-                    judged.alignment = PrintAlignment::Failed { reason: failure };
-                    self.decide(print_id, &judged.alignment);
-                    state.correction = None;
-                    state.inconclusive = None;
-                    self.keep_view_state(print_id, &state);
-                }
-                judged.correction = in_force.filter(|_| judged.alignment.passed());
-                judged.mismatch = Some(reason);
-                return judged;
+                return self.mismatched(print_id, calibration, &error, judging, in_force, judged);
             }
             Err(error) => {
                 judged.unreadable = Some(error.to_string());
@@ -591,6 +608,17 @@ impl Alignments {
         {
             judged.alignment = PrintAlignment::Unavailable;
             self.decide(print_id, &judged.alignment);
+        }
+        if let Some(checked) = state.camera_check.clone() {
+            return self.judge_under_check(
+                print_id,
+                calibration,
+                landmarks,
+                judging,
+                &checked,
+                &mut state,
+                judged,
+            );
         }
         let due = Self::alignment_due(&judged.alignment, judging);
         let view = match (due, &judged.alignment) {
@@ -630,6 +658,187 @@ impl Alignments {
         judged.inconclusive = state.inconclusive;
         judged.view = Some((view.outcome, view.reason));
         judged
+    }
+
+    /// What a frame of another size or stream than the calibration's
+    /// decides: its view refused, and — when the alignment is due on it — a
+    /// failure the rest of the print holds to.
+    fn mismatched(
+        &self,
+        print_id: PrintId,
+        calibration: &CameraCalibration,
+        error: &ComposeError,
+        judging: &Judging<'_>,
+        in_force: Option<ViewCorrection>,
+        mut judged: Judged,
+    ) -> Judged {
+        let sha = judging.frame_sha256;
+        let reason = error.to_string();
+        judged
+            .records
+            .extend(body_of(&crate::judgements::CameraViewJudgedPayload {
+                frame_sha256: sha.to_owned(),
+                outcome: ViewOutcome::FrameMismatch,
+                view_correction: in_force.clone(),
+                reason: Some(reason.clone()),
+            }));
+        if Self::alignment_due(&judged.alignment, judging).is_some() {
+            let failure = failure_of(error, calibration);
+            judged.records.extend(body_of(
+                &crate::judgements::FirstLayerAlignmentJudgedPayload {
+                    verdict: crate::judgements::AlignmentJudgedVerdict::Failed,
+                    offset_px: None,
+                    correction_px: None,
+                    match_strength: None,
+                    reason: failure_sentence(&failure),
+                    frame_sha256: sha.to_owned(),
+                    view_correction: in_force.clone(),
+                },
+            ));
+            judged.alignment = PrintAlignment::Failed { reason: failure };
+            self.decide(print_id, &judged.alignment);
+            let mut state = self.view_state(print_id);
+            state.correction = None;
+            state.inconclusive = None;
+            self.keep_view_state(print_id, &state);
+        }
+        judged.correction = in_force.filter(|_| judged.alignment.passed());
+        judged.mismatch = Some(reason);
+        judged
+    }
+
+    /// Judge one frame of a print started under a camera check: its view
+    /// against the check's reference, and, when it is due, its first layer —
+    /// recorded, and kept as the print's verdict, but neither gating the
+    /// drawing nor taking it away. On the 2026-11-28 print the first-layer
+    /// search scored the toolhead at 46.04 and 42.38 px from a box the
+    /// calibration drew within 2 px, so its offset is no evidence the camera
+    /// moved. Only landmarks moved again beyond the check's reference refuse
+    /// the drawing.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the one judgement's inputs and the two records it updates"
+    )]
+    fn judge_under_check(
+        &self,
+        print_id: PrintId,
+        calibration: &CameraCalibration,
+        landmarks: Vec<printobserver_panels::FoundLandmark>,
+        judging: &Judging<'_>,
+        checked: &CheckedCamera,
+        state: &mut CameraViewState,
+        mut judged: Judged,
+    ) -> Judged {
+        let sha = judging.frame_sha256;
+        if let Some(first) = Self::alignment_due(&judged.alignment, judging) {
+            self.record_first_layer(
+                print_id,
+                calibration,
+                &first,
+                judging,
+                checked,
+                state,
+                &mut judged,
+            );
+        }
+        let view = judge_found(calibration, landmarks, Some(&checked.correction));
+        if view.outcome == ViewOutcome::ViewRefitRejected {
+            judged.rejected.clone_from(&view.reason);
+        } else if view.outcome.drawable() {
+            judged.correction = Some(checked.correction.clone());
+        }
+        judged
+            .records
+            .extend(body_of(&crate::judgements::CameraViewJudgedPayload {
+                frame_sha256: sha.to_owned(),
+                outcome: view.outcome,
+                view_correction: Some(checked.correction.clone()),
+                reason: view.reason.clone(),
+            }));
+        judged.camera_check = Some(checked.id);
+        judged.inconclusive = state.inconclusive;
+        judged.view = Some((view.outcome, view.reason));
+        judged
+    }
+
+    /// Judge the first layer of a print started under a camera check, and keep
+    /// what it found as the print's verdict, leaving the check's correction in
+    /// force whatever it found.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the one judgement's inputs and the two records it updates"
+    )]
+    fn record_first_layer(
+        &self,
+        print_id: PrintId,
+        calibration: &CameraCalibration,
+        first: &DueAlignment,
+        judging: &Judging<'_>,
+        checked: &CheckedCamera,
+        state: &mut CameraViewState,
+        judged: &mut Judged,
+    ) {
+        let Ok(judgement) = judge_first_layer(&FirstLayerInputs {
+            alignment: AlignmentInputs {
+                frame_jpeg: judging.frame_jpeg,
+                camera_snapshot_url: judging.camera_snapshot_url,
+                first_layer: &first.first_layer,
+                print_z_mm: first.print_z_mm,
+                calibration,
+            },
+            nozzle_xy_mm: first.nozzle_xy_mm,
+        }) else {
+            // The frame was decoded and held to the calibration already, so no
+            // refusal is reached here; one that is is judged again next check.
+            return;
+        };
+        let found = judgement.found;
+        let shift = |found: &printobserver_panels::AlignmentVerdict| {
+            printobserver_panels::alignment::correction_shift(
+                found,
+                &first.first_layer,
+                first.print_z_mm,
+            )
+        };
+        let (verdict, reason) = match judgement.verdict {
+            FirstLayerVerdict::Passed => (
+                crate::judgements::AlignmentJudgedVerdict::Passed,
+                "clearly_found".to_owned(),
+            ),
+            FirstLayerVerdict::Inconclusive(why) => (
+                crate::judgements::AlignmentJudgedVerdict::Inconclusive,
+                why.as_str().to_owned(),
+            ),
+        };
+        judged.records.extend(body_of(
+            &crate::judgements::FirstLayerAlignmentJudgedPayload {
+                verdict,
+                offset_px: found.map(|found| found.offset_px),
+                correction_px: (judgement.verdict == FirstLayerVerdict::Passed)
+                    .then(|| found.as_ref().map(shift))
+                    .flatten(),
+                match_strength: found.map(|found| found.match_strength),
+                reason,
+                frame_sha256: judging.frame_sha256.to_owned(),
+                view_correction: Some(checked.correction.clone()),
+            },
+        ));
+        match (judgement.verdict, found) {
+            (FirstLayerVerdict::Passed, Some(found)) => {
+                judged.alignment = PrintAlignment::Passed {
+                    offset_px: found.offset_px,
+                    correction_px: shift(&found),
+                };
+                state.inconclusive = None;
+            }
+            (FirstLayerVerdict::Inconclusive(why), _) => {
+                judged.alignment = PrintAlignment::Pending;
+                state.inconclusive = Some(why);
+            }
+            (FirstLayerVerdict::Passed, None) => return,
+        }
+        self.decide(print_id, &judged.alignment);
+        self.keep_view_state(print_id, state);
     }
 
     /// Judge the first layer on a frame it is due on, and the frame's view
@@ -981,6 +1190,20 @@ struct CameraViewState {
     /// The image the print's last check was shown.
     #[serde(default)]
     last_check_image: Option<LastCheckImage>,
+    /// The camera check the print started under, whose correction every
+    /// check of it is drawn through from its first.
+    #[serde(default)]
+    camera_check: Option<CheckedCamera>,
+}
+
+/// The camera check a print started under, as its view keeps it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(crate = "printobserver_types::serde")]
+struct CheckedCamera {
+    /// The check.
+    id: printobserver_core::CameraCheckId,
+    /// The correction it put in force.
+    correction: ViewCorrection,
 }
 
 /// The image a print's last check was shown, and when its frame was captured.
@@ -1026,6 +1249,16 @@ pub enum AlignmentJudging {
     Afresh,
 }
 
+impl AlignmentJudging {
+    /// How the operator's recheck of the camera judges the first layer: never
+    /// while the printer reports the print paused, whose bed stands off the
+    /// plan's height, and afresh otherwise.
+    #[must_use]
+    pub const fn of_recheck(paused: bool) -> Self {
+        if paused { Self::Never } else { Self::Afresh }
+    }
+}
+
 /// One frame to judge.
 #[derive(Debug, Clone, Copy)]
 pub struct Judging<'a> {
@@ -1064,6 +1297,9 @@ pub struct Judged {
     /// Why the alignment was left pending, when the frame judged last was
     /// inconclusive.
     pub inconclusive: Option<InconclusiveReason>,
+    /// The camera check the print started under, when the frame was judged
+    /// against its reference: the drawing then rests on the check alone.
+    pub camera_check: Option<printobserver_core::CameraCheckId>,
 }
 
 impl Judged {
@@ -1089,6 +1325,7 @@ impl Judged {
             mismatch: None,
             unreadable: None,
             inconclusive: None,
+            camera_check: None,
         }
     }
 }

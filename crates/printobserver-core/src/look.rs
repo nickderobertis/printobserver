@@ -321,6 +321,102 @@ impl Supervisor {
             .await)
     }
 
+    /// The one fresh look a camera check takes of the printer, kept as a look
+    /// at the printer is: one fetch, its frame stored with its own
+    /// `camera_look` event, which belongs to no print.
+    ///
+    /// Unlike every other look, a frame the vision port finds blank is kept
+    /// rather than refused: a covered camera's black frame is what the check
+    /// judges, and finds no sheet on. A frame that does not decode, a camera
+    /// answering with no frame, and one that could not be reached or took too
+    /// long are each answered apart, and recorded against the look as every
+    /// camera failure is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the store's own error when the look could not be written down.
+    pub async fn take_check_look(&self) -> Result<CheckLook, CoreError> {
+        let Some(url) = self
+            .config()
+            .camera_snapshot_url
+            .as_ref()
+            .map(|url| url.as_str().to_owned())
+        else {
+            return Ok(CheckLook::NoCamera);
+        };
+        let payload = |frame_captured_at: Option<Timestamp>| CameraLookPayload {
+            waited_s: 0,
+            delivered: Vec::new(),
+            frame_captured_at,
+        };
+        let fetched = match self.fetch_retrying(&url, None).await {
+            Ok(fetched) => fetched,
+            Err(error) => {
+                let failed = matches!(
+                    error,
+                    VisionError::TimedOut | VisionError::Unreachable { .. }
+                );
+                let detail = error.to_string();
+                let look = self
+                    .write_with_frame(
+                        None,
+                        &payload(None),
+                        Some((url, Frame::Failed(detail.clone()))),
+                    )
+                    .await?;
+                return Ok(if failed {
+                    CheckLook::Failed { look, detail }
+                } else {
+                    CheckLook::NoFrame { look, detail }
+                });
+            }
+        };
+        let kept = match self.vision().judge_frame(fetched.clone()).await {
+            Ok(good) => good,
+            Err(FrameFault::Blank { .. }) => fetched,
+            Err(fault @ FrameFault::Undecodable { .. }) => {
+                let detail = fault.to_string();
+                let look = self
+                    .write_with_frame(
+                        None,
+                        &payload(None),
+                        Some((url, Frame::Failed(detail.clone()))),
+                    )
+                    .await?;
+                return Ok(CheckLook::NoFrame { look, detail });
+            }
+        };
+        let bytes = kept.bytes.as_slice().to_vec();
+        let captured_at = kept.captured_at.unwrap_or_else(|| self.clock().now());
+        let look = self
+            .write_with_frame(
+                None,
+                &payload(Some(captured_at)),
+                Some((url.clone(), Frame::Good(kept))),
+            )
+            .await?;
+        let stored = match &look.image {
+            Some(frame) => self
+                .image_path(frame)
+                .await
+                .map(|path| (frame.clone(), path)),
+            None => None,
+        };
+        Ok(match stored {
+            Some((frame, path)) => CheckLook::Framed {
+                look,
+                frame,
+                path,
+                bytes,
+                url,
+            },
+            None => CheckLook::Failed {
+                look,
+                detail: "the camera's frame could not be stored".to_owned(),
+            },
+        })
+    }
+
     /// The answer to one look, its frame's path read off the store.
     #[expect(
         clippy::too_many_arguments,
@@ -633,6 +729,42 @@ pub const DEFAULT_CAMERA_RETRY_BACKOFF: Duration = Duration::from_millis(500);
 /// How many frames one look or observation fetches before it records the
 /// camera degraded: the first, and two more.
 pub const FRAME_ATTEMPTS: u32 = 3;
+
+/// What a camera check's one fresh look came to.
+#[derive(Debug, Clone)]
+pub enum CheckLook {
+    /// No camera is configured, so nothing was asked or recorded.
+    NoCamera,
+    /// The camera gave a frame, stored with the look.
+    Framed {
+        /// The look, as it was written down.
+        look: EventRecord,
+        /// The stored frame.
+        frame: ImageRef,
+        /// Where its bytes are, on this host.
+        path: std::path::PathBuf,
+        /// Its bytes.
+        bytes: Vec<u8>,
+        /// The snapshot URL it came from.
+        url: String,
+    },
+    /// The camera answered and gave no frame: an error status, a body that is
+    /// no image, or a frame that does not decode.
+    NoFrame {
+        /// The look, written down with no frame.
+        look: EventRecord,
+        /// What the camera answered, in words.
+        detail: String,
+    },
+    /// The look failed: the camera could not be reached, took too long, or its
+    /// frame could not be stored.
+    Failed {
+        /// The look, written down with no frame.
+        look: EventRecord,
+        /// Why, in words.
+        detail: String,
+    },
+}
 
 /// What fetching a frame came to.
 #[derive(Debug)]

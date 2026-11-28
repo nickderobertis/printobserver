@@ -234,6 +234,11 @@ DECLINED_STATUS = 503
 #: against a scripted camera by the command's own journeys.
 NO_CAMERA = "no camera is configured to judge: set the server's `[camera] snapshot_url`"
 
+#: What the walk's world declines a check of the camera on the empty sheet
+#: with, for the same want. Every verdict of a check with a camera is proven
+#: against a scripted camera by the command's own journeys.
+NO_CAMERA_TO_CHECK = "no camera is configured to check: set the server's `[camera] snapshot_url`"
+
 
 #: The order the walk against a **real** supervisor drives the operations in,
 #: and the state the machine has to be in for each to be answered rather than
@@ -265,6 +270,9 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # of the machine, so it is answered from wherever the machine is. The world
     # configures no camera, so the server declines it for want of one.
     Ordered("recheck_camera", "", declined=NO_CAMERA),
+    # The camera checked on the empty sheet, at once and from wherever the
+    # machine is, for it asks nothing of it; declined for want of a camera.
+    Ordered("check_camera", "", declined=NO_CAMERA_TO_CHECK),
     # Whether the supervising agent's harness can run a turn, answered from
     # wherever the machine is: it asks nothing of the machine. The world runs
     # its supervisor with no harness on its path, so the answer is that it
@@ -372,6 +380,11 @@ LIVE_VALUES: dict[tuple[str, str], str] = {
     ("start_print", "override_material_check"): "bool:false",
     ("start_print", "override_sheet_check"): "bool:false",
     ("preflight", "sheet"): "text:sheet",
+    ("check_camera", "sheet"): "text:sheet",
+    # Not a whole number: Rust and JavaScript render a whole float without its
+    # `.0` and Python with it, so only a fractional height puts one target on
+    # the wire from all three clients.
+    ("check_camera", "bed_z_mm"): "30.5",
     ("*", "spool_id"): "world.spool_id",
     ("spools", "include_retired"): "bool:true",
     ("printer_history", "kinds"): "kinds:spool_registered",

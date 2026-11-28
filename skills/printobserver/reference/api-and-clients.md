@@ -354,6 +354,13 @@ what it compared. `override_filament_check`, `override_material_check` and
 `override_sheet_check` set `true` by the operator each let their own check's
 refusal go ahead, recorded as overridden.
 
+The manifest's optional `camera_check` names a `check_camera` made before the
+print: a start naming one is refused `camera_check_refused`, its `objection`
+`unknown`, `not_aligned` or `other_sheet`, unless that check found the camera
+`aligned` on the manifest's `sheet`, and no override lets it through. The print's
+`print_started` carries it, and every check of the print is drawn through its
+correction from its first check that names a layer.
+
 A start reads the printer first, ending every open print that read finds over, and
 when no print is then open it opens one for the file — so the action, its events
 and its manifest belong to the print the answer's `record.print_id` names, which
@@ -569,6 +576,14 @@ A print's camera judged again on a fresh frame: its view, and its first-layer al
 `POST /v1/prints/{print_id}/camera/recheck` — answers success.
 
 Takes `print_id` (path), `actor` (body), `reason` (body). It answers `RecheckCameraAnswer`: `frame_path`, the fresh frame's absolute path on the server's own host; `alignment`, the print's `PrintAlignment` once judged; `view_correction`, the `ViewCorrection` in force, or `null`; and `image_kind` and `image_fallback`, which image a check would be shown of that frame and why. Each judgement is recorded in the print's history as `first_layer_alignment_judged`, `camera_view_judged` and, when a pass put a correction in force while the landmarks had moved, `camera_view_refit`, each naming the frame by `frame_sha256`. While the printer reports the print paused, only the view is judged. With no calibration configured nothing can be judged: the frame is kept as a look's `camera_look` is, and answered as the whole frame with `no_calibration`. A server with no camera configured, and a camera giving no good frame, are refused `503` in the server's own error shape, carrying no record because nothing was decided; a reason that is absent or blank `400`, and a claim to an actor the credential is not `403`. A turn handed an image is not allowed it.
+
+### check_camera
+
+The camera's alignment with its calibration checked on the empty sheet before a print, from one fresh look. Nothing is sent to the printer.
+
+`GET /v1/camera/check` — answers success.
+
+Takes `sheet` (query), `bed_z_mm` (query). It answers `CameraCheck`: `aligned` with the `ViewCorrection` a print started under it is drawn through, `not_aligned` when two or more landmarks lie beyond the calibration's drift tolerance or the sheet lies more than 10 px from where the calibration draws it, or `unavailable` with its `unavailable_reason` — and, for `unjudgeable`, its `unjudgeable_cause` — beside the offset, the residual, the frame, the drawn frame's absolute path on the server's own host and a `message`. `bed_z_mm` is the bed's height as `M114` read it back while idle. Each check is recorded as a `camera_checked` event belonging to no print, in the printer timeline, carrying the answer. A sheet the server carries no outline of, and a height that is not a number at or above zero, are refused `400`; a server with no camera configured `503`, recording nothing; a turn's credential `403`.
 
 ### check_harness
 
@@ -830,6 +845,11 @@ returns `BedClearAnswer`.
 
 `client.recheck_camera(print_id, reason)` judges the print's camera again on a
 fresh frame and returns `RecheckCameraAnswer`.
+
+#### check_camera
+
+`client.check_camera(sheet, bed_z_mm)` checks the camera on the empty sheet at
+the bed height `M114` read back while idle, and returns `CameraCheck`.
 
 #### check_harness
 

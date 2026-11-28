@@ -632,6 +632,18 @@ pub fn manifest_write(manifest: &serde_json::Value) -> serde_json::Value {
     })
 }
 
+/// The manifest a journey's start is bounded by: the contract's full sample,
+/// every field it declares, but naming no camera check — a start naming one is
+/// held to a check this journey's store records, which only the camera-check
+/// journeys make.
+#[must_use]
+pub fn start_manifest() -> printobserver_core::JobManifest {
+    printobserver_core::JobManifest {
+        camera_check: None,
+        ..<printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full()
+    }
+}
+
 /// One `Obico` failure alert, as the producer posts it.
 ///
 /// The committed sample is what the ingress journeys post; this is what a

@@ -148,10 +148,8 @@ async fn ask(
         Method::Get => client.get(&url),
         Method::Post => client.post(&url).json(&body_for(operation)),
         Method::Put => client.put(&url).json(&manifest_write(
-            &printobserver_types::serde_json::to_value(
-                <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-            )
-            .expect("a manifest renders"),
+            &printobserver_types::serde_json::to_value(crate::world::start_manifest())
+                .expect("a manifest renders"),
         )),
     };
     for value in authorization {

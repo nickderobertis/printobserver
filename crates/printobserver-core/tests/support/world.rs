@@ -503,5 +503,6 @@ pub fn manifest(allowed: &[(Adjustable, Range)]) -> JobManifest {
         allowed: allowed.iter().copied().collect(),
         metadata: BTreeMap::new(),
         segment_spools: Vec::new(),
+        camera_check: None,
     }
 }

@@ -422,7 +422,7 @@ impl Supervisor {
             .open_print(None, Some(file_name.to_owned()))
             .await?;
         let opened = self.record_sighting(opened, observed).await?;
-        self.record_print_started(opened.id, Some(file_name.to_owned()), None, None)
+        self.record_print_started(opened.id, Some(file_name.to_owned()), None, None, None)
             .await?;
         self.note_running(&opened, observed).await?;
         Ok(opened)

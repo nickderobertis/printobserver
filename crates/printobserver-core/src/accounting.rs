@@ -54,9 +54,9 @@ use crate::kinds::{
     system_source,
 };
 use crate::records::{
-    ActionId, ChargeKey, ChargeMethod, ChargedFilament, FilePosition, LoadedSpool, PendingCharge,
-    PendingTaken, Preflight, PrintAction, PrintOutcome, PrintRecord, SpoolId, SpoolRecord,
-    SpoolTrust, UnverifiedReason,
+    ActionId, CameraCheckId, ChargeKey, ChargeMethod, ChargedFilament, FilePosition, LoadedSpool,
+    PendingCharge, PendingTaken, Preflight, PrintAction, PrintOutcome, PrintRecord, SpoolId,
+    SpoolRecord, SpoolTrust, UnverifiedReason,
 };
 use crate::store::{
     Charge, ChargeIdentity, ChargeRecord, EventDraft, HistoryQuery, MAX_HISTORY_LIMIT, Pend,
@@ -712,6 +712,7 @@ impl Supervisor {
         file_name: Option<String>,
         started_by: Option<ActionId>,
         preflight: Option<Preflight>,
+        camera_check: Option<CameraCheckId>,
     ) -> Result<(), CoreError> {
         self.forget_pushes();
         let loaded = self
@@ -735,6 +736,7 @@ impl Supervisor {
                 started_by,
                 loaded,
                 preflight,
+                camera_check,
             },
         )?;
         self.stores().events.append_event(draft).await?;

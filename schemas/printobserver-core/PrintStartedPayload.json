@@ -7,6 +7,13 @@
       "title": "ActionId",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "FileName": {
       "description": "A file name a printer's own file API can be asked for: no path separator, no NUL byte, no `.` or `..` segment, no drive prefix, and not empty.",
       "minLength": 1,
@@ -1164,6 +1171,17 @@
   "additionalProperties": false,
   "description": "A print started.",
   "properties": {
+    "camera_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraCheckId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The camera check its manifest named, which every check of the print is\ndrawn through; absent when it named none."
+    },
     "file_name": {
       "description": "The file being printed, when it is known.",
       "type": [

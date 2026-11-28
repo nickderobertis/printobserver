@@ -90,10 +90,8 @@ fn body(actor: &Value, extra: &[(&str, Value)]) -> Value {
 
 /// A manifest a start is bounded by.
 fn manifest() -> Value {
-    printobserver_types::serde_json::to_value(
-        <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-    )
-    .expect("a manifest renders")
+    printobserver_types::serde_json::to_value(crate::world::start_manifest())
+        .expect("a manifest renders")
 }
 
 /// What one mutating operation is asked, and what it should do.
@@ -687,7 +685,7 @@ async fn every_adjustment_applies_the_duration_it_is_given() {
 
 /// The operations beside the action vocabulary this journey drives.
 ///
-/// `image`, `prints`, `look` and `events` are four it does not: an image
+/// `image`, `prints`, `look`, `events` and `check_camera` are five it does not: an image
 /// answer is a path, and what that path has to be is `images.rs`'s whole
 /// subject; what the listing adopts is `finding.rs`'s; what a look waits for
 /// and records is `looking.rs`'s; and what an events read waits for and where
@@ -710,6 +708,10 @@ fn every_operation_beside_the_vocabulary_is_driven_somewhere() {
     covered.push("look");
     covered.push("printer_look");
     covered.push("events");
+    // What a camera check answers and what a start under one draws is
+    // `camera_checked.rs`'s, whose responder-backed journeys run under the
+    // test target's own feature.
+    covered.push("check_camera");
     covered.extend(crate::spooling::DRIVEN_THERE);
     covered.extend(crate::bed_clear::DRIVEN_THERE);
     covered.extend(crate::aligning::DRIVEN_THERE);

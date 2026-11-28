@@ -16,11 +16,12 @@ use super::action::{
     AcknowledgementDisposition, ActionKind, ActionRecord, ActionRequest, Actor, ActorClass,
     ExecutionOutcome, PrintAction,
 };
+use super::camera_check::CameraCheckObjection;
 use super::charge::{
     ChargeKey, ChargeMethod, ChargedFilament, FilePosition, PendingCharge, PendingTaken,
     PrintOutcome, PrintSegmentKey,
 };
-use super::ids::{ActionId, InterventionId, SpoolId};
+use super::ids::{ActionId, CameraCheckId, InterventionId, SpoolId};
 use super::image::ImageRecord;
 use super::intervention::{Intervention, InterventionOutcome};
 use super::manifest::{JobManifest, SegmentSpool};
@@ -90,6 +91,14 @@ impl Sample for ActionId {
 impl Sample for InterventionId {
     fn sample_full() -> Self {
         intervention_id()
+    }
+}
+
+impl Sample for CameraCheckId {
+    fn sample_full() -> Self {
+        "0191f0a0-0000-7000-8000-0000000000c1"
+            .parse()
+            .expect("a fixed version 7 identifier")
     }
 }
 
@@ -334,6 +343,7 @@ impl Sample for JobManifest {
             allowed: allowed_ranges(),
             metadata: BTreeMap::from([("layer_height_mm".to_owned(), "0.2".to_owned())]),
             segment_spools: vec![SegmentSpool::sample_full()],
+            camera_check: Some(CameraCheckId::sample_full()),
         }
     }
 
@@ -341,6 +351,7 @@ impl Sample for JobManifest {
         Self {
             sheet: None,
             segment_spools: Vec::new(),
+            camera_check: None,
             ..Self::sample_full()
         }
     }
@@ -429,6 +440,10 @@ impl Sample for RejectionReason {
                 objection: SheetObjection::sample_full(),
             },
             Self::SheetNotDeclared,
+            Self::CameraCheckRefused {
+                camera_check: CameraCheckId::sample_full(),
+                objection: CameraCheckObjection::sample_full(),
+            },
             Self::PrintAlreadyEnded,
             Self::PrintStillActive {
                 state: PrinterState::Paused,

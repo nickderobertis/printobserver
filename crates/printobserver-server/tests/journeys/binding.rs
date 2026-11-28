@@ -65,10 +65,8 @@ fn claiming(actor: &Value, extra: &[(&str, Value)]) -> Value {
 
 /// A manifest a start or a manifest write carries.
 fn manifest() -> Value {
-    printobserver_types::serde_json::to_value(
-        <printobserver_core::JobManifest as printobserver_types::contract::Sample>::sample_full(),
-    )
-    .expect("a manifest renders")
+    printobserver_types::serde_json::to_value(crate::world::start_manifest())
+        .expect("a manifest renders")
 }
 
 /// The actor document of one agent session.

@@ -45,6 +45,7 @@ use crate::records::{
     Actor, Intervention, InterventionId, InterventionOutcome, MaterialObjection, PolicyDecision,
     PrintAction, RejectionReason, SheetId, SheetObjection,
 };
+use crate::records::{CameraCheckId, CameraCheckObjection};
 use printobserver_printer_api::Adjustable;
 use printobserver_types::{PrintId, Timestamp};
 
@@ -189,6 +190,30 @@ fn listed(sheets: &[SheetId]) -> String {
         .join(", ")
 }
 
+/// What the camera check a start names was refused for, naming the check.
+fn camera_check_detail(camera_check: CameraCheckId, objection: &CameraCheckObjection) -> String {
+    match objection {
+        CameraCheckObjection::Unknown => format!(
+            "no camera check {camera_check} is recorded: run `check-camera` on the empty sheet \
+             and name the check it answers"
+        ),
+        CameraCheckObjection::NotAligned { verdict } => format!(
+            "camera check {camera_check} found the camera {}, and only an `aligned` check may \
+             be named: check the camera again once it is",
+            verdict.as_str()
+        ),
+        CameraCheckObjection::OtherSheet {
+            checked_on,
+            declared,
+        } => format!(
+            "camera check {camera_check} was made on {}, and the manifest declares {}: check \
+             the camera on the sheet the print goes down on",
+            checked_on.as_str(),
+            declared.as_str()
+        ),
+    }
+}
+
 /// What the sheet check objected to, naming what it compared.
 // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
 fn sheet_detail(objection: &SheetObjection) -> String {
@@ -307,6 +332,10 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
         RejectionReason::SheetNotDeclared => "the manifest declares no `sheet`, and every start \
              names the build sheet it goes down on; no override lets a start without one through"
             .to_owned(),
+        RejectionReason::CameraCheckRefused {
+            camera_check,
+            objection,
+        } => camera_check_detail(*camera_check, objection),
         RejectionReason::SpoolRefused { message, .. } => message.clone(),
         RejectionReason::PrintAlreadyEnded => "this print's record has already ended".to_owned(),
         RejectionReason::PrintStillActive { state } => {

@@ -27,6 +27,10 @@ gate test reads.
   printed it after Obico's plugin dropped its blank lines and wrote an `M117`
   at each layer, some with CRLF endings. `.gitattributes` keeps it byte for
   byte, because the history's offsets are those bytes.
+- `two-colour-box-2026-11-28.gcode` —
+  `tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/two-colour-box.gcode`,
+  whole: the 2026-11-28 reslice of the same box, as `OctoPrint` printed it,
+  some lines with CRLF endings, kept byte for byte for the same reason.
 
 The panels crate's recorded-frame tests and `tools/camera-calibration`'s tests
 read these too, beside the bubbler plate's slice the server's tests carry.

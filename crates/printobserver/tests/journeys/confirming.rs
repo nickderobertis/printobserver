@@ -304,6 +304,7 @@ pub fn the_effect_is_confirmed_by_reading_it_back(
         }
         "bed-clear" => the_word_was_recorded(world, one, &said),
         "recheck-camera" => the_fresh_frame_was_kept(world, &said),
+        "check-camera" => the_camera_check_was_recorded(world, one, &said),
         "check-harness" => the_check_found_no_harness_to_run(&said),
         recovering if recovering.starts_with("recover-") => {
             the_recovery_was_carried_out(one, &said);
@@ -356,6 +357,52 @@ fn the_fresh_frame_was_kept(world: &World, said: &BTreeMap<String, String>) {
             .iter()
             .any(|head| head.starts_with(&format!("GET {} ", crate::world::FRAME_PATH))),
         "the frame was not fetched from this world's camera"
+    );
+}
+
+/// A check of the camera took this world's frame, kept it at the path it
+/// answers, and was recorded as the printer's with the caller's sheet and bed
+/// height. This world configures no calibration, so no frame can be held to
+/// one: the check is unavailable for that, carries nothing measured, and names
+/// deploying a calibration or making one as the way out.
+fn the_camera_check_was_recorded(world: &World, one: &Driven, said: &BTreeMap<String, String>) {
+    assert_eq!(at(said, "verdict"), "unavailable", "{said:#?}");
+    assert_eq!(
+        at(said, "unavailable_reason"),
+        "no_calibration",
+        "{said:#?}"
+    );
+    assert_eq!(at(said, "sheet"), one.text("sheet"), "{said:#?}");
+    assert_eq!(
+        at(said, "bed_z_mm").parse::<f64>().ok(),
+        one.text("bed_z_mm").parse::<f64>().ok(),
+        "{said:#?}"
+    );
+    assert!(!said.contains_key("correction"), "{said:#?}");
+    let bytes = std::fs::read(at(said, "image_path")).expect("the frame's path opens");
+    assert_eq!(bytes, crate::world::FRAME_BYTES, "{said:#?}");
+    let message = at(said, "message");
+    assert!(
+        message.contains("no calibration is configured")
+            && message.contains("deploy this printer's calibration")
+            && message.contains("run a calibration to create one"),
+        "{said:#?}"
+    );
+    let read = running::read(
+        world,
+        &[
+            "printer-history",
+            "--kinds",
+            "camera_checked",
+            "--limit",
+            "1",
+        ],
+    );
+    assert_eq!(
+        read.pointer("/events/0/payload/camera_check/id")
+            .and_then(Value::as_str),
+        Some(at(said, "id").as_str()),
+        "the printer history does not read the check back: {read}"
     );
 }
 

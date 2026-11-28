@@ -170,6 +170,7 @@ const DECLARED_FIELDS: &[StatedType] = &[
         "JobManifest",
         &[
             ("allowed", "map:Range", true),
+            ("camera_check", "CameraCheckId", false),
             ("file_name", "string", true),
             ("material", "string", true),
             ("metadata", "map:string", true),
@@ -345,6 +346,7 @@ const DECLARED_FIELDS: &[StatedType] = &[
         &[
             ("actor_may_not_request", "object", true),
             ("analysis_unavailable", "object", true),
+            ("camera_check_refused", "object", true),
             ("insufficient_filament", "object", true),
             ("intervention_still_active", "object", true),
             ("invalid_from_state", "object", true),
@@ -529,6 +531,17 @@ const DECLARED_FIELDS: &[StatedType] = &[
         "BedTemperature",
         &[("actual_c", "number", true), ("target_c", "number", true)],
     ),
+    ("CameraCheckId", &[]),
+    (
+        "CameraCheckObjection",
+        &[
+            ("checked_on", "SheetId", true),
+            ("declared", "SheetId", true),
+            ("objection", "string", true),
+            ("verdict", "CameraCheckVerdict", true),
+        ],
+    ),
+    ("CameraCheckVerdict", &[]),
     (
         "LastPrint",
         &[

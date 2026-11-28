@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
+    "SheetId": {
+      "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "SheetId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a start naming a camera check was refused.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "No camera check of that identifier is recorded.",
+      "properties": {
+        "objection": {
+          "const": "unknown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objection"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The check did not find the camera aligned.",
+      "properties": {
+        "objection": {
+          "const": "not_aligned",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/CameraCheckVerdict",
+          "description": "What it found instead."
+        }
+      },
+      "required": [
+        "objection",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The check was made on another sheet than the one the manifest declares.",
+      "properties": {
+        "checked_on": {
+          "$ref": "#/$defs/SheetId",
+          "description": "The sheet the check was made on."
+        },
+        "declared": {
+          "$ref": "#/$defs/SheetId",
+          "description": "The sheet the manifest declares."
+        },
+        "objection": {
+          "const": "other_sheet",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objection",
+        "checked_on",
+        "declared"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "CameraCheckObjection"
+}

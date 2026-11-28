@@ -40,6 +40,7 @@ const PATIENCE: std::time::Duration = std::time::Duration::from_secs(180);
 /// that is not what this walk is about.
 fn manifest(file_name: &str) -> JobManifest {
     JobManifest {
+        camera_check: None,
         file_name: file_name.to_owned(),
         material: "PLA".to_owned(),
         nozzle_diameter_mm: 0.4,
@@ -339,6 +340,41 @@ fn step_recheck_camera(client: &Client, world: &supervisor::Supervisor, proxy: &
         serde_json::to_value(REASON).expect("a value renders"),
         "`recheck_camera` sent another `reason`"
     );
+}
+
+/// `check_camera`, declined by a real supervisor for want of what it needs.
+fn step_check_camera(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let declined = client
+        .check_camera(&"smooth-pei".to_owned(), 30.5)
+        .expect_err("`check_camera` is declined by this world's supervisor");
+
+    let ClientError::Refused { status, detail } = declined else {
+        panic!(
+            "`check_camera`: the refusal did not arrive in the server's own words: {declined:?}"
+        );
+    };
+    assert_eq!(status, 503, "`check_camera`");
+    assert_eq!(
+        detail, "no camera is configured to check: set the server's `[camera] snapshot_url`",
+        "`check_camera`"
+    );
+    let seen = proxy.last();
+    assert_eq!(seen.method, "GET", "`check_camera`");
+    assert_eq!(
+        seen.target, "/v1/camera/check?sheet=smooth-pei&bed_z_mm=30.5",
+        "`check_camera`"
+    );
+    assert_eq!(seen.status, 503, "`check_camera`");
+    let answered: serde_json::Value =
+        serde_json::from_str(&seen.answer).expect("the supervisor answered a document");
+    assert_eq!(
+        answered["error"],
+        "no camera is configured to check: set the server's `[camera] snapshot_url`",
+        "`check_camera`"
+    );
+    assert_eq!(seen.body, "", "`check_camera` sends no body");
 }
 
 /// `check_harness`, answered by a real supervisor.
@@ -2003,6 +2039,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_look(&client, &world, &proxy);
     step_printer_look(&client, &world, &proxy);
     step_recheck_camera(&client, &world, &proxy);
+    step_check_camera(&client, &world, &proxy);
     step_check_harness(&client, &world, &proxy);
     step_cancel(&client, &world, &proxy);
     step_recover_status(&client, &world, &proxy);
@@ -2035,7 +2072,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 41, "every call went through the proxy");
+    assert!(proxy.calls() >= 42, "every call went through the proxy");
     standing.stop();
 }
 

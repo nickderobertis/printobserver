@@ -13,6 +13,13 @@
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "DetectorHealth": {
       "description": "The failure detector's status, and since when it has been so: `since` is `null` exactly while the status is `unchecked`. Evidence that the detector is scoring the print comes before its health check.",
       "oneOf": [
@@ -488,6 +495,17 @@
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",

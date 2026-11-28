@@ -14,7 +14,7 @@
 //! The printer timeline — every print's start and end, every charge against a
 //! spool, every change to the spool ledger, and every change the printer watch
 //! finds in the machine itself, and every recovery asked of it — is the
-//! twenty-three kinds [`TIMELINE_KINDS`] lists.
+//! twenty-five kinds [`TIMELINE_KINDS`] lists.
 //! A spool event is written with no print unless it happened during one, in
 //! which case it carries that print's; the four the printer watch writes are
 //! the printer's rather than any print's, and are written with no print at
@@ -24,10 +24,10 @@
 
 use crate::gcode_index::PlannedChange;
 use crate::records::{
-    AcknowledgementDisposition, ActionId, Actor, ChargeKey, ChargeMethod, ChargedFilament,
-    ClearedMark, FilePosition, InterventionId, InterventionOutcome, LoadedSpool, PendingCharge,
-    PendingTaken, PolicyDecision, Preflight, PrintAction, PrintOutcome, RecoveryAction,
-    RecoveryRejection, SpoolCommand, SpoolId, SpoolRecord, UnverifiedReason,
+    AcknowledgementDisposition, ActionId, Actor, CAMERA_CHECKED_KIND, CameraCheckId, ChargeKey,
+    ChargeMethod, ChargedFilament, ClearedMark, FilePosition, InterventionId, InterventionOutcome,
+    LoadedSpool, PendingCharge, PendingTaken, PolicyDecision, Preflight, PrintAction, PrintOutcome,
+    RecoveryAction, RecoveryRejection, SpoolCommand, SpoolId, SpoolRecord, UnverifiedReason,
 };
 use printobserver_printer_api::{Adjustable, JobSnapshot, PrinterSnapshot, PrinterState};
 use printobserver_supervisor_api::AgentAssessment;
@@ -595,9 +595,10 @@ impl Sample for PortFailurePayload {
 
 /// Every kind of the printer timeline: prints starting and ending, what they
 /// took from a spool, every change to the spool ledger, every change the
-/// printer watch finds in the machine, every recovery, and the operator's word
-/// that the bed is clear.
-pub const TIMELINE_KINDS: [&str; 24] = [
+/// printer watch finds in the machine, every recovery, the operator's word
+/// that the bed is clear, and every check of the camera on the empty sheet,
+/// whose payload the server declares.
+pub const TIMELINE_KINDS: [&str; 25] = [
     PrintStartedPayload::KIND,
     PrintEndedPayload::KIND,
     FilamentConsumedPayload::KIND,
@@ -622,6 +623,7 @@ pub const TIMELINE_KINDS: [&str; 24] = [
     RecoveryExecutedPayload::KIND,
     RecoveryRejectedPayload::KIND,
     BedClearAssertedPayload::KIND,
+    CAMERA_CHECKED_KIND,
 ];
 
 /// A fixed spool identifier the timeline's samples share.
@@ -651,6 +653,10 @@ pub struct PrintStartedPayload {
     /// The filament check made before it started, when one was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preflight: Option<Preflight>,
+    /// The camera check its manifest named, which every check of the print is
+    /// drawn through; absent when it named none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_check: Option<CameraCheckId>,
 }
 
 impl EventPayload for PrintStartedPayload {
@@ -664,6 +670,7 @@ impl Sample for PrintStartedPayload {
             started_by: Some(ActionId::sample_full()),
             loaded: vec![LoadedSpool::sample_full()],
             preflight: Some(Preflight::sample_full()),
+            camera_check: Some(CameraCheckId::sample_full()),
         }
     }
 
@@ -673,6 +680,7 @@ impl Sample for PrintStartedPayload {
             started_by: None,
             loaded: Vec::new(),
             preflight: None,
+            camera_check: None,
         }
     }
 }

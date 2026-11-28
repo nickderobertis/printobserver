@@ -1676,6 +1676,33 @@
       "answers": [
         "success"
       ],
+      "command": "check-camera",
+      "image_path_field": "image_path",
+      "method": "GET",
+      "mutating": false,
+      "operation": "check_camera",
+      "options": [
+        {
+          "field": "sheet",
+          "located": "query",
+          "option": "--sheet",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "bed_z_mm",
+          "located": "query",
+          "option": "--bed-z-mm",
+          "required": true,
+          "supply": "value"
+        }
+      ],
+      "path": "/v1/camera/check"
+    },
+    {
+      "answers": [
+        "success"
+      ],
       "command": "check-harness",
       "image_path_field": null,
       "method": "GET",

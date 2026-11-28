@@ -62,7 +62,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
+use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Extension, Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
@@ -517,6 +517,7 @@ fn route_for(operation: &Operation) -> MethodRouter<ApiState> {
         (crate::operations::RECOVERY_STATUS, Method::Get) => get(recover_status),
         (crate::operations::BED_CLEAR, Method::Post) => post(bed_clear),
         (crate::operations::RECHECK_CAMERA, Method::Post) => post(recheck_camera),
+        (crate::operations::CHECK_CAMERA, Method::Get) => get(check_camera),
         (crate::operations::CHECK_HARNESS, Method::Get) => get(check_harness),
         (name, method) => panic!(
             "the operation `{name}` is declared as {method} and this router serves no such route"
@@ -942,11 +943,8 @@ async fn recheck_camera(
     let captured_at = image
         .captured_at
         .unwrap_or_else(printobserver_types::Timestamp::now);
-    let alignment = if fresh.paused {
-        crate::alignment::AlignmentJudging::Never
-    } else {
-        crate::alignment::AlignmentJudging::Afresh
-    };
+    let alignment = crate::alignment::AlignmentJudging::of_recheck(fresh.paused);
+    images.adopt_camera_check(print_id, fresh.camera_check.as_ref());
     let judging = Arc::clone(&images);
     let plan = fresh.plan.clone();
     let bytes = image.bytes.as_slice().to_vec();
@@ -997,6 +995,198 @@ async fn recheck_camera(
             image_fallback: shown.fallback,
         },
     )
+}
+
+/// Check the camera's alignment with its calibration on the empty sheet: one
+/// fresh look, judged against the calibration at the bed height the operator
+/// read back, answered and written into the printer timeline. Nothing is sent
+/// to the printer, no turn is started and no print is changed.
+///
+/// The operator's: a turn's credential reaches its own print alone. A request
+/// naming a sheet this server carries no outline of, or a bed height that is
+/// not a finite number of millimetres at or above zero, is refused `400`, and
+/// a server with no camera configured `503`; neither records anything. Every
+/// look taken is answered `200` with what it came to — a camera that gave no
+/// frame or could not be reached included, and a frame with no calibration
+/// configured to hold it to — and recorded.
+async fn check_camera(
+    State(state): State<ApiState>,
+    Extension(caller): Extension<Caller>,
+    query: Result<Query<crate::camera_check::CheckCameraQuery>, QueryRejection>,
+) -> Response {
+    if let Some(refused) = printless_refused(&caller, "a check of the printer's camera") {
+        return refused;
+    }
+    let body = match query {
+        Ok(Query(query)) => query,
+        Err(error) => {
+            return refusal(
+                StatusCode::BAD_REQUEST,
+                format!("a camera check names a `sheet` and a `bed_z_mm`: {error}"),
+            );
+        }
+    };
+    let known = printobserver_panels::SheetOutline::committed_sheets();
+    let sheet = match printobserver_core::SheetId::try_from(body.sheet.clone()) {
+        Ok(sheet) if known.contains(&sheet.as_str()) => sheet,
+        _ => {
+            return refusal(
+                StatusCode::BAD_REQUEST,
+                format!(
+                    "`sheet` is `{}`, and the sheets a camera check knows the outline of are {}",
+                    body.sheet,
+                    known.join(", ")
+                ),
+            );
+        }
+    };
+    if !(body.bed_z_mm.is_finite() && body.bed_z_mm >= 0.0) {
+        return refusal(
+            StatusCode::BAD_REQUEST,
+            "`bed_z_mm` must be the bed's height in millimetres, read back with M114 while idle: \
+             a finite number at or above zero",
+        );
+    }
+    // The store answers first, as it does for every operation: a log that
+    // cannot be read is this server's own failure, whatever the camera says.
+    if let Err(error) = state.events.newest_stored().await {
+        return refusal(store_status(&error), error);
+    }
+    let Some(images) = state.check_images.clone() else {
+        return refusal(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "nothing judges this server's camera frames",
+        );
+    };
+    let calibration = images.calibration().cloned();
+    let asked = crate::camera_check::Asked {
+        id: printobserver_core::CameraCheckId::new(),
+        checked_at: printobserver_types::Timestamp::now(),
+        sheet,
+        bed_z_mm: body.bed_z_mm,
+    };
+    let look = match state.supervisor.take_check_look().await {
+        Ok(look) => look,
+        Err(error) => return refusal(core_status(&error), error),
+    };
+    let check = match checked(&images, asked, look, calibration).await {
+        Ok(check) => check,
+        Err(refused) => return *refused,
+    };
+    let body = match EventBody::of(&crate::camera_check::CameraCheckedPayload {
+        camera_check: check.clone(),
+    }) {
+        Ok(body) => body,
+        Err(error) => return refusal(StatusCode::INTERNAL_SERVER_ERROR, error),
+    };
+    if let Err(error) = state
+        .events
+        .append_event(printobserver_core::store::EventDraft {
+            print_id: None,
+            source: printobserver_core::operator_source(),
+            received_at: check.checked_at,
+            body,
+            raw: None,
+        })
+        .await
+    {
+        return refusal(store_status(&error), error);
+    }
+    eprintln!(
+        "printobserver: camera check {} on {} at bed Z {:.2}: {}",
+        check.id,
+        check.sheet.as_str(),
+        check.bed_z_mm,
+        check.verdict.as_str()
+    );
+    answer(StatusCode::OK, &check)
+}
+
+/// What a camera check's one look came to, judged when it gave a frame of a
+/// configured calibration's, and its drawn frame written beside the check
+/// images; or the refusal of a check no camera is configured for.
+async fn checked(
+    images: &crate::check_images::PanelImages,
+    asked: crate::camera_check::Asked,
+    look: printobserver_core::CheckLook,
+    calibration: Option<printobserver_panels::CameraCalibration>,
+) -> Result<crate::camera_check::CameraCheck, Box<Response>> {
+    use crate::camera_check::UnavailableReason;
+    Ok(match (look, calibration) {
+        (printobserver_core::CheckLook::NoCamera, _) => {
+            return Err(Box::new(refusal(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "no camera is configured to check: set the server's `[camera] snapshot_url`",
+            )));
+        }
+        (printobserver_core::CheckLook::NoFrame { detail, .. }, _) => {
+            asked.camera_unavailable(UnavailableReason::NoFrame, &detail, None)
+        }
+        (printobserver_core::CheckLook::Failed { detail, .. }, _) => {
+            asked.camera_unavailable(UnavailableReason::LookFailed, &detail, None)
+        }
+        (printobserver_core::CheckLook::Framed { frame, path, .. }, None) => {
+            asked.camera_unavailable(UnavailableReason::NoCalibration, "", Some((frame, path)))
+        }
+        (
+            printobserver_core::CheckLook::Framed {
+                frame,
+                path,
+                bytes,
+                url,
+                ..
+            },
+            Some(calibration),
+        ) => {
+            let sheet = asked.sheet.clone();
+            let bed_z_mm = asked.bed_z_mm;
+            let tolerance = calibration.drift_tolerance_px;
+            let fitted = tokio::task::spawn_blocking(move || {
+                // The sheet was held to the outlines this server carries above.
+                printobserver_panels::SheetOutline::committed(sheet.as_str()).map(|outline| {
+                    printobserver_panels::fit_sheet(&printobserver_panels::SheetInputs {
+                        frame_jpeg: &bytes,
+                        camera_snapshot_url: &url,
+                        calibration: &calibration,
+                        sheet: outline,
+                        bed_z_mm,
+                    })
+                })
+            })
+            .await;
+            let Ok(Some(fitted)) = fitted else {
+                return Err(Box::new(refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "the camera check's fit did not finish",
+                )));
+            };
+            match fitted {
+                Ok(fit) => {
+                    let drawn = match images.write_camera_check_image(asked.id, &fit.drawn_jpeg) {
+                        Ok(drawn) => drawn,
+                        Err(error) => {
+                            return Err(Box::new(refusal(
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                error,
+                            )));
+                        }
+                    };
+                    asked.judged(&fit, tolerance, frame, drawn)
+                }
+                Err(error @ printobserver_panels::ComposeError::FrameMismatch { .. }) => asked
+                    .camera_unavailable(
+                        UnavailableReason::FrameMismatch,
+                        &error.to_string(),
+                        Some((frame, path)),
+                    ),
+                Err(error) => asked.camera_unavailable(
+                    UnavailableReason::NoFrame,
+                    &error.to_string(),
+                    Some((frame, path)),
+                ),
+            }
+        }
+    })
 }
 
 /// The actor and the reason one request's body carries, the actor held to the

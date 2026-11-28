@@ -998,6 +998,10 @@ def _live_argument(parameter: Parameter, token: str) -> str:
             return "None"
         case Text(text) if parameter.optional:
             return f"Some({json.dumps(text)}.to_owned())"
+        case Text(text) if isinstance(parameter.carried, Ref):
+            # A required value of a named text type is taken as a reference
+            # to that type, an owned string, rather than as text.
+            return f"&{json.dumps(text)}.to_owned()"
         case Text(text):
             return json.dumps(text)
         case Kinds(kinds):
@@ -1077,6 +1081,7 @@ def emit_live(contract: Contract) -> str:
         "/// that is not what this walk is about.",
         "fn manifest(file_name: &str) -> JobManifest {",
         "    JobManifest {",
+        "        camera_check: None,",
         "        file_name: file_name.to_owned(),",
         '        material: "PLA".to_owned(),',
         "        nozzle_diameter_mm: 0.4,",

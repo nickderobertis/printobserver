@@ -61,6 +61,7 @@ fn manifest(file_name: &str) -> JobManifest {
         material: "PLA".to_owned(),
         nozzle_diameter_mm: 0.4,
         segment_spools: None,
+        camera_check: None,
         slicer_profile: "a journey's own profile".to_owned(),
         sheet: Some("smooth-pei".to_owned()),
         allowed,
