@@ -2263,6 +2263,43 @@
           "type": "RecheckCameraAnswer"
         }
       ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": "image_path",
+      "method": "GET",
+      "name": "check_camera",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "query",
+          "name": "sheet",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/SheetId"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "query",
+          "name": "bed_z_mm",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "number"
+          }
+        }
+      ],
+      "path": "/v1/camera/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "CameraCheck"
+        }
+      ]
     }
   ],
   "version_prefix": "/v1"

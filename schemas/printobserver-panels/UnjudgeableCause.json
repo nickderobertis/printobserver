@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a frame could not show whether the camera is aligned.",
+  "oneOf": [
+    {
+      "const": "too_little_sheet_in_view",
+      "description": "Too few of the outline's samples project into the frame.",
+      "type": "string"
+    },
+    {
+      "const": "no_sheet_found",
+      "description": "Almost none of the outline is found: no sheet, or no picture.",
+      "type": "string"
+    },
+    {
+      "const": "sheet_occluded",
+      "description": "Too little of the outline is found, or on too few edges.",
+      "type": "string"
+    },
+    {
+      "const": "landmarks_hidden",
+      "description": "Fewer than two of the calibration's landmarks are found.",
+      "type": "string"
+    },
+    {
+      "const": "fit_inconsistent",
+      "description": "The found edges disagree with any one translation of the outline.",
+      "type": "string"
+    }
+  ],
+  "title": "UnjudgeableCause"
+}

@@ -49,9 +49,10 @@ struct Refused {
     supervisor: Vec<Call>,
 }
 
-/// Drive one rejected variant by a direct action request.
-fn refuse(reason: &RejectionReason) -> Refused {
-    let world = match reason {
+/// The world one rejected variant is reached in: an envelope granting the
+/// agent nothing, or pacing it, for the two the envelope makes.
+fn world_for(reason: &RejectionReason) -> World {
+    match reason {
         RejectionReason::ActorMayNotRequest { .. } => {
             let mut envelope = permissive_envelope();
             let mut actions = BTreeMap::new();
@@ -66,7 +67,12 @@ fn refuse(reason: &RejectionReason) -> Refused {
             World::with_envelope(envelope)
         }
         _ => World::new(),
-    };
+    }
+}
+
+/// Drive one rejected variant by a direct action request.
+fn refuse(reason: &RejectionReason) -> Refused {
+    let world = world_for(reason);
     let print = world.open_print(7);
     world.printer.reports_state(PrinterState::Printing);
 

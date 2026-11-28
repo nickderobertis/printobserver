@@ -44,13 +44,14 @@ use printobserver_types::serde_json::Value;
 /// materialization, history, the event log after a cursor, a fresh look at a
 /// print and one at the printer, the manifest's read and write, the spool
 /// ledger's four reads — the spools, one spool, the printer's own history and
-/// a filament check — and the two writes beside the manifest's, the operator's
-/// word that the bed is clear and a recheck of a print's camera.
+/// a filament check — and the three writes beside the manifest's, the
+/// operator's word that the bed is clear, a recheck of a print's camera and a
+/// check of the camera on the empty sheet before a print.
 ///
 /// Written out here rather than read from the server, and then held against
 /// what the server declares — so a server that grew another read would fail
 /// this rather than quietly grow this program's surface.
-const BESIDE_THE_VOCABULARIES: [&str; 16] = [
+const BESIDE_THE_VOCABULARIES: [&str; 17] = [
     "prints",
     "status",
     "context",
@@ -67,6 +68,7 @@ const BESIDE_THE_VOCABULARIES: [&str; 16] = [
     "preflight",
     "bed_clear",
     "recheck_camera",
+    "check_camera",
 ];
 
 /// Every option `watch` takes of its own, as its task fixes them: the print

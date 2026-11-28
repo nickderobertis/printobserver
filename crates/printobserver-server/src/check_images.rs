@@ -517,6 +517,31 @@ impl PanelImages {
         }
     }
 
+    /// The camera calibration in force, when one is configured.
+    #[must_use]
+    pub fn calibration(&self) -> Option<&CameraCalibration> {
+        self.alignments.calibration()
+    }
+
+    /// Write the frame a camera check drew its fit on beside every check
+    /// image, named for the check, and answer where it is.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not be written.
+    pub fn write_camera_check_image(
+        &self,
+        camera_check: printobserver_core::CameraCheckId,
+        jpeg: &[u8],
+    ) -> Result<PathBuf, String> {
+        let destination = self
+            .whole
+            .directory
+            .join(format!("camera-check-{camera_check}.jpg"));
+        write_image(&self.whole.directory, &destination, jpeg)?;
+        Ok(destination)
+    }
+
     /// One print's first-layer alignment as it stands.
     #[must_use]
     pub fn alignment(&self, print_id: PrintId) -> PrintAlignment {

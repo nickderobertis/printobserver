@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a camera check could not say whether the camera is aligned.",
+  "oneOf": [
+    {
+      "const": "no_frame",
+      "description": "The camera gave no frame.",
+      "type": "string"
+    },
+    {
+      "const": "look_failed",
+      "description": "The look failed or timed out.",
+      "type": "string"
+    },
+    {
+      "const": "frame_mismatch",
+      "description": "The frame is not the calibration's size or stream.",
+      "type": "string"
+    },
+    {
+      "const": "no_calibration",
+      "description": "No calibration is configured for this camera, so no frame can be held\nto one.",
+      "type": "string"
+    },
+    {
+      "const": "unjudgeable",
+      "description": "The fit could not judge the frame.",
+      "type": "string"
+    }
+  ],
+  "title": "UnavailableReason"
+}

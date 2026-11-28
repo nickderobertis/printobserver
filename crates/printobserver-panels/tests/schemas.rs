@@ -13,8 +13,8 @@
 mod schema_files;
 
 use printobserver_panels::{
-    CameraCalibration, InconclusiveReason, ReferenceLandmark, ViewCorrection, ViewModel,
-    ViewOutcome,
+    CameraCalibration, InconclusiveReason, ReferenceLandmark, UnjudgeableCause, ViewCorrection,
+    ViewModel, ViewOutcome,
 };
 use printobserver_types::contract::schema_of;
 use printobserver_types::schemars::JsonSchema;
@@ -38,6 +38,7 @@ fn the_calibration_schema_is_what_the_type_generates() {
             named::<ReferenceLandmark>(),
             named::<ViewOutcome>(),
             named::<InconclusiveReason>(),
+            named::<UnjudgeableCause>(),
         ],
     );
     assert!(findings.is_empty(), "{findings:#?}");

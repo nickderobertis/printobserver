@@ -7,12 +7,13 @@
 //! [`SpoolCommand`](printobserver_core::SpoolCommand) and of
 //! [`RecoveryAction`](printobserver_core::RecoveryAction) the contracts
 //! declare, and the recovery read beside the last ([`RECOVERY_STATUS`]),
-//! plus sixteen operations beside them — the prints listing, status, context,
+//! plus seventeen operations beside them — the prints listing, status, context,
 //! image materialization, history, the event log followed in the order it was
 //! stored, a fresh look at a print and one at the printer, the manifest's read
 //! and write, the four reads of the spool ledger: the spools, one spool, the
 //! printer's own history and a filament check — the operator's word that the
-//! bed is clear, and a recheck of a print's camera, and nothing else. The router is built by folding
+//! bed is clear, a recheck of a print's camera, and a check of the camera on
+//! the empty sheet before a print, and nothing else. The router is built by folding
 //! over this array rather than by writing routes out, so the set served and the
 //! set declared are one thing; and this crate's own tier derives the required
 //! set from the contracts' own `PrintAction` rather than from a list of its
@@ -553,6 +554,7 @@ impl Operation {
             ("manifest_get" | "manifest_set", _) => schema_for!(crate::wire::ManifestAnswer),
             (BED_CLEAR, _) => schema_for!(crate::wire::BedClearAnswer),
             (RECHECK_CAMERA, _) => schema_for!(crate::wire::RecheckCameraAnswer),
+            (CHECK_CAMERA, _) => schema_for!(crate::camera_check::CameraCheck),
             (name, _) => panic!("the operation `{name}` has no declared answer shape"),
         };
         schema.to_value()
@@ -920,7 +922,7 @@ pub fn command_for(operation: &str) -> String {
 }
 
 /// Every public operation this server serves, and there is no other.
-pub const OPERATIONS: [Operation; 40] = [
+pub const OPERATIONS: [Operation; 41] = [
     // Takes nothing: it is how a caller finds the identifier every other
     // print-specific operation takes.
     // llmlint: ignore[names_match_behavior] suppressions.toml has the reason.
@@ -1205,6 +1207,28 @@ pub const OPERATIONS: [Operation; 40] = [
         printer_wide: None,
         mints_print: false,
     },
+    // Checks the camera's alignment with its calibration on the empty sheet,
+    // from one fresh look at the printer, and asks nothing of the machine: a
+    // read that keeps its frame and its finding, as a look keeps its frame.
+    Operation {
+        name: CHECK_CAMERA,
+        method: Method::Get,
+        path: "/camera/check",
+        effect: Effect::Read,
+        accepts: None,
+        answers: MEDIA_TYPE,
+        query: &[
+            Declared {
+                shape: Some("SheetId"),
+                ..Declared::once("sheet", true, ValueKind::Text)
+            },
+            Declared::once("bed_z_mm", true, ValueKind::Number),
+        ],
+        body: &[],
+        image_path_field: Some(CAMERA_CHECK_IMAGE_FIELD),
+        printer_wide: None,
+        mints_print: false,
+    },
 ];
 
 /// The operator's word that the bed is clear, recorded beside the recovery
@@ -1217,21 +1241,29 @@ pub const RECHECK_CAMERA: &str = "recheck_camera";
 /// The field a recheck of the camera carries its fresh frame's own path in.
 pub const RECHECK_FRAME_PATH_FIELD: &str = "frame_path";
 
+/// The camera's alignment checked on the empty sheet before a print.
+pub const CHECK_CAMERA: &str = "check_camera";
+
+/// The field a camera check carries its drawn frame's own path in.
+pub const CAMERA_CHECK_IMAGE_FIELD: &str = "image_path";
+
 /// The read beside the recovery vocabulary: what every recovery action is
 /// checked against now, and what each would meet.
 pub const RECOVERY_STATUS: &str = "recover_status";
 
-/// The sixteen operations this server serves beside the vocabularies.
+/// The seventeen operations this server serves beside the vocabularies.
 ///
-/// Thirteen of them read, one writes a manifest, one records the operator's
-/// word that the bed is clear and one judges a print's camera again on a fresh
+/// Fourteen of them read — a check of the camera on the empty sheet before a
+/// print among them — one writes a manifest, one records the operator's word
+/// that the bed is clear and one judges a print's camera again on a fresh
 /// frame, none of which asks anything of the machine;
 /// what they have in common is that none of them is an action, a spool command
 /// or a recovery action the contracts declare. A look writes its own record into the
 /// print's history — or the printer's, for a look at the printer — as every
-/// read of the camera is kept, and asks nothing of the machine either; a
-/// filament check records nothing at all.
-pub const BESIDE_THE_ACTIONS: [&str; 16] = [
+/// read of the camera is kept, and a camera check its look and its finding into
+/// the printer's, and neither asks anything of the machine; a filament check
+/// records nothing at all.
+pub const BESIDE_THE_ACTIONS: [&str; 17] = [
     "prints",
     "status",
     "context",
@@ -1248,6 +1280,7 @@ pub const BESIDE_THE_ACTIONS: [&str; 16] = [
     "preflight",
     BED_CLEAR,
     RECHECK_CAMERA,
+    CHECK_CAMERA,
 ];
 
 /// The look at the printer with no print named, which `look` is asked as when

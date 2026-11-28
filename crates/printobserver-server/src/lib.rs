@@ -39,6 +39,7 @@
 
 pub mod alignment;
 pub mod api;
+pub mod camera_check;
 pub mod check_images;
 pub mod config;
 pub mod events;
@@ -57,6 +58,7 @@ pub use alignment::{
     PreviousCheck, PrintAlignment,
 };
 pub use api::{Admission, ApiState, BODY_BOUND, Caller, DRAIN_BOUND, SPOOL_RECENT_EVENTS, router};
+pub use camera_check::{CameraCheck, CameraCheckedPayload, CheckCameraQuery, UnavailableReason};
 pub use check_images::{
     CALIBRATION_STALE, CHECK_IMAGES_DIRECTORY, COMPOSITE_NOTE, PanelImages, PlanAt, Shown,
     UNSEEN_RISE_BOUND_MM, WHOLE_FRAME_NOTE, WholeFrameReason, WholeFrames, compose_at,
@@ -76,11 +78,11 @@ pub use judgements::{
     CheckImageChangedPayload, FirstLayerAlignmentJudgedPayload,
 };
 pub use operations::{
-    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect,
-    IMAGE_PATH_FIELD, INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS, Operation,
-    PRINTER_LOOK, Parameter, RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS,
-    RecoveryActionKind, SpoolCommandKind, VERSION_PREFIX, ValueKind, command_for, operation,
-    printer_wide_of,
+    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CAMERA_CHECK_IMAGE_FIELD, CHECK_CAMERA, COMMAND_TAG,
+    CONTEXT_IMAGE_PATH_FIELD, Declared, Effect, IMAGE_PATH_FIELD, INGRESS_PATH, Located,
+    MEDIA_TYPE, Method, OPERATIONS, Operation, PRINTER_LOOK, Parameter, RECHECK_CAMERA,
+    RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS, RecoveryActionKind, SpoolCommandKind,
+    VERSION_PREFIX, ValueKind, command_for, operation, printer_wide_of,
 };
 /// The longest wait one look takes, which a refusal's advice is held to.
 pub use printobserver_core::MAX_LOOK_WAIT_S;

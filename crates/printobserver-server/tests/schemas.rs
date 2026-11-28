@@ -149,6 +149,10 @@ fn answer_schemas() -> Vec<(String, Value)> {
             schema_of::<printobserver_server::ActionAnswer>(),
         ),
         (
+            "CameraCheck.json".to_owned(),
+            schema_of::<printobserver_server::CameraCheck>(),
+        ),
+        (
             "ContextAnswer.json".to_owned(),
             schema_of::<printobserver_server::ContextAnswer>(),
         ),
@@ -254,6 +258,14 @@ fn event_schemas() -> Vec<(String, Value)> {
             "CheckImageChangedPayload.json".to_owned(),
             event_schema_of::<CheckImageChangedPayload>(),
         ),
+        (
+            "CameraCheckedPayload.json".to_owned(),
+            event_schema_of::<printobserver_server::CameraCheckedPayload>(),
+        ),
+        (
+            "UnavailableReason.json".to_owned(),
+            schema_of::<printobserver_server::UnavailableReason>(),
+        ),
     ]
 }
 
@@ -307,6 +319,7 @@ fn every_judgement_record_round_trips_under_its_kind() {
         "check_image_changed",
         &["kind", "fallback", "frame_sha256"],
     );
+    round_trip::<printobserver_server::CameraCheckedPayload>("camera_checked", &["camera_check"]);
 }
 
 /// A verdict file an earlier release wrote — passed with no correction, or
