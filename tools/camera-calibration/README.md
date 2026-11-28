@@ -122,7 +122,8 @@ sliced G-code, not from the STL.
    `[camera] calibration` and restart the service, which refuses an invalid
    file at start.
 8. **Re-run the whole procedure whenever the camera moves far** — knocked,
-   remounted or re-aimed. A small shift is recovered on its own: once a print's
+   remounted or re-aimed — or refit it from the plate in one command with
+   `plate-refit`, below. A small shift is recovered on its own: once a print's
    first layer is clearly found on a check's frame, its offset becomes that
    print's correction, and later frames are drawn through it while their
    landmarks agree with the frame it was taken on. A first layer more than
@@ -130,6 +131,70 @@ sliced G-code, not from the STL.
    camera whose landmarks move again mid-print is refused until a fresh
    correction is taken, so neither repairs a calibration the camera has left
    behind.
+
+## A camera that has moved: `plate-refit`
+
+When the camera has moved — a check refuses a print's first layer, or the drift
+check says the landmarks moved — a fresh calibration takes one command and no
+hand-placed marks. Print the plate as above and leave it on the sheet, take one
+frame at each of five or more bed heights spanning at least 20 mm, as in step 2,
+write `FRAMES.json` beside them, and run:
+
+```console
+uv run --project tools/camera-calibration --directory tools/camera-calibration \
+  python -m camera_calibration plate-refit --frames FRAMES.json --gcode PLATE.gcode \
+  --start CALIBRATION.json --bed-mm 250x220 --snapshot-url URL \
+  --calibrated-at YYYY-MM-DD --out OUT.json --marks-out MARKS.json \
+  --verification-image CHECK.jpg --report REPORT.json
+```
+
+`--start` is the calibration in force. Each plate mark's planned outer wall,
+read from the sliced `PLATE.gcode`, is sampled every 3 mm and projected through
+it. Each mark's projected outline is laid by a small affine on the dark print
+around it, and each sample is moved along the edge's normal, at most 3 px, to the
+strongest dark-to-bright edge. A sample is dropped when that edge stands out less
+than the print's own glittering texture. Its landmarks are found again on the
+frames by the drift check's correlation. Where they moved, the camera moved, and
+each frame's plate is first looked for where they say. The marks are placed a
+second time through that first fit, and the calibration is fitted from `--start`
+alone. `--calibrated-at` defaults to today.
+
+`FRAMES.json` names one frame per bed height, each path relative to the file,
+and `zc_mm` the `Z` the printer read back for that frame:
+
+```json
+{ "frames": [{ "frame": "frame-z01.22.jpg", "zc_mm": 1.22 }] }
+```
+
+The run holds the fit to the same checks as the marks fit: at least 30 points on
+5 frames at 3 heights spanning 20 mm, a mark in each of the bed's four corner
+cells and its centre cell, an RMS reprojection error of at most 4 px, a whole-bed
+report of at most 1 px, and two of the start's landmarks still found. It writes
+`OUT.json`, a calibration valid against the schema above, and `MARKS.json`, the
+marks it placed as a marks file (below) that the marks fit reads unchanged. It
+also writes the verification image and `REPORT.json`, each figure `null` when
+the run stopped before reaching it:
+
+```json
+{
+  "rms_reprojection_px": 2.32,
+  "worst_mark_px": 10.46,
+  "marks": 841,
+  "frames": 5,
+  "whole_bed_surface_px": 0.08,
+  "whole_bed_40mm_below_px": 0.05,
+  "uncovered_cells": []
+}
+```
+
+It exits with one of three statuses:
+
+- **0**: it wrote a calibration that passes every check. Put it in place as in
+  step 7.
+- **1**: a check refused. One line on stderr says what to do, and `REPORT.json`
+  and `MARKS.json` are written, but no `OUT.json`.
+- **2**: an invocation it cannot run: a missing or malformed option, a frame or
+  slice that is not there or cannot be read, or an output it cannot write.
 
 ## The marks file
 
@@ -192,6 +257,20 @@ grid on the bed's surface within **10 px** of that calibration. Its whole-bed
 report reads under 1 px (0.01 px on the host it was first run on). Marks
 leaving out any one corner mark, or the centre mark, or every mark but the
 centre one, are refused naming the cells they leave uncovered.
+
+**What `plate-refit` is held to.** Its tests refit the 27 November plate frames,
+committed as plain copies under `tests/fixtures/core-one-2026-11-27-plate/`, from
+`core-one-2026-11-27.json`. They also refit copies of those frames moved 40 px and
+turned 1 degree, from the same stale start. Each refit is compared with that
+calibration, carried by the known move for the moved copies, at the plate's
+planned mark points: at most **12 px** at any point and **6 px** RMS (11.1 px and
+4.9 px unmoved, 4.8 px RMS moved, on the host they were first run on). The bounds
+are the reference's own error plus a margin. Against its own committed marks it
+reads 3.9 px RMS, 9.2 px at the 95th percentile, and 9 to 10 px on the plate's
+left-edge bar. That is also why they are not taken on the 11 x 11 bed grid: at
+the bed's left edge, beyond every mark, that grid measures which marks a fit
+trusts, not where they were placed. A refit that ignored the move would lie
+38 px RMS off.
 
 `alignment_max_offset_px` is written as **30**: on the four verified cases a
 healthy first layer scored at most 23 px and every empty bed or a projection
