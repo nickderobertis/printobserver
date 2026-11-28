@@ -1115,6 +1115,11 @@ printobserver sign-in
 ```
 
 <!-- llmlint: ignore-block[instruction_layer_localized, agents_md_durable_and_terse] Per-user harness installation commands: This task requires the root install-path section to be the authoritative cross-platform contract. The README and check-repo derive these commands and constraints from it; moving them elsewhere would break that required single source. -->
+Once the service is started, `printobserver check-harness` asks it whether
+this harness can run a turn as the service runs one, signed in in that same
+directory; its `next_step` is `printobserver sign-in` when a sign-in would fix
+it.
+
 For every per-user install, install the harness as yourself:
 
 ```console

@@ -4706,6 +4706,12 @@ site = "session_env: &[\"DISABLE_AUTOUPDATER=1\"],"
 reason = "Claude Code's documented setting has no machine-readable source, and a gate check would have to install and run the provider's CLI, as for its sign-in command above. The live suite is what shows it: a harness that replaced itself fails a replay naming the program it could not start."
 
 [[suppression]]
+rule = "contracts_have_one_source_or_a_drift_gate"
+file = "crates/printobserver-oneharness/src/sign_in.rs"
+site = "status: Some(SignInStatus {"
+reason = "Claude Code's status command is a third-party CLI surface with no machine-readable source, as its sign-in command above is. It is read from `claude auth status --help` (`--json  Output as JSON (default)`), and its answer's `loggedIn` field from what that command printed against an empty configuration directory. A drift check in the gate would have to install and run the paid provider's own CLI. A command or field that moves reads as no answer, so the check reports the sign-in as `unknown` and decides on its turn alone rather than on a wrong reading."
+
+[[suppression]]
 rule = "async_typed_clients_at_boundaries"
 file = "tests/skilltest/replay.py"
 site = "done = run("
@@ -4970,3 +4976,15 @@ rule = "S603"
 file = "tools/camera-calibration/tests/test_calibrate.py"
 site = "run = subprocess.run(  # noqa: S603 - uv, by its resolved path"
 reason = "The lock-freshness gate runs uv, resolved to an absolute path by `shutil.which`, with an argument list and no shell; the suite does not import `repo_checks.shell` so that changes to `repo-checks` do not select it."
+
+[[suppression]]
+rule = "S603"
+file = "tools/camera-calibration/tests/test_plate_refit.py"
+site = "return subprocess.run("
+reason = "As in `test_calibrate.py`: the tests run this tool's own `plate-refit` command, as a client's calibration run does, with this interpreter and an argument list rather than a shell, in a suite that does not import `repo_checks.shell` so that changes to `repo-checks` do not select it."
+
+[[suppression]]
+rule = "N801"
+file = "tools/camera-calibration/tests/test_plate_refit.py"
+site = "class expect:"
+reason = "As in `test_calibrate.py`: a namespace of assertions read as `expect.equal(...)`, matching the vocabulary of this repository's own suites (`repo_checks.expect`), which this suite does not import so that changes to `repo-checks` do not select it."

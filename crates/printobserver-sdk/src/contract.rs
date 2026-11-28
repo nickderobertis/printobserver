@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 41] = [
+pub const OPERATION_NAMES: [&str; 42] = [
     "prints",
     "status",
     "context",
@@ -61,6 +61,7 @@ pub const OPERATION_NAMES: [&str; 41] = [
     "bed_clear",
     "recheck_camera",
     "check_camera",
+    "check_harness",
 ];
 
 /// A field that was sent, null included, as what was sent.
@@ -1390,6 +1391,55 @@ pub struct GcodeIndexedPayload {
     pub file_name: FileName,
     /// How many layers it plans.
     pub layers: i64,
+}
+
+/// Whether the supervising agent's harness can run a turn right now, why not
+/// when it cannot, and what to do about it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessReadiness {
+    /// The configured harness identity, `supervisor.harness`.
+    pub harness: String,
+    /// What to do about it: `printobserver sign-in` when a sign-in would fix
+    /// it, and a sentence otherwise; null when it is ready.
+    pub next_step: Option<String>,
+    /// True only when `signed_in` is not `no` and `turn` is `answered`.
+    pub ready: bool,
+    /// Why it is not ready, in one plain sentence; null when it is.
+    pub reason: Option<String>,
+    /// Whether the harness's own status command says it is signed in.
+    pub signed_in: HarnessSignedIn,
+    /// What became of the check's one turn.
+    pub turn: HarnessTurn,
+}
+
+/// Whether the harness says it is signed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HarnessSignedIn {
+    /// Its status command says it is.
+    #[serde(rename = "yes")]
+    Yes,
+    /// Its status command says it is not.
+    #[serde(rename = "no")]
+    No,
+    /// It has no status command this program knows, or that command gave no
+    /// answer this program could read.
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+/// What became of the check's one turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HarnessTurn {
+    /// The harness replied, carrying the expected words.
+    #[serde(rename = "answered")]
+    Answered,
+    /// The turn ran and failed: refused, timed out, or replied without the
+    /// expected words.
+    #[serde(rename = "failed")]
+    Failed,
+    /// The turn was not tried, because the harness says it is not signed in.
+    #[serde(rename = "not_tried")]
+    NotTried,
 }
 
 /// One tool heater whose target was above zero.
@@ -5863,6 +5913,19 @@ impl Client {
             ("sheet".to_owned(), sheet.to_owned()),
             ("bed_z_mm".to_owned(), bed_z_mm.to_string()),
         ];
+        let sending: Option<serde_json::Value> = None;
+        self.call("GET", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `check_harness` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read.
+    pub fn check_harness(&self) -> Result<HarnessReadiness, ClientError> {
+        let target = String::from("/v1/harness/check");
+        let asked: Vec<(String, String)> = Vec::new();
         let sending: Option<serde_json::Value> = None;
         self.call("GET", &target, &asked, sending.as_ref())
     }

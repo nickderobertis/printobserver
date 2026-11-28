@@ -1700,6 +1700,18 @@
       "path": "/v1/camera/check"
     },
     {
+      "answers": [
+        "success"
+      ],
+      "command": "check-harness",
+      "image_path_field": null,
+      "method": "GET",
+      "mutating": false,
+      "operation": "check_harness",
+      "options": [],
+      "path": "/v1/harness/check"
+    },
+    {
       "command": "watch",
       "operation": null,
       "options": [

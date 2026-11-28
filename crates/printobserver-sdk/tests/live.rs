@@ -377,6 +377,22 @@ fn step_check_camera(client: &Client, world: &supervisor::Supervisor, proxy: &li
     assert_eq!(seen.body, "", "`check_camera` sends no body");
 }
 
+/// `check_harness`, answered by a real supervisor.
+fn step_check_harness(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let answered = client
+        .check_harness()
+        .expect("`check_harness` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "GET", "`check_harness`");
+    assert_eq!(seen.target, "/v1/harness/check", "`check_harness`");
+    assert_eq!(seen.status, 200, "`check_harness`");
+    assert_eq!(seen.body, "", "`check_harness` sends no body");
+    live::same("check_harness", &answered, &seen.answer);
+}
+
 /// `cancel`, answered by a real supervisor.
 fn step_cancel(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "printing");
@@ -2024,6 +2040,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_printer_look(&client, &world, &proxy);
     step_recheck_camera(&client, &world, &proxy);
     step_check_camera(&client, &world, &proxy);
+    step_check_harness(&client, &world, &proxy);
     step_cancel(&client, &world, &proxy);
     step_recover_status(&client, &world, &proxy);
     step_bed_clear(&client, &world, &proxy);
@@ -2055,7 +2072,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 41, "every call went through the proxy");
+    assert!(proxy.calls() >= 42, "every call went through the proxy");
     standing.stop();
 }
 

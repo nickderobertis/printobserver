@@ -119,6 +119,8 @@ pub struct ApiState {
     /// which a recheck of a print's camera asks directly; none where nothing
     /// was installed.
     pub check_images: Option<Arc<crate::check_images::PanelImages>>,
+    /// What a check of the supervising agent's harness runs against.
+    pub harness: Arc<crate::readiness::HarnessCheck>,
 }
 
 /// Who one request authenticated as.
@@ -516,8 +518,31 @@ fn route_for(operation: &Operation) -> MethodRouter<ApiState> {
         (crate::operations::BED_CLEAR, Method::Post) => post(bed_clear),
         (crate::operations::RECHECK_CAMERA, Method::Post) => post(recheck_camera),
         (crate::operations::CHECK_CAMERA, Method::Get) => get(check_camera),
+        (crate::operations::CHECK_HARNESS, Method::Get) => get(check_harness),
         (name, method) => panic!(
             "the operation `{name}` is declared as {method} and this router serves no such route"
+        ),
+    }
+}
+
+/// Whether the supervising agent's harness can run a turn right now: its own
+/// status command, then one minimal turn, run as this server's own user.
+///
+/// The operator's alone: a turn's credential reaches its own print, and a turn
+/// asking whether a turn can run would be a second turn started from inside
+/// the first. The check is answered whatever it found — a harness that cannot
+/// run is the answer, not a failure of the request — and asks nothing of the
+/// machine.
+async fn check_harness(State(state): State<ApiState>, caller: Extension<Caller>) -> Response {
+    if let Some(refused) = printless_refused(&caller, "a check of the supervising harness") {
+        return refused;
+    }
+    let check = Arc::clone(&state.harness);
+    match tokio::task::spawn_blocking(move || check.run()).await {
+        Ok(readiness) => answer(StatusCode::OK, &readiness),
+        Err(error) => refusal(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("the harness check did not finish: {error}"),
         ),
     }
 }

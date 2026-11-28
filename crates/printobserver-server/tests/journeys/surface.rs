@@ -337,6 +337,11 @@ async fn what_a_running_server_says_about_itself_carries_no_secret() {
         turns: printobserver_server::TurnCredentials::new(None),
         stored: printobserver_server::Stored::channel().0,
         check_images: None,
+        harness: std::sync::Arc::new(printobserver_server::HarnessCheck::new(
+            world.server.config(),
+            std::sync::Arc::clone(&world.agent)
+                as std::sync::Arc<dyn printobserver_supervisor_api::SupervisorPort>,
+        )),
     };
     let rendered = format!(
         "{state:?} {:?} {:?}",

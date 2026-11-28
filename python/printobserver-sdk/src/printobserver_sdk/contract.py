@@ -105,6 +105,7 @@ OPERATION_NAMES: tuple[str, ...] = (
     "bed_clear",
     "recheck_camera",
     "check_camera",
+    "check_harness",
 )
 
 
@@ -1401,6 +1402,37 @@ class GcodeIndexedPayload(TypedDict):
     file_name: FileName
     # How many layers it plans.
     layers: int
+
+
+class HarnessReadiness(TypedDict):
+    """`HarnessReadiness`, as the contracts declare it.
+
+    Whether the supervising agent's harness can run a turn right now, why
+    not
+    when it cannot, and what to do about it.
+    """
+
+    # The configured harness identity, `supervisor.harness`.
+    harness: str
+    # What to do about it: `printobserver sign-in` when a sign-in would fix
+    # it, and a sentence otherwise; null when it is ready.
+    next_step: str | None
+    # True only when `signed_in` is not `no` and `turn` is `answered`.
+    ready: bool
+    # Why it is not ready, in one plain sentence; null when it is.
+    reason: str | None
+    # Whether the harness's own status command says it is signed in.
+    signed_in: HarnessSignedIn
+    # What became of the check's one turn.
+    turn: HarnessTurn
+
+
+# Whether the harness says it is signed in.
+HarnessSignedIn: TypeAlias = Literal["yes", "no", "unknown"]
+
+
+# What became of the check's one turn.
+HarnessTurn: TypeAlias = Literal["answered", "failed", "not_tried"]
 
 
 class HeatedTool(TypedDict):
@@ -7669,6 +7701,74 @@ SHAPES: dict[str, object] = json.loads(
    "tag_field": "",
    "variants": {}
   }
+ },
+ "HarnessReadiness": {
+  "struct": {
+   "fields": {
+    "harness": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "signed_in": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HarnessSignedIn"
+     }
+    },
+    "turn": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HarnessTurn"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HarnessSignedIn": {
+  "enum": [
+   "yes",
+   "no",
+   "unknown"
+  ]
+ },
+ "HarnessTurn": {
+  "enum": [
+   "answered",
+   "failed",
+   "not_tried"
+  ]
  },
  "HeatedTool": {
   "struct": {
@@ -14951,3 +15051,22 @@ class GeneratedClient(GeneratedSurface):
         # `call` has held the answer to the type `operations.json` declares
         # for it, so this cast names that type.
         return cast(CameraCheck, answered)
+
+    def check_harness(self) -> HarnessReadiness:
+        """Call `check_harness` on the configured supervisor.
+
+        Raises:
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+        """
+        target = "/v1/harness/check"
+        asked: list[tuple[str, str]] = []
+        sending = None
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("GET", target, asked, sending, "HarnessReadiness")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(HarnessReadiness, answered)

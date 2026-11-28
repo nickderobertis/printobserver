@@ -85,7 +85,7 @@ pub use prompt::{
     ACTOR_SLOT, COMMANDS_SLOT, CONTEXT_COMMAND_SLOT, EVENT_SLOT, FACTS_SLOT, PromptTemplate,
     SITUATION_SLOT, SLOTS, TemplateError,
 };
-pub use sign_in::{HARNESS_DIRECTORY, HarnessSignIn, SIGN_INS};
+pub use sign_in::{HARNESS_DIRECTORY, HarnessSignIn, SIGN_INS, SignInStatus};
 pub use skill::{UnclosedFrontmatter, skill_prose};
 pub use turn::{
     ANSWER_CUT, ANSWER_EXCERPT_CHARS, ANSWER_SAID, HARNESS_SESSIONS_DIRECTORY,

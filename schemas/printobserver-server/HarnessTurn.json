@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of the check's one turn.",
+  "oneOf": [
+    {
+      "const": "answered",
+      "description": "The harness replied, carrying the expected words.",
+      "type": "string"
+    },
+    {
+      "const": "failed",
+      "description": "The turn ran and failed: refused, timed out, or replied without the\nexpected words.",
+      "type": "string"
+    },
+    {
+      "const": "not_tried",
+      "description": "The turn was not tried, because the harness says it is not signed in.",
+      "type": "string"
+    }
+  ],
+  "title": "HarnessTurn"
+}

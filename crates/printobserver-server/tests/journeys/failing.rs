@@ -4,7 +4,8 @@
 //! "the disk is full" cannot act on either: the first is a request to change
 //! and the second is a machine to go and look at. So every read and every
 //! mutating operation is driven against a store that has failed, and each is
-//! asserted to answer this server's own failure carrying the store's own words.
+//! asserted to answer this server's own failure carrying the store's own words
+//! — all but the check of the supervising harness, which reads no store.
 
 use std::sync::Arc;
 
@@ -105,6 +106,24 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
         let status = response.status();
         let answer: Value = response.json().await.expect("the answer is JSON");
 
+        // A check of the supervising harness reads no store and records
+        // nothing: it runs the harness's status command and one turn, so a
+        // failed store is no failure of its own, and what it answers is the
+        // harness's readiness rather than this server's failure.
+        if operation.name == printobserver_server::operations::CHECK_HARNESS {
+            assert_eq!(
+                status,
+                reqwest::StatusCode::OK,
+                "`{}` answered {status} over a store it never reads: {answer}",
+                operation.name
+            );
+            assert!(
+                answer["ready"].is_boolean(),
+                "`{}` did not answer the harness's readiness: {answer}",
+                operation.name
+            );
+            continue;
+        }
         assert_eq!(
             status,
             reqwest::StatusCode::INTERNAL_SERVER_ERROR,

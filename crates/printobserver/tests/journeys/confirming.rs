@@ -305,11 +305,32 @@ pub fn the_effect_is_confirmed_by_reading_it_back(
         "bed-clear" => the_word_was_recorded(world, one, &said),
         "recheck-camera" => the_fresh_frame_was_kept(world, &said),
         "check-camera" => the_camera_check_was_recorded(world, one, &said),
+        "check-harness" => the_check_found_no_harness_to_run(&said),
         recovering if recovering.starts_with("recover-") => {
             the_recovery_was_carried_out(one, &said);
         }
         _ => the_action_was_carried_out(world, one, &said),
     }
+}
+
+/// A check of the harness, by a supervisor with nothing on its path: no status
+/// command could be asked, so the sign-in is unknown, and the turn failed for
+/// want of a program to run. The journeys in `checking_harness.rs` drive every
+/// answer against a stand-in harness; this holds the walk's own.
+fn the_check_found_no_harness_to_run(said: &BTreeMap<String, String>) {
+    assert_eq!(at(said, "ready"), "false", "{said:#?}");
+    assert_eq!(at(said, "harness"), "claude-code", "{said:#?}");
+    assert_eq!(at(said, "signed_in"), "unknown", "{said:#?}");
+    assert_eq!(at(said, "turn"), "failed", "{said:#?}");
+    assert!(
+        at(said, "reason")
+            == "The claude-code harness could not run its check turn: its program was not found.",
+        "{said:#?}"
+    );
+    assert!(
+        at(said, "next_step").contains("`printobserver check-harness` again"),
+        "{said:#?}"
+    );
 }
 
 /// A recheck of the camera kept the frame this world's camera gave, at the

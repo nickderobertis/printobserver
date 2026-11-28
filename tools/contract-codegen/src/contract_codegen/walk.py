@@ -273,6 +273,11 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # The camera checked on the empty sheet, at once and from wherever the
     # machine is, for it asks nothing of it; declined for want of a camera.
     Ordered("check_camera", "", declined=NO_CAMERA_TO_CHECK),
+    # Whether the supervising agent's harness can run a turn, answered from
+    # wherever the machine is: it asks nothing of the machine. The world runs
+    # its supervisor with no harness on its path, so the answer is that it
+    # cannot — an answer rather than a refusal, which is what a check is.
+    Ordered("check_harness", ""),
     # The bring-up left a print running, so the walk sets it down and starts
     # one — which is also the only order in which both are answered.
     Ordered("cancel", "printing"),

@@ -3543,6 +3543,27 @@ def test_check_camera_sends_what_it_declares_and_answers_what_was_sent() -> None
     equal(answered, answer, describing="what this call answered")
 
 
+def test_check_harness_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`check_harness` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"harness": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "next_st'
+        'ep": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ready": true, '
+        '"reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "signed_in'
+        '": "yes", "turn": "answered"}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.check_harness()
+        received = host.received()
+
+    equal(received.method, "GET")
+    equal(received.target, "/v1/harness/check")
+    equal(received.body, "")
+    equal(answered, answer, describing="what this call answered")
+
+
 def test_history_carries_a_known_and_an_unknown_kind_through_the_kind_table() -> None:
     """`history` drives the kind table over a known and an unknown kind.
 

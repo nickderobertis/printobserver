@@ -45,6 +45,8 @@ mod binding;
 #[cfg(feature = "test-responder")]
 #[path = "journeys/camera_checked.rs"]
 mod camera_checked;
+#[path = "journeys/checking.rs"]
+mod checking;
 #[path = "journeys/coherent_ledger.rs"]
 mod coherent_ledger;
 // The responder binary this journey runs is built only under the feature this

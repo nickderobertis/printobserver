@@ -2503,6 +2503,27 @@ fn check_camera_sends_what_it_declares_and_answers_what_the_server_sent() {
     );
 }
 
+/// `check_harness` sends what it declares and answers what the server sent.
+#[test]
+fn check_harness_sends_what_it_declares_and_answers_what_the_server_sent() {
+    let answer: Value = serde_json::from_str(r#"{"harness": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ready": true, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "signed_in": "yes", "turn": "answered"}"#)
+        .expect("a generated answer is a document");
+    let host = Host::answering(200, &answer.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let answered = client.check_harness().expect("`check_harness` is answered");
+
+    let received = host.received();
+    assert_eq!(received.method, "GET");
+    assert_eq!(received.target, "/v1/harness/check");
+    assert_eq!(received.body, "");
+    assert_eq!(
+        serde_json::to_value(&answered).expect("an answer is a document"),
+        answer,
+        "this call answered something other than what the server sent"
+    );
+}
+
 /// `history` carries every event through, and the kind table reads a
 /// known kind's payload as its type and answers nothing for a kind no client knows.
 #[test]

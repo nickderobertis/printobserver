@@ -201,17 +201,15 @@ declared today, each by its owner: `printobserver-core` writes
 `port_failure`, `camera_look`, `periodic_observation`, `camera_degraded`,
 `camera_retry`, `gcode_indexed`, `filament_change_planned_reached` and
 `filament_change_planned_resumed`,
-and the twenty-five of the printer timeline — `print_started`, `print_ended`,
+and the printer timeline's own `print_started`, `print_ended`,
 `filament_consumed`, `spool_registered`, `spool_loaded`, `spool_unloaded`,
 `spool_adjusted`, `spool_retired`, `spool_command_rejected`,
 `spool_unverified`, `filament_change_signalled`, `unaccounted_print`,
 `preflight_checked`, `charge_pended`, `print_untracked`,
-`file_tally_rebaselined`, and the printer watch's own
+`file_tally_rebaselined`, the printer watch's
 `printer_connection_changed`, `printer_reset`, `unattended_printer_activity`
-and `detector_health_changed`, recovery's own `recovery_requested`,
-`recovery_executed` and `recovery_rejected`, the operator's word that the
-bed is clear, `bed_clear_asserted`, and the camera checked on the empty sheet,
-`camera_checked`, whose payload the server declares, which carry no print;
+and `detector_health_changed`, recovery's `recovery_requested`,
+`recovery_executed` and `recovery_rejected`, and `bed_clear_asserted`;
 `printobserver-obico` writes `obico_failure_alert` and
 `obico_printer_notification`; `printobserver-vision-api` declares
 `malformed_external_event`; `printobserver-supervisor-api` declares
@@ -219,7 +217,18 @@ bed is clear, `bed_clear_asserted`, and the camera checked on the empty sheet,
 `printobserver-server` writes `startup_reconciliation`, and the records of what
 it judged of a print's camera frames, `first_layer_alignment_judged`,
 `camera_view_judged`, `camera_view_refit` and `check_image_changed`, and the
-camera check, `camera_checked`, which it writes into the printer timeline. That count and that
+camera check, `camera_checked`, which it writes into the printer timeline. Of them, the
+twenty-five of the printer timeline — `print_started`, `print_ended`,
+`filament_consumed`, `spool_registered`, `spool_loaded`, `spool_unloaded`,
+`spool_adjusted`, `spool_retired`, `spool_command_rejected`,
+`spool_unverified`, `filament_change_signalled`, `unaccounted_print`,
+`preflight_checked`, `charge_pended`, `print_untracked`,
+`file_tally_rebaselined`, `printer_connection_changed`, `printer_reset`,
+`unattended_printer_activity`, `detector_health_changed`,
+`recovery_requested`, `recovery_executed`, `recovery_rejected`, the
+operator's word that the bed is clear, `bed_clear_asserted`, and the camera
+checked on the empty sheet, `camera_checked`, which carry no print — are the
+printer's own rather than any print's. That count and that
 list are held to the checked-in schemas by `crates/printobserver-server/tests/documented.rs`,
 which fails when a kind is declared or removed without them. **A reader handles a
 kind it does not know**: it carries the record through, filters by the kind's

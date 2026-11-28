@@ -93,6 +93,22 @@ fn every_method_answers_its_declared_success_type() {
     );
 }
 
+/// A port that runs no readiness turn of its own says so rather than
+/// answering a reply nobody gave.
+#[test]
+fn a_port_with_no_readiness_turn_says_it_runs_none() {
+    let port: Arc<dyn SupervisorPort> = Arc::new(TrivialSupervisor);
+    let answered =
+        block_on(port.readiness_turn("say ready".to_owned(), core::time::Duration::from_secs(1)));
+    let Err(SupervisorError::Unavailable { detail }) = answered else {
+        panic!("a port with no readiness turn answered {answered:?}");
+    };
+    assert!(
+        detail.contains("runs no readiness turn"),
+        "the refusal says nothing about why: {detail}"
+    );
+}
+
 /// The same trait object is shareable across threads, which is what core needs.
 #[test]
 fn the_trait_object_is_shareable_across_threads() {

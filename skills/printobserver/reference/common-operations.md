@@ -1362,6 +1362,26 @@ unjudgeable_cause: null
 verdict: unavailable
 ```
 
+### check_harness
+
+Ask, as the operator, whether the supervising agent's harness can run a turn
+right now, exactly as the server runs one: its own status command, with the
+sign-in kept under the state directory, then one minimal turn. Nothing is sent
+to the printer. `ready` is true only when that turn answered; otherwise
+`reason` says why and `next_step` what to do — `printobserver sign-in` when a
+sign-in would fix it. A client's preflight runs it before starting a print.
+This supervisor has no harness on its path, so the turn could not run.
+
+```console
+$ printobserver check-harness
+harness: claude-code
+next_step: Check that the claude-code harness is installed where this server's PATH finds it, then run `printobserver check-harness` again.
+ready: false
+reason: The claude-code harness could not run its check turn: its program was not found.
+signed_in: unknown
+turn: failed
+```
+
 ## Supervising from outside
 
 You supervise a print from outside when you started it, or were asked to watch

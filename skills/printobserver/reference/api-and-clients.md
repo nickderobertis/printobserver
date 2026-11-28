@@ -585,6 +585,14 @@ The camera's alignment with its calibration checked on the empty sheet before a 
 
 Takes `sheet` (query), `bed_z_mm` (query). It answers `CameraCheck`: `aligned` with the `ViewCorrection` a print started under it is drawn through, `not_aligned` when two or more landmarks lie beyond the calibration's drift tolerance or the sheet lies more than 10 px from where the calibration draws it, or `unavailable` with its `unavailable_reason` — and, for `unjudgeable`, its `unjudgeable_cause` — beside the offset, the residual, the frame, the drawn frame's absolute path on the server's own host and a `message`. `bed_z_mm` is the bed's height as `M114` read it back while idle. Each check is recorded as a `camera_checked` event belonging to no print, in the printer timeline, carrying the answer. A sheet the server carries no outline of, and a height that is not a number at or above zero, are refused `400`; a server with no camera configured `503`, recording nothing; a turn's credential `403`.
 
+### check_harness
+
+Whether the supervising agent's harness can run a turn right now, exactly as the server runs one. Nothing is sent to the printer and nothing is recorded.
+
+`GET /v1/harness/check` — answers success.
+
+Takes nothing. It answers `HarnessReadiness`: `ready`, true only when `signed_in` is not `no` and `turn` is `answered`; `harness`, the configured `supervisor.harness`; `signed_in`, `yes`, `no` or `unknown` — what the harness's own status command says, run as the server's user with the harness's sign-in directory under the state directory, and `unknown` for a harness with no status command this program knows; `turn`, `answered`, `failed` or `not_tried` — one minimal turn through the port supervision uses, in no session, bounded by `supervisor.check_turn_timeout_s`, answered only when the reply carries the expected words, and not tried when the harness says it is not signed in; `reason`, one sentence, and `next_step`, `printobserver sign-in` when a sign-in would fix it and a sentence otherwise — both `null` when it is ready. Every field is always present. A harness that cannot run is this answer rather than an error, and nothing the harness printed is in it. A supervision turn's credential is refused `403`.
+
 ## The clients
 
 One entry per client this repository declares, and one entry per method that
@@ -842,6 +850,11 @@ fresh frame and returns `RecheckCameraAnswer`.
 
 `client.check_camera(sheet, bed_z_mm)` checks the camera on the empty sheet at
 the bed height `M114` read back while idle, and returns `CameraCheck`.
+
+#### check_harness
+
+`client.check_harness()` asks whether the supervising agent's harness can run a
+turn right now and returns `HarnessReadiness`.
 
 #### call
 

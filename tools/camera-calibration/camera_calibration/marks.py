@@ -79,7 +79,8 @@ class Marks:
     landmarks: tuple[LandmarkSpec, ...]
 
 
-def _number(value: object, where: str) -> float:
+def finite_number(value: object, where: str) -> float:
+    """A JSON value as a finite number, refused naming `where` otherwise."""
     number = math.nan
     if isinstance(value, int | float) and not isinstance(value, bool):
         try:
@@ -107,10 +108,11 @@ def _point(value: object, where: str) -> tuple[float, float]:
     if not isinstance(value, list) or len(value) != 2:
         msg = f"{where} is {value!r}, not an [x, y] pixel"
         raise MarksError(msg)
-    return (_number(value[0], where), _number(value[1], where))
+    return (finite_number(value[0], where), finite_number(value[1], where))
 
 
-def _text(entry: dict[str, Any], key: str, where: str) -> str:  # `Any`: as `_list` above
+def required_text(entry: dict[str, Any], key: str, where: str) -> str:  # `Any`: as `_list` above
+    """An object's non-empty text member `key`, refused naming `where` otherwise."""
     value = entry.get(key)
     if not isinstance(value, str) or not value:
         msg = f"{where} names no `{key}`"
@@ -142,8 +144,8 @@ def load(path: Path) -> Marks:
         if not isinstance(entry, dict):
             msg = f"{where} is not an object"
             raise MarksError(msg)
-        frame = path.parent / _text(entry, "frame", where)
-        gcode = path.parent / _text(entry, "gcode", where)
+        frame = path.parent / required_text(entry, "frame", where)
+        gcode = path.parent / required_text(entry, "gcode", where)
         for named in (frame, gcode):
             if not named.is_file():
                 msg = f"{where} names {named}, which is not a file"
@@ -159,17 +161,17 @@ def load(path: Path) -> Marks:
             curves.append(
                 Curve(
                     Outline(what),
-                    _number(curve.get("z"), f"{spot} z"),
+                    finite_number(curve.get("z"), f"{spot} z"),
                     tuple(_point(point, f"{spot} px") for point in points),
                 )
             )
         frames.append(
             MarkedFrame(
-                _text(entry, "case", where),
-                _text(entry, "file", where),
+                required_text(entry, "case", where),
+                required_text(entry, "file", where),
                 frame,
                 gcode,
-                _number(entry.get("zc_mm"), f"{where} zc_mm"),
+                finite_number(entry.get("zc_mm"), f"{where} zc_mm"),
                 tuple(curves),
             )
         )
@@ -181,7 +183,7 @@ def load(path: Path) -> Marks:
             msg = f"{where} is not an object"
             raise MarksError(msg)
         landmarks.append(
-            LandmarkSpec(_text(entry, "name", where), _point(entry.get("center_px"), where))
+            LandmarkSpec(required_text(entry, "name", where), _point(entry.get("center_px"), where))
         )
     names = {landmark.name for landmark in landmarks}
     if len(names) < LEAST_LANDMARKS or len(names) != len(landmarks):

@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-241 types. The set is every type any crate declares under
+244 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -15456,6 +15456,160 @@ Declared by `printobserver-core`.
   "title": "GcodeIndexedPayload",
   "type": "object",
   "x-event-kind": "gcode_indexed"
+}
+```
+
+### HarnessReadiness
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$defs": {
+    "HarnessSignedIn": {
+      "description": "Whether the harness says it is signed in.",
+      "oneOf": [
+        {
+          "const": "yes",
+          "description": "Its status command says it is.",
+          "type": "string"
+        },
+        {
+          "const": "no",
+          "description": "Its status command says it is not.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "It has no status command this program knows, or that command gave no\nanswer this program could read.",
+          "type": "string"
+        }
+      ]
+    },
+    "HarnessTurn": {
+      "description": "What became of the check's one turn.",
+      "oneOf": [
+        {
+          "const": "answered",
+          "description": "The harness replied, carrying the expected words.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The turn ran and failed: refused, timed out, or replied without the\nexpected words.",
+          "type": "string"
+        },
+        {
+          "const": "not_tried",
+          "description": "The turn was not tried, because the harness says it is not signed in.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Whether the supervising agent's harness can run a turn right now, why not\nwhen it cannot, and what to do about it.",
+  "properties": {
+    "harness": {
+      "description": "The configured harness identity, `supervisor.harness`.",
+      "type": "string"
+    },
+    "next_step": {
+      "description": "What to do about it: `printobserver sign-in` when a sign-in would fix\nit, and a sentence otherwise; null when it is ready.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ready": {
+      "description": "True only when `signed_in` is not `no` and `turn` is `answered`.",
+      "type": "boolean"
+    },
+    "reason": {
+      "description": "Why it is not ready, in one plain sentence; null when it is.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signed_in": {
+      "$ref": "#/$defs/HarnessSignedIn",
+      "description": "Whether the harness's own status command says it is signed in."
+    },
+    "turn": {
+      "$ref": "#/$defs/HarnessTurn",
+      "description": "What became of the check's one turn."
+    }
+  },
+  "required": [
+    "harness",
+    "next_step",
+    "ready",
+    "reason",
+    "signed_in",
+    "turn"
+  ],
+  "title": "HarnessReadiness",
+  "type": "object"
+}
+```
+
+### HarnessSignedIn
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the harness says it is signed in.",
+  "oneOf": [
+    {
+      "const": "yes",
+      "description": "Its status command says it is.",
+      "type": "string"
+    },
+    {
+      "const": "no",
+      "description": "Its status command says it is not.",
+      "type": "string"
+    },
+    {
+      "const": "unknown",
+      "description": "It has no status command this program knows, or that command gave no\nanswer this program could read.",
+      "type": "string"
+    }
+  ],
+  "title": "HarnessSignedIn"
+}
+```
+
+### HarnessTurn
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of the check's one turn.",
+  "oneOf": [
+    {
+      "const": "answered",
+      "description": "The harness replied, carrying the expected words.",
+      "type": "string"
+    },
+    {
+      "const": "failed",
+      "description": "The turn ran and failed: refused, timed out, or replied without the\nexpected words.",
+      "type": "string"
+    },
+    {
+      "const": "not_tried",
+      "description": "The turn was not tried, because the harness says it is not signed in.",
+      "type": "string"
+    }
+  ],
+  "title": "HarnessTurn"
 }
 ```
 
@@ -53478,6 +53632,22 @@ Declared by `printobserver-server`.
         {
           "answer": "success",
           "type": "CameraCheck"
+        }
+      ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": null,
+      "method": "GET",
+      "name": "check_harness",
+      "parameters": [],
+      "path": "/v1/harness/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "HarnessReadiness"
         }
       ]
     }
