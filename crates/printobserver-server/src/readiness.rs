@@ -36,25 +36,38 @@ use printobserver_types::serde::{Deserialize, Serialize};
 
 use crate::config::ServerConfig;
 
-/// The one line every check's turn is asked.
-pub const CHECK_PROMPT: &str = "This is a readiness check, not a print: reply with exactly the \
-words printobserver harness ready, and nothing else.";
-
 /// The words a reply has to carry for the turn to count as answered,
 /// compared without regard to case.
 pub const EXPECTED_WORDS: &str = "printobserver harness ready";
 
+/// The one line every check's turn is asked: to reply with
+/// [`EXPECTED_WORDS`] and nothing else.
+#[must_use]
+pub fn check_prompt() -> String {
+    format!(
+        "This is a readiness check, not a print: reply with exactly the words \
+         {EXPECTED_WORDS}, and nothing else."
+    )
+}
+
 /// The command that signs the harness in, which every answer a sign-in would
-/// fix names as its next step.
+/// fix names as its next step. The command-line program's own tier holds it to
+/// that program's `sign-in`.
 pub const SIGN_IN_COMMAND: &str = "printobserver sign-in";
 
-/// The command that runs this check, which every answer naming something to
-/// try again names.
-pub const CHECK_COMMAND: &str = "printobserver check-harness";
+/// The command that runs this check, spelled from the operation it reaches,
+/// which every answer naming something to try again names.
+fn check_command() -> String {
+    format!(
+        "printobserver {}",
+        crate::operations::command_for(crate::operations::CHECK_HARNESS)
+    )
+}
 
-/// How long the harness's status command may take before its answer is taken
-/// as no answer: it reads a file and prints, and a command still running after
-/// this is not going to say anything the turn after it will not.
+/// The longest the harness's status command may take before its answer is
+/// taken as no answer, and never longer than the check's own turn may: it
+/// reads a file and prints, and a command still running after this is not
+/// going to say anything the turn after it will not.
 pub const STATUS_BOUND: Duration = Duration::from_secs(30);
 
 /// How often a running status command is looked at.
@@ -93,20 +106,62 @@ pub enum HarnessTurn {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
 #[schemars(crate = "printobserver_types::schemars", transform = every_field_is_sent)]
+// Its fields are private and it is made by `HarnessReadiness::ready` or
+// `HarnessReadiness::not_ready` alone, so a ready answer carrying a reason, or a
+// not-ready one carrying none, cannot be built. A plain comment rather than a
+// doc comment, because the doc comment is the published schema's description.
 pub struct HarnessReadiness {
     /// True only when `signed_in` is not `no` and `turn` is `answered`.
-    pub ready: bool,
+    ready: bool,
     /// The configured harness identity, `supervisor.harness`.
-    pub harness: String,
+    harness: String,
     /// Whether the harness's own status command says it is signed in.
-    pub signed_in: HarnessSignedIn,
+    signed_in: HarnessSignedIn,
     /// What became of the check's one turn.
-    pub turn: HarnessTurn,
+    turn: HarnessTurn,
     /// Why it is not ready, in one plain sentence; null when it is.
-    pub reason: Option<String>,
+    reason: Option<String>,
     /// What to do about it: `printobserver sign-in` when a sign-in would fix
     /// it, and a sentence otherwise; null when it is ready.
-    pub next_step: Option<String>,
+    next_step: Option<String>,
+}
+
+impl HarnessReadiness {
+    /// A harness whose turn answered, and which did not say it is signed out.
+    fn ready(harness: String, signed_in: HarnessSignedIn) -> Self {
+        Self {
+            ready: true,
+            harness,
+            signed_in,
+            turn: HarnessTurn::Answered,
+            reason: None,
+            next_step: None,
+        }
+    }
+
+    /// A harness that is not ready, why, and what to do about it.
+    fn not_ready(
+        harness: String,
+        signed_in: HarnessSignedIn,
+        turn: HarnessTurn,
+        reason: String,
+        next_step: String,
+    ) -> Self {
+        Self {
+            ready: false,
+            harness,
+            signed_in,
+            turn,
+            reason: Some(reason),
+            next_step: Some(next_step),
+        }
+    }
+
+    /// Whether the harness can run a turn right now.
+    #[must_use]
+    pub const fn is_ready(&self) -> bool {
+        self.ready
+    }
 }
 
 /// Declare every field of the answer required, the two that are null when it
@@ -166,46 +221,41 @@ impl HarnessCheck {
             None => HarnessSignedIn::Unknown,
         };
         if signed_in == HarnessSignedIn::No {
-            return HarnessReadiness {
-                ready: false,
-                reason: Some(format!(
-                    "The {harness} harness reports that it is not signed in for the user this \
-                     server runs as, so no check turn was tried."
-                )),
-                next_step: Some(SIGN_IN_COMMAND.to_owned()),
+            let reason = format!(
+                "The {harness} harness reports that it is not signed in for the user this server \
+                 runs as, so no check turn was tried."
+            );
+            return HarnessReadiness::not_ready(
                 harness,
                 signed_in,
-                turn: HarnessTurn::NotTried,
-            };
+                HarnessTurn::NotTried,
+                reason,
+                SIGN_IN_COMMAND.to_owned(),
+            );
         }
-        let replied = printobserver_core::block_on(
-            self.agent
-                .readiness_turn(CHECK_PROMPT.to_owned(), self.timeout),
-        );
-        let failed = |reason: String, next_step: String| HarnessReadiness {
-            ready: false,
-            harness: harness.clone(),
-            signed_in,
-            turn: HarnessTurn::Failed,
-            reason: Some(reason),
-            next_step: Some(next_step),
+        let replied =
+            printobserver_core::block_on(self.agent.readiness_turn(check_prompt(), self.timeout));
+        let check_command = check_command();
+        let failed = |reason: String, next_step: String| {
+            HarnessReadiness::not_ready(
+                harness.clone(),
+                signed_in,
+                HarnessTurn::Failed,
+                reason,
+                next_step,
+            )
         };
         match replied {
-            Ok(reply) if carries_expected_words(&reply) => HarnessReadiness {
-                ready: true,
-                harness: harness.clone(),
-                signed_in,
-                turn: HarnessTurn::Answered,
-                reason: None,
-                next_step: None,
-            },
+            Ok(reply) if carries_expected_words(&reply) => {
+                HarnessReadiness::ready(harness.clone(), signed_in)
+            }
             Ok(_) => failed(
                 format!(
                     "The {harness} harness replied to its check turn, but the reply did not \
                      carry the expected words \"{EXPECTED_WORDS}\"."
                 ),
                 format!(
-                    "Run `{CHECK_COMMAND}` again, and if the reply still does not carry them, \
+                    "Run `{check_command}` again, and if the reply still does not carry them, \
                      check the configured {harness} harness and the model it runs."
                 ),
             ),
@@ -224,7 +274,7 @@ impl HarnessCheck {
                 ),
                 format!(
                     "Check that the {harness} harness can reach its service from this host, \
-                     then run `{CHECK_COMMAND}` again."
+                     then run `{check_command}` again."
                 ),
             ),
             Err(
@@ -233,7 +283,7 @@ impl HarnessCheck {
                 format!("The {harness} harness could not run its check turn: {detail}."),
                 format!(
                     "Check that the {harness} harness is installed where this server's PATH \
-                     finds it, then run `{CHECK_COMMAND}` again."
+                     finds it, then run `{check_command}` again."
                 ),
             ),
         }
@@ -259,7 +309,7 @@ impl HarnessCheck {
         for assigned in entry.session_assignments().unwrap_or_default() {
             command.env(assigned.name(), assigned.value());
         }
-        let printed = printed_within(command, STATUS_BOUND);
+        let printed = printed_within(command, STATUS_BOUND.min(self.timeout));
         match printed.as_deref().and_then(|text| status.signed_in(text)) {
             Some(true) => HarnessSignedIn::Yes,
             Some(false) => HarnessSignedIn::No,

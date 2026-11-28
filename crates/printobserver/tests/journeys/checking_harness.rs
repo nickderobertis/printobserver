@@ -199,6 +199,10 @@ case "$1" in
                 printf '{{"loggedIn": false, "authMethod": "none", "account": "%s"}}\n' "$secret"
                 exit 1
                 ;;
+            silent)
+                echo "pids $$" >> "$records"
+                exec sleep 300
+                ;;
         esac
         exit 2
         ;;
@@ -433,6 +437,43 @@ fn a_harness_not_signed_in_is_told_to_sign_in_and_not_asked_for_a_turn() {
         })
     );
     ran_in_the_sign_in_directory(&world, &stand_in, &["status"]);
+    assert_eq!(
+        printobserver_server::SIGN_IN_COMMAND,
+        format!("printobserver {}", printobserver::surface::SIGN_IN_COMMAND),
+        "the next step names a command this program does not have"
+    );
+}
+
+/// A status command that never answers is ended at the check's own bound and
+/// says nothing either way: the sign-in is `unknown`, and the turn decides.
+#[test]
+fn a_status_command_that_never_answers_is_ended_and_the_turn_decides() {
+    let stand_in = StandIn::new("claude-code", "silent", "answer");
+    let world = supervised_by(&stand_in, |document| {
+        document["supervisor"]["check_turn_timeout_s"] = json!(SHORT_TIMEOUT_S);
+    });
+
+    let checked = check(&world, &stand_in);
+
+    assert_eq!(
+        checked.answer,
+        json!({
+            "ready": true,
+            "harness": "claude-code",
+            "signed_in": "unknown",
+            "turn": "answered",
+            "reason": null,
+            "next_step": null,
+        })
+    );
+    assert!(
+        checked.took >= Duration::from_secs(SHORT_TIMEOUT_S)
+            && checked.took < Duration::from_secs(SHORT_TIMEOUT_S + 20),
+        "the status command was not ended at the check's bound: {:?}",
+        checked.took
+    );
+    ran_in_the_sign_in_directory(&world, &stand_in, &["status", "turn"]);
+    no_process_left(&stand_in, 1);
 }
 
 /// A harness that says it is signed in and then fails its turn on an
@@ -540,6 +581,12 @@ fn a_harness_that_never_replies_is_ended_at_the_timeout_and_named_as_timed_out()
         checked.took
     );
     ran_in_the_sign_in_directory(&world, &stand_in, &["status", "turn"]);
+    no_process_left(&stand_in, 2);
+}
+
+/// Every process the stand-in said it left waiting — `expected` of them — is
+/// gone once the check has returned.
+fn no_process_left(stand_in: &StandIn, expected: usize) {
     let started: BTreeSet<u32> = stand_in
         .records()
         .iter()
@@ -549,7 +596,11 @@ fn a_harness_that_never_replies_is_ended_at_the_timeout_and_named_as_timed_out()
                 .map(|pid| pid.parse().expect("a pid"))
         })
         .collect();
-    assert_eq!(started.len(), 2, "the stand-in recorded no processes");
+    assert_eq!(
+        started.len(),
+        expected,
+        "the stand-in recorded other processes than it was steered to start"
+    );
     for pid in started {
         assert!(
             !running(pid),

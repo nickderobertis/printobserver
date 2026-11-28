@@ -90,8 +90,8 @@ pub use printobserver_core::MAX_LOOK_WAIT_S;
 /// the one edge it has to the adapter.
 pub use printobserver_oneharness::{HARNESS_DIRECTORY, HarnessSignIn, SIGN_INS};
 pub use readiness::{
-    CHECK_PROMPT, EXPECTED_WORDS, HarnessCheck, HarnessReadiness, HarnessSignedIn, HarnessTurn,
-    STATUS_BOUND,
+    EXPECTED_WORDS, HarnessCheck, HarnessReadiness, HarnessSignedIn, HarnessTurn, SIGN_IN_COMMAND,
+    STATUS_BOUND, check_prompt,
 };
 pub use reconcile::{
     ReconcileStores, Reconciliation, StartupOutcome, StartupReconciliationPayload,
