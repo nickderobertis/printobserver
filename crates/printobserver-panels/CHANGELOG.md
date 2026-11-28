@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.18.0](https://github.com/nickderobertis/printobserver/compare/v0.17.0...v0.18.0) - 2026-11-28
+
+### Added
+
+- *(supervisor)* check the camera on the empty sheet before a print, and draw the plan from the first check by that fit ([#423](https://github.com/nickderobertis/printobserver/pull/423))
 ## [0.17.0](https://github.com/nickderobertis/printobserver/compare/v0.15.1...v0.17.0) - 2026-11-28
 
 ### Added
