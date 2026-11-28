@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,10 @@ MOVE_DEG = 1.0
 
 REFUSED = 1
 INVOCATION = 2
+
+PLAIN = {**os.environ, "NO_COLOR": "1"}
+"""The environment the command runs in: Python 3.14's argparse colours its help and its
+errors when a runner forces colour, which splits every option's text with escape codes."""
 
 
 class expect:  # noqa: N801 - read as `expect.equal(...)`, the vocabulary of this repository's own suites
@@ -145,6 +150,7 @@ def _run(
     return subprocess.run(  # noqa: S603 - this interpreter, running this tool, with no shell
         [sys.executable, "-m", "camera_calibration", "plate-refit", *arguments],
         cwd=TOOL,
+        env=PLAIN,
         capture_output=True,
         text=True,
         check=False,
@@ -577,6 +583,7 @@ def test_the_readme_states_the_contract_the_command_keeps(
     accepted = subprocess.run(
         [sys.executable, "-m", "camera_calibration", "plate-refit", "--help"],
         cwd=TOOL,
+        env=PLAIN,
         capture_output=True,
         text=True,
         check=True,
