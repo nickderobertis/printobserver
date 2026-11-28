@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-234 types. The set is every type any crate declares under
+241 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -695,6 +695,95 @@ Declared by `printobserver-server`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -900,6 +989,17 @@ Declared by `printobserver-server`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -1946,6 +2046,34 @@ Declared by `printobserver-server`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -3027,6 +3155,95 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -3097,6 +3314,17 @@ Declared by `printobserver-core`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -4143,6 +4371,34 @@ Declared by `printobserver-core`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -4994,6 +5250,95 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -5604,6 +5949,34 @@ Declared by `printobserver-core`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -6343,6 +6716,13 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -6373,6 +6753,17 @@ Declared by `printobserver-core`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -6988,6 +7379,13 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -7018,6 +7416,17 @@ Declared by `printobserver-core`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -9393,6 +9802,893 @@ Declared by `printobserver-core`.
   ],
   "title": "BedTemperature",
   "type": "object"
+}
+```
+
+### CameraCheck
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$defs": {
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
+    "ImageId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one image.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "ImageId",
+      "type": "string"
+    },
+    "ImageRef": {
+      "additionalProperties": false,
+      "description": "The handle an image travels in context under.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ImageId",
+          "description": "The image's identifier."
+        },
+        "sha256": {
+          "description": "The SHA-256 of its bytes, lowercase hexadecimal.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ReferenceLandmark": {
+      "additionalProperties": false,
+      "description": "One landmark of a correction's reference: where it was found on the frame\nthe correction was taken on.",
+      "properties": {
+        "name": {
+          "description": "The calibration's name for it.",
+          "type": "string"
+        },
+        "offset_px": {
+          "description": "How far from its calibrated place it was found, `[dx, dy]` pixels.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "score": {
+          "description": "The correlation it was found at.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "offset_px",
+        "score"
+      ],
+      "type": "object"
+    },
+    "SheetId": {
+      "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "SheetId",
+      "type": "string"
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "UnavailableReason": {
+      "description": "Why a camera check could not say whether the camera is aligned.",
+      "oneOf": [
+        {
+          "const": "no_frame",
+          "description": "The camera gave no frame.",
+          "type": "string"
+        },
+        {
+          "const": "look_failed",
+          "description": "The look failed or timed out.",
+          "type": "string"
+        },
+        {
+          "const": "frame_mismatch",
+          "description": "The frame is not the calibration's size or stream.",
+          "type": "string"
+        },
+        {
+          "const": "no_calibration",
+          "description": "No calibration is configured for this camera, so no frame can be held\nto one.",
+          "type": "string"
+        },
+        {
+          "const": "unjudgeable",
+          "description": "The fit could not judge the frame.",
+          "type": "string"
+        }
+      ]
+    },
+    "UnjudgeableCause": {
+      "description": "Why a frame could not show whether the camera is aligned.",
+      "oneOf": [
+        {
+          "const": "too_little_sheet_in_view",
+          "description": "Too few of the outline's samples project into the frame.",
+          "type": "string"
+        },
+        {
+          "const": "no_sheet_found",
+          "description": "Almost none of the outline is found: no sheet, or no picture.",
+          "type": "string"
+        },
+        {
+          "const": "sheet_occluded",
+          "description": "Too little of the outline is found, or on too few edges.",
+          "type": "string"
+        },
+        {
+          "const": "landmarks_hidden",
+          "description": "Fewer than two of the calibration's landmarks are found.",
+          "type": "string"
+        },
+        {
+          "const": "fit_inconsistent",
+          "description": "The found edges disagree with any one translation of the outline.",
+          "type": "string"
+        }
+      ]
+    },
+    "ViewCorrection": {
+      "additionalProperties": false,
+      "description": "How a print's drawings map the calibrated view onto the current frame.",
+      "properties": {
+        "landmarks": {
+          "description": "The landmarks found agreeing on the frame the correction was taken on,\nwhich later frames are compared against.",
+          "items": {
+            "$ref": "#/$defs/ReferenceLandmark"
+          },
+          "type": "array"
+        },
+        "matrix": {
+          "description": "Maps a pixel of the calibrated view to the current frame, in\nhomogeneous coordinates, row by row.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "model": {
+          "$ref": "#/$defs/ViewModel",
+          "description": "The model `matrix` is of."
+        },
+        "residual_px": {
+          "description": "The RMS distance between those landmarks' offsets and the correction's\nshift, in pixels: how far the landmarks disagree with the part.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "matrix",
+        "landmarks",
+        "residual_px"
+      ],
+      "type": "object"
+    },
+    "ViewModel": {
+      "description": "The model a [`ViewCorrection`] maps pixels by. Only [`Self::Translation`]\nis ever written.",
+      "oneOf": [
+        {
+          "const": "translation",
+          "description": "A shift alone.",
+          "type": "string"
+        },
+        {
+          "const": "similarity",
+          "description": "A shift, a rotation and one scale.",
+          "type": "string"
+        },
+        {
+          "const": "affine",
+          "description": "A general linear map and a shift.",
+          "type": "string"
+        },
+        {
+          "const": "homography",
+          "description": "A plane-to-plane projective map.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One check of the camera's alignment with its calibration, on the empty\nsheet: the answer to `check_camera` and the record a start names.\n\nAn answer, so it admits fields beside its own the way every answer of the\nserver does: a client that could not open `image_path` says so in a field\nof its own beside the rest.",
+  "properties": {
+    "bed_z_mm": {
+      "description": "The bed's height the check was judged at, as given, in millimetres.",
+      "format": "double",
+      "type": "number"
+    },
+    "checked_at": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When it was made."
+    },
+    "correction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ViewCorrection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The correction a print started under this check is drawn through,\nits reference the landmarks found on this frame; present only when\n`aligned`."
+    },
+    "frame": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ImageRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stored frame; null when there is none."
+    },
+    "id": {
+      "$ref": "#/$defs/CameraCheckId",
+      "description": "The check."
+    },
+    "image_path": {
+      "description": "The absolute path, on the server's host, of the frame with the fitted\nsheet outline and the landmarks drawn; null when there is no frame.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "landmarks_moved": {
+      "description": "How many visible landmarks lie beyond the calibration's drift\ntolerance; null when there was no frame of the calibration's to search.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "What was found and what to do next, in one sentence.",
+      "type": "string"
+    },
+    "offset_limit_px": {
+      "description": "The translation `aligned` is held to, in pixels.",
+      "format": "double",
+      "type": "number"
+    },
+    "offset_px": {
+      "description": "The fitted translation's length, in pixels; null when the sheet could\nnot be fitted.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "residual_limit_px": {
+      "description": "The residual above which the frame is unjudgeable, in pixels.",
+      "format": "double",
+      "type": "number"
+    },
+    "residual_px": {
+      "description": "The RMS distance of the sheet's found edges from the translated\noutline, in pixels; null when the sheet could not be fitted.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "sheet": {
+      "$ref": "#/$defs/SheetId",
+      "description": "The sheet it was made on."
+    },
+    "unavailable_reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnavailableReason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why it could not say; null unless the verdict is `unavailable`."
+    },
+    "unjudgeable_cause": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnjudgeableCause"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the fit could not judge; null unless the reason is `unjudgeable`,\nso never set on a frame whose landmarks show the camera moved."
+    },
+    "verdict": {
+      "$ref": "#/$defs/CameraCheckVerdict",
+      "description": "What it found."
+    }
+  },
+  "required": [
+    "id",
+    "checked_at",
+    "sheet",
+    "verdict",
+    "offset_limit_px",
+    "residual_limit_px",
+    "bed_z_mm",
+    "message"
+  ],
+  "title": "CameraCheck",
+  "type": "object"
+}
+```
+
+### CameraCheckId
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+  "format": "uuid",
+  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+  "title": "CameraCheckId",
+  "type": "string"
+}
+```
+
+### CameraCheckObjection
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
+    "SheetId": {
+      "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "SheetId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a start naming a camera check was refused.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "No camera check of that identifier is recorded.",
+      "properties": {
+        "objection": {
+          "const": "unknown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objection"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The check did not find the camera aligned.",
+      "properties": {
+        "objection": {
+          "const": "not_aligned",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/CameraCheckVerdict",
+          "description": "What it found instead."
+        }
+      },
+      "required": [
+        "objection",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The check was made on another sheet than the one the manifest declares.",
+      "properties": {
+        "checked_on": {
+          "$ref": "#/$defs/SheetId",
+          "description": "The sheet the check was made on."
+        },
+        "declared": {
+          "$ref": "#/$defs/SheetId",
+          "description": "The sheet the manifest declares."
+        },
+        "objection": {
+          "const": "other_sheet",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objection",
+        "checked_on",
+        "declared"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "CameraCheckObjection"
+}
+```
+
+### CameraCheckVerdict
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What one camera check found.",
+  "oneOf": [
+    {
+      "const": "aligned",
+      "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+      "type": "string"
+    },
+    {
+      "const": "not_aligned",
+      "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+      "type": "string"
+    },
+    {
+      "const": "unavailable",
+      "description": "The camera gave no frame that can show it.",
+      "type": "string"
+    }
+  ],
+  "title": "CameraCheckVerdict"
+}
+```
+
+### CameraCheckedPayload
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$defs": {
+    "CameraCheck": {
+      "description": "One check of the camera's alignment with its calibration, on the empty\nsheet: the answer to `check_camera` and the record a start names.\n\nAn answer, so it admits fields beside its own the way every answer of the\nserver does: a client that could not open `image_path` says so in a field\nof its own beside the rest.",
+      "properties": {
+        "bed_z_mm": {
+          "description": "The bed's height the check was judged at, as given, in millimetres.",
+          "format": "double",
+          "type": "number"
+        },
+        "checked_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When it was made."
+        },
+        "correction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewCorrection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The correction a print started under this check is drawn through,\nits reference the landmarks found on this frame; present only when\n`aligned`."
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stored frame; null when there is none."
+        },
+        "id": {
+          "$ref": "#/$defs/CameraCheckId",
+          "description": "The check."
+        },
+        "image_path": {
+          "description": "The absolute path, on the server's host, of the frame with the fitted\nsheet outline and the landmarks drawn; null when there is no frame.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landmarks_moved": {
+          "description": "How many visible landmarks lie beyond the calibration's drift\ntolerance; null when there was no frame of the calibration's to search.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "What was found and what to do next, in one sentence.",
+          "type": "string"
+        },
+        "offset_limit_px": {
+          "description": "The translation `aligned` is held to, in pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "offset_px": {
+          "description": "The fitted translation's length, in pixels; null when the sheet could\nnot be fitted.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "residual_limit_px": {
+          "description": "The residual above which the frame is unjudgeable, in pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "residual_px": {
+          "description": "The RMS distance of the sheet's found edges from the translated\noutline, in pixels; null when the sheet could not be fitted.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetId",
+          "description": "The sheet it was made on."
+        },
+        "unavailable_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnavailableReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it could not say; null unless the verdict is `unavailable`."
+        },
+        "unjudgeable_cause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnjudgeableCause"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the fit could not judge; null unless the reason is `unjudgeable`,\nso never set on a frame whose landmarks show the camera moved."
+        },
+        "verdict": {
+          "$ref": "#/$defs/CameraCheckVerdict",
+          "description": "What it found."
+        }
+      },
+      "required": [
+        "id",
+        "checked_at",
+        "sheet",
+        "verdict",
+        "offset_limit_px",
+        "residual_limit_px",
+        "bed_z_mm",
+        "message"
+      ],
+      "type": "object"
+    },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
+    "ImageId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one image.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "ImageId",
+      "type": "string"
+    },
+    "ImageRef": {
+      "additionalProperties": false,
+      "description": "The handle an image travels in context under.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ImageId",
+          "description": "The image's identifier."
+        },
+        "sha256": {
+          "description": "The SHA-256 of its bytes, lowercase hexadecimal.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "ReferenceLandmark": {
+      "additionalProperties": false,
+      "description": "One landmark of a correction's reference: where it was found on the frame\nthe correction was taken on.",
+      "properties": {
+        "name": {
+          "description": "The calibration's name for it.",
+          "type": "string"
+        },
+        "offset_px": {
+          "description": "How far from its calibrated place it was found, `[dx, dy]` pixels.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "score": {
+          "description": "The correlation it was found at.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "offset_px",
+        "score"
+      ],
+      "type": "object"
+    },
+    "SheetId": {
+      "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "SheetId",
+      "type": "string"
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "UnavailableReason": {
+      "description": "Why a camera check could not say whether the camera is aligned.",
+      "oneOf": [
+        {
+          "const": "no_frame",
+          "description": "The camera gave no frame.",
+          "type": "string"
+        },
+        {
+          "const": "look_failed",
+          "description": "The look failed or timed out.",
+          "type": "string"
+        },
+        {
+          "const": "frame_mismatch",
+          "description": "The frame is not the calibration's size or stream.",
+          "type": "string"
+        },
+        {
+          "const": "no_calibration",
+          "description": "No calibration is configured for this camera, so no frame can be held\nto one.",
+          "type": "string"
+        },
+        {
+          "const": "unjudgeable",
+          "description": "The fit could not judge the frame.",
+          "type": "string"
+        }
+      ]
+    },
+    "UnjudgeableCause": {
+      "description": "Why a frame could not show whether the camera is aligned.",
+      "oneOf": [
+        {
+          "const": "too_little_sheet_in_view",
+          "description": "Too few of the outline's samples project into the frame.",
+          "type": "string"
+        },
+        {
+          "const": "no_sheet_found",
+          "description": "Almost none of the outline is found: no sheet, or no picture.",
+          "type": "string"
+        },
+        {
+          "const": "sheet_occluded",
+          "description": "Too little of the outline is found, or on too few edges.",
+          "type": "string"
+        },
+        {
+          "const": "landmarks_hidden",
+          "description": "Fewer than two of the calibration's landmarks are found.",
+          "type": "string"
+        },
+        {
+          "const": "fit_inconsistent",
+          "description": "The found edges disagree with any one translation of the outline.",
+          "type": "string"
+        }
+      ]
+    },
+    "ViewCorrection": {
+      "additionalProperties": false,
+      "description": "How a print's drawings map the calibrated view onto the current frame.",
+      "properties": {
+        "landmarks": {
+          "description": "The landmarks found agreeing on the frame the correction was taken on,\nwhich later frames are compared against.",
+          "items": {
+            "$ref": "#/$defs/ReferenceLandmark"
+          },
+          "type": "array"
+        },
+        "matrix": {
+          "description": "Maps a pixel of the calibrated view to the current frame, in\nhomogeneous coordinates, row by row.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "model": {
+          "$ref": "#/$defs/ViewModel",
+          "description": "The model `matrix` is of."
+        },
+        "residual_px": {
+          "description": "The RMS distance between those landmarks' offsets and the correction's\nshift, in pixels: how far the landmarks disagree with the part.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "matrix",
+        "landmarks",
+        "residual_px"
+      ],
+      "type": "object"
+    },
+    "ViewModel": {
+      "description": "The model a [`ViewCorrection`] maps pixels by. Only [`Self::Translation`]\nis ever written.",
+      "oneOf": [
+        {
+          "const": "translation",
+          "description": "A shift alone.",
+          "type": "string"
+        },
+        {
+          "const": "similarity",
+          "description": "A shift, a rotation and one scale.",
+          "type": "string"
+        },
+        {
+          "const": "affine",
+          "description": "A general linear map and a shift.",
+          "type": "string"
+        },
+        {
+          "const": "homography",
+          "description": "A plane-to-plane projective map.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One camera check, written into the printer timeline.",
+  "properties": {
+    "camera_check": {
+      "$ref": "#/$defs/CameraCheck",
+      "description": "The check, as it was answered."
+    }
+  },
+  "required": [
+    "camera_check"
+  ],
+  "title": "CameraCheckedPayload",
+  "type": "object",
+  "x-event-kind": "camera_checked"
 }
 ```
 
@@ -15387,6 +16683,13 @@ Declared by `printobserver-core`.
 ```json
 {
   "$defs": {
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -15450,6 +16753,17 @@ Declared by `printobserver-core`.
         }
       },
       "type": "object"
+    },
+    "camera_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraCheckId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
     },
     "file_name": {
       "description": "The file this manifest is about, as the slicer named it.",
@@ -16768,6 +18082,13 @@ Declared by `printobserver-server`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "JobManifest": {
       "additionalProperties": false,
       "description": "What a sliced job declares about itself and about what may be adjusted.\n\nAn adjustable the manifest does not name takes the envelope's own range; a\nmanifest range wider than the envelope's is narrowed to the envelope's and\nthe narrowing is recorded on the print. A manifest may only narrow.",
@@ -16781,6 +18102,17 @@ Declared by `printobserver-server`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -19889,6 +21221,95 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -20476,6 +21897,34 @@ Declared by `printobserver-core`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -26388,6 +27837,13 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -26418,6 +27874,17 @@ Declared by `printobserver-core`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -27118,6 +28585,13 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "DetectorHealth": {
       "description": "The failure detector's status, and since when it has been so: `since` is `null` exactly while the status is `unchecked`. Evidence that the detector is scoring the print comes before its health check.",
       "oneOf": [
@@ -27593,6 +29067,17 @@ Declared by `printobserver-core`.
             }
           },
           "type": "object"
+        },
+        "camera_check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraCheckId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -29062,6 +30547,13 @@ Declared by `printobserver-core`.
       "title": "ActionId",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "FileName": {
       "description": "A file name a printer's own file API can be asked for: no path separator, no NUL byte, no `.` or `..` segment, no drive prefix, and not empty.",
       "minLength": 1,
@@ -30219,6 +31711,17 @@ Declared by `printobserver-core`.
   "additionalProperties": false,
   "description": "A print started.",
   "properties": {
+    "camera_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraCheckId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The camera check its manifest named, which every check of the print is\ndrawn through; absent when it named none."
+    },
     "file_name": {
       "description": "The file being printed, when it is known.",
       "type": [
@@ -35376,6 +36879,95 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -36463,6 +38055,34 @@ Declared by `printobserver-core`.
       "const": "sheet_not_declared",
       "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
       "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+      "properties": {
+        "camera_check_refused": {
+          "additionalProperties": false,
+          "properties": {
+            "camera_check": {
+              "$ref": "#/$defs/CameraCheckId",
+              "description": "The check the manifest names."
+            },
+            "objection": {
+              "$ref": "#/$defs/CameraCheckObjection",
+              "description": "What is wrong with it."
+            }
+          },
+          "required": [
+            "camera_check",
+            "objection"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "camera_check_refused"
+      ],
+      "type": "object"
     },
     {
       "const": "print_already_ended",
@@ -39243,6 +40863,95 @@ Declared by `printobserver-server`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -39961,6 +41670,34 @@ Declared by `printobserver-server`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -41005,6 +42742,95 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
     "EventId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one event.",
       "format": "uuid",
@@ -41615,6 +43441,34 @@ Declared by `printobserver-core`.
           "const": "sheet_not_declared",
           "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
         },
         {
           "const": "print_already_ended",
@@ -48269,6 +50123,45 @@ Declared by `printobserver-core`.
 }
 ```
 
+### UnavailableReason
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a camera check could not say whether the camera is aligned.",
+  "oneOf": [
+    {
+      "const": "no_frame",
+      "description": "The camera gave no frame.",
+      "type": "string"
+    },
+    {
+      "const": "look_failed",
+      "description": "The look failed or timed out.",
+      "type": "string"
+    },
+    {
+      "const": "frame_mismatch",
+      "description": "The frame is not the calibration's size or stream.",
+      "type": "string"
+    },
+    {
+      "const": "no_calibration",
+      "description": "No calibration is configured for this camera, so no frame can be held\nto one.",
+      "type": "string"
+    },
+    {
+      "const": "unjudgeable",
+      "description": "The fit could not judge the frame.",
+      "type": "string"
+    }
+  ],
+  "title": "UnavailableReason"
+}
+```
+
 ### UncomparedMaterial
 
 Declared by `printobserver-core`.
@@ -48350,6 +50243,45 @@ Declared by `printobserver-core`.
   ],
   "title": "UncomparedMaterial",
   "type": "object"
+}
+```
+
+### UnjudgeableCause
+
+Declared by `printobserver-panels`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why a frame could not show whether the camera is aligned.",
+  "oneOf": [
+    {
+      "const": "too_little_sheet_in_view",
+      "description": "Too few of the outline's samples project into the frame.",
+      "type": "string"
+    },
+    {
+      "const": "no_sheet_found",
+      "description": "Almost none of the outline is found: no sheet, or no picture.",
+      "type": "string"
+    },
+    {
+      "const": "sheet_occluded",
+      "description": "Too little of the outline is found, or on too few edges.",
+      "type": "string"
+    },
+    {
+      "const": "landmarks_hidden",
+      "description": "Fewer than two of the calibration's landmarks are found.",
+      "type": "string"
+    },
+    {
+      "const": "fit_inconsistent",
+      "description": "The found edges disagree with any one translation of the outline.",
+      "type": "string"
+    }
+  ],
+  "title": "UnjudgeableCause"
 }
 ```
 
@@ -51509,6 +53441,43 @@ Declared by `printobserver-server`.
         {
           "answer": "success",
           "type": "RecheckCameraAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": "image_path",
+      "method": "GET",
+      "name": "check_camera",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "query",
+          "name": "sheet",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/SheetId"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "query",
+          "name": "bed_z_mm",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "number"
+          }
+        }
+      ],
+      "path": "/v1/camera/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "CameraCheck"
         }
       ]
     }

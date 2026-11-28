@@ -95,8 +95,9 @@ What lets a print check show the agent the current layer's planned toolpath
 where it sits in the camera's own view: one printer's camera calibration and its
 fisheye projection, the check that the camera has not moved since it was
 calibrated, the per-print check that the projection lands on the printed first
-layer, the three-panel check image, and the measurement of whether the parts
-grew since an earlier check's frame. It draws the planned geometry the
+layer, the camera's alignment checked on the empty build sheet before a print,
+the three-panel check image, and the measurement of whether the parts grew since
+an earlier check's frame. It draws the planned geometry the
 supervision domain answers — outlines and toolpaths in bed millimetres — and
 never reads G-code itself.
 
@@ -192,7 +193,7 @@ schema with an `x-event-kind` marker through `event_schema_of`, and the
 generated clients' kind-to-payload tables are produced from the marker — with
 `just check-repo`'s `generated-clients` check red when a generated copy parts
 from what the schema set writes, and the codegen refusing two schemas under one
-kind name. Forty-nine kinds are
+kind name. Fifty kinds are
 declared today, each by its owner: `printobserver-core` writes
 `action_requested`, `action_executed`, `action_rejected`,
 `intervention_expired`, `agent_assessment`, `agent_stop_unacted`,
@@ -200,7 +201,7 @@ declared today, each by its owner: `printobserver-core` writes
 `port_failure`, `camera_look`, `periodic_observation`, `camera_degraded`,
 `camera_retry`, `gcode_indexed`, `filament_change_planned_reached` and
 `filament_change_planned_resumed`,
-and the twenty-four of the printer timeline — `print_started`, `print_ended`,
+and the twenty-five of the printer timeline — `print_started`, `print_ended`,
 `filament_consumed`, `spool_registered`, `spool_loaded`, `spool_unloaded`,
 `spool_adjusted`, `spool_retired`, `spool_command_rejected`,
 `spool_unverified`, `filament_change_signalled`, `unaccounted_print`,
@@ -208,15 +209,17 @@ and the twenty-four of the printer timeline — `print_started`, `print_ended`,
 `file_tally_rebaselined`, and the printer watch's own
 `printer_connection_changed`, `printer_reset`, `unattended_printer_activity`
 and `detector_health_changed`, recovery's own `recovery_requested`,
-`recovery_executed` and `recovery_rejected`, and the operator's word that the
-bed is clear, `bed_clear_asserted`, which carry no print;
+`recovery_executed` and `recovery_rejected`, the operator's word that the
+bed is clear, `bed_clear_asserted`, and the camera checked on the empty sheet,
+`camera_checked`, whose payload the server declares, which carry no print;
 `printobserver-obico` writes `obico_failure_alert` and
 `obico_printer_notification`; `printobserver-vision-api` declares
 `malformed_external_event`; `printobserver-supervisor-api` declares
 `supervision_session_opened` and `supervision_session_closed`; and
 `printobserver-server` writes `startup_reconciliation`, and the records of what
 it judged of a print's camera frames, `first_layer_alignment_judged`,
-`camera_view_judged`, `camera_view_refit` and `check_image_changed`. That count and that
+`camera_view_judged`, `camera_view_refit` and `check_image_changed`, and the
+camera check, `camera_checked`, which it writes into the printer timeline. That count and that
 list are held to the checked-in schemas by `crates/printobserver-server/tests/documented.rs`,
 which fails when a kind is declared or removed without them. **A reader handles a
 kind it does not know**: it carries the record through, filters by the kind's
