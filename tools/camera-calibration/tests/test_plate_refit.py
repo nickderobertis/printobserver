@@ -36,7 +36,7 @@ import cv2
 import jsonschema
 import numpy as np
 import pytest
-from camera_calibration import gcode, plate
+from camera_calibration import calibration, gcode, placement, plate
 from camera_calibration.marks import load
 from camera_calibration.model import Camera
 
@@ -466,3 +466,20 @@ def test_the_readme_states_the_contract_the_command_keeps(
     directory, _ = runs["plate"]
     report = json.loads((directory / "REPORT.json").read_text(encoding="utf-8"))
     expect.equal(list(report), _report_keys(), describing="the README's REPORT.json fields")
+
+
+def test_landmarks_are_found_as_the_drift_check_finds_them() -> None:
+    """The landmark search's radius and hidden score are the server's drift check's own."""
+    drift = (ROOT / "crates" / "printobserver-panels" / "src" / "drift.rs").read_text(
+        encoding="utf-8"
+    )
+    expect.contains(
+        drift,
+        f"pub const HIDDEN_BELOW: f32 = {placement.HIDDEN_BELOW};",
+        describing="drift.rs",
+    )
+    expect.contains(
+        drift,
+        f"pub const VIEW_SEARCH_RADIUS_PX: u32 = {calibration.SEARCH_RADIUS_PX};",
+        describing="drift.rs",
+    )

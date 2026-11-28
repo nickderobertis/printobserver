@@ -9,7 +9,7 @@ glittering texture is dropped rather than marked.
 
 The chassis landmarks are found again on the frames the way the service's drift
 check finds them (`crates/printobserver-panels/src/drift.rs`): a normalised
-correlation of each landmark's patch within `SEARCH_RADIUS_PX` of its place, a
+correlation of each landmark's patch within `calibration.SEARCH_RADIUS_PX` of its place, a
 score under `HIDDEN_BELOW` meaning the landmark is hidden. A camera that moved
 moves every landmark and the plate with it, so the landmarks found on a frame
 also give the first guess of how far that frame's plate moved.
@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from camera_calibration import calibration as calibrating
 from camera_calibration import gcode
 from camera_calibration.model import Camera
 
@@ -35,10 +36,6 @@ EDGE_SEARCH_PX = 3.0
 HIDDEN_BELOW = 0.6
 """The drift check's correlation under which a landmark counts as hidden: `drift.rs`'s
 `HIDDEN_BELOW`."""
-
-SEARCH_RADIUS_PX = 96
-"""How far from its calibrated place a landmark is searched for: `drift.rs`'s
-`VIEW_SEARCH_RADIUS_PX`."""
 
 SMOOTHING_PX = 1.5
 """The blur the edges are read through: wide enough to average the print's glitter,
@@ -192,16 +189,16 @@ def patch(encoded: str) -> np.ndarray:
 def locate(grey: np.ndarray, template: np.ndarray, center: tuple[float, float]) -> Located | None:
     """The drift check's search for a landmark's patch near `center`, or `None` off the frame.
 
-    The best normalised correlation within `SEARCH_RADIUS_PX` of the patch's
+    The best normalised correlation within `calibration.SEARCH_RADIUS_PX` of the patch's
     calibrated place, refined to a fraction of a pixel by a parabola through
     its neighbours along each axis, as `drift.rs`'s `refined_peak` does.
     """
     ph, pw = template.shape
     fh, fw = grey.shape
     left, top = round(center[0]) - pw // 2, round(center[1]) - ph // 2
-    x0, y0 = max(0, left - SEARCH_RADIUS_PX), max(0, top - SEARCH_RADIUS_PX)
-    x1 = min(fw, left + SEARCH_RADIUS_PX + pw)
-    y1 = min(fh, top + SEARCH_RADIUS_PX + ph)
+    x0, y0 = max(0, left - calibrating.SEARCH_RADIUS_PX), max(0, top - calibrating.SEARCH_RADIUS_PX)
+    x1 = min(fw, left + calibrating.SEARCH_RADIUS_PX + pw)
+    y1 = min(fh, top + calibrating.SEARCH_RADIUS_PX + ph)
     if x1 - x0 < pw or y1 - y0 < ph or float(template.std()) < 1e-3:
         return None
     scores = cv2.matchTemplate(grey[y0:y1, x0:x1], template, cv2.TM_CCOEFF_NORMED)
