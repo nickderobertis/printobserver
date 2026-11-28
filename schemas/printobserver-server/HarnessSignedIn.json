@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the harness says it is signed in.",
+  "oneOf": [
+    {
+      "const": "yes",
+      "description": "Its status command says it is.",
+      "type": "string"
+    },
+    {
+      "const": "no",
+      "description": "Its status command says it is not.",
+      "type": "string"
+    },
+    {
+      "const": "unknown",
+      "description": "It has no status command this program knows, or that command gave no\nanswer this program could read.",
+      "type": "string"
+    }
+  ],
+  "title": "HarnessSignedIn"
+}

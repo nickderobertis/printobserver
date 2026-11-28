@@ -108,6 +108,7 @@ export const OPERATION_NAMES = [
   "recover_home_z",
   "bed_clear",
   "recheck_camera",
+  "check_harness",
 ] as const;
 
 /** What an operator's acknowledgement of a failure event asks for next. */
@@ -1018,6 +1019,34 @@ export interface GcodeIndexedPayload {
   /** How many layers it plans. */
   layers: number;
 }
+
+/**
+ * Whether the supervising agent's harness can run a turn right now, why not
+ * when it cannot, and what to do about it.
+ */
+export interface HarnessReadiness {
+  /** The configured harness identity, `supervisor.harness`. */
+  harness: string;
+  /**
+   * What to do about it: `printobserver sign-in` when a sign-in would fix
+   * it, and a sentence otherwise; null when it is ready.
+   */
+  next_step: string | null;
+  /** True only when `signed_in` is not `no` and `turn` is `answered`. */
+  ready: boolean;
+  /** Why it is not ready, in one plain sentence; null when it is. */
+  reason: string | null;
+  /** Whether the harness's own status command says it is signed in. */
+  signed_in: HarnessSignedIn;
+  /** What became of the check's one turn. */
+  turn: HarnessTurn;
+}
+
+/** Whether the harness says it is signed in. */
+export type HarnessSignedIn = "yes" | "no" | "unknown";
+
+/** What became of the check's one turn. */
+export type HarnessTurn = "answered" | "failed" | "not_tried";
 
 /** One tool heater whose target was above zero. */
 export interface HeatedTool {
@@ -5202,6 +5231,74 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "tag_field": "",
    "variants": {}
   }
+ },
+ "HarnessReadiness": {
+  "struct": {
+   "fields": {
+    "harness": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "signed_in": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HarnessSignedIn"
+     }
+    },
+    "turn": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HarnessTurn"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HarnessSignedIn": {
+  "enum": [
+   "yes",
+   "no",
+   "unknown"
+  ]
+ },
+ "HarnessTurn": {
+  "enum": [
+   "answered",
+   "failed",
+   "not_tried"
+  ]
  },
  "HeatedTool": {
   "struct": {
@@ -12236,5 +12333,19 @@ export class GeneratedClient extends GeneratedSurface {
       sending,
       "RecheckCameraAnswer",
     );
+  }
+
+  /**
+   * Call `check_harness` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no.
+   */
+  async checkHarness(): Promise<HarnessReadiness> {
+    const target = `/v1/harness/check`;
+    const asked: Array<[string, string]> = [];
+    const sending = undefined;
+    return await this.call<HarnessReadiness>("GET", target, asked, sending, "HarnessReadiness");
   }
 }

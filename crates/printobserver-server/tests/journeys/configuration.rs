@@ -118,7 +118,8 @@ fn unacceptable(
         ),
         ConfigField::ObservationIntervalS
         | ConfigField::AutoCompactTokens
-        | ConfigField::IdleCompactTokens => unacceptable_count(field, &mut document),
+        | ConfigField::IdleCompactTokens
+        | ConfigField::CheckTurnTimeoutS => unacceptable_count(field, &mut document),
         ConfigField::ObicoUrl
         | ConfigField::ObicoAccessToken
         | ConfigField::PrinterPollS
@@ -178,12 +179,15 @@ fn unacceptable(
 
 /// The supervisor's counts, each made unacceptable: an interval of nothing,
 /// which would observe a print without pause; a compaction at a conversation
-/// of no tokens, which every turn has already passed; and one at a size below
-/// nothing.
+/// of no tokens, which every turn has already passed; one at a size below
+/// nothing; and a harness check whose turn may take no time at all.
 fn unacceptable_count(field: ConfigField, document: &mut toml::Value) {
     let (key, count) = match field {
         ConfigField::ObservationIntervalS => ("supervisor.observation_interval_s", 0),
         ConfigField::AutoCompactTokens => ("supervisor.auto_compact_tokens", 0),
+        // A check whose turn may take no time at all: every turn would have
+        // timed out before it started.
+        ConfigField::CheckTurnTimeoutS => ("supervisor.check_turn_timeout_s", 0),
         _ => ("supervisor.idle_compact_tokens", -150_000),
     };
     set(document, key, toml::Value::Integer(count));

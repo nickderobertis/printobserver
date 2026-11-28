@@ -42,6 +42,7 @@ use crate::config::{ApiCredential, ConfigError, ConfigField, CredentialVerifier,
 use crate::events::Stored;
 use crate::ingress::{IngressState, receive};
 use crate::operations::{INGRESS_PATH, OPERATIONS, command_for};
+use crate::readiness::HarnessCheck;
 use crate::reconcile::{ReconcileStores, Reconciliation, overdue, reconcile};
 use crate::turns::TurnCredentials;
 
@@ -572,6 +573,7 @@ impl Server {
             turns,
             stored,
             check_images: Some(check_images),
+            harness: Arc::new(HarnessCheck::new(&config, Arc::clone(&ports.agent))),
         })
         .merge(
             Router::new()

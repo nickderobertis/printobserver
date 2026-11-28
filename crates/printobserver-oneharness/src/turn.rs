@@ -10,6 +10,7 @@ use oneharness_core::domain::lean::ToolClass;
 use oneharness_core::domain::mode::PermissionMode;
 use oneharness_core::domain::report::{RunReport, RunResult, SessionReport, Status};
 use oneharness_core::domain::session::SessionPhase as HarnessPhase;
+use oneharness_core::domain::signals::FailureKind;
 use oneharness_core::errors::OneharnessError;
 use oneharness_core::io::cancel::CancelToken;
 use oneharness_core::io::compact::{CompactRequest, compact_session};
@@ -24,7 +25,7 @@ use printobserver_supervisor_api::{SessionPhase, SupervisionSession};
 use printobserver_types::serde_json::Value;
 use printobserver_types::{EventRecord, PrintId, Reported, Timestamp};
 
-use crate::config::{AgentCommand, HarnessIdentity, SupervisorConfig, TurnSeam};
+use crate::config::{AgentCommand, HarnessIdentity, SupervisorConfig, TurnSeam, TurnTimeout};
 use crate::ledger::{
     CallUsage, CompactionEnd, PrintLedger, RecordedCompaction, RecordedTurn, SessionName,
 };
@@ -495,6 +496,59 @@ impl OneharnessSupervisor {
             });
         }
         Ok(result)
+    }
+
+    /// One readiness turn: `prompt` alone, built as a turn's request is, in no
+    /// session, constrained by no schema and bounded by `timeout`, and what
+    /// the agent replied.
+    ///
+    /// The harness, its program, its sign-in, its environment, its tools and
+    /// its system text are every supervision turn's, so a reply here is the
+    /// harness answering exactly as it would on a print; only what a check has
+    /// no use for is left out — the assessment schema, a session to continue
+    /// and the conversation-size setting.
+    ///
+    /// # Errors
+    ///
+    /// [`SupervisorError::IdentityRefused`] when the harness refused its
+    /// sign-in, [`SupervisorError::TimedOut`] when it did not answer inside
+    /// `timeout`, and [`SupervisorError::Unavailable`] naming the kind of
+    /// failure — never the harness's own words, which this answer carries
+    /// nowhere — when the run did not complete with one reply.
+    pub fn readiness(&self, prompt: &str, timeout: TurnTimeout) -> Result<String, SupervisorError> {
+        let probe = SessionName::probe("readiness")?;
+        let request = RunRequest {
+            schema: None,
+            session: None,
+            session_dir: None,
+            timeout: Some(timeout.seconds()),
+            auto_compact_tokens: None,
+            ..self.build_request(&probe, prompt, Vec::new(), false, None)
+        };
+        let outcome = self.run(&request).map_err(|error| unavailable(&error))?;
+        let [result] = <[RunResult; 1]>::try_from(outcome.report.results).map_err(|results| {
+            SupervisorError::Unavailable {
+                detail: format!("the harness answered {} results, not one", results.len()),
+            }
+        })?;
+        if result.status == Status::Timeout {
+            return Err(SupervisorError::TimedOut);
+        }
+        match result.failure_kind {
+            Some(FailureKind::Auth) => Err(SupervisorError::IdentityRefused {
+                detail: "the harness refused its sign-in".to_owned(),
+            }),
+            Some(kind) => Err(SupervisorError::Unavailable {
+                detail: format!("the harness failed ({})", kind.as_str()),
+            }),
+            None if result.status != Status::Ok => Err(SupervisorError::Unavailable {
+                detail: format!(
+                    "the harness did not complete the turn ({:?})",
+                    result.status
+                ),
+            }),
+            None => Ok(result.text.unwrap_or_default()),
+        }
     }
 
     /// Every session opened for one print, in order, read from the state
@@ -1255,6 +1309,21 @@ impl SupervisorPort for OneharnessSupervisor {
         access: Arc<dyn TurnAccess>,
     ) -> BoxFuture<'_, Result<TurnOutcome, SupervisorError>> {
         Box::pin(async move { self.take_turn(&request, access.as_ref()) })
+    }
+
+    fn readiness_turn(
+        &self,
+        prompt: String,
+        timeout: core::time::Duration,
+    ) -> BoxFuture<'_, Result<String, SupervisorError>> {
+        Box::pin(async move {
+            let timeout = TurnTimeout::new(timeout.as_secs()).map_err(|error| {
+                SupervisorError::Unavailable {
+                    detail: error.to_string(),
+                }
+            })?;
+            self.readiness(&prompt, timeout)
+        })
     }
 
     fn close_session(
