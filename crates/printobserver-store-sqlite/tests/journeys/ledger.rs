@@ -936,6 +936,7 @@ fn timeline_written(port: &Arc<dyn Store>) -> Timeline {
                 started_by: None,
                 loaded: Vec::new(),
                 preflight: None,
+                camera_check: None,
             },
         )))
         .expect("the start is appended")
@@ -1324,6 +1325,7 @@ fn the_timeline_breaks_ties_finds_a_spool_at_any_depth_and_carries_images() {
                         spool_id: spool.id,
                     }],
                     preflight: None,
+                    camera_check: None,
                 },
             )))
             .expect("the start is appended")

@@ -198,7 +198,7 @@ impl Supervisor {
             Resolution::Existing(print) => print,
             // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
             Resolution::Opened(print) => {
-                self.record_print_started(print.id, print.file_name.clone(), None, None)
+                self.record_print_started(print.id, print.file_name.clone(), None, None, None)
                     .await?;
                 print
             }

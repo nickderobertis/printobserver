@@ -13,16 +13,16 @@ use printobserver_core::records::{
 };
 use printobserver_core::{
     AcknowledgementDisposition, ActionId, ActionKind, ActionRecord, ActionRequest, Actor,
-    ActorClass, ChargeKey, ChargeMethod, ChargedFilament, ClearedMark, DoubtedSpool,
-    EffectiveBounds, ExecutionOutcome, FilePosition, ImageRecord, Intervention, InterventionId,
-    InterventionOutcome, JobManifest, LoadedSpool, ManifestNarrowing, MaterialComparison,
-    MaterialName, MaterialObjection, MaterialResult, PendingCharge, PendingTaken, PolicyDecision,
-    Preflight, PreflightNeed, PreflightObjection, PreflightSegment, PreflightSpool, PreflightTool,
-    PreflightToolResult, PreflightVerdict, PrintAction, PrintOutcome, PrintRecord, PrintSegmentKey,
-    RejectionReason, SafetyEnvelope, SegmentSpool, SheetComparison, SheetId, SheetObjection,
-    SheetResult, ShortSpool, SpoolCommand, SpoolField, SpoolId, SpoolLifecycle, SpoolRecord,
-    SpoolRefusalCause, SpoolTrust, UnanalysedSpool, UncomparedMaterial, UnverifiedMark,
-    UnverifiedReason,
+    ActorClass, CameraCheckId, CameraCheckObjection, CameraCheckVerdict, ChargeKey, ChargeMethod,
+    ChargedFilament, ClearedMark, DoubtedSpool, EffectiveBounds, ExecutionOutcome, FilePosition,
+    ImageRecord, Intervention, InterventionId, InterventionOutcome, JobManifest, LoadedSpool,
+    ManifestNarrowing, MaterialComparison, MaterialName, MaterialObjection, MaterialResult,
+    PendingCharge, PendingTaken, PolicyDecision, Preflight, PreflightNeed, PreflightObjection,
+    PreflightSegment, PreflightSpool, PreflightTool, PreflightToolResult, PreflightVerdict,
+    PrintAction, PrintOutcome, PrintRecord, PrintSegmentKey, RejectionReason, SafetyEnvelope,
+    SegmentSpool, SheetComparison, SheetId, SheetObjection, SheetResult, ShortSpool, SpoolCommand,
+    SpoolField, SpoolId, SpoolLifecycle, SpoolRecord, SpoolRefusalCause, SpoolTrust,
+    UnanalysedSpool, UncomparedMaterial, UnverifiedMark, UnverifiedReason,
 };
 use printobserver_types::contract::TypeContract;
 
@@ -38,6 +38,9 @@ pub fn declared() -> Vec<TypeContract> {
         TypeContract::of::<Actor>("Actor"),
         TypeContract::of::<ActorClass>("ActorClass"),
         TypeContract::of::<BedTemperature>("BedTemperature"),
+        TypeContract::of::<CameraCheckId>("CameraCheckId"),
+        TypeContract::of::<CameraCheckObjection>("CameraCheckObjection"),
+        TypeContract::of::<CameraCheckVerdict>("CameraCheckVerdict"),
         TypeContract::of::<ChargeKey>("ChargeKey"),
         TypeContract::of::<ChargeMethod>("ChargeMethod"),
         TypeContract::of::<ChargedFilament>("ChargedFilament"),

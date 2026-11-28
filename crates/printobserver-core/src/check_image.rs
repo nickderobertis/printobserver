@@ -67,6 +67,10 @@ pub struct CheckImageRequest<'a> {
     /// Where the print stood in its G-code, when its job is its own file and
     /// reported a position the index was read for.
     pub plan: Option<PlanPosition>,
+    /// The record of the camera check the print's manifest names, which the
+    /// print is drawn through from its first check; none when it names none,
+    /// or for a look at the printer.
+    pub camera_check: Option<EventRecord>,
 }
 
 /// A check's image, and the line saying what it is.
@@ -176,6 +180,9 @@ pub struct FreshView {
     pub plan: Option<PlanPosition>,
     /// Whether the printer reports the print paused.
     pub paused: bool,
+    /// The record of the camera check the print's manifest names, when it
+    /// names one.
+    pub camera_check: Option<EventRecord>,
 }
 
 impl Supervisor {
@@ -206,11 +213,28 @@ impl Supervisor {
             None
         };
         let frame = self.fetch_camera_image(print_id).await;
+        let camera_check = self.print_camera_check(print_id).await;
         Ok(FreshView {
             frame,
             plan,
             paused,
+            camera_check,
         })
+    }
+
+    /// The record of the camera check one print's manifest names: none when
+    /// it names none, or when the manifest or the log cannot be read, which
+    /// leaves the print drawn as one naming none is.
+    pub(crate) async fn print_camera_check(&self, print_id: PrintId) -> Option<EventRecord> {
+        let named = self
+            .stores()
+            .prints
+            .manifest(print_id)
+            .await
+            .ok()
+            .flatten()?
+            .camera_check?;
+        self.camera_check_record(named).await.ok().flatten()
     }
 
     /// Install what makes every check's image. The first installation stands;
@@ -260,8 +284,13 @@ impl Supervisor {
         let Some(images) = self.check_images.get() else {
             return Some(ShownImage::plain(stored, None));
         };
+        let camera_check = match print_id {
+            Some(print_id) => self.print_camera_check(print_id).await,
+            None => None,
+        };
         let request = CheckImageRequest {
             print_id,
+            camera_check,
             frame: &stored,
             frame_sha256: &image.sha256,
             captured_at,

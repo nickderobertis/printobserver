@@ -8,7 +8,8 @@ use printobserver_types::serde::{Deserialize, Serialize};
 use printobserver_types::{EventId, Range};
 
 use super::action::{ActionKind, ActorClass};
-use super::ids::{InterventionId, SpoolId};
+use super::camera_check::CameraCheckObjection;
+use super::ids::{CameraCheckId, InterventionId, SpoolId};
 use super::preflight::{MaterialObjection, SheetObjection};
 use super::spool::UnverifiedReason;
 
@@ -152,6 +153,15 @@ pub enum RejectionReason {
     /// A start was refused because its manifest declares no `sheet`. No
     /// override lets this through.
     SheetNotDeclared,
+    /// A start was refused because the camera check its manifest names is not
+    /// one recorded `aligned` on the sheet the manifest declares. No override
+    /// lets this through: a start naming no check draws as it always did.
+    CameraCheckRefused {
+        /// The check the manifest names.
+        camera_check: CameraCheckId,
+        /// What is wrong with it.
+        objection: CameraCheckObjection,
+    },
     /// A close was refused because the print record has already ended.
     PrintAlreadyEnded,
     /// A close was refused because the printer shows a job of the record's

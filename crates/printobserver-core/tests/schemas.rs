@@ -330,7 +330,7 @@ fn each_kind_is_written_under_its_own_name() {
 }
 
 /// The printer timeline is exactly the twenty-four kinds the ledger, the
-/// printer watch and recovery declare, in the order the contract lists them,
+/// printer watch and recovery declare, and the server's camera check, in the order the contract lists them,
 /// each written under its payload's own kind.
 #[test]
 fn the_timeline_is_exactly_the_ledgers_the_watchs_and_recoverys_kinds() {
@@ -339,7 +339,9 @@ fn the_timeline_is_exactly_the_ledgers_the_watchs_and_recoverys_kinds() {
         .skip_while(|declared| declared.name != "PrintStartedPayload")
         .map(|declared| declared.kind)
         .collect();
-    assert_eq!(TIMELINE_KINDS.to_vec(), ledger);
+    // The last is the server's camera check, whose payload carries the
+    // server's own fit and so is declared there rather than here.
+    assert_eq!(TIMELINE_KINDS[..TIMELINE_KINDS.len() - 1].to_vec(), ledger);
     assert_eq!(
         TIMELINE_KINDS,
         [
@@ -367,6 +369,7 @@ fn the_timeline_is_exactly_the_ledgers_the_watchs_and_recoverys_kinds() {
             "recovery_executed",
             "recovery_rejected",
             "bed_clear_asserted",
+            "camera_checked",
         ]
     );
 }

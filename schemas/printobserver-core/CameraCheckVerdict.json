@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What one camera check found.",
+  "oneOf": [
+    {
+      "const": "aligned",
+      "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+      "type": "string"
+    },
+    {
+      "const": "not_aligned",
+      "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+      "type": "string"
+    },
+    {
+      "const": "unavailable",
+      "description": "The camera gave no frame that can show it.",
+      "type": "string"
+    }
+  ],
+  "title": "CameraCheckVerdict"
+}

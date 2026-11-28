@@ -17,8 +17,9 @@
 
 use crate::preflight::Overrides;
 use crate::records::{
-    AcknowledgementDisposition, ActionRecord, ActionRequest, Actor, ActorClass, Intervention,
-    InterventionOutcome, PolicyDecision, Preflight, PrintAction, PrintRecord, RejectionReason,
+    AcknowledgementDisposition, ActionRecord, ActionRequest, Actor, ActorClass, CameraCheckId,
+    Intervention, InterventionOutcome, PolicyDecision, Preflight, PrintAction, PrintRecord,
+    RejectionReason,
 };
 use printobserver_printer_api::Adjustable;
 use printobserver_printer_api::{PrinterSnapshot, PrinterState};
@@ -198,8 +199,14 @@ impl Supervisor {
         } = &action
         {
             self.attach_manifest(print_id, manifest.clone()).await?;
-            self.follow_the_start(print_id, file_name, &issued, preflight)
-                .await?;
+            self.follow_the_start(
+                print_id,
+                file_name,
+                &issued,
+                preflight,
+                manifest.camera_check,
+            )
+            .await?;
         }
         let intervention = self
             .open_bounded_intervention(print_id, &action, &issued, snapshot.as_ref(), requested_at)
@@ -347,6 +354,7 @@ impl Supervisor {
                         file_name,
                         manifest.sheet.as_deref(),
                         &manifest.segment_spools,
+                        manifest.camera_check,
                         actor,
                         asked,
                     )
@@ -382,7 +390,8 @@ impl Supervisor {
 
     /// What a start the printer took records: that this supervisor saw its
     /// print begin, and the print's `print_started` naming the start, the
-    /// spools loaded and the check it passed — unless the print has one.
+    /// spools loaded, the check it passed and the camera check its manifest
+    /// named — unless the print has one.
     // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
     async fn follow_the_start(
         &self,
@@ -390,6 +399,7 @@ impl Supervisor {
         file_name: &FileName,
         issued: &Issued,
         preflight: Option<Preflight>,
+        camera_check: Option<CameraCheckId>,
     ) -> Result<(), CoreError> {
         self.note_seen_running(print_id);
         // A print homes the machine as it starts, so Z is where its own
@@ -401,6 +411,7 @@ impl Supervisor {
                 Some(file_name.as_str().to_owned()),
                 Some(issued.record.id),
                 preflight,
+                camera_check,
             )
             .await?;
         }

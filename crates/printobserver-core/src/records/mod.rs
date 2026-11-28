@@ -8,9 +8,10 @@
 //! ([`image`]), and the filament ledger — a registered spool and how far its
 //! figure can be trusted ([`spool`]), the commands that change one
 //! ([`spool_command`]), what a print took from one ([`charge`]) and the check
-//! made before a print starts ([`preflight`]) — the closed vocabulary for
+//! made before a print starts ([`preflight`]) — what a start reads of the
+//! operator's camera check ([`camera_check`]) — the closed vocabulary for
 //! moving the printer after a print fails and what it is checked against
-//! ([`recovery`]) — with the three identifiers
+//! ([`recovery`]) — with the four identifiers
 //! only this domain keys records by ([`ids`]), minted through the type crate's exported rule. Each is declared
 //! into the schema set under `schemas/printobserver-core/` by this crate's own
 //! `schemas` test, through the type crate's [`TypeContract::of`]; nothing
@@ -19,6 +20,7 @@
 //! [`TypeContract::of`]: printobserver_types::contract::TypeContract::of
 
 pub mod action;
+pub mod camera_check;
 pub mod charge;
 pub mod ids;
 pub mod image;
@@ -42,11 +44,14 @@ pub use action::{
     AcknowledgementDisposition, ActionKind, ActionRecord, ActionRequest, Actor, ActorClass,
     ExecutionOutcome, PrintAction,
 };
+pub use camera_check::{
+    CAMERA_CHECKED_KIND, CameraCheckObjection, CameraCheckStanding, CameraCheckVerdict,
+};
 pub use charge::{
     ChargeKey, ChargeMethod, ChargedFilament, FilePosition, PendingCharge, PendingTaken,
     PrintOutcome, PrintSegmentKey,
 };
-pub use ids::{ActionId, InterventionId, SpoolId};
+pub use ids::{ActionId, CameraCheckId, InterventionId, SpoolId};
 pub use image::ImageRecord;
 pub use intervention::{Intervention, InterventionOutcome};
 pub use manifest::{JobManifest, SegmentSpool};

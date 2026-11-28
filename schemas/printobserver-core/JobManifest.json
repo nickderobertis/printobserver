@@ -1,5 +1,12 @@
 {
   "$defs": {
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -63,6 +70,17 @@
         }
       },
       "type": "object"
+    },
+    "camera_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraCheckId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
     },
     "file_name": {
       "description": "The file this manifest is about, as the slicer named it.",

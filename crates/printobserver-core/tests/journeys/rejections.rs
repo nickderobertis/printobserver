@@ -128,6 +128,12 @@ fn refuse(reason: &RejectionReason) -> Refused {
         | RejectionReason::SpoolRefused { .. } => {
             unreachable!("{reason:?} is the filament ledger's, which this walk does not drive")
         }
+        RejectionReason::CameraCheckRefused { .. } => {
+            unreachable!(
+                "{reason:?} reads a camera check the server records, which the command-line \
+                 journeys drive through a running server"
+            )
+        }
         RejectionReason::PrintNotResumable { .. } => {
             unreachable!("{reason:?} follows a recovery, which this walk does not drive")
         }
@@ -232,14 +238,17 @@ fn as_reached(stated: RejectionReason, decision: &PolicyDecision) -> RejectionRe
 /// against the virtual printer and assert the resume reaches nothing; and
 /// `planned_change_waiting` only while a print waits at a change its G-code
 /// plans, which the `planned_changes` journeys reach for every actor class and
-/// every action it refuses.
-const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 9] = [
+/// every action it refuses. `camera_check_refused` reads a camera check only a
+/// running server records, so the command-line journeys of `check-camera`
+/// drive each of its three objections against one.
+const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 10] = [
     "InsufficientFilament",
     "UnverifiedSpool",
     "AnalysisUnavailable",
     "MaterialRefused",
     "SheetRefused",
     "SheetNotDeclared",
+    "CameraCheckRefused",
     "SpoolRefused",
     "PrintNotResumable",
     "PlannedChangeWaiting",
