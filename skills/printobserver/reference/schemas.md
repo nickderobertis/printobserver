@@ -999,7 +999,7 @@ Declared by `printobserver-server`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -3324,7 +3324,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -6763,7 +6763,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -7426,7 +7426,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -16763,7 +16763,7 @@ Declared by `printobserver-core`.
           "type": "null"
         }
       ],
-      "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+      "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
     },
     "file_name": {
       "description": "The file this manifest is about, as the slicer named it.",
@@ -18112,7 +18112,7 @@ Declared by `printobserver-server`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -27884,7 +27884,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
@@ -29077,7 +29077,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. A manifest naming\nnone draws only once the print's first layer is clearly found."
+          "description": "The camera check, made on this manifest's `sheet` before the print, the\nprint is drawn through from its first check: a start naming one it\ndoes not find `aligned` on that sheet is refused. Only a start reads\nit: a manifest set on a print already started draws as before. A print\nnaming none draws only once its first layer is clearly found."
         },
         "file_name": {
           "description": "The file this manifest is about, as the slicer named it.",
