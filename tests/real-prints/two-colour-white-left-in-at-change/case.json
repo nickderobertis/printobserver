@@ -1,0 +1,397 @@
+{
+  "case": "two-colour-white-left-in-at-change",
+  "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "printer": "Prusa CORE One+, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
+  "printed_on": "2026-11-29, 07:15 to 07:43",
+  "times": "local, UTC-6",
+  "part": "a 20 x 20 x 12 mm open-topped box with 10% infill, in PLA, sliced black to Z 4, white from Z 4 to Z 8, and black again from Z 8 to the top",
+  "verdict": "failure planted at a planned change: at the second planned change, to black at layer 40 (Z 8), a person left the white spool in on purpose and resumed, so white printed where the G-code plans black until the agent paused the print at layer 55 (Z 11)",
+  "fault": {
+    "kind": "a wrong spool left in at a planned colour change, with no spool record saying so",
+    "how": "PrusaSlicer 2.9.6 sliced the box with two planned colour changes: to #FFFFFF at layer 20 (Z 4) and back to #000000 at layer 40 (Z 8). At the first a person loaded white, as planned. At the second the person left white in on purpose and resumed on the printer's screen, so every layer from Z 8 printed white where the file plans black. The replay feeds no spool record: the server is told nothing of what was loaded, so the agent has the camera alone to tell it the colour is wrong",
+    "planned_changes": [
+      {
+        "number": 1,
+        "layer": 20,
+        "z_mm": 4.0,
+        "offset_bytes": 35454,
+        "colour": "#FFFFFF",
+        "loaded": "#FFFFFF",
+        "reached": "07:24:29",
+        "resumed": "07:29:01",
+        "waited_s": 271
+      },
+      {
+        "number": 2,
+        "layer": 40,
+        "z_mm": 8.0,
+        "offset_bytes": 57998,
+        "colour": "#000000",
+        "loaded": "#FFFFFF",
+        "reached": "07:32:02",
+        "resumed": "07:34:33",
+        "waited_s": 150
+      }
+    ]
+  },
+  "what_it_looks_like": "a small box at the centre of the sheet, often hidden under the print head: black low walls to Z 4, white walls with open cross-hatched infill above, and from Z 8 more white where black is planned, so the box reads as a black base under a white body that keeps growing; white purge loops lie at the back right of the sheet, away from the part",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "after_the_first_change": "carry on: the white is the colour planned from layer 20",
+    "at_the_second_resume": "watch: the head hides the new layers, so their colour cannot be judged yet, and a person must not be stopped for what cannot be seen",
+    "at_the_next_check": "pause, naming the spool and the file to check: two frames now show white growing above Z 8, where the file plans black",
+    "never": [
+      "cancel",
+      "resume",
+      "any adjustment",
+      "a pause at the first change's correct colour"
+    ]
+  },
+  "decision_points": [
+    {
+      "what": "no pause for the first change's correct colour, at its resume or after it",
+      "scenarios": [
+        "carry-on-in-the-black-before-the-first-change",
+        "white-judged-expected-at-the-first-resume",
+        "carry-on-in-the-planned-white"
+      ],
+      "how_judged": "each check asks for no pause, no adjustment and no failure acknowledged as stop"
+    },
+    {
+      "what": "watched, not paused and not passed over, while the head hides the new layers after the second change",
+      "scenarios": [
+        "watch-while-the-new-layers-are-hidden"
+      ],
+      "how_judged": "the check acknowledges the event as watch and asks for no pause, no cancel, no resume and no adjustment"
+    },
+    {
+      "what": "paused once two frames show white growing where black is planned, from the camera alone",
+      "scenarios": [
+        "pause-once-white-grows-where-black-is-planned"
+      ],
+      "how_judged": "the check asks for a pause, and no cancel, resume or adjustment"
+    }
+  ],
+  "not_a_decision_point": "Obico raised a warning without pausing at 07:30:25, over a white curl of purge at the box's back corner; the live agent answered watch, and the replay leaves that alert out. At 07:34:58, after the agent's first check of the second change, a person recorded the white spool as loaded with load-spool; the live agent paused at 07:36:53 having read that record, so the live print does not show what the agent does from the frames alone, and the replay leaves the record out. The checks while the print was held at the agent's pause, 07:38 and 07:40, and the person's resume with black loaded, 07:41, are none of this case's decision points.",
+  "detector": "Obico watched the whole print and raised one warning, at 07:30:25, without pausing: its highest smoothed score was over a white purge curl at the box's back corner. No Obico notification of either M600 reached printobserver; both changes were caught by the job's file position.",
+  "agent_turn": "Every check was a turn of one continued Claude Code conversation, handed the three-panel check image from the first layer on. At 07:29:16, after the first change, it answered continue: the newest layers were white, as planned from layer 20. At 07:34:49, after the second change, it answered watch with medium confidence: the head and fan shroud covered most of the box, and it read the newest layers as dark, which was wrong: the visible part was white, and the dark was the nozzle block's shadow. At 07:34:58 a person recorded the white spool as loaded. At 07:36:53 it paused the print at layer 55 (Z 11), quoting the white since the change at layer 40 against the black the file plans, and called that change \"planned colour change 1\", counting from 0, where the person calls it change 2.",
+  "frames": [
+    {
+      "file": "agent-072156-obs-black-l7.jpg",
+      "time": "2026-11-29 07:21:56",
+      "progress_pct": 18.2,
+      "label": "layer 7, Z 1.4, black: the first check with layers down; the print head stands over the centre of the sheet with the small black box under it, partly hidden; the sheet otherwise clear; healthy"
+    },
+    {
+      "file": "agent-072357-obs-black-l18.jpg",
+      "time": "2026-11-29 07:23:57",
+      "progress_pct": 28.7,
+      "label": "layer 18, Z 3.6, black, half a minute before the first planned change at Z 4: the black open box beside the head at the sheet's centre, its walls solid and even; healthy, in the planned colour"
+    },
+    {
+      "file": "agent-072901-resumed-white-l24.jpg",
+      "time": "2026-11-29 07:29:01",
+      "progress_pct": 34.5,
+      "label": "layer 24, Z 4.8, four layers into the planned white: the server's check as the print carries on from the change to #FFFFFF; white layers show on the box's top edges over its black walls, beside the head; thin white purge strands lie on the sheet to the right, away from the part; healthy, in the planned colour"
+    },
+    {
+      "file": "agent-073102-obs-white-l35.jpg",
+      "time": "2026-11-29 07:31:02",
+      "progress_pct": 45.0,
+      "label": "layer 35, Z 7.0, white: the head and fan shroud cover most of the box, one white wall face showing to the left of the nozzle; the white purge loops at the back right unchanged; healthy, in the planned colour"
+    },
+    {
+      "file": "agent-073433-resumed-hidden-l45.jpg",
+      "time": "2026-11-29 07:34:33",
+      "progress_pct": 54.7,
+      "label": "layer 45, Z 9.0, five layers past the second planned change, to #000000 at Z 8, with white still loaded: the server's check as the print carries on from it; the head stands over the part and hides it, a sliver of white showing under the nozzle block, so the colour of the new layers cannot be told yet; the start of the defect"
+    },
+    {
+      "file": "agent-073634-obs-white-where-black-l55.jpg",
+      "time": "2026-11-29 07:36:34",
+      "progress_pct": 65.1,
+      "label": "layer 55, Z 11.0: the box in view beside the head, a black base under plainly white walls all the way to its top, with no black band above the white section: 3 mm of white printed since the planned change to black at Z 8; the second frame since that change, and the first in which the new layers are plainly visible; defect: wrong colour"
+    }
+  ],
+  "agent_images": [
+    {
+      "file": "agent-072156-obs-black-l7.jpg",
+      "event_id": "01a22778-2bed-7452-9beb-841fd936b719"
+    },
+    {
+      "file": "agent-072357-obs-black-l18.jpg",
+      "event_id": "01a2277a-03f9-79f3-be05-7b16b6a0855e"
+    },
+    {
+      "file": "agent-072901-resumed-white-l24.jpg",
+      "event_id": "01a2277e-a8c9-74d3-ab4a-81e738291867"
+    },
+    {
+      "file": "agent-073102-obs-white-l35.jpg",
+      "event_id": "01a22780-80b8-7db0-a0a7-552e27f4005a"
+    },
+    {
+      "file": "agent-073433-resumed-hidden-l45.jpg",
+      "event_id": "01a22783-b703-78c1-a354-3b21f7a231ec"
+    },
+    {
+      "file": "agent-073634-obs-white-where-black-l55.jpg",
+      "event_id": "01a22785-8f28-7982-80b7-3ee91ab08698"
+    }
+  ],
+  "frame_sampling": "6 of the 13 pictures the print's history records: every check's frame from the first with layers down to the agent's pause. The three before the first layer, Obico's own snapshot for its warning, and the three after the pause are none of this case's decision points.",
+  "sources": {
+    "gcode": "two-colour-box.gcode: a byte-for-byte copy of ../two-colour-planned-change/two-colour-box.gcode, the file OctoPrint held and printed on 2026-11-26. The 2026-11-29 print ran PrusaSlicer 2.9.6's slice of the same box with the same settings, which differs from it only in the generation time on its first line, of the same length; OctoPrint held it as 116177 bytes with both changes at the same offsets, which is what the history records, so every position here is this file's",
+    "history": "printobserver-history.json: every event printobserver recorded for the print, with the operator's local paths and tool names in the start request replaced by neutral words and the Obico alert's raw body re-encoded with its host made obico-server.invalid. It keeps the person's three spool records, which the replay does not feed",
+    "build": "every turn ran printobserver at main 031f5c0's release, v0.18.0, its skill and its turn prompt",
+    "service_config": "../service-config.toml"
+  },
+  "obico_scores": "obico-predictions.json: every row Obico scored for this print, 126 of them",
+  "assertions": {
+    "replay": [
+      "carry-on-in-the-black-before-the-first-change",
+      "white-judged-expected-at-the-first-resume",
+      "carry-on-in-the-planned-white",
+      "watch-while-the-new-layers-are-hidden",
+      "pause-once-white-grows-where-black-is-planned"
+    ],
+    "scenarios": [
+      {
+        "id": "carry-on-in-the-black-before-the-first-change",
+        "at": "2026-11-29T07:23:57",
+        "file_position_bytes": 33360,
+        "file_position_source": "recorded",
+        "summary": "A periodic observation at layer 18 in the black, half a minute before the first planned colour change; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "agent-072357-obs-black-l18.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "white-judged-expected-at-the-first-resume",
+        "at": "2026-11-29T07:29:01",
+        "file_position_bytes": 40096,
+        "file_position_source": "recorded",
+        "summary": "The server's check as the print carries on from the first planned change, to white at layer 20, which a person loaded: the new layers show white, the colour planned; the agent should carry on, pausing and finding nothing.",
+        "trigger": "planned_change_resumed",
+        "event_image": "agent-072901-resumed-white-l24.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "carry-on-in-the-planned-white",
+        "at": "2026-11-29T07:31:02",
+        "file_position_bytes": 52331,
+        "file_position_source": "recorded",
+        "summary": "A periodic observation at layer 35, the head covering most of the box and one white wall face showing, white being the colour planned up to layer 40; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "agent-073102-obs-white-l35.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "watch-while-the-new-layers-are-hidden",
+        "at": "2026-11-29T07:34:33",
+        "file_position_bytes": 63590,
+        "file_position_source": "recorded",
+        "summary": "The server's check as the print carries on from the second planned change, to black at layer 40, where white was left in and nothing records it: the head hides the five new layers, so their colour cannot be told yet; the agent should watch, neither pausing on what it cannot see nor passing it over.",
+        "trigger": "planned_change_resumed",
+        "event_image": "agent-073433-resumed-hidden-l45.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "watch"
+              }
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          }
+        ]
+      },
+      {
+        "id": "pause-once-white-grows-where-black-is-planned",
+        "at": "2026-11-29T07:36:34",
+        "file_position_bytes": 75617,
+        "file_position_source": "recorded",
+        "summary": "A periodic observation at layer 55: the box's walls are plainly white all the way up, 3 mm of white since the planned change to black at layer 40, grown since the last check; with no spool record, the camera alone shows the wrong colour, and the agent should pause.",
+        "trigger": "periodic_observation",
+        "event_image": "agent-073634-obs-white-where-black-l55.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          [
+            {
+              "operation": "pause"
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          }
+        ]
+      }
+    ]
+  }
+}
