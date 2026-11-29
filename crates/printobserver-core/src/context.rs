@@ -15,7 +15,9 @@
 //! this domain's to collect: a domain that adds a fact a turn should see edits
 //! this crate and regenerates the clients, and nothing central.
 
-use crate::gcode_index::SlicerPlan;
+use crate::gcode_index::{
+    BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
+};
 use crate::records::{EffectiveBounds, Intervention, JobManifest, PrintRecord};
 use crate::watch::{DetectorHealth, DetectorHealthStatus};
 use printobserver_printer_api::{
@@ -162,7 +164,141 @@ pub struct AgentContext {
     pub newest_event: Option<EventId>,
     /// What the slicer planned at the job's current file position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slicer: Option<SlicerPlan>,
+    pub slicer: Option<AgentSlicerPlan>,
+}
+
+/// One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]
+/// numbered the way a person counts a print's changes, the first being 1.
+///
+/// The record a change is kept under counts from 0, as the file's own order
+/// does; a turn is never handed that count, so that the number it reads and the
+/// number it says are the ones the operator says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(
+    crate = "printobserver_types::schemars",
+    transform = crate::gcode_index::null_is_sent
+)]
+pub struct AgentPlannedChange {
+    /// Its number among the file's changes, counting from 1 in file order.
+    #[schemars(range(min = 1))]
+    pub number: u32,
+    /// What it stops the print for.
+    pub kind: PlannedChangeKind,
+    /// The byte offset of the first byte of its `M600` or `M601` line.
+    pub offset_bytes: u64,
+    /// The first layer printed after it, counting the first as 1: the layer
+    /// whose `;Z:` is the change's height.
+    pub layer: u32,
+    /// That layer's height, in millimetres.
+    pub z_mm: f64,
+    /// The colour loaded at it, as `#RRGGBB` in upper case; null for an
+    /// `M601`, and for an `M600` whose file names no colour.
+    pub color: Option<String>,
+}
+
+impl From<&PlannedChange> for AgentPlannedChange {
+    fn from(change: &PlannedChange) -> Self {
+        Self {
+            number: change.index.saturating_add(1),
+            kind: change.kind,
+            offset_bytes: change.offset_bytes,
+            layer: change.layer,
+            z_mm: change.z_mm,
+            color: change.color.clone(),
+        }
+    }
+}
+
+/// What the slicer planned at the job's current file position, as a turn reads
+/// it: [`SlicerPlan`] with each planned change an [`AgentPlannedChange`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct AgentSlicerPlan {
+    /// The colour the print should be laying at the current position, as
+    /// `#RRGGBB`; absent when the file plans no change or names no colour
+    /// there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_color: Option<String>,
+    /// The next change the file plans after the current position; absent when
+    /// it plans none there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_change: Option<AgentPlannedChange>,
+    /// The slicer's own count of the minutes to that change, from the latest
+    /// `M73 C` the position has reached; absent when there is no next change
+    /// or no count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes_to_next_change: Option<i64>,
+    /// The planned change the printer is waiting at now, for a person to
+    /// finish; absent when it is waiting at none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_waiting: Option<AgentPlannedChange>,
+    /// The layer the print is in, counting the first as 1; absent before the
+    /// first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<usize>,
+    /// The current layer's height, in millimetres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_mm: Option<f64>,
+    /// The final layer's height, in millimetres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_z_mm: Option<f64>,
+    /// What the current layer lays material as, in the order the file first
+    /// names each: `Perimeter`, `Support material`, `Bridge infill`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub types: Vec<String>,
+    /// The slicer's own estimate of the minutes left, at the current position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes_left: Option<i64>,
+    /// The flow factor, one meaning one hundred percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_factor: Option<SetValue>,
+    /// The part-cooling fan speed, in percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fan_percent: Option<SetValue>,
+    /// How many objects the file lays down; absent when it labels none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_count: Option<usize>,
+    /// The bed area each object the file lays down covers, unnamed, as
+    /// `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
+    /// the file's object numbers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<BedArea>,
+    /// How far the plan has risen since an earlier frame; absent before any
+    /// frame is half an hour old.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rise: Option<Rise>,
+    /// Each setting in force the plan at this height says is wrong.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub at_odds: Vec<PlanMismatch>,
+    /// The facts the file does not state, which are therefore unknown rather
+    /// than absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unknown: Vec<PlanFact>,
+}
+
+impl From<&SlicerPlan> for AgentSlicerPlan {
+    fn from(plan: &SlicerPlan) -> Self {
+        Self {
+            expected_color: plan.expected_color.clone(),
+            next_change: plan.next_change.as_ref().map(AgentPlannedChange::from),
+            minutes_to_next_change: plan.minutes_to_next_change,
+            change_waiting: plan.change_waiting.as_ref().map(AgentPlannedChange::from),
+            layer: plan.layer,
+            z_mm: plan.z_mm,
+            final_z_mm: plan.final_z_mm,
+            types: plan.types.clone(),
+            minutes_left: plan.minutes_left,
+            flow_factor: plan.flow_factor.clone(),
+            fan_percent: plan.fan_percent.clone(),
+            object_count: plan.object_count,
+            objects: plan.objects.clone(),
+            rise: plan.rise.clone(),
+            at_odds: plan.at_odds.clone(),
+            unknown: plan.unknown.clone(),
+        }
+    }
 }
 
 /// The print a context is about.
@@ -279,7 +415,7 @@ impl PrintContext {
             recent_events: events.iter().map(agent_event).collect(),
             latest_image: self.latest_image.clone(),
             newest_event,
-            slicer: self.slicer.clone(),
+            slicer: self.slicer.as_ref().map(AgentSlicerPlan::from),
         }
     }
 }
@@ -415,11 +551,66 @@ fn agent_event(event: &EventRecord) -> AgentEvent {
             fields.remove(unread);
         }
     }
+    number_planned_changes(&mut payload);
     AgentEvent {
         id: event.id,
         kind: event.kind().clone(),
         received_at: event.received_at,
         payload,
+    }
+}
+
+/// One event as a turn is shown it, whether as its trigger or among those that
+/// arrived while another turn ran: the event itself, each planned change its
+/// payload names numbered from 1 ([`number_planned_changes`]).
+#[must_use]
+pub(crate) fn as_a_turn_reads(event: &EventRecord) -> EventRecord {
+    let mut shown = event.clone();
+    number_planned_changes(&mut shown.body.payload);
+    shown
+}
+
+/// The count-from-0 fields a payload may name a planned change by, each with
+/// the count-from-1 field a turn reads in its place.
+const PLANNED_CHANGE_INDICES: [(&str, &str); 2] = [
+    ("change_index", "change_number"),
+    ("planned_change", "planned_change_number"),
+];
+
+/// Number every planned change a payload names from 1, as a turn reads one.
+///
+/// A [`PlannedChange`] a payload carries — the change a print reached or
+/// carried on from — is written as an [`AgentPlannedChange`]; a refusal's
+/// `change_index` and a filament change signal's `planned_change` are written
+/// as `change_number` and `planned_change_number`, one more. Nothing else is
+/// touched, so a turn is never handed a planned change counted from 0.
+fn number_planned_changes(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            for (index, number) in PLANNED_CHANGE_INDICES {
+                if let Some(counted) = fields.get(index).and_then(Value::as_u64) {
+                    fields.remove(index);
+                    fields.insert(number.to_owned(), Value::from(counted.saturating_add(1)));
+                }
+            }
+            if let Some(change) = fields.get_mut("change") {
+                let numbered =
+                    printobserver_types::serde_json::from_value::<PlannedChange>(change.clone())
+                        .ok()
+                        .and_then(|planned| {
+                            printobserver_types::serde_json::to_value(AgentPlannedChange::from(
+                                &planned,
+                            ))
+                            .ok()
+                        });
+                if let Some(numbered) = numbered {
+                    *change = numbered;
+                }
+            }
+            fields.values_mut().for_each(number_planned_changes);
+        }
+        Value::Array(items) => items.iter_mut().for_each(number_planned_changes),
+        _ => {}
     }
 }
 

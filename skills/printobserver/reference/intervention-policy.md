@@ -92,6 +92,8 @@ the printer waits at a change the print's G-code plans:
 - `planned_change_waiting` — the printer is waiting at a planned colour change
   or pause for a person to finish it on the printer. It carries
   `change_index`, `layer`, `z_mm` and `color`, the colour to load or null.
+  The context's events name that change by `change_number` instead, counting
+  from 1 as a person does, as they number every planned change.
   Nothing composes an acceptable request until the print carries on; a cancel
   and every spool command are not refused for it.
 

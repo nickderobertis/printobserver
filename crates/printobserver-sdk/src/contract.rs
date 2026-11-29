@@ -423,7 +423,7 @@ pub struct AgentContext {
     pub recent_events: Vec<AgentEvent>,
     /// What the slicer planned at the job's current file position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slicer: Option<SlicerPlan>,
+    pub slicer: Option<AgentSlicerPlan>,
 }
 
 /// One event of the print's, as a turn reads it: what happened, when, and the
@@ -455,6 +455,31 @@ pub struct AgentHeater {
     pub target_c: Option<f64>,
 }
 
+/// One stop the print's own G-code plans, as a turn reads it: `PlannedChange`
+/// numbered the way a person counts a print's changes, the first being 1.
+///
+/// The record a change is kept under counts from 0, as the file's own order
+/// does; a turn is never handed that count, so that the number it reads and
+/// the
+/// number it says are the ones the operator says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentPlannedChange {
+    /// The colour loaded at it, as `#RRGGBB` in upper case; null for an
+    /// `M601`, and for an `M600` whose file names no colour.
+    pub color: Option<String>,
+    /// What it stops the print for.
+    pub kind: PlannedChangeKind,
+    /// The first layer printed after it, counting the first as 1: the layer
+    /// whose `;Z:` is the change's height.
+    pub layer: i64,
+    /// Its number among the file's changes, counting from 1 in file order.
+    pub number: i64,
+    /// The byte offset of the first byte of its `M600` or `M601` line.
+    pub offset_bytes: i64,
+    /// That layer's height, in millimetres.
+    pub z_mm: f64,
+}
+
 /// The print a context is about.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AgentPrint {
@@ -477,6 +502,74 @@ pub struct AgentPrinter {
     /// Each tool's heater, in order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<AgentHeater>>,
+}
+
+/// What the slicer planned at the job's current file position, as a turn
+/// reads
+/// it: `SlicerPlan` with each planned change an `AgentPlannedChange`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentSlicerPlan {
+    /// Each setting in force the plan at this height says is wrong.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_odds: Option<Vec<PlanMismatch>>,
+    /// The planned change the printer is waiting at now, for a person to
+    /// finish; absent when it is waiting at none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_waiting: Option<AgentPlannedChange>,
+    /// The colour the print should be laying at the current position, as
+    /// `#RRGGBB`; absent when the file plans no change or names no colour
+    /// there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_color: Option<String>,
+    /// The part-cooling fan speed, in percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fan_percent: Option<SetValue>,
+    /// The final layer's height, in millimetres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_z_mm: Option<f64>,
+    /// The flow factor, one meaning one hundred percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow_factor: Option<SetValue>,
+    /// The layer the print is in, counting the first as 1; absent before the
+    /// first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<i64>,
+    /// The slicer's own estimate of the minutes left, at the current
+    /// position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes_left: Option<i64>,
+    /// The slicer's own count of the minutes to that change, from the latest
+    /// `M73 C` the position has reached; absent when there is no next change
+    /// or no count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes_to_next_change: Option<i64>,
+    /// The next change the file plans after the current position; absent when
+    /// it plans none there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_change: Option<AgentPlannedChange>,
+    /// How many objects the file lays down; absent when it labels none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_count: Option<i64>,
+    /// The bed area each object the file lays down covers, unnamed, as
+    /// `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
+    /// the file's object numbers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objects: Option<Vec<[i64; 4]>>,
+    /// How far the plan has risen since an earlier frame; absent before any
+    /// frame is half an hour old.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rise: Option<Rise>,
+    /// What the current layer lays material as, in the order the file first
+    /// names each: `Perimeter`, `Support material`, `Bridge infill`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub types: Option<Vec<String>>,
+    /// The facts the file does not state, which are therefore unknown rather
+    /// than absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unknown: Option<Vec<PlanFact>>,
+    /// The current layer's height, in millimetres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_mm: Option<f64>,
 }
 
 /// The agent answered that a running print should stop, and asked for no
@@ -3664,77 +3757,6 @@ pub struct SignalPosition {
     pub freshness: PositionFreshness,
     /// The position.
     pub position: FilePosition,
-}
-
-/// What the slicer planned at the print's current file position: the shape
-/// and place of what should be printing, read from the print's own G-code.
-///
-/// These are the slicer's plan rather than an observation: a feature named
-/// here is part of the design at this height, and nothing here says how well
-/// it printed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SlicerPlan {
-    /// Each setting in force the plan at this height says is wrong.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_odds: Option<Vec<PlanMismatch>>,
-    /// The planned change the printer is waiting at now, for a person to
-    /// finish; absent when it is waiting at none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub change_waiting: Option<PlannedChange>,
-    /// The colour the print should be laying at the current position, as
-    /// `#RRGGBB`; absent when the file plans no change or names no colour
-    /// there.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expected_color: Option<String>,
-    /// The part-cooling fan speed, in percent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fan_percent: Option<SetValue>,
-    /// The final layer's height, in millimetres.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub final_z_mm: Option<f64>,
-    /// The flow factor, one meaning one hundred percent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub flow_factor: Option<SetValue>,
-    /// The layer the print is in, counting the first as 1; absent before the
-    /// first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub layer: Option<i64>,
-    /// The slicer's own estimate of the minutes left, at the current
-    /// position.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub minutes_left: Option<i64>,
-    /// The slicer's own count of the minutes to that change, from the latest
-    /// `M73 C` the position has reached; absent when there is no next change
-    /// or no count.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub minutes_to_next_change: Option<i64>,
-    /// The next change the file plans after the current position; absent when
-    /// it plans none there.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_change: Option<PlannedChange>,
-    /// How many objects the file lays down; absent when it labels none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub object_count: Option<i64>,
-    /// The bed area each object the file lays down covers, unnamed, as
-    /// `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
-    /// the file's object numbers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub objects: Option<Vec<[i64; 4]>>,
-    /// How far the plan has risen since an earlier frame; absent before any
-    /// frame is half an hour old.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rise: Option<Rise>,
-    /// What the current layer lays material as, in the order the file first
-    /// names each: `Perimeter`, `Support material`, `Bridge infill`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub types: Option<Vec<String>>,
-    /// The facts the file does not state, which are therefore unknown rather
-    /// than absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unknown: Option<Vec<PlanFact>>,
-    /// The current layer's height, in millimetres.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub z_mm: Option<f64>,
 }
 
 /// A spool's remaining figure was corrected.

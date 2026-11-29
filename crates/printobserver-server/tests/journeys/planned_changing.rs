@@ -127,10 +127,11 @@ async fn obicos_notification_at_a_planned_change_holds_the_print_until_it_carrie
         .await
         .1;
     assert_eq!(
-        context["context"]["slicer"]["next_change"]["index"],
-        json!(0),
+        context["context"]["slicer"]["next_change"]["number"],
+        json!(1),
         "{context}"
     );
+    numbers_every_planned_change_from_one(&context, &[1]);
 
     world
         .printer
@@ -180,10 +181,82 @@ async fn obicos_notification_at_a_planned_change_holds_the_print_until_it_carrie
     let turns = world.agent.turns();
     assert_eq!(turns.len(), 1, "{turns:#?}");
     let noticed = turns[0].situation.noticed.clone().unwrap_or_default();
-    for named in ["#FF0000", "layer 3", "#FFFFFF"] {
+    for named in ["planned colour change 1 ", "#FF0000", "layer 3", "#FFFFFF"] {
         assert!(noticed.contains(named), "{noticed} does not name {named}");
     }
+    let shown = json!({
+        "event": turns[0].event,
+        "facts": turns[0].facts,
+        "arrived_while_busy": turns[0].situation.arrived_while_busy,
+    });
+    numbers_every_planned_change_from_one(&shown, &[1, 2]);
+    assert_eq!(
+        shown["event"]["payload"]["change"]["number"],
+        json!(1),
+        "{shown}"
+    );
+    let context = world
+        .get(&world.operation_url("/v1/prints/{print_id}/context", print_id))
+        .await
+        .1;
+    numbers_every_planned_change_from_one(&context, &[1, 2]);
     world.server.stop().await;
+}
+
+/// The fields a record counts a planned change from 0 by, none of which the
+/// agent is ever shown.
+const COUNTED_FROM_ZERO: [&str; 3] = ["index", "change_index", "planned_change"];
+
+/// The fields the agent is shown a planned change's number by, counted from 1.
+const COUNTED_FROM_ONE: [&str; 2] = ["change_number", "planned_change_number"];
+
+/// Hold every planned change named anywhere in what the agent is shown to its
+/// number counted from 1, and to one of `numbers`: a change itself carries a
+/// `number` and no `index`, and a reference to one is a `change_number` or a
+/// `planned_change_number`, never a count from 0. Fails when it finds none, so
+/// a document that stopped naming changes is not held to nothing.
+fn numbers_every_planned_change_from_one(shown: &Value, numbers: &[u64]) {
+    let mut found = Vec::new();
+    planned_change_numbers(shown, &mut found);
+    assert!(!found.is_empty(), "no planned change is named in {shown}");
+    for (field, number) in &found {
+        assert!(
+            !COUNTED_FROM_ZERO.contains(&field.as_str()),
+            "the agent is shown a planned change counted from 0 as `{field}`: {shown}"
+        );
+        assert!(
+            number.is_some_and(|number| numbers.contains(&number)),
+            "the agent is shown planned change `{field}` {number:?}, not one of {numbers:?}: \
+             {shown}"
+        );
+    }
+}
+
+/// Every field naming a planned change's place, at every depth, with its value.
+fn planned_change_numbers(value: &Value, found: &mut Vec<(String, Option<u64>)>) {
+    match value {
+        Value::Object(fields) => {
+            let is_a_change = ["color_change", "pause"]
+                .iter()
+                .any(|kind| fields.get("kind") == Some(&json!(kind)))
+                && fields.contains_key("offset_bytes");
+            for (field, named) in fields {
+                let counted_from_zero = COUNTED_FROM_ZERO.contains(&field.as_str())
+                    && (is_a_change || field != "index");
+                let counted_from_one = COUNTED_FROM_ONE.contains(&field.as_str())
+                    || (is_a_change && field == "number");
+                let names_one = counted_from_zero || counted_from_one;
+                if names_one {
+                    found.push((field.clone(), named.as_u64()));
+                }
+                planned_change_numbers(named, found);
+            }
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|item| planned_change_numbers(item, found)),
+        _ => {}
+    }
 }
 
 /// While the machine waits at the first change, the status answers the plan
@@ -204,10 +277,11 @@ async fn the_wait_is_answered_and_refuses_a_pause(world: &World, print_id: Print
         .await
         .1;
     assert_eq!(
-        context["context"]["slicer"]["change_waiting"]["index"],
-        json!(0),
+        context["context"]["slicer"]["change_waiting"]["number"],
+        json!(1),
         "{context}"
     );
+    numbers_every_planned_change_from_one(&context, &[1]);
     let (_, paused) = world
         .post(
             &world.url(&format!("/prints/{print_id}/actions/pause")),

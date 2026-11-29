@@ -1320,8 +1320,9 @@ pub(crate) fn concerns_its_end(kind: &EventKind) -> bool {
     .contains(&kind.as_str())
 }
 
-/// What a print carrying on from a planned change says: which colour is now
-/// expected, from which layer, and what came before it.
+/// What a print carrying on from a planned change says: which change, numbered
+/// from 1 as a person counts them, which colour is now expected, from which
+/// layer, and what came before it.
 fn resumed_noticed(resumed: &crate::kinds::FilamentChangePlannedResumedPayload) -> String {
     let named = |colour: Option<&str>| {
         colour.map_or_else(
@@ -1338,7 +1339,7 @@ fn resumed_noticed(resumed: &crate::kinds::FilamentChangePlannedResumedPayload) 
         "{}: the print carried on from planned {what} {} after waiting {} s; the expected colour \
          is {} from layer {} (Z {} mm) up, and the colour before it was {}",
         crate::kinds::FilamentChangePlannedResumedPayload::KIND,
-        change.index,
+        change.index.saturating_add(1),
         resumed.waited_s,
         named(change.color.as_deref()),
         change.layer,

@@ -521,7 +521,10 @@ impl Supervisor {
             detector_paused_the_print: arrival
                 .detection
                 .map(|detection| detection.paused_the_print),
-            arrived_while_busy: earlier.into_iter().map(|left| left.event).collect(),
+            arrived_while_busy: earlier
+                .iter()
+                .map(|left| crate::context::as_a_turn_reads(&left.event))
+                .collect(),
             noticed: noticed_of(event),
             frame_captured_at: shown.captured_at,
             image: shown.note,
@@ -545,7 +548,7 @@ impl Supervisor {
             .run_turn(
                 TurnRequest {
                     print_id: print.id,
-                    event: event.clone(),
+                    event: crate::context::as_a_turn_reads(event),
                     image_path,
                     context_command: self.config().context_command_for(print.id),
                     facts,

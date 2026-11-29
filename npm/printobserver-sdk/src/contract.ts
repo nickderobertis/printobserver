@@ -333,7 +333,7 @@ export interface AgentContext {
    */
   recent_events: Array<AgentEvent>;
   /** What the slicer planned at the job's current file position. */
-  slicer?: SlicerPlan | null;
+  slicer?: AgentSlicerPlan | null;
 }
 
 /**
@@ -366,6 +366,36 @@ export interface AgentHeater {
   target_c?: number | null;
 }
 
+/**
+ * One stop the print's own G-code plans, as a turn reads it: `PlannedChange`
+ * numbered the way a person counts a print's changes, the first being 1.
+ *
+ * The record a change is kept under counts from 0, as the file's own order
+ * does; a turn is never handed that count, so that the number it reads and
+ * the
+ * number it says are the ones the operator says.
+ */
+export interface AgentPlannedChange {
+  /**
+   * The colour loaded at it, as `#RRGGBB` in upper case; null for an
+   * `M601`, and for an `M600` whose file names no colour.
+   */
+  color: string | null;
+  /** What it stops the print for. */
+  kind: PlannedChangeKind;
+  /**
+   * The first layer printed after it, counting the first as 1: the layer
+   * whose `;Z:` is the change's height.
+   */
+  layer: number;
+  /** Its number among the file's changes, counting from 1 in file order. */
+  number: number;
+  /** The byte offset of the first byte of its `M600` or `M601` line. */
+  offset_bytes: number;
+  /** That layer's height, in millimetres. */
+  z_mm: number;
+}
+
 /** The print a context is about. */
 export interface AgentPrint {
   /** Why it ended, once it has. */
@@ -382,6 +412,76 @@ export interface AgentPrinter {
   bed?: AgentHeater | null;
   /** Each tool's heater, in order. */
   tools?: Array<AgentHeater>;
+}
+
+/**
+ * What the slicer planned at the job's current file position, as a turn
+ * reads
+ * it: `SlicerPlan` with each planned change an `AgentPlannedChange`.
+ */
+export interface AgentSlicerPlan {
+  /** Each setting in force the plan at this height says is wrong. */
+  at_odds?: Array<PlanMismatch>;
+  /**
+   * The planned change the printer is waiting at now, for a person to
+   * finish; absent when it is waiting at none.
+   */
+  change_waiting?: AgentPlannedChange | null;
+  /**
+   * The colour the print should be laying at the current position, as
+   * `#RRGGBB`; absent when the file plans no change or names no colour
+   * there.
+   */
+  expected_color?: string | null;
+  /** The part-cooling fan speed, in percent. */
+  fan_percent?: SetValue | null;
+  /** The final layer's height, in millimetres. */
+  final_z_mm?: number | null;
+  /** The flow factor, one meaning one hundred percent. */
+  flow_factor?: SetValue | null;
+  /**
+   * The layer the print is in, counting the first as 1; absent before the
+   * first.
+   */
+  layer?: number | null;
+  /** The slicer's own estimate of the minutes left, at the current position. */
+  minutes_left?: number | null;
+  /**
+   * The slicer's own count of the minutes to that change, from the latest
+   * `M73 C` the position has reached; absent when there is no next change
+   * or no count.
+   */
+  minutes_to_next_change?: number | null;
+  /**
+   * The next change the file plans after the current position; absent when
+   * it plans none there.
+   */
+  next_change?: AgentPlannedChange | null;
+  /** How many objects the file lays down; absent when it labels none. */
+  object_count?: number | null;
+  /**
+   * The bed area each object the file lays down covers, unnamed, as
+   * `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
+   * the file's object numbers.
+   */
+  objects?: Array<Array<number>>;
+  /**
+   * How far the plan has risen since an earlier frame; absent before any
+   * frame is half an hour old.
+   */
+  rise?: Rise | null;
+  /**
+   * What the current layer lays material as, in the order the file first
+   * names each: `Perimeter`, `Support material`, `Bridge infill`.
+   */
+  types?: Array<string>;
+  /**
+   * The facts the file does not state, which are therefore unknown rather
+   * than absent.
+   */
+  unknown?: Array<PlanFact>;
+  /** The current layer's height, in millimetres. */
+  z_mm?: number | null;
 }
 
 /**
@@ -2643,79 +2743,6 @@ export interface SignalPosition {
   position: FilePosition;
 }
 
-/**
- * What the slicer planned at the print's current file position: the shape
- * and place of what should be printing, read from the print's own G-code.
- *
- * These are the slicer's plan rather than an observation: a feature named
- * here is part of the design at this height, and nothing here says how well
- * it printed.
- */
-export interface SlicerPlan {
-  /** Each setting in force the plan at this height says is wrong. */
-  at_odds?: Array<PlanMismatch>;
-  /**
-   * The planned change the printer is waiting at now, for a person to
-   * finish; absent when it is waiting at none.
-   */
-  change_waiting?: PlannedChange | null;
-  /**
-   * The colour the print should be laying at the current position, as
-   * `#RRGGBB`; absent when the file plans no change or names no colour
-   * there.
-   */
-  expected_color?: string | null;
-  /** The part-cooling fan speed, in percent. */
-  fan_percent?: SetValue | null;
-  /** The final layer's height, in millimetres. */
-  final_z_mm?: number | null;
-  /** The flow factor, one meaning one hundred percent. */
-  flow_factor?: SetValue | null;
-  /**
-   * The layer the print is in, counting the first as 1; absent before the
-   * first.
-   */
-  layer?: number | null;
-  /** The slicer's own estimate of the minutes left, at the current position. */
-  minutes_left?: number | null;
-  /**
-   * The slicer's own count of the minutes to that change, from the latest
-   * `M73 C` the position has reached; absent when there is no next change
-   * or no count.
-   */
-  minutes_to_next_change?: number | null;
-  /**
-   * The next change the file plans after the current position; absent when
-   * it plans none there.
-   */
-  next_change?: PlannedChange | null;
-  /** How many objects the file lays down; absent when it labels none. */
-  object_count?: number | null;
-  /**
-   * The bed area each object the file lays down covers, unnamed, as
-   * `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
-   * the file's object numbers.
-   */
-  objects?: Array<Array<number>>;
-  /**
-   * How far the plan has risen since an earlier frame; absent before any
-   * frame is half an hour old.
-   */
-  rise?: Rise | null;
-  /**
-   * What the current layer lays material as, in the order the file first
-   * names each: `Perimeter`, `Support material`, `Bridge infill`.
-   */
-  types?: Array<string>;
-  /**
-   * The facts the file does not state, which are therefore unknown rather
-   * than absent.
-   */
-  unknown?: Array<PlanFact>;
-  /** The current layer's height, in millimetres. */
-  z_mm?: number | null;
-}
-
 /** A spool's remaining figure was corrected. */
 export interface SpoolAdjustedPayload {
   /** Who corrected it. */
@@ -3852,7 +3879,7 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": false,
      "shape": {
       "nullable": {
-       "ref": "SlicerPlan"
+       "ref": "AgentSlicerPlan"
       }
      }
     }
@@ -3923,6 +3950,58 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "AgentPlannedChange": {
+  "struct": {
+   "fields": {
+    "color": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "kind": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PlannedChangeKind"
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "number": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "offset_bytes": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "AgentPrint": {
   "struct": {
    "fields": {
@@ -3974,6 +4053,165 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "ref": "AgentHeater"
       },
       "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "AgentSlicerPlan": {
+  "struct": {
+   "fields": {
+    "at_odds": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "PlanMismatch"
+      },
+      "non_empty": false
+     }
+    },
+    "change_waiting": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "AgentPlannedChange"
+      }
+     }
+    },
+    "expected_color": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "fan_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "SetValue"
+      }
+     }
+    },
+    "final_z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "flow_factor": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "SetValue"
+      }
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "minutes_left": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "minutes_to_next_change": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "next_change": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "AgentPlannedChange"
+      }
+     }
+    },
+    "object_count": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "objects": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "list": {
+        "scalar": "integer"
+       },
+       "non_empty": true
+      },
+      "non_empty": false
+     }
+    },
+    "rise": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Rise"
+      }
+     }
+    },
+    "types": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "scalar": "string"
+      },
+      "non_empty": false
+     }
+    },
+    "unknown": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "PlanFact"
+      },
+      "non_empty": false
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
      }
     }
    },
@@ -9944,165 +10182,6 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "ref": "FilePosition"
-     }
-    }
-   },
-   "tag_field": "",
-   "variants": {}
-  }
- },
- "SlicerPlan": {
-  "struct": {
-   "fields": {
-    "at_odds": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "ref": "PlanMismatch"
-      },
-      "non_empty": false
-     }
-    },
-    "change_waiting": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "PlannedChange"
-      }
-     }
-    },
-    "expected_color": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "string"
-      }
-     }
-    },
-    "fan_percent": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "SetValue"
-      }
-     }
-    },
-    "final_z_mm": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "number"
-      }
-     }
-    },
-    "flow_factor": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "SetValue"
-      }
-     }
-    },
-    "layer": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "minutes_left": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "minutes_to_next_change": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "next_change": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "PlannedChange"
-      }
-     }
-    },
-    "object_count": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "objects": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "list": {
-        "scalar": "integer"
-       },
-       "non_empty": true
-      },
-      "non_empty": false
-     }
-    },
-    "rise": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "Rise"
-      }
-     }
-    },
-    "types": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "scalar": "string"
-      },
-      "non_empty": false
-     }
-    },
-    "unknown": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "ref": "PlanFact"
-      },
-      "non_empty": false
-     }
-    },
-    "z_mm": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "number"
-      }
      }
     }
    },
