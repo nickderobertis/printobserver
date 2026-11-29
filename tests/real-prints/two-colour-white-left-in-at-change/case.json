@@ -1,6 +1,11 @@
 {
   "case": "two-colour-white-left-in-at-change",
   "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "no_first_layer_frame": {
+    "why": "the live print named a passed camera check of the empty sheet in its start, so the server drew the plan from its first check with layers down, and every such check was handed the three-panel image; the replay starts no print and names no check, and its first frame is at layer 7 (Z 1.4) with the head over the small part, so without this record the alignment stays pending and the first four checks are handed the whole frame the live print never showed",
+    "projection_proven_by": "the live server's own verdict on this print under this calibration: passed at 07:30:28, clearly found, offset 28.28 px, correction (0, 0) px, with every camera_view_judged unshifted and its landmarks within 0.15 px of where core-one-2026-11-27.json has them; the replay's own server, left to judge, passed the alignment on the 07:36:34 frame at 17.2 px",
+    "offset_px": 28.28
+  },
   "printer": "Prusa CORE One+, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
   "printed_on": "2026-11-29, 07:15 to 07:43",
   "times": "local, UTC-6",

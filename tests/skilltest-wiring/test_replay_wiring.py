@@ -152,6 +152,13 @@ REPLAYS = {
         "carried-on-from-the-change-to-red",
         "white-seen-where-red-is-planned",
     ],
+    "two-colour-white-left-in-at-change": [
+        "carry-on-in-the-black-before-the-first-change",
+        "white-judged-expected-at-the-first-resume",
+        "carry-on-in-the-planned-white",
+        "watch-while-the-new-layers-are-hidden",
+        "pause-once-white-grows-where-black-is-planned",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
