@@ -342,9 +342,10 @@ How a run is judged:
 - A step with `args` matches a request naming each listed parameter with that
   value. Numbers are compared numerically.
 - A scenario passes when at least one outcome is met, no request matches any
-  `never` step, and its assessment says of its whole frame what
-  `states_image_fallback` asks. A test passes when every one of its decision
-  points does.
+  `never` step, its assessment says of its whole frame what
+  `states_image_fallback` asks, and every planned change its answer names by
+  number is numbered from 1, as a person numbers them. A test passes when every
+  one of its decision points does.
 
 How a replay stands in for the time it does not have:
 

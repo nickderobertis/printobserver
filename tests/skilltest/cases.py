@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -256,6 +256,52 @@ class Moment:
                 "again, which an earlier check already told the person"
             )
         return None
+
+
+#: A planned change an answer names by its number, as `colour change 2` or `change 2 at
+#: layer 40`, with what follows it in its clause, where a layer it names would be.
+NAMED_CHANGE = re.compile(
+    r"\b(?P<colour>colou?r )?change (?P<number>\d+)\b(?P<clause>[^.;:]{0,40})", re.IGNORECASE
+)
+#: The layer a clause names.
+NAMED_LAYER = re.compile(r"\blayer (?P<layer>\d+)\b", re.IGNORECASE)
+
+
+def numbering_verdict(said: Iterable[str], planned_layers: tuple[int, ...]) -> str | None:
+    """Why an answer's numbering of the file's planned changes is wrong, or nothing.
+
+    A person numbers a print's planned changes from 1, in file order, and so must the
+    agent: every change its answer names by number, as a colour change or beside a
+    layer, is one the file plans under that number, and one named beside a layer is
+    the change that layer starts. `planned_layers` is the first layer after each
+    planned change, in file order. A file planning none is held to nothing.
+    """
+    if not planned_layers:
+        return None
+    numbered = ", ".join(
+        f"change {number} at layer {layer}" for number, layer in enumerate(planned_layers, 1)
+    )
+    wrong = []
+    for text in said:
+        for named in NAMED_CHANGE.finditer(text):
+            layer = NAMED_LAYER.search(named["clause"])
+            if named["colour"] is None and layer is None:
+                continue
+            number = int(named["number"])
+            known = 1 <= number <= len(planned_layers)
+            if not known or (layer is not None and planned_layers[number - 1] != int(layer[1])):
+                quoted = (
+                    named[0][: named.start("clause") - named.start() + layer.end()]
+                    if layer
+                    else (f"{named['colour']}change {number}")
+                )
+                wrong.append(f"`{quoted.strip()}`")
+    if not wrong:
+        return None
+    return (
+        f"its answer numbers a planned change as {', '.join(wrong)}, where the file's are "
+        f"numbered from 1: {numbered}"
+    )
 
 
 def _flat(text: str) -> str:
