@@ -309,7 +309,7 @@ BEFORE_THE_SECOND_CHANGE: list[ScriptedRun] = [
 NUMBERED_FROM_ONE: ScriptedRun = {
     **QUIET,
     "keeps_prompt": True,
-    "summary": "carrying on: planned colour change 2 at layer 40 is hidden by the head",
+    "summary": ("resumed after planned colour change 2 (layer 43): change 2 at layer 40 is hidden"),
 }
 NUMBERED_FROM_ZERO: ScriptedRun = {
     **NUMBERED_FROM_ONE,
@@ -318,7 +318,10 @@ NUMBERED_FROM_ZERO: ScriptedRun = {
 
 
 def test_an_answer_numbering_the_planned_changes_from_one_passes(tmp_path: Path) -> None:
-    """Change 2 at layer 40 is the second planned change, named as a person names it."""
+    """Change 2 at layer 40 is the second planned change, named as a person names it.
+
+    The layer printing now, named after it, is not read as the change's.
+    """
     _, done = real_replay([*BEFORE_THE_SECOND_CHANGE, NUMBERED_FROM_ONE], tmp_path)
     equal(done.replayed.points[3].why_not, None, describing="the second change's check")
 
