@@ -652,11 +652,18 @@ class StartsReplay:
             clock=self.bin / "clock",
         )
         self.errors: list[str] = []
+        #: The readiness checks the operator's agent asked the server for.
+        self.checks = 0
         self.servers = [
             doubles.bench_octoprint(self.bench, self.minted.octoprint_key),
             doubles.camera(self.bench),
             doubles.health(),
-            doubles.control(self._no_turn, self._no_turn_exit, self.errors.append),
+            doubles.control(
+                self._no_turn,
+                self._no_turn_exit,
+                self.errors.append,
+                check=(self._check_started, self._check_exited),
+            ),
         ]
         self.agent = OperatorAgent(
             home=self.home,
@@ -680,6 +687,18 @@ class StartsReplay:
         return str(self.records / "supervision.json")
 
     def _no_turn_exit(self) -> None:
+        pass
+
+    def _check_started(self) -> str:
+        """The operator asking whether a turn can run, as `printobserver check-harness` does.
+
+        No supervision turn: the server's one readiness turn, which a person may ask
+        for before a start. Its output is kept beside the conversation's records.
+        """
+        self.checks += 1
+        return str(self.records / f"check-harness-{self.checks}.json")
+
+    def _check_exited(self) -> None:
         pass
 
     @property

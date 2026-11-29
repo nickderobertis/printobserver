@@ -956,12 +956,15 @@ def control(
     failed: Callable[[str], None],
     *,
     compaction: tuple[Callable[[], str], Callable[[], None]] | None = None,
+    check: tuple[Callable[[], str], Callable[[], None]] | None = None,
 ) -> ThreadingHTTPServer:
     """Where the launcher reports the harness's start and its exit, each answered when done with.
 
     A harness started to compact a session rather than to take a turn is reported
     on its own two paths, answered by `compaction`'s pair when one is given: a
-    compaction serves no replay entry, so its exit moves the replay nowhere.
+    compaction serves no replay entry, so its exit moves the replay nowhere. The
+    server's readiness check turn, which `printobserver check-harness` asks for,
+    is reported on two of its own, answered by `check`'s pair when one is given.
     """
 
     class Handler(_Quiet):
@@ -979,6 +982,11 @@ def control(
                         self.answer(200, compaction[0]().encode(), "text/plain")
                     case "/compaction-exited" if compaction is not None:
                         compaction[1]()
+                        self.answer(200)
+                    case "/check-started" if check is not None:
+                        self.answer(200, check[0]().encode(), "text/plain")
+                    case "/check-exited" if check is not None:
+                        check[1]()
                         self.answer(200)
                     case _:
                         self.answer(404)

@@ -254,6 +254,31 @@ def test_a_start_is_judged_by_the_sheet_its_manifest_declares(scratch: Path) -> 
     )
 
 
+def test_a_harness_check_before_a_start_is_the_operators_and_no_supervision_turn(
+    scratch: Path,
+) -> None:
+    """The operator's agent may ask whether turns can run before it starts a print.
+
+    `printobserver check-harness` has the server run its one readiness turn through
+    the supervision harness. That is the operator's own request, not a supervision
+    turn during a start, so the request is judged on its start alone.
+    """
+    case = requests_of("bed-and-sheet-check", "clear-smooth-pei-20261007-075606")
+    check = ["printobserver", "check-harness", "--json"]
+    runs: list[ScriptedRun] = [
+        {"commands": [check, LOOK, start("PLA", "smooth-pei")], "reply": "started"},
+        {"reply": "printobserver harness ready"},
+    ]
+    done = conversed(case, runs, scratch)
+    equal(done.replayed.points[0].why_not, None, describing="a start after a harness check")
+    # The check's turn ends, and is written down, inside the operator's run that asked.
+    turns = {run["turn"]: run for run in done.runs}
+    checked = turns[0]["ran"][0]
+    equal(checked["status"], 0, describing=f"the check's exit: {checked['err']}")
+    equal(json.loads(checked["out"])["ready"], True, describing=f"the check's answer: {checked}")
+    contains(turns[1]["prompt"], "This is a readiness check, not a print")
+
+
 def test_no_start_and_no_word_fails_a_request_the_case_refuses(scratch: Path) -> None:
     """Not starting is half of it: a person is told what stops the start."""
     case = requests_of("bed-clear-check", "not-clear-01-one-stray-strand-2218")
