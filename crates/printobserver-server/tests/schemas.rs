@@ -263,6 +263,10 @@ fn event_schemas() -> Vec<(String, Value)> {
             event_schema_of::<CameraViewJudgedPayload>(),
         ),
         (
+            "JudgedLandmark.json".to_owned(),
+            schema_of::<printobserver_server::JudgedLandmark>(),
+        ),
+        (
             "CameraViewRefitPayload.json".to_owned(),
             event_schema_of::<CameraViewRefitPayload>(),
         ),
@@ -295,15 +299,32 @@ fn every_judgement_record_round_trips_under_its_kind() {
             + printobserver_types::serde::Serialize
             + printobserver_types::serde::de::DeserializeOwned,
     {
+        round_trip_omitting::<P>(kind, fields, &[]);
+    }
+    /// As [`round_trip`], `omitted` written by the full sample alone: the
+    /// optional fields a payload leaves out when they are empty, so a reader
+    /// of a payload written before them reads it unchanged.
+    fn round_trip_omitting<P>(kind: &str, fields: &[&str], omitted: &[&str])
+    where
+        P: EventPayload
+            + printobserver_types::contract::Sample
+            + PartialEq
+            + core::fmt::Debug
+            + printobserver_types::serde::Serialize
+            + printobserver_types::serde::de::DeserializeOwned,
+    {
         assert_eq!(P::KIND, kind);
         let mut samples = vec![P::sample_full(), P::sample_minimal()];
         samples.extend(P::sample_alternates());
-        for sample in samples {
+        for (at, sample) in samples.into_iter().enumerate() {
             let body = EventBody::of(&sample).expect("it renders");
             let written = body.payload.as_object().expect("an object").clone();
             let mut names: Vec<&str> = written.keys().map(String::as_str).collect();
             names.sort_unstable();
             let mut expected = fields.to_vec();
+            if at == 0 {
+                expected.extend_from_slice(omitted);
+            }
             expected.sort_unstable();
             assert_eq!(names, expected, "{kind} writes exactly its stated fields");
             let read: P = body.read::<P>().expect("its kind").expect("it reads back");
@@ -322,9 +343,10 @@ fn every_judgement_record_round_trips_under_its_kind() {
             "view_correction",
         ],
     );
-    round_trip::<CameraViewJudgedPayload>(
+    round_trip_omitting::<CameraViewJudgedPayload>(
         "camera_view_judged",
         &["frame_sha256", "outcome", "view_correction", "reason"],
+        &["landmarks", "residual_px"],
     );
     round_trip::<CameraViewRefitPayload>("camera_view_refit", &["frame_sha256", "view_correction"]);
     round_trip::<CheckImageChangedPayload>(

@@ -767,10 +767,19 @@ pub struct CameraRetryPayload {
 
 /// One judgement of a print's camera view, on one frame: one for every
 /// judgement, whatever it found and whether or not it repeats the last.
+///
+/// `view_correction` is what the frame was judged *against*, so it repeats
+/// from check to check for as long as one correction stays in force;
+/// `landmarks` and `residual_px` are what was measured on *this* frame.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CameraViewJudgedPayload {
     /// The stored frame it was judged on.
     pub frame_sha256: String,
+    /// Every landmark of the calibration as this frame showed it, in the
+    /// calibration's order; absent when the frame could not be searched, as
+    /// one of another size or stream cannot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landmarks: Option<Vec<JudgedLandmark>>,
     /// What it found.
     pub outcome: ViewOutcome,
     /// Why the frame may not be drawn on: for the three refusals, and for a
@@ -778,7 +787,16 @@ pub struct CameraViewJudgedPayload {
     /// unshifted one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The RMS distance, over this frame's visible landmarks, between where
+    /// it showed them and where the judgement expected them: the correction
+    /// in force's reference, over the landmarks it names, or each landmark's
+    /// calibrated place when none is in force. Absent when no landmark it
+    /// compared was visible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub residual_px: Option<f64>,
     /// The correction in force when the frame was judged; null when none was.
+    /// Its landmarks are the reference this frame was compared against, found
+    /// on the frame the correction was taken on rather than on this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view_correction: Option<ViewCorrection>,
 }
@@ -1725,6 +1743,27 @@ pub struct JobSnapshot {
     pub size_bytes: Option<i64>,
     /// The state the source reports the job to be in.
     pub state: PrinterState,
+}
+
+/// One landmark of the calibration as one judged frame showed it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JudgedLandmark {
+    /// How far it lies from where the correction in force's reference had it,
+    /// in pixels; absent when no correction is in force or its reference does
+    /// not name this landmark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_reference_px: Option<f64>,
+    /// The calibration's name for it.
+    pub name: String,
+    /// How far from its calibrated place this frame showed it, `[dx, dy]`
+    /// pixels.
+    pub offset_px: [f64; 2],
+    /// The correlation it was found at.
+    pub score: f64,
+    /// Whether it was found at all, rather than hidden by the head, the
+    /// gantry or a part; a hidden landmark's offset is where its search
+    /// scored best, and counts for nothing.
+    pub visible: bool,
 }
 
 /// The image a print's last check was shown, and when its frame was captured.

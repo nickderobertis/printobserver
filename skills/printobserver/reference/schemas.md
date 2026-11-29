@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-244 types. The set is every type any crate declares under
+245 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -10865,6 +10865,50 @@ Declared by `printobserver-server`.
 ```json
 {
   "$defs": {
+    "JudgedLandmark": {
+      "additionalProperties": false,
+      "description": "One landmark of the calibration as one judged frame showed it.",
+      "properties": {
+        "from_reference_px": {
+          "description": "How far it lies from where the correction in force's reference had it,\nin pixels; absent when no correction is in force or its reference does\nnot name this landmark.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The calibration's name for it.",
+          "type": "string"
+        },
+        "offset_px": {
+          "description": "How far from its calibrated place this frame showed it, `[dx, dy]`\npixels.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "score": {
+          "description": "The correlation it was found at.",
+          "format": "double",
+          "type": "number"
+        },
+        "visible": {
+          "description": "Whether it was found at all, rather than hidden by the head, the\ngantry or a part; a hidden landmark's offset is where its search\nscored best, and counts for nothing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "offset_px",
+        "score",
+        "visible"
+      ],
+      "type": "object"
+    },
     "ReferenceLandmark": {
       "additionalProperties": false,
       "description": "One landmark of a correction's reference: where it was found on the frame\nthe correction was taken on.",
@@ -10998,11 +11042,18 @@ Declared by `printobserver-server`.
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "One judgement of a print's camera view, on one frame: one for every\njudgement, whatever it found and whether or not it repeats the last.",
+  "description": "One judgement of a print's camera view, on one frame: one for every\njudgement, whatever it found and whether or not it repeats the last.\n\n`view_correction` is what the frame was judged *against*, so it repeats\nfrom check to check for as long as one correction stays in force;\n`landmarks` and `residual_px` are what was measured on *this* frame.",
   "properties": {
     "frame_sha256": {
       "description": "The stored frame it was judged on.",
       "type": "string"
+    },
+    "landmarks": {
+      "description": "Every landmark of the calibration as this frame showed it, in the\ncalibration's order; absent when the frame could not be searched, as\none of another size or stream cannot.",
+      "items": {
+        "$ref": "#/$defs/JudgedLandmark"
+      },
+      "type": "array"
     },
     "outcome": {
       "$ref": "#/$defs/ViewOutcome",
@@ -11015,6 +11066,14 @@ Declared by `printobserver-server`.
         "null"
       ]
     },
+    "residual_px": {
+      "description": "The RMS distance, over this frame's visible landmarks, between where\nit showed them and where the judgement expected them: the correction\nin force's reference, over the landmarks it names, or each landmark's\ncalibrated place when none is in force. Absent when no landmark it\ncompared was visible.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
     "view_correction": {
       "anyOf": [
         {
@@ -11024,7 +11083,7 @@ Declared by `printobserver-server`.
           "type": "null"
         }
       ],
-      "description": "The correction in force when the frame was judged; null when none was."
+      "description": "The correction in force when the frame was judged; null when none was.\nIts landmarks are the reference this frame was compared against, found\non the frame the correction was taken on rather than on this one."
     }
   },
   "required": [
@@ -17205,6 +17264,59 @@ Declared by `printobserver-printer-api`.
     "state"
   ],
   "title": "JobSnapshot",
+  "type": "object"
+}
+```
+
+### JudgedLandmark
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One landmark of the calibration as one judged frame showed it.",
+  "properties": {
+    "from_reference_px": {
+      "description": "How far it lies from where the correction in force's reference had it,\nin pixels; absent when no correction is in force or its reference does\nnot name this landmark.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "The calibration's name for it.",
+      "type": "string"
+    },
+    "offset_px": {
+      "description": "How far from its calibrated place this frame showed it, `[dx, dy]`\npixels.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "score": {
+      "description": "The correlation it was found at.",
+      "format": "double",
+      "type": "number"
+    },
+    "visible": {
+      "description": "Whether it was found at all, rather than hidden by the head, the\ngantry or a part; a hidden landmark's offset is where its search\nscored best, and counts for nothing.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "offset_px",
+    "score",
+    "visible"
+  ],
+  "title": "JudgedLandmark",
   "type": "object"
 }
 ```

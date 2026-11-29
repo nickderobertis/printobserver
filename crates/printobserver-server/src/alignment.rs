@@ -681,6 +681,8 @@ impl Alignments {
                 outcome: ViewOutcome::FrameMismatch,
                 view_correction: in_force.clone(),
                 reason: Some(reason.clone()),
+                landmarks: Vec::new(),
+                residual_px: None,
             }));
         if Self::alignment_due(&judged.alignment, judging).is_some() {
             let failure = failure_of(error, calibration);
@@ -749,12 +751,12 @@ impl Alignments {
         }
         judged
             .records
-            .extend(body_of(&crate::judgements::CameraViewJudgedPayload {
-                frame_sha256: sha.to_owned(),
-                outcome: view.outcome,
-                view_correction: Some(checked.correction.clone()),
-                reason: view.reason.clone(),
-            }));
+            .extend(body_of(&crate::judgements::CameraViewJudgedPayload::of(
+                sha,
+                &view,
+                Some(checked.correction.clone()),
+                view.reason.clone(),
+            )));
         judged.camera_check = Some(checked.id);
         judged.inconclusive = state.inconclusive;
         judged.view = Some((view.outcome, view.reason));
@@ -1367,12 +1369,12 @@ fn view_record(
     } else {
         view.reason.clone()
     };
-    body_of(&crate::judgements::CameraViewJudgedPayload {
-        frame_sha256: frame_sha256.to_owned(),
-        outcome: view.outcome,
+    body_of(&crate::judgements::CameraViewJudgedPayload::of(
+        frame_sha256,
+        view,
         view_correction,
         reason,
-    })
+    ))
 }
 
 /// The failure a frame refused for its size or stream latches.

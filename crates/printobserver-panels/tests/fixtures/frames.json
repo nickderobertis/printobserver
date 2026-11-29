@@ -585,6 +585,105 @@
    "z_mm": 6.8,
    "progress_pct": null,
    "file_position_bytes": 51973
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "131508-empty-smooth-pei.jpg",
+   "source": "the 2026-11-29 print's pre-print camera check: the empty smooth-pei sheet at bed Z 59.67 mm, which the print was started naming, SHA-256 91b1049647828ba2e1870055ac3c51d16bc74021a5e6457161a0e993b9a1fabb",
+   "captured_at": "2026-11-29 13:15:08",
+   "z_mm": 59.67,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "131554-b01119f6990d.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:15:54 judged the camera view on, SHA-256 b01119f6990df55a35c8f020912fdfde459b5400fc3c1c3454b653cd1ef548a0",
+   "captured_at": "2026-11-29 13:15:54",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "131755-5842c74b5065.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:17:55 judged the camera view on, SHA-256 5842c74b50658d08d21ff0ec39c39dba582873cdfd8fbea7d003677bdab95d1b",
+   "captured_at": "2026-11-29 13:17:55",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "131956-8a3ce32a6fef.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:19:56 judged the camera view on, SHA-256 8a3ce32a6fef99a72640eac4a31f413d6588d1213b9d4ca650127b126b724753",
+   "captured_at": "2026-11-29 13:19:56",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "132157-5d22bfb320b6.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:21:57 judged the camera view on, SHA-256 5d22bfb320b664a1ed4c804766d154604922f8fc8265cb78ec75008c25d0b3c1",
+   "captured_at": "2026-11-29 13:21:57",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "132358-816895e6f37e.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:23:58 judged the camera view on, SHA-256 816895e6f37e6b45bb523eeb4954bbc1a8a8228a565a4c8bb8b062db47d03f87",
+   "captured_at": "2026-11-29 13:23:58",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "132902-97a82c15735e.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:29:02 judged the camera view on, SHA-256 97a82c15735ecad1caf3400c093e1007ecd526f15ec332b50771a80a1537839d",
+   "captured_at": "2026-11-29 13:29:02",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "133103-1641ff612f0d.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:31:03 judged the camera view on, SHA-256 1641ff612f0d86f624b55bbdc78b0d373c42c426a839416ef6503b4c07dd80c1",
+   "captured_at": "2026-11-29 13:31:03",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "133433-6a83aa24e6f8.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:34:33 judged the camera view on, SHA-256 6a83aa24e6f8ec1d703d7eef5efd1dfd6632e89ead38d5d921f66b190969b2d7",
+   "captured_at": "2026-11-29 13:34:33",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "133634-c89df3006848.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:36:34 judged the camera view on, SHA-256 c89df30068488ff43560faae1b2d0a372a5246a2a0d0f930c2398c18ce610dd8",
+   "captured_at": "2026-11-29 13:36:34",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "two-colour-box-2026-11-29",
+   "file": "134237-d01779ded38c.jpg",
+   "source": "the 2026-11-29 print's history: the frame its check at 13:42:37 judged the camera view on, SHA-256 d01779ded38c859e8a12096ef6c711e764b4de19f3da0e0a01c0dc3e4ab03c08",
+   "captured_at": "2026-11-29 13:42:37",
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
   }
  ]
 }
