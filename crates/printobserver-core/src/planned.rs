@@ -31,11 +31,23 @@
 //!
 //! # Resumed
 //!
-//! When a read finds the file position past the change, one
-//! [`FilamentChangePlannedResumedPayload`] is written with the camera's frame,
-//! and that event is the print's next check, at once. The growth measurement
-//! starts again from frames taken after it, and the print's next scheduled
-//! check is one observation interval after it.
+//! A print has carried on once a read finds its file position moved on from
+//! where the job stood still at the change: the job stands at a position
+//! through the wait, and the host sends the next line only once the printer
+//! has finished the change, so the first read after the person confirms it on
+//! the printer is the one that sees the position move. A job read paused is
+//! never read as carrying on this way, and a position the job has not yet been
+//! read standing at for a whole [`CoreConfig::printer_poll`](crate::CoreConfig::printer_poll)
+//! is not one it stood at: the lines the host had already sent as the change
+//! was reached may still be moving it. A position past the change's reach
+//! ([`PLANNED_CHANGE_REACH_BYTES`](crate::gcode_index::PLANNED_CHANGE_REACH_BYTES))
+//! has carried on whatever was read before it, which is all a server restarted
+//! during the wait has to go on.
+//!
+//! Then one [`FilamentChangePlannedResumedPayload`] is written with the
+//! camera's frame, and that event is the print's next check, at once. The
+//! growth measurement starts again from frames taken after it, and the print's
+//! next scheduled check is one observation interval after it.
 //!
 //! # What is remembered, and where
 //!
@@ -102,6 +114,20 @@ impl Waiting {
             color: change.color.clone(),
         }
     }
+}
+
+/// Where a print's job has stood since it reached the planned change it waits
+/// at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Stand {
+    /// The change waited at, by index.
+    change: u32,
+    /// The file position the job was read at.
+    at: u64,
+    /// When it was first read there, on the clock nothing steps.
+    since: Duration,
+    /// Whether a read a whole printer poll after `since` found it still there.
+    still: bool,
 }
 
 /// A change one read has taken to record its resumption, and when the
@@ -232,7 +258,7 @@ impl Supervisor {
             memo.waiting.take()?
         };
         let checked_before = self
-            .checked_after_change
+            .checked_after_resume
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(print_id, self.clock().elapsed());
@@ -254,7 +280,7 @@ impl Supervisor {
     fn unclaim_waiting(&self, print_id: PrintId, claimed: Claimed) {
         {
             let mut checked = self
-                .checked_after_change
+                .checked_after_resume
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
             match claimed.checked_before {
@@ -393,7 +419,9 @@ impl Supervisor {
         };
         if let Some(waiting) = memo.waiting {
             let change = &waiting.reached.change;
-            if position > change.offset_bytes + crate::gcode_index::PLANNED_CHANGE_REACH_BYTES {
+            let past_reach =
+                position > change.offset_bytes + crate::gcode_index::PLANNED_CHANGE_REACH_BYTES;
+            if past_reach || self.moved_on_from_the_stand(print.id, change.index, job, position) {
                 // Claimed before the first await, so that of two reads past the
                 // change at once only one records its resumption.
                 let Some(claimed) = self.claim_waiting(print.id, change.index) else {
@@ -431,6 +459,71 @@ impl Supervisor {
             .await?;
         }
         Ok(None)
+    }
+
+    /// Whether a job read at a planned change it waits at has moved on from
+    /// the position it was read standing still at, which is how the first read
+    /// after the printer finished the change finds it: see the module's
+    /// "Resumed". Every other read is noted as where the job stands.
+    fn moved_on_from_the_stand(
+        &self,
+        print_id: PrintId,
+        change: u32,
+        job: &JobSnapshot,
+        position: u64,
+    ) -> bool {
+        let now = self.clock().elapsed();
+        let settle = self.config().printer_poll;
+        let mut stood = self
+            .stood_at_change
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let fresh = Stand {
+            change,
+            at: position,
+            since: now,
+            still: false,
+        };
+        let Some(stand) = stood
+            .get_mut(&print_id)
+            .filter(|stand| stand.change == change)
+        else {
+            stood.insert(print_id, fresh);
+            return false;
+        };
+        if position == stand.at {
+            stand.still |= now.saturating_sub(stand.since) >= settle;
+            return false;
+        }
+        if position > stand.at && stand.still && job.state != PrinterState::Paused {
+            return true;
+        }
+        *stand = fresh;
+        false
+    }
+
+    /// Note where a job stood as it reached a planned change.
+    fn stand_at_change(&self, print_id: PrintId, change: u32, position: Option<u64>) {
+        let mut stood = self
+            .stood_at_change
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match position {
+            Some(at) => {
+                stood.insert(
+                    print_id,
+                    Stand {
+                        change,
+                        at,
+                        since: self.clock().elapsed(),
+                        still: false,
+                    },
+                );
+            }
+            None => {
+                stood.remove(&print_id);
+            }
+        }
     }
 
     /// Whether a job read paused at a planned change has stood at this one
@@ -472,6 +565,38 @@ impl Supervisor {
                     .built(print.id)
                     .is_some_and(|index| index.change_waiting_at(position).is_some())
             })
+    }
+
+    /// Whether a job read paused stands at a planned change it has yet to
+    /// carry on from: one it waits at, or one it stands at and has not
+    /// reached. A pause just past a change it has already carried on from is
+    /// a pause like any other.
+    ///
+    /// # Errors
+    ///
+    /// The store's own error when the print's history had to be read and
+    /// could not be.
+    pub(crate) async fn paused_at_a_change_ahead(
+        &self,
+        print: &PrintRecord,
+        job: &JobSnapshot,
+    ) -> Result<bool, CoreError> {
+        if job.state != PrinterState::Paused {
+            return Ok(false);
+        }
+        let Some(memo) = self.planned_memo(print.id).await? else {
+            return Ok(false);
+        };
+        if memo.waiting.is_some() {
+            return Ok(true);
+        }
+        Ok(position_of(print, job).is_some_and(|position| {
+            self.gcode_indexes().built(print.id).is_some_and(|index| {
+                index
+                    .change_waiting_at(position)
+                    .is_some_and(|change| !memo.reached.contains(&change.index))
+            })
+        }))
     }
 
     /// Whether a filament-change signal is one about a planned change: one
@@ -576,6 +701,7 @@ impl Supervisor {
                 since: event.received_at,
             });
         }
+        self.stand_at_change(print.id, change.index, position_of(print, job));
         let charged_at = FilePosition {
             bytes: offset,
             size_bytes: job.size_bytes.filter(|size| *size > 0),
@@ -630,7 +756,7 @@ impl Supervisor {
         if let Some(images) = self.check_images.get() {
             images.restart_growth(print.id);
         }
-        self.checked_after_change
+        self.checked_after_resume
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(print.id, self.clock().elapsed());
@@ -647,10 +773,11 @@ impl Supervisor {
     }
 
     /// Whether a print's scheduled check is due: not until one observation
-    /// interval after the check its last planned change's resumption ran.
+    /// interval after the check it was given as it last carried on, from a
+    /// planned change or from a pause.
     pub(crate) fn observation_due(&self, print_id: PrintId) -> bool {
         let checked = self
-            .checked_after_change
+            .checked_after_resume
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&print_id)
@@ -661,13 +788,14 @@ impl Supervisor {
     }
 
     /// How long the periodic observation should wait before its next round:
-    /// one interval, or less when a print's check after a planned change makes
-    /// its next scheduled check due sooner.
+    /// one interval, or less when a print's check as it carried on, from a
+    /// planned change or from a pause, makes its next scheduled check due
+    /// sooner.
     #[must_use]
     pub fn until_next_observation(&self) -> Duration {
         let interval = self.config().observation_interval;
         let now = self.clock().elapsed();
-        self.checked_after_change
+        self.checked_after_resume
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .values()
@@ -685,9 +813,14 @@ impl Supervisor {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&print_id);
-        self.checked_after_change
+        self.checked_after_resume
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&print_id);
+        self.stood_at_change
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&print_id);
+        self.forget_pauses(print_id);
     }
 }

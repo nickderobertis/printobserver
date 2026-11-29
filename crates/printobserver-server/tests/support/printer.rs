@@ -25,7 +25,7 @@ use std::time::Duration;
 /// on alone.
 const PATIENCE: Duration = Duration::from_millis(400);
 
-use printobserver_printer_api::{Adjustable, PrinterState};
+use printobserver_printer_api::{Adjustable, PrinterCommand, PrinterState};
 use printobserver_printer_api::{
     BoxFuture, FileFacts, FilePrint, HeaterSnapshot, JobSnapshot, PrinterError, PrinterPort,
     PrinterSnapshot, ToolFilament,
@@ -53,6 +53,9 @@ pub enum Call {
     BedTarget(f64),
     /// Set the fan percentage.
     Fan(f64),
+    /// Send one of the port's own commands, which this machine refuses as a
+    /// printer with no push channel does.
+    Command(PrinterCommand),
 }
 
 /// What the machine holds, and what it has been asked.
@@ -460,8 +463,15 @@ impl RecordingPrinter {
     fn took(&self, call: Call) {
         let mut held = self.held.lock().expect("the machine is not poisoned");
         match &call {
-            Call::Pause => held.snapshot.connection = PrinterState::Paused,
-            Call::Resume => held.snapshot.connection = PrinterState::Printing,
+            // `OctoPrint` reports its job's state with the printer's own.
+            Call::Pause => {
+                held.snapshot.connection = PrinterState::Paused;
+                held.job.state = PrinterState::Paused;
+            }
+            Call::Resume => {
+                held.snapshot.connection = PrinterState::Printing;
+                held.job.state = PrinterState::Printing;
+            }
             Call::Cancel => held.snapshot.connection = PrinterState::Cancelling,
             Call::Start(name) => {
                 held.snapshot.connection = PrinterState::Printing;
@@ -504,6 +514,7 @@ impl RecordingPrinter {
                     printobserver_printer_api::FAN_PERCENT_RANGE,
                 ));
             }
+            Call::Command(_) => {}
         }
         held.calls.push(call);
     }
@@ -687,5 +698,15 @@ impl PrinterPort for RecordingPrinter {
     fn set_fan_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
         self.took(Call::Fan(percent));
         Box::pin(async move { Ok(()) })
+    }
+
+    fn send_command(&self, command: PrinterCommand) -> BoxFuture<'_, Result<(), PrinterError>> {
+        self.took(Call::Command(command));
+        Box::pin(async move {
+            Err(PrinterError::Refused {
+                status: 501,
+                detail: "send_command is not supported by this printer".to_owned(),
+            })
+        })
     }
 }

@@ -28,6 +28,11 @@
 //!   [`CoreConfig::observation_interval`](crate::CoreConfig::observation_interval);
 //!   one recorded inside that interval reaches the agent through its next
 //!   turn's recent events.
+//! * **A print carrying on.** A read finding the running print's job moved on
+//!   from a planned change it waits at records it resumed ([`crate::planned`]),
+//!   and one finding it printing again after a pause gives it a look at once
+//!   ([`crate::resumes`]); either is the print's next check, and its scheduled
+//!   check is next due an interval after it.
 //! * **A reset.** The printer's push channel says when it reset, one while
 //!   idle included, which no read shows; each is a [`PrinterResetPayload`]
 //!   ([`Supervisor::note_push`]).
@@ -972,11 +977,16 @@ impl Supervisor {
             self.watch_unattended(observed, probe).await?;
             if let Some(active) = &active
                 && let Some(print) = self.stores().prints.print(active.print_id).await?
-                && let Some(turn) = self
+            {
+                if let Some(turn) = self
                     .follow_planned_changes(&print, &observed.job, true)
                     .await?
-            {
-                self.watch_state().pending_turns.push(turn);
+                {
+                    self.watch_state().pending_turns.push(turn);
+                }
+                if let Some(turn) = self.follow_pauses(&print, &observed.job).await? {
+                    self.watch_state().pending_turns.push(turn);
+                }
             }
         }
         Ok(Watched {

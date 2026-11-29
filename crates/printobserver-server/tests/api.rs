@@ -118,6 +118,8 @@ mod scoring;
 mod responding;
 #[path = "journeys/restarting.rs"]
 mod restarting;
+#[path = "journeys/resuming.rs"]
+mod resuming;
 #[path = "journeys/retrying.rs"]
 mod retrying;
 #[cfg(feature = "test-responder")]

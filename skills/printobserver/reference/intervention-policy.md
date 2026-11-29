@@ -4,7 +4,7 @@ What may be asked for, what happens when it may not, and what happens to a
 change that was only meant to stand for a while. This document covers where the
 bounds come from, what a rejection carries, why the spool ledger refused a
 command, how a bounded intervention is restored, what expiry does when no prior value was available, what happens
-to a print the detector paused, who may command the spool ledger, the filament
+around a pause, what happens to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, and planned and
 unplanned filament changes.
@@ -206,6 +206,27 @@ in order to decide.
 `crates/printobserver-core/tests/journeys/interventions.rs` is the journey that
 asserts it, and it asserts the machine was asked for nothing as well as the
 outcome that was recorded.
+
+## What happens around a pause
+
+While a pause the agent made holds the print, it gets no scheduled check: it
+stopped the print for a person, and nothing new is printing. Every event still
+reaches it — an alert, the printer acting on its own. A pause anybody else made
+keeps its scheduled checks.
+
+When the printer watch first reads a paused print printing again — whoever
+resumed it, through printobserver or at the machine — it takes a fresh frame,
+written as a `periodic_observation`, and gives the agent its turn on it at
+once, ahead of the scheduled check. The next scheduled check is an interval
+after that one. That check is judged like any other, and nothing is sent to
+the printer for it.
+
+`the_agents_own_pause_is_left_alone_and_its_resume_is_looked_at_at_once` and
+`a_pause_somebody_else_made_keeps_its_checks_and_is_looked_at_once` in
+`crates/printobserver-core/tests/journeys/planned_changes.rs`, and
+`a_print_carrying_on_is_looked_at_at_once_and_its_agents_pause_is_left_alone`
+in `crates/printobserver-server/tests/journeys/resuming.rs`, are the journeys
+that assert it.
 
 ## What happens to a print the detector paused
 
@@ -414,10 +435,11 @@ waits at one for a person, which to everything else looks like a stall.
   resume and every adjustment are refused `planned_change_waiting` to every
   actor. A cancel and the spool commands are not, so a person can load the
   next colour with `load-spool`, which charges what follows to it.
-- **Resumed.** When the position moves past the change the server records one
-  `filament_change_planned_resumed` with the camera's frame, and that event is
-  the print's next check, at once; the next scheduled check is an interval
-  after it, and growth is measured only from frames after it.
+- **Resumed.** When the printer watch's first read after the person finishes
+  the change finds the job moved on from where it stood still at it, the server
+  records one `filament_change_planned_resumed` with the camera's frame, and
+  that event is the print's next check, at once; the next scheduled check is an
+  interval after it, and growth is measured only from frames after it.
 - **Unplanned.** A filament change at no planned change — a runout — is handled
   as before: its alert gets a turn, and its `filament_change_signalled` carries
   no `planned_change`.

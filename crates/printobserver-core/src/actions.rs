@@ -442,8 +442,9 @@ impl Supervisor {
     }
 
     /// What one action that went through does to what the supervisor holds of
-    /// its print: the detector's pause, and whether the running turn
-    /// acknowledged its event by command.
+    /// its print: the detector's pause, the agent's own pause
+    /// ([`crate::resumes`]), and whether the running turn acknowledged its
+    /// event by command.
     fn follow_an_accepted_action(
         &self,
         print_id: PrintId,
@@ -451,6 +452,13 @@ impl Supervisor {
         snapshot: Option<&PrinterSnapshot>,
     ) {
         self.follow_the_detectors_pause(print_id, action, snapshot);
+        match (action.actor().class(), action) {
+            (ActorClass::Agent, PrintAction::Pause { .. }) => self.note_agent_pause(print_id),
+            (_, PrintAction::Resume { .. } | PrintAction::Cancel { .. }) => {
+                self.note_pause_lifted(print_id);
+            }
+            _ => {}
+        }
         if action.actor().class() == ActorClass::Agent
             && matches!(action, PrintAction::AcknowledgeFailure { .. })
         {
