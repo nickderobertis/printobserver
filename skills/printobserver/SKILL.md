@@ -63,19 +63,19 @@ a part anywhere new or back exactly: one off its own place or moved since 3 move
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 with the plan's: panel 1 draws walls red. A
+Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A
 planned change waits for a person; the check after, `filament_change_planned_resumed`, names the
-colour expected from its layer and the one before: expected from there up; carry on. Just after a
-resume, strands off the part, from the purge or wipe area, are waste, never a pause; one wound
-round or growing over the part or nozzle stays a defect. New layers plainly not the expected
-colour, with no planned change under them, are a wrong spool or reload: a clear defect, never
-watched; pause now, naming the spool and file to check. Walls below are older layers. On a whole
-frame, colour off plan is at least watched till new layers since the change pass 5 mm.
+colour expected from its layer and the one before: expected from there up; carry on. Its few new
+layers sit mostly hidden on old ones: watch an off colour. Just after a resume, strands off the
+part are purge or wipe waste, never a pause; one wound round or growing over the part or nozzle
+stays a defect. New layers plainly not the expected colour, with no planned change below, are a
+wrong spool or reload: a clear defect, never watched; pause now, naming spool and file to check.
+On a whole frame, colour off plan is at least watched till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
 Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor resumes the
-print itself twenty seconds after your last such change, never you. Else change nothing; answer
+print itself 20 s after your last such change, never you. Else change nothing; answer
 stop.
 
 ## When you are asked to start a print
