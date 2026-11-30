@@ -18,6 +18,10 @@ The rules the real-print suite is held to, and why.
   counter is what a real stall looks like, so a healthy print never shows one; a
   repeated capture time over a moving job is a camera with nothing newer, which the
   skill says is no defect.
+- **A job waits at a planned change as a printer's does.** Before a check inside
+  the change's reach it stands at the change's line for two of the server's polls,
+  because the server reads a print carrying on as a job that stood still moving on;
+  a check past the reach carries on at once.
 - **What a turn did is read from where Claude Code keeps it,** its one result
   document and the session transcript under its configuration directory. A live
   test fails a turn reporting no usage, models or commands, so a move of either

@@ -89,6 +89,11 @@ PLANNED_STOP = re.compile(rb"^M60[01](?![0-9])[^\n]*\n", re.MULTILINE)
 #: How far past a planned change's line the server still reads a job as waiting at it:
 #: `printobserver-core`'s `PLANNED_CHANGE_REACH_BYTES`, which a wiring test holds this to.
 PLANNED_CHANGE_REACH_BYTES = 4096
+#: How often the server reads the job, in seconds: `printobserver-core`'s
+#: `DEFAULT_PRINTER_POLL`, which the replay's configuration leaves as it is and a wiring
+#: test holds this to. A job standing at a change is read standing there for two polls
+#: before it carries on to a check inside the change's reach.
+PRINTER_POLL_S = 15
 #: How long the job waits at a planned change before the replay carries on: a person
 #: loading the next spool. It ends at the event's own time, unless the event before is
 #: nearer, and is what the server's resumption reads as the wait.
@@ -351,7 +356,7 @@ def planned_stop_before(gcode: bytes | None, position: int) -> tuple[int, int]:
 
     The change's line offset, which the server names the change by, and the first
     byte after that line, where the stopped job stands: its `M600` or `M601` has been
-    read and nothing after it. The position must lie past the change's reach.
+    read and nothing after it. The position must lie past that line.
 
     Raises:
         ReplayError: If the G-code is not at hand or plans no change the position has
@@ -360,11 +365,7 @@ def planned_stop_before(gcode: bytes | None, position: int) -> tuple[int, int]:
     if gcode is None:
         msg = "a check after a planned change needs the case's G-code, to find the change"
         raise ReplayError(msg)
-    stops = [
-        stop
-        for stop in PLANNED_STOP.finditer(gcode)
-        if stop.start() + PLANNED_CHANGE_REACH_BYTES < position
-    ]
+    stops = [stop for stop in PLANNED_STOP.finditer(gcode) if stop.end() < position]
     if not stops:
         msg = f"the G-code plans no change that a job at byte {position} has carried on from"
         raise ReplayError(msg)
@@ -1540,6 +1541,11 @@ class Replay:
         self.gcode = gcode
         #: The offset of the planned change the job waits at, until the server reaches it.
         self.waiting_for: int | None = None
+        #: Whether the check after that change lies inside its reach, so the server sees
+        #: the print carry on only as a job that stood at the change moving on.
+        self.carries_on_within_reach = False
+        #: When the replay first found that change reached, on its own monotonic clock.
+        self.reached_seen: float | None = None
 
     def _install(self) -> Path:
         """Put the programs, the skill and the configuration where the installer puts them."""
@@ -1860,14 +1866,21 @@ class Replay:
             after + timedelta(seconds=1), instant(upcoming.at) - timedelta(seconds=CHANGE_WAIT_S)
         )
         self.waiting_for = change
+        self.carries_on_within_reach = (
+            upcoming.file_position_bytes <= change + PLANNED_CHANGE_REACH_BYTES
+        )
+        self.reached_seen = None
         self.timeline.wait_at_change(stopped, since)
 
     def _carry_on_once_reached(self, events: list[HistoryEvent]) -> None:
         """Carry the job on past the change it waits at, once the server has written it reached.
 
-        The next read finds it at the check's own position, past the change's reach,
-        and the server writes the resumption with the camera's frame and claims the
-        check that is the replay's event.
+        The next read finds it at the check's own position, and the server writes the
+        resumption with the camera's frame and claims the check that is the replay's
+        event. A position past the change's reach has carried on whatever was read
+        before it; one inside it is the print carrying on only once the server has read
+        the job standing at the change a whole poll apart, as it reads a real one
+        through the wait, so the job stands there for two of the server's polls first.
         """
         if self.waiting_for is None:
             return
@@ -1876,6 +1889,12 @@ class Replay:
             and event["payload"].get("change", {}).get("offset_bytes") == self.waiting_for
             for event in events
         ):
+            if self.carries_on_within_reach:
+                now = time.monotonic()
+                if self.reached_seen is None:
+                    self.reached_seen = now
+                if now - self.reached_seen <= 2 * PRINTER_POLL_S:
+                    return
             self.waiting_for = None
             with self.timeline.lock:
                 self.timeline.carry_on()
