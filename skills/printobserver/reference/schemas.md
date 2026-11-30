@@ -11074,6 +11074,14 @@ Declared by `printobserver-server`.
         "null"
       ]
     },
+    "schema_version": {
+      "default": 1,
+      "description": "The version of this record: the schema's maximum for every record\nthis server writes, and 1 for a record stating none, which was written\nbefore `landmarks` and `residual_px` existed.",
+      "format": "uint32",
+      "maximum": 2,
+      "minimum": 1,
+      "type": "integer"
+    },
     "view_correction": {
       "anyOf": [
         {

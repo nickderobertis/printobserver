@@ -785,6 +785,10 @@ class CameraViewJudgedPayload(TypedDict):
     # calibrated place when none is in force. Absent when no landmark it
     # compared was visible.
     residual_px: NotRequired[float | None]
+    # The version of this record: the schema's maximum for every record
+    # this server writes, and 1 for a record stating none, which was written
+    # before `landmarks` and `residual_px` existed.
+    schema_version: NotRequired[int]
     # The correction in force when the frame was judged; null when none was.
     # Its landmarks are the reference this frame was compared against, found
     # on the frame the correction was taken on rather than on this one.
@@ -6686,6 +6690,13 @@ SHAPES: dict[str, object] = json.loads(
       "nullable": {
        "scalar": "number"
       }
+     }
+    },
+    "schema_version": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "scalar": "integer"
      }
     },
     "view_correction": {

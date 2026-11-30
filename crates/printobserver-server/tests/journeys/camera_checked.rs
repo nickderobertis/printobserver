@@ -649,6 +649,11 @@ async fn each_check_of_an_unmoved_camera_records_its_own_frames_landmarks() {
     let mut residuals = Vec::new();
     for ((file, bytes), judged) in NOV_29_JUDGED.iter().zip(&frames).zip(&judged) {
         assert_eq!(judged["frame_sha256"], sha256(bytes), "{file}");
+        assert_eq!(
+            judged["schema_version"],
+            printobserver_server::CAMERA_VIEW_JUDGED_SCHEMA_VERSION,
+            "{file} is written at the version carrying its own measurements"
+        );
         assert_eq!(judged["outcome"], "unshifted", "{file}: {judged:#}");
         assert_eq!(
             judged["view_correction"], check["correction"],
@@ -732,6 +737,13 @@ async fn a_camera_knocked_between_two_checks_is_measured_and_refused_on_the_seco
     assert_eq!(judged.len(), 2, "{judged:#?}");
     assert_eq!(judged[0]["frame_sha256"], sha256(&before));
     assert_eq!(judged[1]["frame_sha256"], sha256(&after));
+    for payload in &judged {
+        assert_eq!(
+            payload["schema_version"],
+            printobserver_server::CAMERA_VIEW_JUDGED_SCHEMA_VERSION,
+            "{payload:#}"
+        );
+    }
     assert_eq!(judged[0]["outcome"], "unshifted", "{:#}", judged[0]);
     assert_eq!(
         judged[1]["outcome"], "view_refit_rejected",

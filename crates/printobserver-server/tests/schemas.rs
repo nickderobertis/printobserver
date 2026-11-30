@@ -34,9 +34,9 @@
 mod schema_files;
 
 use printobserver_server::{
-    Answer, CameraViewJudgedPayload, CameraViewRefitPayload, CheckImageChangedPayload, Effect,
-    FirstLayerAlignmentJudgedPayload, OPERATIONS, Operation, StartupOutcome,
-    StartupReconciliationPayload, VERSION_PREFIX,
+    Answer, CAMERA_VIEW_JUDGED_SCHEMA_VERSION, CameraViewJudgedPayload, CameraViewRefitPayload,
+    CheckImageChangedPayload, Effect, FirstLayerAlignmentJudgedPayload, OPERATIONS, Operation,
+    StartupOutcome, StartupReconciliationPayload, VERSION_PREFIX,
 };
 use printobserver_types::contract::{Sample as _, schema_of};
 use printobserver_types::serde_json::{Value, json};
@@ -345,7 +345,13 @@ fn every_judgement_record_round_trips_under_its_kind() {
     );
     round_trip_omitting::<CameraViewJudgedPayload>(
         "camera_view_judged",
-        &["frame_sha256", "outcome", "view_correction", "reason"],
+        &[
+            "schema_version",
+            "frame_sha256",
+            "outcome",
+            "view_correction",
+            "reason",
+        ],
         &["landmarks", "residual_px"],
     );
     round_trip::<CameraViewRefitPayload>("camera_view_refit", &["frame_sha256", "view_correction"]);
@@ -354,6 +360,91 @@ fn every_judgement_record_round_trips_under_its_kind() {
         &["kind", "fallback", "frame_sha256"],
     );
     round_trip::<printobserver_server::CameraCheckedPayload>("camera_checked", &["camera_check"]);
+}
+
+/// Every `camera_view_judged` record this server writes states the version
+/// that carries `landmarks` and `residual_px`, and the generated schema pins
+/// the versions a reader may meet to the ones this server knows.
+#[test]
+fn a_camera_view_judgement_is_written_at_the_version_carrying_its_measurements() {
+    assert_eq!(CAMERA_VIEW_JUDGED_SCHEMA_VERSION, 2);
+    for sample in [
+        CameraViewJudgedPayload::sample_full(),
+        CameraViewJudgedPayload::sample_minimal(),
+    ] {
+        let body = EventBody::of(&sample).expect("it renders");
+        assert_eq!(
+            body.payload["schema_version"],
+            json!(2),
+            "{:#}",
+            body.payload
+        );
+    }
+    let schema = event_schema_of::<CameraViewJudgedPayload>();
+    let version = &schema["properties"]["schema_version"];
+    assert_eq!(version["minimum"], json!(1), "{schema:#}");
+    assert_eq!(
+        version["maximum"],
+        json!(CAMERA_VIEW_JUDGED_SCHEMA_VERSION),
+        "{schema:#}"
+    );
+    let required = schema["required"].as_array().expect("required fields");
+    assert!(
+        !required.contains(&json!("schema_version")),
+        "a record stating no version still validates: {schema:#}"
+    );
+}
+
+/// A `camera_view_judged` record an earlier release wrote — the 2026-11-29
+/// print's own shape, stating no version and carrying no measurement — reads
+/// as version 1, its measurements absent rather than invented.
+#[test]
+fn an_earlier_release_s_camera_view_judgement_reads_as_version_one() {
+    let read: CameraViewJudgedPayload = EventBody {
+        kind: CameraViewJudgedPayload::kind(),
+        payload: json!({
+            "frame_sha256": "b01119f6990df55a35c8f020912fdfde459b5400fc3c1c3454b653cd1ef548a0",
+            "outcome": "unshifted",
+            "view_correction": null,
+            "reason": null,
+        }),
+    }
+    .read::<CameraViewJudgedPayload>()
+    .expect("its kind")
+    .expect("an earlier release's record reads");
+    assert_eq!(read.schema_version, 1);
+    assert!(read.landmarks.is_empty());
+    assert_eq!(read.residual_px, None);
+    let rewritten = EventBody::of(&read).expect("it renders");
+    assert_eq!(rewritten.payload["schema_version"], json!(1));
+    assert!(rewritten.payload.get("landmarks").is_none());
+    assert!(rewritten.payload.get("residual_px").is_none());
+}
+
+/// A `camera_view_judged` record at a version this server does not know — a
+/// later release's, or none at all — is refused naming its version, rather
+/// than read with whatever that version added silently dropped.
+#[test]
+fn a_camera_view_judgement_at_an_unknown_version_is_refused() {
+    for version in [0, CAMERA_VIEW_JUDGED_SCHEMA_VERSION + 1] {
+        let mut payload = EventBody::of(&CameraViewJudgedPayload::sample_minimal())
+            .expect("it renders")
+            .payload;
+        payload["schema_version"] = json!(version);
+        let refused = EventBody {
+            kind: CameraViewJudgedPayload::kind(),
+            payload,
+        }
+        .read::<CameraViewJudgedPayload>()
+        .expect("its kind")
+        .expect_err("an unknown version is refused");
+        assert!(
+            refused
+                .to_string()
+                .contains(&format!("schema_version is {version}")),
+            "{refused}"
+        );
+    }
 }
 
 /// A verdict file an earlier release wrote — passed with no correction, or

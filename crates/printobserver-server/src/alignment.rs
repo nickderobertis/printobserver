@@ -677,6 +677,7 @@ impl Alignments {
         judged
             .records
             .extend(body_of(&crate::judgements::CameraViewJudgedPayload {
+                schema_version: crate::judgements::CAMERA_VIEW_JUDGED_SCHEMA_VERSION,
                 frame_sha256: sha.to_owned(),
                 outcome: ViewOutcome::FrameMismatch,
                 view_correction: in_force.clone(),

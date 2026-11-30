@@ -794,6 +794,11 @@ pub struct CameraViewJudgedPayload {
     /// compared was visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub residual_px: Option<f64>,
+    /// The version of this record: the schema's maximum for every record
+    /// this server writes, and 1 for a record stating none, which was written
+    /// before `landmarks` and `residual_px` existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_version: Option<i64>,
     /// The correction in force when the frame was judged; null when none was.
     /// Its landmarks are the reference this frame was compared against, found
     /// on the frame the correction was taken on rather than on this one.

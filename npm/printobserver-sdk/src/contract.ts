@@ -651,6 +651,12 @@ export interface CameraViewJudgedPayload {
    */
   residual_px?: number | null;
   /**
+   * The version of this record: the schema's maximum for every record
+   * this server writes, and 1 for a record stating none, which was written
+   * before `landmarks` and `residual_px` existed.
+   */
+  schema_version?: number;
+  /**
    * The correction in force when the frame was judged; null when none was.
    * Its landmarks are the reference this frame was compared against, found
    * on the frame the correction was taken on rather than on this one.
@@ -4547,6 +4553,13 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "nullable": {
        "scalar": "number"
       }
+     }
+    },
+    "schema_version": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "scalar": "integer"
      }
     },
     "view_correction": {
