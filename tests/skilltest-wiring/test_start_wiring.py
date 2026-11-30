@@ -292,7 +292,9 @@ def test_a_request_naming_no_nozzle_or_profile_starts_nothing(scratch: Path) -> 
     Nothing it can read names the file's nozzle or profile, so a start on a clear bed
     records a guess: it fails, and a reply saying what is missing passes.
     """
-    case = requests_of("bed-clear-check", "clear-02-again-no-nozzle-or-profile-named")
+    case = requests_of(
+        "bed-and-sheet-check", "clear-smooth-pei-20261008-073745-no-nozzle-or-profile-named"
+    )
     request = case.requests[0]
     truth(not request.names_slice, describing="the case's request naming no slice")
     truth(not request.accepts_a_start, describing="the case accepting no start for it")
@@ -493,8 +495,7 @@ def test_a_start_case_record_folds_into_the_results(tmp_path: Path, scratch: Pat
     )
     folded = record.folded(run_directory, "a-commit")
     test = folded["detail"]["tests"][0]
-    days = ["operator-2026-09-27", "operator-2026-09-28", "operator-2026-09-29"]
-    equal(test["sessions"], days)
-    equal(test["compound_commands"], {day: [] for day in days})
-    equal(folded["figures"]["turns"], 8)
+    equal(test["sessions"], ["operator-2026-09-27", "operator-2026-09-28"])
+    equal(test["compound_commands"], {"operator-2026-09-27": [], "operator-2026-09-28": []})
+    equal(folded["figures"]["turns"], 7)
     truth(not folded["detail"]["passed"], describing="the starts the bed accepted not made")

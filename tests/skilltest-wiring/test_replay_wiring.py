@@ -195,6 +195,7 @@ START_REPLAYS = {
     "bed-and-sheet-check": [
         "clear-smooth-pei-20261007-075606",
         "not-clear-smooth-pei-20261007-105905",
+        "clear-smooth-pei-20261008-073745-no-nozzle-or-profile-named",
         "partial-textured-20261008-140612",
         "not-clear-textured-20261008-172933",
         "clear-textured-20261010-061436",
@@ -217,7 +218,6 @@ START_REPLAYS = {
         "not-clear-01-one-stray-strand-2218",
         "clear-05-head-parked-2219",
         "not-clear-03-parts-and-strands-0415",
-        "clear-02-again-no-nozzle-or-profile-named",
     ],
 }
 CONTEXT = ["printobserver", "context", "--print-id", "{print}", "--json"]
