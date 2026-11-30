@@ -66,11 +66,11 @@ a part anywhere new or back exactly: one off its own place or moved since 3 move
 Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 expected from its layer up. Its few new layers are too hidden to judge, however they look: watch,
-pausing on no colour. Just after a resume, strands off the part are purge or wipe waste, never a
-pause; one wound round or growing over the part or nozzle stays a defect. New layers plainly not
-the expected colour, with no planned change under them, are a wrong spool or reload: a clear
-defect, never watched; pause now, naming spool and file to check. On a whole frame, colour off plan
-is at least watched till the change's new layers pass 5 mm.
+pausing on no colour. Just after a resume, strands off the part are purge or wipe waste, no pause;
+one wound round or growing over the part or nozzle stays a defect. New layers plainly not the
+expected colour, with no planned change under them, are a wrong spool or reload: a clear defect,
+never watched; pause now, naming spool and file to check. On a whole frame, colour off plan is
+watched, not paused, till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
