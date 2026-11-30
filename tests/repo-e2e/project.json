@@ -2,9 +2,11 @@
   "name": "repo-e2e",
   "root": "tests/repo-e2e",
   "projectType": "library",
-  "tags": ["lang:python", "type:e2e"],
-  "metadata": { "description": "llmlint: ignore[expensive_tests_stay_behind_their_own_edge] suppressions.toml has the reason." },
-  "implicitDependencies": ["github-workflows", "octoprint-env", "printer-smoke", "printobserver", "printobserver-sdk-node", "printobserver-sdk-python", "release-artifacts", "repo-checks"],
+  "metadata": {
+    "description": "The end-to-end tier's harness: `journey` and `journey_session`, which every journey project imports, the launchd stand-in, and the journeys over the harness itself — the copies a journey takes, the ports it listens on, the host service lock and the worker count. Its one edge is repo-checks, the vocabulary the harness is written in, so a change here selects every journey project and a change to a journey selects nothing here."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["repo-checks"],
   "targets": {
     "format": { "command": "uv run -q ruff format tests/repo-e2e" },
     "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e" },
@@ -12,9 +14,8 @@
     "typecheck": {
       "command": "uv run -q ty check tests/repo-e2e && uv run -q ty check --python-platform win32 tests/repo-e2e"
     },
-    "test-e2e": { "metadata": { "description": "llmlint: ignore[expensive_tests_stay_behind_their_own_edge] suppressions.toml has the reason." },
-      "dependsOn": [{ "projects": ["printobserver"], "target": "build" }],
-      "command": "uv run -q pytest tests/repo-e2e/tests -n auto --dist loadgroup --durations=15 -m \"not alone\" && uv run -q pytest tests/repo-e2e/tests -m alone"
+    "test-e2e": {
+      "command": "uv run -q pytest tests/repo-e2e/tests -n auto --dist loadgroup --durations=15"
     }
   }
 }

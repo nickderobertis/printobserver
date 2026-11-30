@@ -1,0 +1,22 @@
+{
+  "name": "repo-e2e-service",
+  "root": "tests/repo-e2e-service",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journeys that install, upgrade or migrate the service and then run the real supervisor it installed: the per-user Unix and Windows installs and their migrations, whose records real servers write and serve back; the service managers bringing the server up and back; the macOS service proof; the Windows service installer; and the release tooling's client world over the real program. They run the program built from every crate, so they depend on it and on the release tooling they import."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["printobserver", "release-artifacts", "repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-service" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-service" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-service" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-service && uv run -q ty check --python-platform win32 tests/repo-e2e-service"
+    },
+    "test-e2e": {
+      "dependsOn": [{ "projects": ["printobserver"], "target": "build" }],
+      "command": "uv run -q pytest tests/repo-e2e-service/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}

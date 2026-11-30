@@ -1,7 +1,7 @@
 """Fixtures that hand a journey a real copy of the committed tree.
 
-The hooks and fixtures are `journey_session`'s, which the tier's other project,
-`repo-e2e-independent`, takes too; this file makes them this project's.
+The hooks and fixtures are `journey_session`'s, which every project of the
+end-to-end tier takes; this file makes them this project's.
 """
 
 from __future__ import annotations
@@ -17,6 +17,18 @@ from journey_session import (
 )
 from journey_session import (
     no_ambient_host_independence as no_ambient_host_independence,
+)
+from journey_session import (
+    pytest_cmdline_main as pytest_cmdline_main,
+)
+from journey_session import (
+    pytest_collectreport as pytest_collectreport,
+)
+from journey_session import (
+    pytest_runtest_logreport as pytest_runtest_logreport,
+)
+from journey_session import (
+    pytest_sessionfinish as pytest_sessionfinish,
 )
 from journey_session import (
     pytest_terminal_summary as pytest_terminal_summary,

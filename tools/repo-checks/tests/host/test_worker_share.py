@@ -1,7 +1,7 @@
 """The xdist suites that can run at once never ask for more than the host holds.
 
-`repo_checks.workers` is the one answer the end-to-end tier's two projects,
-`repo-checks` and `release-artifacts` take for `-n auto`. Here it is asked for every suite on the
+`repo_checks.workers` is the one answer the end-to-end tier's projects and the
+test tier's xdist suites take for `-n auto`. Here it is asked for every suite on the
 hosts the gate runs on, at the parallelism this workspace's own `nx.json`
 declares, and every set of suites one Nx invocation can run together is summed
 against the host. The end-to-end tier is an invocation of its own and keeps the
@@ -93,10 +93,23 @@ def test_the_hosted_runners_shares_are_the_ones_the_gate_was_sized_for() -> None
     }
 
     equal(parallelism, 3, describing="the parallelism `nx.json` declares")
-    equal(shares["the hosted Linux runners", True], (4, 1, 1, 4), describing="Linux")
-    equal(shares["the hosted macOS runner", True], (3, 1, 1, 3), describing="macOS")
-    equal(shares["the hosted Windows runners", False], (3, 1, 1, 3), describing="Windows")
-    equal(shares["a workstation", False], (20, 10, 10, 20), describing="tiers in turn, untraced")
+    equal(shares["the hosted Linux runners", True], in_order(4, (1, 1, 1)), describing="Linux")
+    equal(shares["the hosted macOS runner", True], in_order(3, (1, 1, 1)), describing="macOS")
+    equal(shares["the hosted Windows runners", False], in_order(3, (1, 1, 1)), describing="Windows")
+    equal(
+        shares["a workstation", False],
+        in_order(20, (7, 7, 6)),
+        describing="tiers in turn, untraced",
+    )
+
+
+def in_order(end_to_end: int, test_tier: tuple[int, ...]) -> tuple[int, ...]:
+    """Every suite's share in `SUITES`' order: each end-to-end suite's, and the test tier's."""
+    shares = iter(test_tier)
+    return tuple(
+        end_to_end if suite.target == workers.END_TO_END else next(shares)
+        for suite in workers.SUITES
+    )
 
 
 @pytest.mark.parametrize("beside", [True, False], ids=["tiers-overlapping", "tiers-in-turn"])
@@ -136,7 +149,7 @@ def test_the_test_tier_beside_the_end_to_end_tier_runs_one_worker_a_suite() -> N
 def test_a_traced_test_tier_runs_one_worker_a_suite_even_with_the_tiers_in_turn() -> None:
     """Where the test tier traces the whole system, its suites leave the host to the trace."""
     traced = HOSTS["the hosted Windows runners"]
-    untraced = workers.Host(cpus=4, memory_gib=16.0, free_disk_gib=14.0, reserved=1)
+    untraced = workers.Host(cpus=5, memory_gib=16.0, free_disk_gib=14.0, reserved=1)
     for suite in _TEST_TIER:
         equal(workers.share(traced, suite, parallelism=3, beside=False), 1, describing=f"{suite}")
         contains(
@@ -144,8 +157,10 @@ def test_a_traced_test_tier_runs_one_worker_a_suite_even_with_the_tiers_in_turn(
             "the test tier tracing the whole system on this host",
         )
     equal(
-        [workers.share(untraced, suite, parallelism=3, beside=False) for suite in workers.SUITES],
-        [3, 2, 1, 3],
+        tuple(
+            workers.share(untraced, suite, parallelism=3, beside=False) for suite in workers.SUITES
+        ),
+        in_order(4, (2, 1, 1)),
         describing="the same host, untraced",
     )
 

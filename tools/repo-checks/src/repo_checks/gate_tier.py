@@ -52,6 +52,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from repo_checks import e2e_session
 from repo_checks.model import Repo
 from repo_checks.shell import run
 
@@ -223,11 +224,45 @@ def command(
     Raises:
         TierError: As `resolve`, `target_names` and `project_filter` do.
     """
+    invocation, reason, _ = planned(repo, tier, targets, environ)
+    return invocation, reason
+
+
+def planned(
+    repo: Repo, tier: str, targets: Sequence[str], environ: Mapping[str, str] | None = None
+) -> tuple[list[str], str, e2e_session.Session | None]:
+    """`command`'s invocation and reason, and the end-to-end session the run names, if any.
+
+    A run of the end-to-end tier's target over two or more of the journey
+    projects `e2e_session` runs together names them as one session, so its
+    first task runs every selected journey in one pytest session; any other
+    run names none.
+
+    Raises:
+        TierError: As `command` does, and if Nx could not say which projects the
+            change reaches.
+    """
     named = target_names(targets)
     scope = resolve(repo, tier, environ)
     narrowed = project_filter(environ)
     reason = scope.reason if narrowed is None else f"{scope.reason}, only {narrowed}'s side"
-    return scope.nx(*named, exclude=excluded(repo, narrowed)), reason
+    left_out = excluded(repo, narrowed)
+    session = None
+    if e2e_session.TARGET in named:
+        from repo_checks import checks_graph
+
+        try:
+            candidates = set(e2e_session.members(repo)) - set(left_out)
+        except checks_graph.ProjectFileError as malformed:
+            raise TierError(str(malformed)) from malformed
+        # Nx is asked which members the change reaches only where there are two
+        # to share a session; one member alone is its own session already.
+        if len(candidates) > 1:
+            reached = affected_projects(repo, scope, e2e_session.TARGET)
+            session = e2e_session.begun(
+                repo, candidates if reached is None else candidates & reached
+            )
+    return scope.nx(*named, exclude=left_out), reason, session
 
 
 def _git(repo: Repo, *arguments: str) -> str | None:
@@ -482,13 +517,29 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if parsed.tier is None or not parsed.targets:
             parser.error("run needs a tier and at least one target")
-        invocation, reason = command(repo, parsed.tier, parsed.targets)
+        invocation, reason, session = planned(repo, parsed.tier, parsed.targets)
     except TierError as error:
         print(f"gate-tier: refused: {error}", file=sys.stderr)
         return REFUSED
     print(f"gate-tier: {parsed.tier}: {reason}", file=sys.stderr)
     print(f"gate-tier: {' '.join(invocation)}", file=sys.stderr)
-    return run([*invocation, "--output-style=stream"], cwd=repo.root, capture=False).returncode
+    environment = dict(os.environ)
+    if session is not None:
+        print(
+            f"gate-tier: one end-to-end session over {', '.join(session.projects)}",
+            file=sys.stderr,
+        )
+        environment[e2e_session.VARIABLE] = session.encode()
+    try:
+        return run(
+            [*invocation, "--output-style=stream"],
+            cwd=repo.root,
+            env=environment,
+            capture=False,
+        ).returncode
+    finally:
+        if session is not None:
+            e2e_session.record_path(repo, session).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

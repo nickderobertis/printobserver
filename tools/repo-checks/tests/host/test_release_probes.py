@@ -1,7 +1,7 @@
 """`python -m repo_checks probe-registries`, through the entry point `just probe-registries` runs.
 
 Its journey against doubled registries is the end-to-end tier's, in
-`tests/repo-e2e/tests/test_release_probe_journey.py`, which runs the recipe
+`tests/repo-e2e-install/tests/test_release_probe_journey.py`, which runs the recipe
 itself. What is here is what that journey cannot reach: a declaration naming
 no probe, a probe answering no release for every target, a probe answering
 something that is not a version, and the Windows cells of the scheduled proof,
