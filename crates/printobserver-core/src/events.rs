@@ -514,7 +514,7 @@ impl Supervisor {
             .check_image_for(print, arrival, context.job.as_ref(), paused)
             .await;
         let image_path = shown.path;
-        let facts = crate::context::turn_facts(&context.for_agent(None));
+        let facts = crate::context::turn_facts(&context.for_agent(None), event.id);
         let situation = TurnSituation {
             printer_state,
             detector_warned: arrival.detection.map(|detection| detection.warning),

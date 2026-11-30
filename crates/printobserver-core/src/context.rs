@@ -114,6 +114,22 @@ const UNREAD_PAYLOAD_FIELDS: [&str; 8] = [
     "waited_s",
 ];
 
+/// The kinds of event a supervision turn is not shown among the print's
+/// events: the server's camera and file-index bookkeeping. What each decides
+/// for a check, the turn's situation states once as the image it was handed
+/// and why, so read again they would only cost every turn their hashes,
+/// landmarks and matrices. The operator's own reads keep every one.
+///
+/// The camera's four are declared by the server, which this crate does not
+/// depend on; the server's own test holds this list to their kinds.
+pub const UNREAD_EVENT_KINDS: [&str; 5] = [
+    "camera_view_judged",
+    "camera_view_refit",
+    "check_image_changed",
+    "first_layer_alignment_judged",
+    <crate::kinds::GcodeIndexedPayload as EventPayload>::KIND,
+];
+
 /// What a supervision turn reads about one print: [`PrintContext`] with each
 /// fact stated once, as it is now, and nothing no supervision decision reads.
 ///
@@ -412,7 +428,11 @@ impl PrintContext {
             bounds: self.bounds.clone(),
             interventions: self.interventions.clone(),
             detector: self.detector.status(),
-            recent_events: events.iter().map(agent_event).collect(),
+            recent_events: events
+                .iter()
+                .filter(|event| !UNREAD_EVENT_KINDS.contains(&event.kind().as_str()))
+                .map(agent_event)
+                .collect(),
             latest_image: self.latest_image.clone(),
             newest_event,
             slicer: self.slicer.as_ref().map(AgentSlicerPlan::from),
@@ -424,12 +444,22 @@ impl PrintContext {
 /// turn began, as [`AgentContext`] answers it — and no field that answer does
 /// not carry — with its events cut to [`unseen_events`]: what happened that the
 /// agent has not been shown, which its own conversation does not hold.
+///
+/// What the turn is handed beside its facts is not stated in them again: its
+/// own event, `shown`, which it is handed whole, is left out of the events, and
+/// out of `newest_event` when it is the newest; and `latest_image` is left out,
+/// the turn being handed its image and none of its commands reading that
+/// record.
 #[must_use]
 pub fn turn_facts(
     context: &AgentContext,
+    shown: EventId,
 ) -> Option<printobserver_types::serde_json::Map<String, Value>> {
     let mut facts = context.clone();
     facts.recent_events = unseen_events(&context.recent_events);
+    facts.recent_events.retain(|event| event.id != shown);
+    facts.newest_event = facts.newest_event.filter(|newest| *newest != shown);
+    facts.latest_image = None;
     match printobserver_types::serde_json::to_value(facts) {
         Ok(Value::Object(fields)) => Some(fields),
         _ => None,
