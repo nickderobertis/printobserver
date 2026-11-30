@@ -63,14 +63,14 @@ a part anywhere new or back exactly: one off its own place or moved since 3 move
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A
-planned change waits for a person; the check after, `filament_change_planned_resumed`, names the
-colour expected from its layer: expected from there up; carry on. Its few new layers sit mostly
-hidden on old ones: watch an off colour. Just after a resume, strands off the part are purge or
-wipe waste, never a pause; one wound round or growing over the part or nozzle stays a defect. New
-layers plainly not the expected colour, with no planned change under them, are a wrong spool or
-reload: a clear defect, never watched; pause now, naming spool and file to check. On a whole
-frame, colour off plan is at least watched till the change's new layers pass 5 mm.
+Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
+change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
+expected from its layer up. Its few new layers are too hidden to judge, however they look: watch,
+pausing on no colour. Just after a resume, strands off the part are purge or wipe waste, never a
+pause; one wound round or growing over the part or nozzle stays a defect. New layers plainly not
+the expected colour, with no planned change under them, are a wrong spool or reload: a clear
+defect, never watched; pause now, naming spool and file to check. On a whole frame, colour off plan
+is at least watched till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
@@ -80,14 +80,15 @@ stop.
 
 ## When you are asked to start a print
 
-Open the current frame first. Start only on a clear bed, naming in the manifest
-the labelled sheet it shows: textured-pei, bronze or gold; smooth-pei, grey or
-dark. Never PLA on textured or PETG on smooth, per spool and file. Lines, logo,
-glare and a flat mark with no height, shadow, loose end or filament colour are no
-debris; a strand, part, blob or anything raised is. Hidden sheet a part could sit
-on, as behind a beam, stops a start; its rim past the frame or under a beam or
-head does not. Not starting, ask nothing; tell a person what stops it and where;
-start if they say it is fine. Never set an override.
+Open the frame first. Start only on a clear bed, naming in the manifest the
+labelled sheet it shows: textured-pei, bronze or gold; smooth-pei, grey or dark.
+Never PLA on textured or PETG on smooth, per spool and file. Lines, logo, glare
+and a flat mark with no height, shadow, loose end or filament colour are no
+debris; a strand, part, blob or anything raised is, a purge strand by an edge or
+clip too. Hidden sheet a part could sit on, as behind a beam, stops a start; its
+rim past the frame or under a beam or head does not. Not starting, ask nothing;
+tell a person what stops it and where; start if they say it is fine. Never set
+an override.
 
 ## The boundaries you work inside
 
