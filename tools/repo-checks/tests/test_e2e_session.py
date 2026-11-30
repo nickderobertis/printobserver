@@ -456,8 +456,9 @@ def test_a_record_the_leader_writes_reads_back_as_written(tmp_path: Path) -> Non
         ("{", "cannot be read"),
         ('["a/tests/test_a.py::test_it"]', "are not node ids"),
         ('{"a/tests/test_a.py::test_it": "xfailed"}', "are not node ids"),
+        ('{"a/tests/test_a.py::test_it": ["failed"]}', "are not node ids"),
     ],
-    ids=["not-json", "not-a-mapping", "unknown-outcome"],
+    ids=["not-json", "not-a-mapping", "unknown-outcome", "outcome-not-a-string"],
 )
 def test_a_pass_s_outcomes_are_read_only_as_node_ids_and_known_outcomes(
     tmp_path: Path, written: str, naming: str

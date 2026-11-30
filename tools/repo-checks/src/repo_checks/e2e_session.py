@@ -273,7 +273,8 @@ def outcomes_reported(path: Path) -> dict[str, Outcome]:
         raise SessionError(msg) from None
     known = {outcome.value for outcome in Outcome}
     if not isinstance(value, dict) or not all(
-        isinstance(nodeid, str) and outcome in known for nodeid, outcome in value.items()
+        isinstance(nodeid, str) and isinstance(outcome, str) and outcome in known
+        for nodeid, outcome in value.items()
     ):
         msg = f"the pass's outcomes {path} are not node ids, each {', '.join(sorted(known))}"
         raise SessionError(msg)
