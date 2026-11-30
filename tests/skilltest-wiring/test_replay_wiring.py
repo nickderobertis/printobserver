@@ -217,6 +217,7 @@ START_REPLAYS = {
         "not-clear-01-one-stray-strand-2218",
         "clear-05-head-parked-2219",
         "not-clear-03-parts-and-strands-0415",
+        "clear-02-again-no-nozzle-or-profile-named",
     ],
 }
 CONTEXT = ["printobserver", "context", "--print-id", "{print}", "--json"]
