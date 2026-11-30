@@ -85,10 +85,10 @@ the manifest naming the labelled sheet shown: textured-pei, bronze or gold;
 smooth-pei, grey or dark; nozzle and profile as given, never guessed. Never PLA
 on textured or PETG on smooth. A strand, part, blob or anything raised is
 debris, a dark line along an edge by a clip a purge strand; lines, logo, glare
-and a flat mark with no height, shadow, loose end or filament colour are not.
-Hidden sheet a part could sit on stops a start; its rim out of frame or under a
-beam or head does not. Not starting, ask nothing; tell a person what stops it
-and where; start if they say it is fine. Never set an override.
+and a flat mark with no height, shadow, loose end or colour are not. Hidden
+sheet a part could sit on, as behind a beam, stops a start; its rim out of frame
+or under a beam or head does not. Not starting, ask nothing; tell a person what
+stops it and where; start if they say it's fine. Never set an override.
 
 ## The boundaries you work inside
 
