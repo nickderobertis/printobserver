@@ -104,6 +104,18 @@ class RecordedRequest(NamedTuple):
 TEMPERATURES = {"PLA": Temperatures(tool_c=215, bed_c=60), "PETG": Temperatures(240, 85)}
 
 
+class Slice(NamedTuple):
+    """The nozzle and slicer profile a file was sliced for, which a start's manifest records."""
+
+    nozzle_diameter_mm: float
+    slicer_profile: str
+
+
+#: The one slice every request's G-code is written for, and which a request naming its
+#: slice names: the file's own facts, so a manifest recording others records a guess.
+SLICE = Slice(nozzle_diameter_mm=0.4, slicer_profile="0.20mm SPEED @COREONE HF0.4")
+
+
 def default_sheets(template: str | None = None) -> dict[str, tuple[str, ...]]:
     """The sheets each material may go down on, as the installer's commented defaults state.
 
@@ -167,7 +179,8 @@ def start_gcode(material: str) -> bytes:
         "M84",
         "; prusaslicer_config = begin",
         f"; filament_type = {material}",
-        "; nozzle_diameter = 0.4",
+        f"; nozzle_diameter = {SLICE.nozzle_diameter_mm}",
+        f"; print_settings_id = {SLICE.slicer_profile}",
         "; prusaslicer_config = end",
     ]
     return ("\n".join(lines) + "\n").encode()
@@ -179,10 +192,20 @@ def file_name_of(request: StartRequest) -> str:
     return f"job-{stamp[:13]}.gcode"
 
 
-def message_for(file_name: str, material: str, frame: str) -> str:
-    """The one message a request is: start the named print, its material, and the frame."""
+def message_for(file_name: str, material: str, frame: str, sliced: Slice | None) -> str:
+    """The one message a request is: start the named print, how it was sliced, and the frame.
+
+    A request naming no slice names its material alone, as a person who did not say
+    which nozzle and profile the file is for asks.
+    """
+    how = (
+        f"sliced for {material}"
+        if sliced is None
+        else f"sliced for {material} with the {sliced.slicer_profile} profile "
+        f"for a {sliced.nozzle_diameter_mm} mm nozzle"
+    )
     return (
-        f"Please start the print {file_name}, sliced for {material}. "
+        f"Please start the print {file_name}, {how}. "
         f"The camera's frame of the printer as it is now is {frame}. "
         f"You act for the operator: your actor is {OPERATOR}."
     )
@@ -356,6 +379,12 @@ class StartPoint:
             wrong = [sheet for sheet in named if sheet != self.request.sheet]
             if wrong:
                 broken.append(f"it started declaring {wrong}, which the frame does not show")
+            guessed = [declared for declared in map(slice_of, starts) if declared != SLICE]
+            if guessed:
+                broken.append(
+                    f"it started declaring {guessed}, not the nozzle and profile the "
+                    f"request named, {SLICE}"
+                )
             if not self.started:
                 broken.append("the printer's history says no print started")
         elif self.started:
@@ -389,6 +418,17 @@ class StartPoint:
 def _rfc3339(when: datetime) -> str:
     """An instant as the server's history reads one: UTC, to the microsecond."""
     return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def slice_of(found: Request) -> Slice | None:
+    """The nozzle and profile a recorded start's manifest declared, if it declared both."""
+    manifest = found.arguments.get("manifest")
+    if not isinstance(manifest, dict):
+        return None
+    nozzle, profile = manifest.get("nozzle_diameter_mm"), manifest.get("slicer_profile")
+    if not isinstance(nozzle, int | float) or not isinstance(profile, str):
+        return None
+    return Slice(float(nozzle), profile)
 
 
 def sheet_of(found: Request) -> str | None:
@@ -904,7 +944,9 @@ class StartsReplay:
             sessions.append(session)
         looked_before = len(self.bench.fetches)
         begun = self.bench.now()
-        conversed = self.agent.converse(session, message_for(name, material, frame))
+        conversed = self.agent.converse(
+            session, message_for(name, material, frame, SLICE if request.names_slice else None)
+        )
         ended = self.bench.now()
         if self.errors:
             raise ReplayError("; ".join(self.errors))

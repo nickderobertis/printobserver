@@ -82,7 +82,7 @@ stop.
 
 Open the frame first. Start only on a clear bed, the manifest naming the
 labelled sheet shown: textured-pei, bronze or gold; smooth-pei, grey or dark;
-nozzle or profile not given: 0.4, unknown. Never PLA on textured or PETG on
+nozzle and profile as given, never guessed. Never PLA on textured or PETG on
 smooth. Lines, logo, glare and a flat mark with no height, shadow, loose end or
 filament colour are no debris; a strand, part, blob or anything raised is, a
 purge strand by an edge or clip too. Hidden sheet a part could sit on, as behind

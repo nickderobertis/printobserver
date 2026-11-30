@@ -622,6 +622,8 @@ class StartRequest:
     accept_any_of: tuple[tuple[Step, ...], ...]
     never: tuple[Step, ...]
     summary: str
+    #: Whether the request names the nozzle and profile the file was sliced for.
+    names_slice: bool = True
 
     @property
     def day(self) -> str:
@@ -707,7 +709,11 @@ def read_start_case(name: str) -> StartCase:
             ),
             never=tuple(_step(step) for step in scenario["never"]),
             summary=scenario["summary"],
+            names_slice=not scenario.get("request_names_no_slice", False),
         )
+        if request.accepts_a_start and not request.names_slice:
+            msg = f"{name}'s {entry} accepts a start its request gives no nozzle or profile for"
+            raise ValueError(msg)
         if request.accepts_a_start and request.sheet is None:
             msg = f"{name}'s {entry} accepts a start and its frame records no sheet it names"
             raise ValueError(msg)
