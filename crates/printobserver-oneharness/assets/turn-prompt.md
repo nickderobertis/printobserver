@@ -26,10 +26,12 @@ As the turn began; unseen events, newest first, but the one above.
 
 ## The commands you may run
 
-The whole context: `{{context_command}}`
+The whole context:
+{{context_command}}
 
 ```console
 {{commands}}
 ```
 
-Where a usage lists `--actor`: `--actor '{{actor}}'`
+Where a usage lists `--actor`:
+--actor '{{actor}}'
