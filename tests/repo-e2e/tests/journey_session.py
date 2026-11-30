@@ -17,6 +17,7 @@ the outcomes it reads are recorded.
 from __future__ import annotations
 
 import os
+import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -85,7 +86,7 @@ def pytest_cmdline_main(config: pytest.Config) -> int | None:
             return None
         return e2e_session.answer(repo, session, own)
     except e2e_session.SessionError as refused:
-        print(f"e2e-session: refused: {refused}", flush=True)
+        print(f"e2e-session: refused: {refused}", file=sys.stderr, flush=True)
         return e2e_session.REFUSED
 
 

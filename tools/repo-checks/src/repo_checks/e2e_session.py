@@ -35,8 +35,9 @@ import sys
 import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, NewType
 
 from repo_checks.model import Repo
 from repo_checks.shell import run
@@ -77,16 +78,27 @@ REFUSED = 4
 TOKEN = re.compile(r"^[0-9a-f]{16}$")
 PROJECT_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
+#: A session's token: sixteen hex digits, the name its record and lock are kept under.
+Token = NewType("Token", str)
+
 
 class SessionError(ValueError):
     """A session named in a shape, or over projects, no run of the tier could have named."""
+
+
+class Outcome(StrEnum):
+    """What one test did, as the session's outcome hooks record it."""
+
+    PASSED = "passed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
 
 
 @dataclass(frozen=True, slots=True)
 class Session:
     """One run's session: a token naming its record, and the projects it is over."""
 
-    token: str
+    token: Token
     projects: tuple[str, ...]
 
     def encode(self) -> str:
@@ -109,7 +121,7 @@ class Session:
         if malformed:
             msg = f"{VARIABLE} names {', '.join(map(repr, malformed))}, which are no project names"
             raise SessionError(msg)
-        return cls(token, projects)
+        return cls(Token(token), projects)
 
     @classmethod
     def named(cls, environ: Mapping[str, str]) -> Session | None:
@@ -123,12 +135,149 @@ class Session:
 
 
 @dataclass(frozen=True, slots=True)
+class Build:
+    """One task a member's journeys wait on: a project, and the target of it to run."""
+
+    project: str
+    target: str
+
+
+@dataclass(frozen=True, slots=True)
 class Member:
     """One project of a session: its name, its journeys' directory and the builds it waits on."""
 
     name: str
     tests: str
-    builds: tuple[tuple[str, str], ...]
+    builds: tuple[Build, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectOutcome:
+    """What one member's journeys did in a session.
+
+    `stopped` is why its journeys could not all be answered for, empty where
+    they could; a member passed when none failed and nothing stopped it.
+    """
+
+    tests: int
+    failed: tuple[str, ...]
+    stopped: str
+
+    @property
+    def passed(self) -> bool:
+        """Whether every journey of the member's was answered for, and none failed."""
+        return not self.failed and not self.stopped
+
+    def to_json(self) -> dict[str, object]:
+        """As the session's record keeps it."""
+        return {
+            "tests": self.tests,
+            "failed": list(self.failed),
+            "stopped": self.stopped,
+            "passed": self.passed,
+        }
+
+    @classmethod
+    def from_json(cls, value: object, where: str) -> ProjectOutcome:
+        """The outcome `value` records, refused unless it is one `to_json` writes.
+
+        Raises:
+            SessionError: If `value` is not that shape.
+        """
+        if not isinstance(value, dict):
+            msg = f"{where} is not an object"
+            raise SessionError(msg)
+        tests, failed, stopped = value.get("tests"), value.get("failed"), value.get("stopped")
+        if (
+            type(tests) is not int
+            or tests < 0
+            or not isinstance(failed, list)
+            or not all(isinstance(nodeid, str) for nodeid in failed)
+            or not isinstance(stopped, str)
+        ):
+            msg = f"{where} is not `tests` (a count), `failed` (node ids) and `stopped` (a reason)"
+            raise SessionError(msg)
+        outcome = cls(tests, tuple(failed), stopped)
+        if value.get("passed") is not outcome.passed:
+            msg = f"{where} says `passed` is {value.get('passed')!r}, which its failures contradict"
+            raise SessionError(msg)
+        return outcome
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRecord:
+    """What a session's leader leaves for every member: who led, each pass's exit, each outcome."""
+
+    leader: str
+    exits: tuple[int, ...]
+    projects: dict[str, ProjectOutcome]
+
+    def to_json(self) -> dict[str, object]:
+        """As the record's file keeps it."""
+        return {
+            "leader": self.leader,
+            "exits": list(self.exits),
+            "projects": {name: outcome.to_json() for name, outcome in self.projects.items()},
+        }
+
+    @classmethod
+    def read(cls, path: Path, session: Session) -> SessionRecord:
+        """The record at `path`, refused unless it answers for every one of `session`'s projects.
+
+        Raises:
+            SessionError: If the file is not JSON in the shape `to_json` writes,
+                or does not answer for exactly the session's projects.
+        """
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as unreadable:
+            msg = f"the session's record {path} cannot be read: {unreadable}"
+            raise SessionError(msg) from None
+        if not isinstance(value, dict):
+            msg = f"the session's record {path} is not an object"
+            raise SessionError(msg)
+        leader, exits, projects = value.get("leader"), value.get("exits"), value.get("projects")
+        if (
+            not isinstance(leader, str)
+            or leader not in session.projects
+            or not isinstance(exits, list)
+            or not all(type(code) is int for code in exits)
+            or not isinstance(projects, dict)
+            or set(projects) != set(session.projects)
+        ):
+            msg = (
+                f"the session's record {path} does not name a leader among, exits of, and an "
+                f"outcome for each of {', '.join(session.projects)}"
+            )
+            raise SessionError(msg)
+        return cls(
+            leader,
+            tuple(exits),
+            {
+                name: ProjectOutcome.from_json(outcome, f"{path}'s outcome for `{name}`")
+                for name, outcome in projects.items()
+            },
+        )
+
+
+def outcomes_reported(path: Path) -> dict[str, Outcome]:
+    """What a pass's reporting process wrote to `path`: each test's node id and its outcome.
+
+    Raises:
+        SessionError: If the file is not JSON mapping node ids to `Outcome`s.
+    """
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as unreadable:
+        msg = f"the pass's outcomes {path} cannot be read: {unreadable}"
+        raise SessionError(msg) from None
+    known = {outcome.value for outcome in Outcome}
+    if not isinstance(value, dict) or not all(
+        isinstance(nodeid, str) and outcome in known for nodeid, outcome in value.items()
+    ):
+        msg = f"the pass's outcomes {path} are not node ids, each {', '.join(sorted(known))}"
+        raise SessionError(msg)
+    return {nodeid: Outcome(outcome) for nodeid, outcome in value.items()}
 
 
 def members(repo: Repo) -> dict[str, Member]:
@@ -141,7 +290,7 @@ def members(repo: Repo) -> dict[str, Member]:
         if TAG not in project.tags or not isinstance(declared, dict):
             continue
         builds = tuple(
-            (other, str(entry.get("target", "")))
+            Build(other, str(entry.get("target", "")))
             for entry in declared.get("dependsOn", [])
             if isinstance(entry, dict)
             for other in entry.get("projects", [])
@@ -158,7 +307,7 @@ def begun(repo: Repo, selected: Iterable[str]) -> Session | None:
     chosen = tuple(sorted(set(selected) & set(members(repo))))
     if len(chosen) < 2:
         return None
-    return Session(secrets.token_hex(8), chosen)
+    return Session(Token(secrets.token_hex(8)), chosen)
 
 
 def own_project(repo: Repo, arguments: Sequence[str], invoked_from: Path) -> str | None:
@@ -195,35 +344,38 @@ def answer(repo: Repo, session: Session, own: str) -> int:
     try:
         path = record_path(repo, session)
         if path.is_file():
-            record = json.loads(path.read_text(encoding="utf-8"))
+            record = SessionRecord.read(path, session)
         else:
             record = lead(repo, session, own)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+            path.write_text(json.dumps(record.to_json(), indent=2), encoding="utf-8")
     finally:
         held.release()
-    outcome = record["projects"][own]
-    print(said(own, record), flush=True)
-    return PASSED if outcome["passed"] else FAILED
+    outcome = record.projects[own]
+    # A member that passed says so on stdout; one that failed says what failed
+    # where diagnostics go, so a caller reading stdout alone sees no failure as
+    # a result.
+    print(said(own, record), file=sys.stdout if outcome.passed else sys.stderr, flush=True)
+    return PASSED if outcome.passed else FAILED
 
 
-def said(own: str, record: Mapping[str, Any]) -> str:
+def said(own: str, record: SessionRecord) -> str:
     """The line `own`'s task ends with: who ran its journeys, and what they did."""
-    outcome = record["projects"][own]
+    outcome = record.projects[own]
     where = (
         "led this session"
-        if record["leader"] == own
-        else f"ran in the session `{record['leader']}:{TARGET}` led"
+        if record.leader == own
+        else f"ran in the session `{record.leader}:{TARGET}` led"
     )
-    verdict = "passed" if outcome["passed"] else "FAILED"
-    lines = [f"e2e-session: {own}: {verdict}: {outcome['tests']} tests, {where}"]
-    lines.extend(f"e2e-session: {own}: failed: {nodeid}" for nodeid in outcome["failed"])
-    if outcome["stopped"]:
-        lines.append(f"e2e-session: {own}: {outcome['stopped']}")
+    verdict = "passed" if outcome.passed else "FAILED"
+    lines = [f"e2e-session: {own}: {verdict}: {outcome.tests} tests, {where}"]
+    lines.extend(f"e2e-session: {own}: failed: {nodeid}" for nodeid in outcome.failed)
+    if outcome.stopped:
+        lines.append(f"e2e-session: {own}: {outcome.stopped}")
     return "\n".join(lines)
 
 
-def lead(repo: Repo, session: Session, own: str) -> dict[str, Any]:
+def lead(repo: Repo, session: Session, own: str) -> SessionRecord:
     """Run the builds and both passes over every member, and answer each member's outcome.
 
     Raises:
@@ -246,47 +398,53 @@ def lead(repo: Repo, session: Session, own: str) -> dict[str, Any]:
     print(f"e2e-session: {own} leads one session over {', '.join(session.projects)}", flush=True)
 
     stopped = _build(repo, chosen)
-    reported: dict[str, str] = {}
+    reported: dict[str, Outcome] = {}
     exits: list[int] = []
     if not stopped:
         directories = [member.tests for member in chosen]
-        for options in ([*PARALLEL_OPTIONS, "-m", PARALLEL_MARKS], ["-m", ALONE_MARKS]):
-            code, outcomes = _pass(repo, [*directories, *options])
-            exits.append(code)
-            reported.update(outcomes)
-        abnormal = [code for code in exits if code not in {PASSED, FAILED, NOTHING_COLLECTED}]
-        if abnormal:
-            stopped = (
-                f"the session stopped before it could say what every journey did: pytest "
-                f"exited {abnormal[0]}"
-            )
-        elif FAILED in exits and "failed" not in reported.values():
-            stopped = "pytest reported a failure no journey's report carried"
+        try:
+            for options in ([*PARALLEL_OPTIONS, "-m", PARALLEL_MARKS], ["-m", ALONE_MARKS]):
+                code, outcomes = _pass(repo, [*directories, *options])
+                exits.append(code)
+                reported.update(outcomes)
+        except SessionError as unreadable:
+            stopped = f"the session cannot say what every journey did: {unreadable}"
+        else:
+            stopped = _unanswered(exits, reported)
 
-    projects: dict[str, dict[str, Any]] = {}
+    projects: dict[str, ProjectOutcome] = {}
     for member in chosen:
         prefix = f"{member.tests}/"
         mine = {
             nodeid: outcome for nodeid, outcome in reported.items() if nodeid.startswith(prefix)
         }
-        failed = sorted(nodeid for nodeid, outcome in mine.items() if outcome == "failed")
+        failed = tuple(
+            sorted(nodeid for nodeid, outcome in mine.items() if outcome is Outcome.FAILED)
+        )
         unreached = "" if mine or stopped else f"no journey under {member.tests} was collected"
-        reason = stopped or unreached
-        projects[member.name] = {
-            "tests": len(mine),
-            "failed": failed,
-            "stopped": reason,
-            "passed": not failed and not reason,
-        }
-    return {"leader": own, "exits": exits, "projects": projects}
+        projects[member.name] = ProjectOutcome(len(mine), failed, stopped or unreached)
+    return SessionRecord(own, tuple(exits), projects)
+
+
+def _unanswered(exits: Sequence[int], reported: Mapping[str, Outcome]) -> str:
+    """Why the passes' exits leave some journey's outcome unknown, or nothing where none is."""
+    abnormal = [code for code in exits if code not in {PASSED, FAILED, NOTHING_COLLECTED}]
+    if abnormal:
+        return (
+            f"the session stopped before it could say what every journey did: pytest "
+            f"exited {abnormal[0]}"
+        )
+    if FAILED in exits and Outcome.FAILED not in reported.values():
+        return "pytest reported a failure no journey's report carried"
+    return ""
 
 
 def _build(repo: Repo, chosen: Sequence[Member]) -> str:
     """Run every build the members' targets wait on, and answer why that failed, if it did."""
     by_target: dict[str, set[str]] = {}
     for member in chosen:
-        for project, target in member.builds:
-            by_target.setdefault(target, set()).add(project)
+        for build in member.builds:
+            by_target.setdefault(build.target, set()).add(build.project)
     for target, projects in sorted(by_target.items()):
         built = run(
             [
@@ -309,8 +467,12 @@ def _build(repo: Repo, chosen: Sequence[Member]) -> str:
     return ""
 
 
-def _pass(repo: Repo, arguments: Sequence[str]) -> tuple[int, dict[str, str]]:
-    """Run one pass of the session, and answer its exit and what each test it reported did."""
+def _pass(repo: Repo, arguments: Sequence[str]) -> tuple[int, dict[str, Outcome]]:
+    """Run one pass of the session, and answer its exit and what each test it reported did.
+
+    Raises:
+        SessionError: If the pass wrote outcomes in no shape the hooks below write.
+    """
     with tempfile.TemporaryDirectory(prefix="e2e-session-") as scratch:
         outcomes = Path(scratch) / "outcomes.json"
         environment = {k: v for k, v in os.environ.items() if k != VARIABLE}
@@ -321,28 +483,30 @@ def _pass(repo: Repo, arguments: Sequence[str]) -> tuple[int, dict[str, str]]:
             env=environment,
             capture=False,
         )
-        reported = json.loads(outcomes.read_text(encoding="utf-8")) if outcomes.is_file() else {}
+        reported = outcomes_reported(outcomes) if outcomes.is_file() else {}
     return ran.returncode, reported
 
 
 #: What each test a pass reported did, by node id, kept by the process that
 #: reports the session: the xdist controller, or the one process of a pass
 #: without workers.
-_REPORTED: dict[str, str] = {}
+_REPORTED: dict[str, Outcome] = {}
 
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     """Keep what one phase of a test said: a failure anywhere wins over a pass or a skip."""
     if report.failed:
-        _REPORTED[report.nodeid] = "failed"
-    elif report.when == "call" or report.skipped:
-        _REPORTED.setdefault(report.nodeid, report.outcome)
+        _REPORTED[report.nodeid] = Outcome.FAILED
+    elif report.skipped:
+        _REPORTED.setdefault(report.nodeid, Outcome.SKIPPED)
+    elif report.when == "call":
+        _REPORTED.setdefault(report.nodeid, Outcome.PASSED)
 
 
 def pytest_collectreport(report: pytest.CollectReport) -> None:
     """A module that could not be collected failed, under its own path."""
     if report.failed:
-        _REPORTED[report.nodeid] = "failed"
+        _REPORTED[report.nodeid] = Outcome.FAILED
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:

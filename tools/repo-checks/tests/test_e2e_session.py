@@ -126,7 +126,7 @@ def asked_of_nx(tmp_path: Path) -> list[list[str]]:
     return [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
 
 
-SESSION = Session("0123456789abcdef", ("alpha", "beta"))
+SESSION = Session(e2e_session.Token("0123456789abcdef"), ("alpha", "beta"))
 
 
 class Configured:
@@ -161,15 +161,16 @@ def test_the_first_member_leads_and_every_member_answers_for_its_own_journeys(
     equal(e2e_session.answer(repo, SESSION, "alpha"), 0, describing="the leader, whose all pass")
     led = capsys.readouterr().out
     equal(e2e_session.answer(repo, SESSION, "beta"), 1, describing="the member whose one fails")
-    answered = capsys.readouterr().out
+    answered = capsys.readouterr()
 
     contains(led, "e2e-session: alpha leads one session over alpha, beta")
     contains(led, "e2e-session: alpha: passed: 2 tests, led this session")
     contains(
-        answered, "e2e-session: beta: FAILED: 2 tests, ran in the session `alpha:test-e2e` led"
+        answered.err, "e2e-session: beta: FAILED: 2 tests, ran in the session `alpha:test-e2e` led"
     )
-    contains(answered, "e2e-session: beta: failed: beta/tests/test_beta.py::test_it_fails")
-    truth("test_it_passes_too" not in answered, describing="only the failure named")
+    contains(answered.err, "e2e-session: beta: failed: beta/tests/test_beta.py::test_it_fails")
+    truth("test_it_passes_too" not in answered.err, describing="only the failure named")
+    equal(answered.out, "", describing="a failure said nowhere a result is read")
     equal(
         asked_of_nx(tmp_path),
         [["nx", "run-many", "-t", "build", "--projects=gamma", "--output-style=stream"]],
@@ -190,7 +191,7 @@ def test_a_build_the_members_wait_on_that_fails_fails_every_member_unrun(
     equal(e2e_session.answer(repo, SESSION, "alpha"), 1)
     equal(e2e_session.answer(repo, SESSION, "beta"), 1)
 
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     contains(said, "e2e-session: beta: FAILED: 0 tests")
     contains(said, "`build` of gamma, which the session's journeys wait on, failed with exit 3")
 
@@ -205,7 +206,7 @@ def test_a_session_stopped_by_one_members_collection_error_fails_every_member(
 
     equal(e2e_session.answer(repo, SESSION, "alpha"), 1, describing="a member whose files are fine")
 
-    said = capsys.readouterr().out
+    said = capsys.readouterr().err
     contains(
         said, "the session stopped before it could say what every journey did: pytest exited 2"
     )
@@ -221,7 +222,7 @@ def test_a_member_with_no_journey_collected_fails(
 
     equal(e2e_session.answer(repo, Session(SESSION.token, ("alpha", "delta")), "delta"), 1)
 
-    contains(capsys.readouterr().out, "no journey under delta/tests was collected")
+    contains(capsys.readouterr().err, "no journey under delta/tests was collected")
 
 
 def test_a_session_names_its_projects_and_round_trips() -> None:
@@ -355,3 +356,141 @@ def test_the_outcome_hooks_keep_a_failure_over_a_pass_and_write_from_the_reporte
             "beta/tests/test_broken.py": "failed",
         },
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in Nx is a script run by its #!")
+def test_a_record_left_in_no_shape_the_leader_writes_is_refused_rather_than_read(
+    tree: Callable[[], Repo],
+) -> None:
+    """A member never answers from a record that does not say what its journeys did."""
+    repo = tree()
+    equal(e2e_session.answer(repo, SESSION, "beta"), 1, describing="the leader, whose one fails")
+    path = e2e_session.record_path(repo, SESSION)
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["projects"]["alpha"]["passed"] = "yes"
+    path.write_text(json.dumps(record), encoding="utf-8")
+
+    with pytest.raises(SessionError, match="outcome for `alpha`"):
+        e2e_session.answer(repo, SESSION, "alpha")
+
+
+@pytest.mark.parametrize(
+    ("written", "naming"),
+    [
+        ("{", "cannot be read"),
+        ("[]", "is not an object"),
+        (
+            json.dumps({"leader": "gamma", "exits": [0, 0], "projects": {}}),
+            "does not name a leader among",
+        ),
+        (
+            json.dumps({"leader": "alpha", "exits": [0], "projects": {"alpha": [], "beta": []}}),
+            "outcome for `alpha` is not an object",
+        ),
+        (
+            json.dumps(
+                {
+                    "leader": "alpha",
+                    "exits": [0],
+                    "projects": {
+                        name: {"tests": -1, "failed": [], "stopped": "", "passed": True}
+                        for name in ("alpha", "beta")
+                    },
+                }
+            ),
+            "is not `tests` \\(a count\\)",
+        ),
+        (
+            json.dumps(
+                {
+                    "leader": "alpha",
+                    "exits": [1],
+                    "projects": {
+                        name: {"tests": 1, "failed": ["x"], "stopped": "", "passed": True}
+                        for name in ("alpha", "beta")
+                    },
+                }
+            ),
+            "which its failures contradict",
+        ),
+    ],
+    ids=[
+        "not-json",
+        "not-an-object",
+        "no-member-leads",
+        "outcome-not-an-object",
+        "negative-count",
+        "contradicted",
+    ],
+)
+def test_the_record_is_read_only_in_the_shape_the_leader_writes(
+    tmp_path: Path, written: str, naming: str
+) -> None:
+    """Each way a record can name no outcome a member may answer with is refused, naming it."""
+    path = tmp_path / "record.json"
+    path.write_text(written, encoding="utf-8")
+
+    with pytest.raises(SessionError, match=naming):
+        e2e_session.SessionRecord.read(path, SESSION)
+
+
+def test_a_record_the_leader_writes_reads_back_as_written(tmp_path: Path) -> None:
+    """What `to_json` keeps is what every member reads."""
+    written = e2e_session.SessionRecord(
+        "alpha",
+        (1, 0),
+        {
+            "alpha": e2e_session.ProjectOutcome(2, (), ""),
+            "beta": e2e_session.ProjectOutcome(2, ("beta/tests/test_beta.py::test_it",), ""),
+        },
+    )
+    path = tmp_path / "record.json"
+    path.write_text(json.dumps(written.to_json()), encoding="utf-8")
+
+    equal(e2e_session.SessionRecord.read(path, SESSION), written)
+
+
+@pytest.mark.parametrize(
+    ("written", "naming"),
+    [
+        ("{", "cannot be read"),
+        ('["a/tests/test_a.py::test_it"]', "are not node ids"),
+        ('{"a/tests/test_a.py::test_it": "xfailed"}', "are not node ids"),
+    ],
+    ids=["not-json", "not-a-mapping", "unknown-outcome"],
+)
+def test_a_pass_s_outcomes_are_read_only_as_node_ids_and_known_outcomes(
+    tmp_path: Path, written: str, naming: str
+) -> None:
+    """An outcome outside the vocabulary is refused rather than counted as neither pass nor fail."""
+    path = tmp_path / "outcomes.json"
+    path.write_text(written, encoding="utf-8")
+
+    with pytest.raises(SessionError, match=naming):
+        e2e_session.outcomes_reported(path)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in Nx is a script run by its #!")
+def test_a_pass_whose_outcomes_cannot_be_read_fails_every_member(
+    tree: Callable[[], Repo], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A pass that reported in no known shape stops the session, so no member passes on it."""
+    repo = tree()
+    project(repo.root, "eta", tests={"test_eta.py": PASSING})
+    (repo.root / "eta" / "tests" / "conftest.py").write_text(
+        CONFTEST
+        + """
+import os
+from pathlib import Path
+
+def pytest_unconfigure(config):
+    destination = os.environ.get("PRINTOBSERVER_E2E_OUTCOMES", "")
+    if destination and not hasattr(config, "workerinput"):
+        Path(destination).write_text('{"eta/tests/test_eta.py::test_it_passes": 7}')
+""",
+        encoding="utf-8",
+    )
+
+    equal(e2e_session.answer(repo, Session(SESSION.token, ("alpha", "eta")), "alpha"), 1)
+
+    contains(capsys.readouterr().err, "the session cannot say what every journey did")
