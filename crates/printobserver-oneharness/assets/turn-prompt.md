@@ -24,22 +24,12 @@ As the turn began; unseen events, newest first, but the one above.
 {{facts}}
 ```
 
-## The whole context
-
-```console
-{{context_command}}
-```
-
 ## The commands you may run
+
+The whole context: `{{context_command}}`
 
 ```console
 {{commands}}
 ```
 
-## Your actor
-
-For every command whose usage lists `--actor`:
-
-```console
---actor '{{actor}}'
-```
+Where a usage lists `--actor`: `--actor '{{actor}}'`

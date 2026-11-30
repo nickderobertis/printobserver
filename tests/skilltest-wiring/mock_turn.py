@@ -214,7 +214,7 @@ def _allowed(line: str, prefixes: list[str] | None) -> bool:
 
 
 def _filled(word: str, prompt: str) -> str:
-    print_id = re.search(r"printobserver context --print-id (\S+)", prompt) or re.search(
+    print_id = re.search(r"printobserver context --print-id ([^\s`]+)", prompt) or re.search(
         r"You started the print (\S+) and follow it", prompt
     )
     actor = re.search(r"--actor '([^']+)'", prompt)

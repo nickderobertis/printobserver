@@ -91,7 +91,8 @@ fn a_run_is_handed_its_own_credential_through_its_environment_alone() {
     let prompt = request.prompt.join("\n");
     let context = prompt
         .lines()
-        .find(|line| line.starts_with("printobserver context "))
+        .find_map(|line| line.strip_prefix("The whole context: `"))
+        .filter(|command| command.starts_with("printobserver context "))
         .expect("the prompt hands the turn its context command");
     assert!(
         !context.contains("--config"),
