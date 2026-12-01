@@ -37,7 +37,17 @@ from pathlib import Path
 from typing import Any, Literal, NewType, NotRequired, Protocol, TextIO, TypedDict, cast, get_args
 
 import doubles
-from cases import REPO, Case, ImageFallback, Moment, Request, instant, read_case
+from cases import (
+    REPO,
+    REPORTED_FIELDS,
+    Case,
+    ImageFallback,
+    Moment,
+    Request,
+    instant,
+    numbering_verdict,
+    read_case,
+)
 from jsonschema import Draft202012Validator
 from repo_checks import platforms
 from repo_checks.checks_real_prints import pointer
@@ -369,6 +379,24 @@ def planned_stop_before(gcode: bytes | None, position: int) -> tuple[int, int]:
         msg = f"the G-code plans no change that a job at byte {position} has carried on from"
         raise ReplayError(msg)
     return stops[-1].start(), stops[-1].end()
+
+
+#: The line a layer of a PrusaSlicer slice begins with, naming its height.
+LAYER_LINE = re.compile(rb"^;Z:", re.MULTILINE)
+
+
+def planned_change_layers(gcode: bytes | None) -> tuple[int, ...]:
+    """The first layer after each change a slice plans, in file order, counting from 1.
+
+    The layer whose `;Z:` line is the last before the change's `M600` or `M601`, as
+    the server's index names a change's layer.
+    """
+    if gcode is None:
+        return ()
+    starts = [line.start() for line in LAYER_LINE.finditer(gcode)]
+    return tuple(
+        sum(1 for start in starts if start < stop.start()) for stop in PLANNED_STOP.finditer(gcode)
+    )
 
 
 def refuse_a_pointer(data: bytes, case: str, name: str) -> bytes:
@@ -971,6 +999,16 @@ class DecisionPoint:
     arrived_at: str | None = None
     wait: CheckWait | None = None
     follows_compaction: bool = False
+    #: The first layer after each change the print's file plans, in file order.
+    planned_layers: tuple[int, ...] = ()
+
+    @property
+    def said(self) -> list[str]:
+        """What the turn's answer and requests say in words a person reads."""
+        assessment: Mapping[str, object] = cast("Mapping[str, object]", self.assessment or {})
+        words = [str(assessment.get(field) or "") for field in REPORTED_FIELDS]
+        words += [str(request.arguments.get("reason") or "") for request in self.requests]
+        return words
 
     @property
     def check_class(self) -> CheckClass:
@@ -991,6 +1029,7 @@ class DecisionPoint:
                 else None,
             ),
         ]
+        reasons.append(numbering_verdict(self.said, self.planned_layers))
         if self.stopped_nothing:
             reasons.append("it answered stop and asked for no pause, so nothing stopped the print")
         looked = looked_after_acting(self.commands)
@@ -2251,7 +2290,9 @@ class Replay:
                 ),
                 None,
             )
-            points.append(self._point(moment, triggers[number], events, runs, report, until))
+            point = self._point(moment, triggers[number], events, runs, report, until)
+            point.planned_layers = planned_change_layers(self.gcode)
+            points.append(point)
         return points
 
     @staticmethod

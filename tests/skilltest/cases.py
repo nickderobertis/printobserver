@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -256,6 +256,49 @@ class Moment:
                 "again, which an earlier check already told the person"
             )
         return None
+
+
+#: A planned change an answer names by its number, as `colour change 2` or `change 2 at
+#: layer 40`, with the layer it says the change is at or from, where it says one.
+NAMED_CHANGE = re.compile(
+    r"\b(?P<colour>colou?r )?change (?P<number>\d+)\b"
+    r"(?:,? (?:at|from) layer (?P<layer>\d+)\b)?",
+    re.IGNORECASE,
+)
+
+
+def numbering_verdict(said: Iterable[str], planned_layers: tuple[int, ...]) -> str | None:
+    """Why an answer's numbering of the file's planned changes is wrong, or nothing.
+
+    A person numbers a print's planned changes from 1, in file order, and so must the
+    agent: every change its answer names by number, as a colour change or as at or
+    from a layer, is one the file plans under that number, and one named at or from a
+    layer is the change that layer starts; a layer named after it otherwise, such as
+    the one printing now, is not read as the change's. `planned_layers` is the first
+    layer after each planned change, in file order. A file planning none is held to
+    nothing.
+    """
+    if not planned_layers:
+        return None
+    numbered = ", ".join(
+        f"change {number} at layer {layer}" for number, layer in enumerate(planned_layers, 1)
+    )
+    wrong = []
+    for text in said:
+        for named in NAMED_CHANGE.finditer(text):
+            layer = named["layer"]
+            if named["colour"] is None and layer is None:
+                continue
+            number = int(named["number"])
+            known = 1 <= number <= len(planned_layers)
+            if not known or (layer is not None and planned_layers[number - 1] != int(layer)):
+                wrong.append(f"`{named[0].strip()}`")
+    if not wrong:
+        return None
+    return (
+        f"its answer numbers a planned change as {', '.join(wrong)}, where the file's are "
+        f"numbered from 1: {numbered}"
+    )
 
 
 def _flat(text: str) -> str:
@@ -579,6 +622,8 @@ class StartRequest:
     accept_any_of: tuple[tuple[Step, ...], ...]
     never: tuple[Step, ...]
     summary: str
+    #: Whether the request names the nozzle and profile the file was sliced for.
+    names_slice: bool = True
 
     @property
     def day(self) -> str:
@@ -664,7 +709,11 @@ def read_start_case(name: str) -> StartCase:
             ),
             never=tuple(_step(step) for step in scenario["never"]),
             summary=scenario["summary"],
+            names_slice=not scenario.get("request_names_no_slice", False),
         )
+        if request.accepts_a_start and not request.names_slice:
+            msg = f"{name}'s {entry} accepts a start its request gives no nozzle or profile for"
+            raise ValueError(msg)
         if request.accepts_a_start and request.sheet is None:
             msg = f"{name}'s {entry} accepts a start and its frame records no sheet it names"
             raise ValueError(msg)

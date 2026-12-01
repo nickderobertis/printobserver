@@ -355,9 +355,9 @@ fn the_filled_prompt_holds_only_its_slots_and_their_framing() {
         "## The event",
         "## The situation when this turn began",
         "## The print's facts",
-        "## The whole context",
-        "## Your actor",
         "## The commands you may run",
+        "The whole context:\nprintobserver context ",
+        "Where a usage lists `--actor`:\n--actor '",
     ] {
         assert!(
             prompt.contains(heading),

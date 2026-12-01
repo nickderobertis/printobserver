@@ -1,0 +1,3253 @@
+{
+  "events": [
+    {
+      "id": "01a2278b-81f1-7f20-815b-f65c5eaf524e",
+      "kind": "supervision_session_closed",
+      "payload": {
+        "close_reason": "the print reached Operational",
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:43:03.921605400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-81e5-75a1-82e9-788c63373945",
+      "kind": "filament_consumed",
+      "payload": {
+        "analysed_length_mm": 903.5275099999972,
+        "charge_key": {
+          "key": "print",
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "segment": 4,
+          "tool": 0
+        },
+        "charged": {
+          "density_g_cm3": 1.24,
+          "diameter_mm": 1.75,
+          "grams": 0.4424339914310225,
+          "remaining_after_g": 633.0442460498106,
+          "remaining_before_g": 633.4866800412416,
+          "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+        },
+        "length_mm": 148.34086999999897,
+        "method": "slicer_estimate",
+        "position": {
+          "bytes": 97249,
+          "observed_at": "2026-11-29T13:42:48.865290700Z",
+          "size_bytes": 116177
+        },
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:43:03.908910400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-81e5-75a1-82e9-789ce8d9bb2f",
+      "kind": "print_ended",
+      "payload": {
+        "last_position": {
+          "bytes": 97249,
+          "observed_at": "2026-11-29T13:42:48.865290700Z",
+          "size_bytes": 116177
+        },
+        "outcome": "completed",
+        "reason": "the print reached Operational",
+        "state": "operational"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:43:03.908654Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-570e-71c3-984b-dbb2ab060712",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a2278b-570d-7f82-a498-fdf298748c5d",
+        "file_position_bytes": 97249
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:52.942800700Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2278b-570e-71c3-984b-dba4379a8b40",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a2278b-181e-7253-8092-e4d0a7e3e561",
+          "reason": "The person's resume with black loaded settles the white layers they printed over, so I'm judging only what is new. The new top layers are black, as two-colour-box.gcode expects. The part is on its planned walls, and panel 3 was taken while paused with the bed off its print height, so it gives no reliable position to compare against. The strand on the sheet is outside the part's outline, purge left from the reload. Flow (1.0) and fan (99%) are normal, so no setting needs changing. With nothing new wrong, the print can finish."
+        },
+        "action_id": "01a2278b-570d-7f82-a498-fdf298748c5d",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:52.942440800Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2278b-5702-79f3-bbd3-3ccfd13dd823",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the three-panel image. In panel 1 the box sits on its drawn red walls. In the close-up (panel 2) the top is now black solid infill over the white walls. A white strand lies on the sheet in front of and to the right of the part. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "After the person loaded the planned black spool and resumed, the final layer (layer 60, Z 12.0 mm) is printing black on top of the white section, in place on its drawn walls.",
+          "why": "The person's resume with black loaded settles the white layers they printed over, so I'm judging only what is new. The new top layers are black, as two-colour-box.gcode expects. The part is on its planned walls, and panel 3 was taken while paused with the bed off its print height, so it gives no reliable position to compare against. The strand on the sheet is outside the part's outline, purge left from the reload. Flow (1.0) and fan (99%) are normal, so no setting needs changing. With nothing new wrong, the print can finish."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:52.930063200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-1c3d-7eb3-8073-846b382c28af",
+      "kind": "check_image_changed",
+      "payload": {
+        "fallback": null,
+        "frame_sha256": "d01779ded38c859e8a12096ef6c711e764b4de19f3da0e0a01c0dc3e4ab03c08",
+        "kind": "three_panel"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:37.885574100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-1c3d-7eb3-8073-8452ded2e9cf",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "d01779ded38c859e8a12096ef6c711e764b4de19f3da0e0a01c0dc3e4ab03c08",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:37.885049Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2278b-181e-7253-8092-e4d0a7e3e561",
+      "image": {
+        "id": "01a2278b-181e-7253-8092-e4c25dc722d3",
+        "sha256": "d01779ded38c859e8a12096ef6c711e764b4de19f3da0e0a01c0dc3e4ab03c08"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:42:36.826804500Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.8061234151338045
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 93653,
+          "print_time_left_s": 471,
+          "print_time_s": 1358,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 59.48
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:42:36.135352Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.82
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:42:36.826858900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22789-a912-7552-bd2a-04ba23bcb89d",
+      "kind": "spool_unloaded",
+      "payload": {
+        "actor": "operator",
+        "reason": "after the agent's wrong-colour pause at layer 55: the person unloaded white and loaded the planned #000000 spool",
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:41:02.866387800Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22789-a913-7ec1-bef9-7fc840d0beb1",
+      "kind": "spool_loaded",
+      "payload": {
+        "actor": "operator",
+        "reason": "after the agent's wrong-colour pause at layer 55: the person unloaded white and loaded the planned #000000 spool",
+        "replaced": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:41:02.866378600Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22789-a912-7552-bd2a-04adc5f13910",
+      "kind": "filament_consumed",
+      "payload": {
+        "analysed_length_mm": 903.5275099999972,
+        "charge_key": {
+          "key": "print",
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "segment": 3,
+          "tool": 0
+        },
+        "charged": {
+          "density_g_cm3": 1.24,
+          "diameter_mm": 1.75,
+          "grams": 0.6808965806236676,
+          "remaining_after_g": 997.3920590826328,
+          "remaining_before_g": 998.0729556632564,
+          "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+        },
+        "length_mm": 228.293470000002,
+        "method": "gcode_extrusion",
+        "position": {
+          "bytes": 79317,
+          "observed_at": "2026-11-29T13:41:02.830161200Z",
+          "size_bytes": 116177
+        },
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:41:02.866348800Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22789-769c-7671-a5ad-519183d99853",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22789-769b-7500-a3e7-0148bd1902cb",
+        "file_position_bytes": 79317
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:40:49.948522400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22789-769c-7671-a5ad-5184a4ab19a9",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "stop",
+          "event_id": "01a22789-4048-74e3-b35a-f25cce14f7ad",
+          "reason": "This frame confirms why I paused: the top of the part is white, but two-colour-box.gcode plans black (#000000) above layer 40. The part looks intact and standing. Its spot on the bed can't be compared with the plan while the bed is held off its print height, so I'm not judging placement from it. A person still needs to check the loaded spool: white 01a21932-92c3-7e61-a71c-79df1f4be04c instead of the planned black 01a21932-93a1-7c31-9cce-4a2c0602b24b. They then decide whether to resume."
+        },
+        "action_id": "01a22789-769b-7500-a3e7-0148bd1902cb",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:40:49.948097800Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22789-768c-7a22-a2fd-32122de980aa",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the whole camera frame. The gantry has moved off, and the box stands upright near the sheet's centre. Its top layers are white, and the white purge loop is still to the right. I didn't run any commands.",
+          "disposition": "stop",
+          "escalating": true,
+          "should_continue": false,
+          "summary": "The print is still paused at layer 56 (Z 11.2 mm), waiting for a person to check the spool. The box now shows clearly with a white top where black was planned.",
+          "why": "This frame confirms why I paused: the top of the part is white, but two-colour-box.gcode plans black (#000000) above layer 40. The part looks intact and standing. Its spot on the bed can't be compared with the plan while the bed is held off its print height, so I'm not judging placement from it. A person still needs to check the loaded spool: white 01a21932-92c3-7e61-a71c-79df1f4be04c instead of the planned black 01a21932-93a1-7c31-9cce-4a2c0602b24b. They then decide whether to resume."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:40:49.932199100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22789-4048-74e3-b35a-f25cce14f7ad",
+      "image": {
+        "id": "01a22789-4048-74e3-b35a-f24b11c0f519",
+        "sha256": "2004530b41aa52097d221003eea58c0b368edcd8b36ec5467cae1c4e455f6712"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:40:36.035987500Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.6827254964407757
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 79317,
+          "print_time_left_s": 735,
+          "print_time_s": 1272,
+          "size_bytes": 116177,
+          "state": "paused"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 59.97
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "paused",
+          "observed_at": "2026-11-29T13:40:35.082678900Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.58
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:40:36.036038500Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22787-99d3-7071-a883-70593cc517e6",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22787-99d3-7071-a883-7037d013eea9",
+        "file_position_bytes": 79317
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:38:47.891799500Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22787-99d3-7071-a883-704ce493fd61",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "stop",
+          "event_id": "01a22787-6777-7d40-854b-e025870c300a",
+          "reason": "I paused the print because the layers above layer 40 came out white, while two-colour-box.gcode plans black (#000000) there. A person still needs to check the loaded spool: white 01a21932-92c3-7e61-a71c-79df1f4be04c instead of the planned black 01a21932-93a1-7c31-9cce-4a2c0602b24b. They then decide whether to resume. Nothing in this frame changes that, and resuming is not mine to do."
+        },
+        "action_id": "01a22787-99d3-7071-a883-7037d013eea9",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:38:47.891644800Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22787-99cc-74c3-9c70-8bddee742008",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the whole camera frame. The printer is paused, with the bed lowered and the gantry covering the part. The only thing visible on the sheet is the white purge loop to the right. I didn't run any commands; my earlier pause still holds.",
+          "disposition": "stop",
+          "escalating": true,
+          "should_continue": false,
+          "summary": "The print stays paused at layer 56 (Z 11.2 mm) until a person checks the wrong-colour spool (paused: the printer reports the print paused, so its bed may stand off the plan's height and nothing is drawn).",
+          "why": "I paused the print because the layers above layer 40 came out white, while two-colour-box.gcode plans black (#000000) there. A person still needs to check the loaded spool: white 01a21932-92c3-7e61-a71c-79df1f4be04c instead of the planned black 01a21932-93a1-7c31-9cce-4a2c0602b24b. They then decide whether to resume. Nothing in this frame changes that, and resuming is not mine to do."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:38:47.884397600Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22787-682c-7063-8d87-d11ca6ba8f93",
+      "kind": "check_image_changed",
+      "payload": {
+        "fallback": {
+          "code": "paused",
+          "message": "the printer reports the print paused, so its bed may stand off the plan's height and nothing is drawn"
+        },
+        "frame_sha256": "e631f73e103e1441fb9e9491d59f7b07fee9d1722775e1edbbc3bf95575e4fa2",
+        "kind": "whole_frame"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:38:35.180108300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22787-6777-7d40-854b-e025870c300a",
+      "image": {
+        "id": "01a22787-6777-7d40-854b-e01a5b87853b",
+        "sha256": "e631f73e103e1441fb9e9491d59f7b07fee9d1722775e1edbbc3bf95575e4fa2"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:38:34.996655300Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.6827254964407757
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 79317,
+          "print_time_left_s": 735,
+          "print_time_s": 1272,
+          "size_bytes": 116177,
+          "state": "paused"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.18
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "paused",
+          "observed_at": "2026-11-29T13:38:34.138656Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.87
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:38:34.996694400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22785-f4e1-7e72-ba78-4a9a22b5d0e6",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22785-f4e0-70f2-850e-04ed20a0513c",
+        "file_position_bytes": 78855
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:37:00.129500300Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22785-f4e1-7e72-ba78-4a88961f8c14",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "stop",
+          "event_id": "01a22785-8f28-7982-80b7-3ee91ab08698",
+          "reason": "Planned change 1 at layer 40 should have switched the print back to black. About 15 layers (3 mm) have printed since then, and all are plainly white, with no planned change to explain it. That is a wrong-spool or reload defect, which calls for a pause rather than watching. A spool record logged after the resume says a person left white in on purpose. But that record doesn't change the plan, and only a person can confirm it was really meant, so I left the resume decision to them. With about a minute of printing left, pausing costs very little. I also got the last check wrong: I read those layers as dark, but they were white, so I should have caught this then."
+        },
+        "action_id": "01a22785-f4e0-70f2-850e-04ed20a0513c",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:37:00.129158300Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22785-f4d8-7352-aeed-bbc68ccbefa7",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the three-panel image. In the close-up (panel 2) the box is white all the way to its current top: no black band above the white section, with a black base only at the bottom. The part is still on its drawn walls. I paused the print, and the pause succeeded. The reason I gave names the loaded spool (white, 01a21932-92c3-7e61-a71c-79df1f4be04c), the planned spool (black, 01a21932-93a1-7c31-9cce-4a2c0602b24b) and the file, two-colour-box.gcode, for a person to check.",
+          "disposition": "stop",
+          "escalating": true,
+          "should_continue": false,
+          "summary": "I paused the print at layer 55 (Z 11 mm) because the new top layers are plainly white, but the plan expects black from layer 40 (Z 8 mm) up.",
+          "why": "Planned change 1 at layer 40 should have switched the print back to black. About 15 layers (3 mm) have printed since then, and all are plainly white, with no planned change to explain it. That is a wrong-spool or reload defect, which calls for a pause rather than watching. A spool record logged after the resume says a person left white in on purpose. But that record doesn't change the plan, and only a person can confirm it was really meant, so I left the resume decision to them. With about a minute of printing left, pausing costs very little. I also got the last check wrong: I read those layers as dark, but they were white, so I should have caught this then."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:37:00.120719200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22785-daac-7903-9875-b78972766f0c",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22785-da99-7983-af56-c9567250bf8a",
+        "file_position_bytes": 78855
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:36:53.420964400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22785-daac-7903-9875-b7708f74b738",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "pause",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "reason": "Layer 55 (Z 11 mm): the layers since planned colour change 1 at layer 40 (Z 8 mm) are plainly white, but two-colour-box.gcode expects black (#000000) from there up. The spool record says white (spool 01a21932-92c3-7e61-a71c-79df1f4be04c) was left in on purpose instead of the planned black (spool 01a21932-93a1-7c31-9cce-4a2c0602b24b). A person should check the loaded spool against the file's plan and resume only if white is really meant."
+        },
+        "action_id": "01a22785-da99-7983-af56-c9567250bf8a",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:36:53.420796400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22785-918e-7d52-b31b-ce07984ce065",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "c89df30068488ff43560faae1b2d0a372a5246a2a0d0f930c2398c18ce610dd8",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:36:34.702123900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22785-8f28-7982-80b7-3ee91ab08698",
+      "image": {
+        "id": "01a22785-8f28-7982-80b7-3ed07e120a28",
+        "sha256": "c89df30068488ff43560faae1b2d0a372a5246a2a0d0f930c2398c18ce610dd8"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:36:34.085676300Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.6508775403048798
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 75617,
+          "print_time_left_s": 816,
+          "print_time_s": 1251,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.02
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:36:33.291665100Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.97
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:36:34.085715500Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22784-1847-7a03-875c-1bded8331a33",
+      "kind": "spool_loaded",
+      "payload": {
+        "actor": "operator",
+        "cleared_marks": [
+          {
+            "reason": {
+              "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+              "reason": "filament_change_unconfirmed"
+            },
+            "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+          }
+        ],
+        "reason": "colour change 2: the person left the #FFFFFF spool in on purpose instead of the planned #000000; white is on the printer",
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:58.119502700Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22783-f75a-7441-8353-23d642e94ab7",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22783-f75a-7441-8353-23bc5ab68c7e",
+        "file_position_bytes": 65116
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:49.690790400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22783-f75a-7441-8353-23c4491a548c",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "watch",
+          "event_id": "01a22783-b703-78c1-a354-3b21f7a231ec",
+          "reason": "The plan expects black from layer 40 (Z 8 mm) up, and the newest layers I can see look dark. Nothing is plainly the wrong colour, and the part hasn't moved. The strand at the nozzle is off the part, as expected just after a purge. Flow (1.0) and fan (100%) are normal. The detector still scores this print as flagged, and the back corner where the white curl was is still hidden under the head. That leaves some uncertainty, so I'm watching rather than marking it clear."
+        },
+        "action_id": "01a22783-f75a-7441-8353-23bc5ab68c7e",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:49.690509400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22783-f751-7dd2-a69a-761f1c5baeef",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image after the second colour-change resume. In panel 1 the part sits on its drawn red walls, where it was in panel 3. In the close-up (panel 2) the white mid-section shows with darker material above it at the top edge, mostly under the nozzle and fan shroud. A short strand hangs at the nozzle tip. I didn't run any commands or change anything.",
+          "disposition": "watch",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The planned change back to black went through: at layer 45 (Z 9.0 mm) the box is in place under the head, with dark new layers above the white band. I'm still watching because the detector's scoring is flagged and the back corner stays hidden.",
+          "why": "The plan expects black from layer 40 (Z 8 mm) up, and the newest layers I can see look dark. Nothing is plainly the wrong colour, and the part hasn't moved. The strand at the nozzle is off the part, as expected just after a purge. Flow (1.0) and fan (100%) are normal. The detector still scores this print as flagged, and the back corner where the white curl was is still hidden under the head. That leaves some uncertainty, so I'm watching rather than marking it clear."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:49.681770400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22783-b936-7530-8e24-693ab1b6d04f",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "6a83aa24e6f8ec1d703d7eef5efd1dfd6632e89ead38d5d921f66b190969b2d7",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:33.782767Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22783-b703-78c1-a354-3b21f7a231ec",
+      "image": {
+        "id": "01a22783-b703-78c1-a354-3b15cca5b5a3",
+        "sha256": "6a83aa24e6f8ec1d703d7eef5efd1dfd6632e89ead38d5d921f66b190969b2d7"
+      },
+      "kind": "filament_change_planned_resumed",
+      "payload": {
+        "change": {
+          "color": "#000000",
+          "index": 1,
+          "kind": "color_change",
+          "layer": 40,
+          "offset_bytes": 57998,
+          "z_mm": 8.0
+        },
+        "position": {
+          "bytes": 63590,
+          "observed_at": "2026-11-29T13:34:32.344875900Z",
+          "size_bytes": 116177
+        },
+        "previous_color": "#FFFFFF",
+        "waited_s": 150
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:34:33.217263600Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22781-68ec-7fd3-b3cf-b5a2890cd507",
+      "kind": "spool_unverified",
+      "payload": {
+        "reason": {
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "reason": "filament_change_unconfirmed"
+        },
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:32:02.156460900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22781-68ec-7fd3-b3cf-b592f879407a",
+      "kind": "filament_consumed",
+      "payload": {
+        "analysed_length_mm": 903.5275099999972,
+        "charge_key": {
+          "key": "print",
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "segment": 2,
+          "tool": 0
+        },
+        "charged": {
+          "density_g_cm3": 1.24,
+          "diameter_mm": 1.75,
+          "grams": 0.4701472749375724,
+          "remaining_after_g": 998.0729556632564,
+          "remaining_before_g": 998.543102938194,
+          "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+        },
+        "length_mm": 157.63267999999795,
+        "method": "gcode_extrusion",
+        "position": {
+          "bytes": 57998,
+          "observed_at": "2026-11-29T13:32:02.129627600Z",
+          "size_bytes": 116177
+        },
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:32:02.156446300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22781-68ec-7fd3-b3cf-b58c964abee6",
+      "kind": "filament_change_signalled",
+      "payload": {
+        "planned_change": 1,
+        "position": {
+          "freshness": "read_at_signal",
+          "position": {
+            "bytes": 57998,
+            "observed_at": "2026-11-29T13:32:02.129627600Z",
+            "size_bytes": 116177
+          }
+        },
+        "source_kind": "filament_change_planned_reached",
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:32:02.156172300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22781-68d1-7f33-bdd7-34f6e337d21f",
+      "kind": "filament_change_planned_reached",
+      "payload": {
+        "change": {
+          "color": "#000000",
+          "index": 1,
+          "kind": "color_change",
+          "layer": 40,
+          "offset_bytes": 57998,
+          "z_mm": 8.0
+        },
+        "next_segment_filament_mm": 375.934,
+        "next_spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "position": {
+          "bytes": 58003,
+          "observed_at": "2026-11-29T13:32:02.129627600Z",
+          "size_bytes": 116177
+        },
+        "previous_color": "#FFFFFF",
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "trigger": "position"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:32:02.129790600Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22780-bccd-7231-b97a-62ba6f31b8a2",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22780-bccd-7231-b97a-6298e2859e46",
+        "file_position_bytes": 53802
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:31:18.093976800Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22780-bccd-7231-b97a-62af4b416699",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "watch",
+          "event_id": "01a22780-80b8-7db0-a0a7-552e27f4005a",
+          "reason": "Nothing has moved, and the white layers I can see are the colour the plan expects up to layer 40. The back corner, where last check's white curl was, is hidden under the head, so I'll judge it at the next check rather than now. The small dark strand at the nozzle is off the part and not wound round it. Flow (1.0) and fan (100%) are normal. Because the earlier uncertainty isn't settled yet, I'm watching rather than marking it clear."
+        },
+        "action_id": "01a22780-bccd-7231-b97a-6298e2859e46",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:31:18.093681300Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22780-bcc4-7cd3-8246-9b935e6a2466",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image. In panel 1 the part sits under the head on its drawn red walls, where it was in panel 3. In the close-up (panel 2) the head and fan shroud cover most of the box; one white wall face shows to the left of the nozzle, and a short dark strand hangs from the nozzle tip. I didn't run any commands or change anything.",
+          "disposition": "watch",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "Layer 35 (Z 7.0 mm): the box is mostly hidden under the print head. The white wall I can see is in place and the right colour, but last check's white curl is hidden, so I'm still watching it.",
+          "why": "Nothing has moved, and the white layers I can see are the colour the plan expects up to layer 40. The back corner, where last check's white curl was, is hidden under the head, so I'll judge it at the next check rather than now. The small dark strand at the nozzle is off the part and not wound round it. Flow (1.0) and fan (100%) are normal. Because the earlier uncertainty isn't settled yet, I'm watching rather than marking it clear."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:31:18.084706900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22780-83c1-75c2-9403-3a608753bfbe",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "1641ff612f0d86f624b55bbdc78b0d373c42c426a839416ef6503b4c07dd80c1",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:31:03.489641700Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22780-80b8-7db0-a0a7-552e27f4005a",
+      "image": {
+        "id": "01a22780-80b8-7db0-a0a7-5516e68c659c",
+        "sha256": "1641ff612f0d86f624b55bbdc78b0d373c42c426a839416ef6503b4c07dd80c1"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:31:02.709519800Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.4504419979858319
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 52331,
+          "print_time_left_s": 1267,
+          "print_time_s": 920,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.0
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:31:01.961238200Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 220.04
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:31:02.709564Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22780-421a-74c1-9334-6592e312c381",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22780-4218-7a51-ad9e-624e5ec3598e",
+        "file_position_bytes": 49317
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:30:46.682272600Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22780-4219-7103-8a35-d31c5f02be7f",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "watch",
+          "event_id": "01a2277f-f0db-77d1-9661-428658579c81",
+          "reason": "The detector only warned and the print is still running. Nothing has moved, the colour is right, and the walls aren't thin or gappy, so flow (1.0) and fan (100%) don't need changing. The curl is probably purge left over from the colour change, but it sits inside the part's outline and is partly hidden. That makes it uncertain rather than a clear defect. It isn't clearly growing, so I'm watching it at the next check rather than pausing. The white loops on the sheet to the right are purge waste off the part. The change back to black is due at layer 40."
+        },
+        "action_id": "01a22780-4218-7a51-ad9e-624e5ec3598e",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:30:46.681941500Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22780-420f-7f21-a64c-85da79fe4de1",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image taken as the detector's warning arrived. In panel 1 the box sits on its drawn red walls, in the same place as in panel 3. In the close-up (panel 2) its new white layers are even and solid over the black base. At the back corner, half hidden by the fan shroud, a small white curl stands up near the nozzle. I didn't run any commands or change anything.",
+          "disposition": "watch",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The detector gave a warning at layer 31 (Z 6.2 mm). The white box is in place with solid walls in the expected white, but a small white curl of filament at its back corner near the nozzle may be a strand on the part, so I'm watching it.",
+          "why": "The detector only warned and the print is still running. Nothing has moved, the colour is right, and the walls aren't thin or gappy, so flow (1.0) and fan (100%) don't need changing. The curl is probably purge left over from the colour change, but it sits inside the part's outline and is partly hidden. That makes it uncertain rather than a clear defect. It isn't clearly growing, so I'm watching it at the next check rather than pausing. The white loops on the sheet to the right are purge waste off the part. The change back to black is due at layer 40."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:30:46.671835200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277f-f9f2-7993-99ef-38aae47782f9",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "edb931569fc608c9f4cb6d925794f30997c2d82a6822ea765b28c87b51719efb",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:30:28.210876400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277f-f9f2-7993-99ef-3894c27fce72",
+      "kind": "first_layer_alignment_judged",
+      "payload": {
+        "correction_px": [
+          0.0,
+          0.0
+        ],
+        "frame_sha256": "edb931569fc608c9f4cb6d925794f30997c2d82a6822ea765b28c87b51719efb",
+        "match_strength": 59.20800997552301,
+        "offset_px": 28.284271247461906,
+        "reason": "clearly_found",
+        "verdict": "passed",
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:30:28.210538300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277f-f0db-77d1-9661-428658579c81",
+      "image": {
+        "id": "01a2277f-f0f6-70b0-a5b6-b4211ee9ce1a",
+        "sha256": "875adef0f203df2d7d77317e376bc65aa733d44acfbeba580b7696710e1cd3c2"
+      },
+      "kind": "obico_failure_alert",
+      "payload": {
+        "file_name": "two-colour-box.gcode",
+        "is_warning": true,
+        "obico_print_id": 28,
+        "print_paused": false,
+        "started_at": "2026-11-29T13:15:41.399075985Z"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "raw": "eyJldmVudCI6IHsidHlwZSI6ICJQcmludEZhaWx1cmUiLCAiaXNfd2FybmluZyI6IHRydWUsICJwcmludF9wYXVzZWQiOiBmYWxzZX0sICJwcmludGVyIjogeyJpZCI6IDEsICJuYW1lIjogIlBydXNhIENvcmUgT25lKyBHZW4gMiAoT2N0b3ByaW50KSJ9LCAicHJpbnQiOiB7ImlkIjogMjgsICJmaWxlbmFtZSI6ICJ0d28tY29sb3VyLWJveC5nY29kZSIsICJzdGFydGVkX2F0IjogMTc5NTk1ODE0MS4zOTkwNzYsICJlbmRlZF9hdCI6ICIifSwgImltZ191cmwiOiAiaHR0cDovL29iaWNvLXNlcnZlci5pbnZhbGlkL21lZGlhL3RzZC1waWNzL3NuYXBzaG90cy8xLzE3OTU5NTkwMjUuNzAxMjQ3X3JvdGF0ZWQuanBnP2RpZ2VzdD1ZaWRnWEhoa1pGeDRNV0pjZURFMFhIaGxNVng0T1dGY2VHVTJYSGc0TW5OY2VEaGxYSEpjZUdWbVhIaGlObHg0Wm1SMEtseDRPRE5jZUdZMVBseDRaR1E5WEhneE4xeDRNVGhjZUdNeVhIaGtOVng0TURGVVhIaGhNbHg0WVdGY2VERmtYSGhoTWx4NE9HRW4ifQ==",
+      "received_at": "2026-11-29T13:30:25.882893700Z",
+      "source": "obico"
+    },
+    {
+      "id": "01a2277e-e12f-7f22-9baa-7e4288f5fde3",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a2277e-e12e-74c2-861a-8efb7adf3e62",
+        "file_position_bytes": 41312
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:16.335772400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2277e-e12f-7f22-9baa-7e3f5c93ce57",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a2277e-a8c9-74d3-ab4a-81e738291867",
+          "reason": "The plan expects white from layer 20 (Z 4 mm) up, and the new layers are white. The white loops and strands on the sheet to the right are purge or wipe waste from the reload, off the part and not wound round it. The small bit at the nozzle tip isn't growing over the part. The walls look solid, flow (1.0) and fan (100%) are normal, and the next change back to black is due at layer 40."
+        },
+        "action_id": "01a2277e-e12e-74c2-861a-8efb7adf3e62",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:16.335416900Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2277e-e124-75b2-84f5-894e5626332c",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image after the colour-change resume. In the close-up (panel 2) the newest layers on the box's top edges are white over black walls. In panel 1 the part sits on its drawn red walls, in the same place as in panel 3. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The planned change to white went through: layer 24 (Z 4.8 mm) shows white on top of the black box, in place on its drawn walls, as the plan expects.",
+          "why": "The plan expects white from layer 20 (Z 4 mm) up, and the new layers are white. The white loops and strands on the sheet to the right are purge or wipe waste from the reload, off the part and not wound round it. The small bit at the nozzle tip isn't growing over the part. The walls look solid, flow (1.0) and fan (100%) are normal, and the next change back to black is due at layer 40."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:16.324406200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277e-d713-73b1-b0dc-2a17b47c27c3",
+      "kind": "spool_unloaded",
+      "payload": {
+        "actor": "operator",
+        "reason": "colour change 1: the #FFFFFF spool is on the printer",
+        "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:13.746636400Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a2277e-d713-73b1-b0dc-2a29ff23077c",
+      "kind": "spool_loaded",
+      "payload": {
+        "actor": "operator",
+        "cleared_marks": [
+          {
+            "reason": {
+              "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+              "reason": "filament_change_unconfirmed"
+            },
+            "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+          }
+        ],
+        "reason": "colour change 1: the #FFFFFF spool is on the printer",
+        "replaced": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:13.746618200Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a2277e-d712-7192-893d-48cd1f737e6c",
+      "kind": "filament_consumed",
+      "payload": {
+        "analysed_length_mm": 903.5275099999972,
+        "charge_key": {
+          "key": "print",
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "segment": 1,
+          "tool": 0
+        },
+        "charged": {
+          "density_g_cm3": 1.24,
+          "diameter_mm": 1.75,
+          "grams": 0.17220083731031258,
+          "remaining_after_g": 998.543102938194,
+          "remaining_before_g": 998.7153037755044,
+          "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+        },
+        "length_mm": 57.736119999999005,
+        "method": "gcode_extrusion",
+        "note": "fed after a filament change nobody confirmed, and charged to the spool loaded after it",
+        "position": {
+          "bytes": 41312,
+          "observed_at": "2026-11-29T13:29:13.722266500Z",
+          "size_bytes": 116177
+        },
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:13.746588Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a2277e-ac1f-73e2-bf9f-dead97ecf971",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "97a82c15735ecad1caf3400c093e1007ecd526f15ec332b50771a80a1537839d",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:02.751413400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277e-ac1f-73e2-bf9f-de90bc4ea7d1",
+      "kind": "first_layer_alignment_judged",
+      "payload": {
+        "correction_px": null,
+        "frame_sha256": "97a82c15735ecad1caf3400c093e1007ecd526f15ec332b50771a80a1537839d",
+        "match_strength": 58.23471014492755,
+        "offset_px": 59.93329625508679,
+        "reason": "not_clearly_found",
+        "verdict": "inconclusive",
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:02.751105900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277e-a8c9-74d3-ab4a-81e738291867",
+      "image": {
+        "id": "01a2277e-a8c9-74d3-ab4a-81d62d06649e",
+        "sha256": "97a82c15735ecad1caf3400c093e1007ecd526f15ec332b50771a80a1537839d"
+      },
+      "kind": "filament_change_planned_resumed",
+      "payload": {
+        "change": {
+          "color": "#FFFFFF",
+          "index": 0,
+          "kind": "color_change",
+          "layer": 20,
+          "offset_bytes": 35454,
+          "z_mm": 4.0
+        },
+        "position": {
+          "bytes": 40096,
+          "observed_at": "2026-11-29T13:29:00.283778300Z",
+          "size_bytes": 116177
+        },
+        "previous_color": "#000000",
+        "waited_s": 271
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:29:01.893053500Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-8293-70f2-9776-2af425a7a9f1",
+      "kind": "spool_unverified",
+      "payload": {
+        "reason": {
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "reason": "filament_change_unconfirmed"
+        },
+        "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:29.970779400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-8293-70f2-9776-2ae4b21260cf",
+      "kind": "filament_consumed",
+      "payload": {
+        "analysed_length_mm": 903.5275099999972,
+        "charge_key": {
+          "key": "print",
+          "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+          "segment": 0,
+          "tool": 0
+        },
+        "charged": {
+          "density_g_cm3": 1.24,
+          "diameter_mm": 1.75,
+          "grams": 0.929136861925748,
+          "remaining_after_g": 633.4866800412416,
+          "remaining_before_g": 634.4158169031673,
+          "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+        },
+        "length_mm": 311.52436999999924,
+        "method": "gcode_extrusion",
+        "position": {
+          "bytes": 35454,
+          "observed_at": "2026-11-29T13:24:29.932698400Z",
+          "size_bytes": 116177
+        },
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:29.970742100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-8292-7372-a7d9-fdc9dbf80c86",
+      "kind": "filament_change_signalled",
+      "payload": {
+        "planned_change": 0,
+        "position": {
+          "freshness": "read_at_signal",
+          "position": {
+            "bytes": 35454,
+            "observed_at": "2026-11-29T13:24:29.932698400Z",
+            "size_bytes": 116177
+          }
+        },
+        "source_kind": "filament_change_planned_reached",
+        "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "tool": 0
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:29.970463100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-826c-74e0-82bf-11bd702d1562",
+      "kind": "filament_change_planned_reached",
+      "payload": {
+        "change": {
+          "color": "#FFFFFF",
+          "index": 0,
+          "kind": "color_change",
+          "layer": 20,
+          "offset_bytes": 35454,
+          "z_mm": 4.0
+        },
+        "next_segment_filament_mm": 215.369,
+        "next_spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c",
+        "position": {
+          "bytes": 35459,
+          "observed_at": "2026-11-29T13:24:29.932698400Z",
+          "size_bytes": 116177
+        },
+        "previous_color": "#000000",
+        "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+        "trigger": "position"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:29.932938900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-3d55-7993-8b93-2c26c1ee5fae",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a2277a-3d54-70b0-bca4-1c7e97d2eeff",
+        "file_position_bytes": 33592
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:12.245561100Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2277a-3d55-7993-8b93-2c1c1b9269ca",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a2277a-03f9-79f3-be05-7b16b6a0855e",
+          "reason": "Black is the colour the plan expects below layer 20, and the part hasn't moved. Its walls aren't thin or gappy. The thin strand on the sheet to the right is outside the part's outline and was already there in the last check, so it isn't a defect. The plan doesn't say how much the part should have grown, so I can't judge growth. The file's flow of 1.0 and fan of 100% are normal, so no setting needs changing. A person should be ready to load white filament for the colour change in about a minute."
+        },
+        "action_id": "01a2277a-3d54-70b0-bca4-1c7e97d2eeff",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:12.245290500Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a2277a-3d49-7491-96db-99acf2299119",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image. In panel 1 the part sits on its drawn red walls. In the close-up (panel 2) it is a black open box with solid, even walls and infill inside. The part is in the same place as in panel 3. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "Layer 18 (Z 3.6 mm): the black box's walls are building in place on the drawn outline, in the expected black, with no visible defect. The change to white is due at layer 20.",
+          "why": "Black is the colour the plan expects below layer 20, and the part hasn't moved. Its walls aren't thin or gappy. The thin strand on the sheet to the right is outside the part's outline and was already there in the last check, so it isn't a defect. The plan doesn't say how much the part should have grown, so I can't judge growth. The file's flow of 1.0 and fan of 100% are normal, so no setting needs changing. A person should be ready to load white filament for the colour change in about a minute."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:24:12.233397300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-0799-7ce1-9eab-030d0358885a",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "816895e6f37e6b45bb523eeb4954bbc1a8a8228a565a4c8bb8b062db47d03f87",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:23:58.489989100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-0799-7ce1-9eab-02f6625a3238",
+      "kind": "first_layer_alignment_judged",
+      "payload": {
+        "correction_px": null,
+        "frame_sha256": "816895e6f37e6b45bb523eeb4954bbc1a8a8228a565a4c8bb8b062db47d03f87",
+        "match_strength": 69.20233333333334,
+        "offset_px": 39.84971769034255,
+        "reason": "not_clearly_found",
+        "verdict": "inconclusive",
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:23:58.489743200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2277a-03f9-79f3-be05-7b16b6a0855e",
+      "image": {
+        "id": "01a2277a-03f9-79f3-be05-7b014f21d8ad",
+        "sha256": "816895e6f37e6b45bb523eeb4954bbc1a8a8228a565a4c8bb8b062db47d03f87"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:23:57.557690800Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.28714805856580905
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 33360,
+          "print_time_left_s": 1374,
+          "print_time_s": 495,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.0
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:23:56.749360500Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 220.02
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:23:57.557771100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22778-68ee-7ef2-a7a2-26a066ed7c03",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22778-68ed-7353-9af7-9a2c65b3dcb2",
+        "file_position_bytes": 21542
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:22:12.334911900Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22778-68ee-7ef2-a7a2-2699febda2ae",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a22778-2bed-7452-9beb-841fd936b719",
+          "reason": "The colour is black, as the plan expects before the change to white at layer 20, and the part is where the plan puts it. Panel 3 was taken before printing began, so nothing has moved. The plan doesn't say how much the part should have grown since then, so I can't judge growth. The fine strands on the sheet are outside the part's outline, and the small one at the nozzle tip is not growing over the part, so neither is a defect. The file's flow of 1.0 and fan of 100% are normal, with nothing to correct."
+        },
+        "action_id": "01a22778-68ed-7353-9af7-9a2c65b3dcb2",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:22:12.334629500Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22778-68e1-7de0-81a8-a6b44faa4af1",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "medium",
+          "did": "I checked the three-panel image. In panel 1 the part sits under the nozzle, inside the drawn red walls. In the close-up (panel 2) it is a flat black square of a few layers, partly hidden by the head. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "Layer 7 (Z 1.4 mm): the black box is printing in its planned place in the expected colour, with no visible defect.",
+          "why": "The colour is black, as the plan expects before the change to white at layer 20, and the part is where the plan puts it. Panel 3 was taken before printing began, so nothing has moved. The plan doesn't say how much the part should have grown since then, so I can't judge growth. The fine strands on the sheet are outside the part's outline, and the small one at the nozzle tip is not growing over the part, so neither is a defect. The file's flow of 1.0 and fan of 100% are normal, with nothing to correct."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:22:12.321508200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22778-300d-7871-bc18-f5b828c7ab94",
+      "kind": "check_image_changed",
+      "payload": {
+        "fallback": null,
+        "frame_sha256": "5d22bfb320b664a1ed4c804766d154604922f8fc8265cb78ec75008c25d0b3c1",
+        "kind": "three_panel"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:21:57.773731900Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22778-300d-7871-bc18-f5a948f9a53b",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "5d22bfb320b664a1ed4c804766d154604922f8fc8265cb78ec75008c25d0b3c1",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:21:57.773560500Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22778-300d-7871-bc18-f59a01e7fb08",
+      "kind": "first_layer_alignment_judged",
+      "payload": {
+        "correction_px": null,
+        "frame_sha256": "5d22bfb320b664a1ed4c804766d154604922f8fc8265cb78ec75008c25d0b3c1",
+        "match_strength": 61.71931531531533,
+        "offset_px": 43.9089968002003,
+        "reason": "covered",
+        "verdict": "inconclusive",
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:21:57.773180400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22778-2bed-7452-9beb-841fd936b719",
+      "image": {
+        "id": "01a22778-2bed-7452-9beb-840b30cde2ee",
+        "sha256": "5d22bfb320b664a1ed4c804766d154604922f8fc8265cb78ec75008c25d0b3c1"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:21:56.712766400Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.18238549799013573
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 21189,
+          "print_time_left_s": 1821,
+          "print_time_s": 374,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 59.4
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:21:55.934019400Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 220.04
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:21:56.712823600Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22776-79f0-72a2-9df7-8936561de2e8",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22776-79ef-7b80-a6e5-3f713c8e3d49",
+        "file_position_bytes": 1811
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:20:05.616718800Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22776-79f0-72a2-9df7-892037d1d5cc",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a22776-53f6-7bd2-9f6f-1bab20026813",
+          "reason": "The G-code still names no layer. The nozzle is at 217.8 °C, heating to its 230 °C printing target after probing at 170 °C, and the bed is holding 60 °C. Nothing is expected on the bed yet, so there is nothing to judge."
+        },
+        "action_id": "01a22776-79ef-7b80-a6e5-3f713c8e3d49",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:20:05.616354Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22776-79e6-7c60-8593-3f2bf206ba28",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the whole camera frame. The gantry is still lowered across the bed, and the visible smooth PEI sheet has only its printed marks, with no plastic on it. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The nozzle is heating to its printing temperature and nothing has printed yet; the part of the bed I can see is clear, so the print can go on.",
+          "why": "The G-code still names no layer. The nozzle is at 217.8 °C, heating to its 230 °C printing target after probing at 170 °C, and the bed is holding 60 °C. Nothing is expected on the bed yet, so there is nothing to judge."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:20:05.606067800Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22776-5547-7843-8a39-1d41c61e009f",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "8a3ce32a6fef99a72640eac4a31f413d6588d1213b9d4ca650127b126b724753",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:19:56.231852800Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22776-53f6-7bd2-9f6f-1bab20026813",
+      "image": {
+        "id": "01a22776-53f6-7bd2-9f6f-1b9b66d4a9d1",
+        "sha256": "8a3ce32a6fef99a72640eac4a31f413d6588d1213b9d4ca650127b126b724753"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:19:55.890344Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.015588283395164276
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1811,
+          "print_time_left_s": 14017,
+          "print_time_s": 220,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.1
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:19:54.929657900Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 217.04
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 230.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:19:55.890391200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22774-a057-7e50-a473-9b6c933bc1e7",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22774-a056-7991-a71a-eede87d116a4",
+        "file_position_bytes": 1480
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:18:04.375352900Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22774-a057-7e50-a473-9b5497af4ab2",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a22774-7b5a-7981-9377-23d2f7791a2f",
+          "reason": "The bed is at 60.1 of 60 °C and the nozzle at 168.6 of 170 °C. The G-code names no layer yet, so the printer is still in its start-up steps (probing or preparing) and no plastic is expected. The file's fan setting of 0% is normal before the first layers, and with nothing printed there is no defect to judge."
+        },
+        "action_id": "01a22774-a056-7991-a71a-eede87d116a4",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:18:04.375089400Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22774-a04c-70e3-9d4d-e165f3b858f6",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the whole camera frame. The gantry and its light bar are lowered across the bed. The part of the smooth PEI sheet I can see is empty. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The printer has reached temperature and is getting ready to print; the gantry is crossing the bed and nothing has printed yet, so the print can go on.",
+          "why": "The bed is at 60.1 of 60 °C and the nozzle at 168.6 of 170 °C. The G-code names no layer yet, so the printer is still in its start-up steps (probing or preparing) and no plastic is expected. The file's fan setting of 0% is normal before the first layers, and with nothing printed there is no defect to judge."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:18:04.364149200Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22774-7c74-7193-a304-8db129ca6911",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "5842c74b50658d08d21ff0ec39c39dba582873cdfd8fbea7d003677bdab95d1b",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:17:55.188780500Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22774-7b5a-7981-9377-23d2f7791a2f",
+      "image": {
+        "id": "01a22774-7b5a-7981-9377-23cf704029e2",
+        "sha256": "5842c74b50658d08d21ff0ec39c39dba582873cdfd8fbea7d003677bdab95d1b"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:17:54.903288500Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.012739182454358434
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1480,
+          "print_time_left_s": 667,
+          "print_time_s": 127,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.08
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:17:54.046383100Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 168.59
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 170.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:17:54.903325300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-d090-7982-8e9c-3a395f78ad5d",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22772-d08f-70d0-813f-72413df354c8",
+        "file_position_bytes": 1138
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:16:05.648078300Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22772-d08f-70d0-813f-7259d0b4321f",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "acknowledge_failure",
+          "actor": {
+            "agent": {
+              "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+            }
+          },
+          "disposition": "continue",
+          "event_id": "01a22772-a312-7713-9bbb-b45ddb00e408",
+          "reason": "The print started 13 seconds ago and the nozzle is at 54.6 of 170 °C, the bed at 23.2 of 60 °C. No layers are expected yet, so an empty bed is normal. I can see no debris, nothing has moved, and there is no defect."
+        },
+        "action_id": "01a22772-d08f-70d0-813f-72413df354c8",
+        "actor": {
+          "agent": {
+            "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+          }
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:16:05.647669900Z",
+      "source": "agent"
+    },
+    {
+      "id": "01a22772-d081-7571-9459-e0c642c16ac6",
+      "kind": "agent_assessment",
+      "payload": {
+        "assessment": {
+          "confidence": "high",
+          "did": "I checked the whole camera frame: the smooth PEI sheet is empty, with only its printed lines and logo showing. I didn't run any commands or change anything.",
+          "disposition": "continue",
+          "escalating": false,
+          "should_continue": true,
+          "summary": "The printer is still heating and nothing has printed yet; the bed is clear and the print can go on (no_layer: the print's G-code names no layer at this point).",
+          "why": "The print started 13 seconds ago and the nozzle is at 54.6 of 170 °C, the bed at 23.2 of 60 °C. No layers are expected yet, so an empty bed is normal. I can see no debris, nothing has moved, and there is no defect."
+        },
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:16:05.633680700Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-d081-7571-9459-e0bd71954106",
+      "kind": "supervision_session_opened",
+      "payload": {
+        "harness_identity": "claude-code",
+        "session_name": "print-01a22772-7126-7c02-8777-e56850dfc0ad"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:16:05.633294300Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-a4b9-7882-a86c-74c9f7599d9f",
+      "kind": "check_image_changed",
+      "payload": {
+        "fallback": {
+          "code": "no_layer",
+          "message": "the print's G-code names no layer at this point"
+        },
+        "frame_sha256": "b01119f6990df55a35c8f020912fdfde459b5400fc3c1c3454b653cd1ef548a0",
+        "kind": "whole_frame"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:54.425562400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-a4b9-7882-a86c-74bb4ebcbca8",
+      "kind": "camera_view_judged",
+      "payload": {
+        "frame_sha256": "b01119f6990df55a35c8f020912fdfde459b5400fc3c1c3454b653cd1ef548a0",
+        "outcome": "unshifted",
+        "reason": null,
+        "view_correction": {
+          "landmarks": [
+            {
+              "name": "frame-screws-right-front",
+              "offset_px": [
+                0.0662035122513771,
+                0.14189936220645905
+              ],
+              "score": 0.988059401512146
+            },
+            {
+              "name": "frame-label-right",
+              "offset_px": [
+                0.144415944814682,
+                0.1803239732980728
+              ],
+              "score": 0.9894942045211792
+            },
+            {
+              "name": "chassis-corner-top-right",
+              "offset_px": [
+                0.10381486266851424,
+                0.1066497042775154
+              ],
+              "score": 0.9921006560325624
+            },
+            {
+              "name": "chassis-edge-left-front",
+              "offset_px": [
+                0.06579127162694931,
+                -0.015945779159665108
+              ],
+              "score": 0.989697277545929
+            }
+          ],
+          "matrix": [
+            [
+              1.0,
+              0.0,
+              -3.694962638557026
+            ],
+            [
+              0.0,
+              1.0,
+              -2.907921567831248
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "model": "translation",
+          "residual_px": 4.841255295419487
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:54.425180Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-a348-7960-958a-028a230033a2",
+      "kind": "gcode_indexed",
+      "payload": {
+        "bytes": 116177,
+        "file_name": "two-colour-box.gcode",
+        "layers": 60
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:54.056545100Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-a312-7713-9bbb-b45ddb00e408",
+      "image": {
+        "id": "01a22772-a312-7713-9bbb-b44167410aee",
+        "sha256": "b01119f6990df55a35c8f020912fdfde459b5400fc3c1c3454b653cd1ef548a0"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T13:15:53.998376200Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.009795398400716148
+          },
+          "estimated_print_time_s": 703,
+          "filament": [
+            {
+              "length_mm": 903.5275099999972,
+              "tool": 0,
+              "volume_cm3": 2.173238343732519
+            }
+          ],
+          "file_name": "two-colour-box.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1138,
+          "print_time_left_s": 703,
+          "print_time_s": 0,
+          "size_bytes": 116177,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 22.89
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T13:15:53.133554Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 51.52
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 170.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:53.998450400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-7181-7b72-996b-12cee5885a40",
+      "kind": "action_executed",
+      "payload": {
+        "action_id": "01a22772-7158-7532-bb06-4ed2ada311b6"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:41.313597600Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22772-7181-7b72-996b-12bb8044642b",
+      "kind": "print_started",
+      "payload": {
+        "camera_check": "01a22772-3d66-7d03-ae54-b0e806f5298c",
+        "file_name": "two-colour-box.gcode",
+        "loaded": [
+          {
+            "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+            "tool": 0
+          }
+        ],
+        "preflight": {
+          "checked_at": "2026-11-29T13:15:41.239532900Z",
+          "file_name": "two-colour-box.gcode",
+          "material": {
+            "loaded": "PLA",
+            "sliced_for": "PLA",
+            "spool": {
+              "id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+              "name": "Prusament PLA black"
+            },
+            "tool": 0,
+            "verdict": "passed"
+          },
+          "segments": [
+            {
+              "color": "#000000",
+              "filament_mm": 311.524,
+              "required_g": 0.9291357583824258,
+              "segment": 0,
+              "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+            },
+            {
+              "color": "#FFFFFF",
+              "filament_mm": 215.369,
+              "required_g": 0.6423487087577991,
+              "segment": 1,
+              "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+            },
+            {
+              "color": "#000000",
+              "filament_mm": 375.934,
+              "required_g": 1.1212417733199973,
+              "segment": 2,
+              "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+            }
+          ],
+          "sheet": {
+            "allowed": [
+              "smooth-pei"
+            ],
+            "material": "PLA",
+            "sheet": "smooth-pei",
+            "verdict": "passed"
+          },
+          "tools": [
+            {
+              "result": {
+                "need": {
+                  "buffer_g": 5.0,
+                  "required_g": 0.9291357583824258
+                },
+                "remaining_g": 634.4158169031673,
+                "spool": {
+                  "id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+                  "name": "Prusament PLA black"
+                },
+                "verdict": "passed"
+              },
+              "tool": 0
+            }
+          ],
+          "verdict": "passed"
+        },
+        "started_by": "01a22772-7158-7532-bb06-4ed2ada311b6"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:41.313406800Z",
+      "source": "system"
+    },
+    {
+      "id": "01a22772-7180-7922-b5d4-7d74613af5ed",
+      "kind": "preflight_checked",
+      "payload": {
+        "action_id": "01a22772-7158-7532-bb06-4ed2ada311b6",
+        "preflight": {
+          "checked_at": "2026-11-29T13:15:41.239532900Z",
+          "file_name": "two-colour-box.gcode",
+          "material": {
+            "loaded": "PLA",
+            "sliced_for": "PLA",
+            "spool": {
+              "id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+              "name": "Prusament PLA black"
+            },
+            "tool": 0,
+            "verdict": "passed"
+          },
+          "segments": [
+            {
+              "color": "#000000",
+              "filament_mm": 311.524,
+              "required_g": 0.9291357583824258,
+              "segment": 0,
+              "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+            },
+            {
+              "color": "#FFFFFF",
+              "filament_mm": 215.369,
+              "required_g": 0.6423487087577991,
+              "segment": 1,
+              "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+            },
+            {
+              "color": "#000000",
+              "filament_mm": 375.934,
+              "required_g": 1.1212417733199973,
+              "segment": 2,
+              "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+            }
+          ],
+          "sheet": {
+            "allowed": [
+              "smooth-pei"
+            ],
+            "material": "PLA",
+            "sheet": "smooth-pei",
+            "verdict": "passed"
+          },
+          "tools": [
+            {
+              "result": {
+                "need": {
+                  "buffer_g": 5.0,
+                  "required_g": 0.9291357583824258
+                },
+                "remaining_g": 634.4158169031673,
+                "spool": {
+                  "id": "01a21932-93a1-7c31-9cce-4a2c0602b24b",
+                  "name": "Prusament PLA black"
+                },
+                "verdict": "passed"
+              },
+              "tool": 0
+            }
+          ],
+          "verdict": "passed"
+        }
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:41.312995100Z",
+      "source": "operator"
+    },
+    {
+      "id": "01a22772-7180-7922-b5d4-7d68a91fd04d",
+      "kind": "action_requested",
+      "payload": {
+        "action": {
+          "action": "start_print",
+          "actor": "operator",
+          "file_name": "two-colour-box.gcode",
+          "manifest": {
+            "allowed": {},
+            "camera_check": "01a22772-3d66-7d03-ae54-b0e806f5298c",
+            "file_name": "two-colour-box.gcode",
+            "material": "Prusament PLA @COREONE 0.6",
+            "metadata": {
+              "bed_frame": "bed-20261129-071508.jpg in the run folder's preflight folder",
+              "bed_frame_age_s": "15",
+              "bed_frame_max_age_s": "120",
+              "bed_frame_sha256": "91b1049647828ba2e1870055ac3c51d16bc74021a5e6457161a0e993b9a1fabb",
+              "bed_frame_taken_at": "2026-11-29T07:15:26-06:00",
+              "bed_verdict": "clear",
+              "gcode_sha256": "0e308c5201d7c12c6bccb2936aa13f5000f0df284dd4c6495e805e4751dd9c3e",
+              "octoprint_state": "Operational",
+              "preflight_file": "two-colour-box.gcode",
+              "preflight_passed": "true",
+              "preflight_report": "20261129-071508.json in the run folder's preflight folder",
+              "preflight_stamp": "20261129-071508",
+              "started_by": "the operator's start command",
+              "user_approved": "true"
+            },
+            "nozzle_diameter_mm": 0.6,
+            "segment_spools": [
+              {
+                "segment": 1,
+                "spool_id": "01a21932-92c3-7e61-a71c-79df1f4be04c"
+              },
+              {
+                "segment": 2,
+                "spool_id": "01a21932-93a1-7c31-9cce-4a2c0602b24b"
+              }
+            ],
+            "sheet": "smooth-pei",
+            "slicer_profile": "0.20mm STRUCTURAL @COREONE 0.6"
+          },
+          "reason": "the operator's start command: preflight 20261129-071508.json passed, the bed frame was judged clear, and a person approved this print"
+        },
+        "action_id": "01a22772-7158-7532-bb06-4ed2ada311b6",
+        "actor": "operator"
+      },
+      "print_id": "01a22772-7126-7c02-8777-e56850dfc0ad",
+      "received_at": "2026-11-29T13:15:41.312798400Z",
+      "source": "operator"
+    }
+  ]
+}

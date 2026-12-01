@@ -4,6 +4,10 @@ Every command the `printobserver` program has, one entry each. This document
 covers what a command is made of, the four global options, the exit statuses,
 and the commands — each with its arguments, its output and its failures.
 
+Following a print from outside, `status` is no frame: take and open your own
+`look` at each point [Supervising from outside](common-operations.md#supervising-from-outside)
+names.
+
 Nothing here is a list somebody maintains. The set of commands is one per
 operation the server serves — but for the look at the printer, which the server
 declares as the look's form with no print named and so is `look` without

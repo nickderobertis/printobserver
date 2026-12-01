@@ -92,9 +92,24 @@ fn stand_at(machine: &Machine, position: u64) {
         .store(position, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// Hold a recorded change to the fixture's first: red, at layer 3, Z 0.6.
+/// Hold a recorded change to the fixture's first: red, at layer 3, Z 0.6,
+/// counted from 0 as the record counts it.
 fn is_the_first_change(change: &Value, offset: u64) {
     assert_eq!(change["index"], json!(0), "{change}");
+    assert_eq!(change.get("number"), None, "{change}");
+    is_the_first_change_where(change, offset);
+}
+
+/// Hold a change the agent's context names to the fixture's first, numbered
+/// from 1 as a person numbers it, and carrying no count from 0.
+fn is_the_first_change_the_agent_reads(change: &Value, offset: u64) {
+    assert_eq!(change["number"], json!(1), "{change}");
+    assert_eq!(change.get("index"), None, "{change}");
+    is_the_first_change_where(change, offset);
+}
+
+/// Hold a change to where and what the fixture's first is.
+fn is_the_first_change_where(change: &Value, offset: u64) {
     assert_eq!(change["kind"], json!("color_change"), "{change}");
     assert_eq!(change["offset_bytes"], json!(offset), "{change}");
     assert_eq!(change["layer"], json!(3), "{change}");
@@ -180,7 +195,7 @@ fn before_the_change(world: &World, print_id: &str, offsets: &[u64]) {
     assert_eq!(before["expected_color"], json!(WHITE), "{before}");
     let plan = slicer(world, print_id);
     assert_eq!(plan["expected_color"], json!(WHITE), "{plan}");
-    is_the_first_change(&plan["next_change"], offsets[0]);
+    is_the_first_change_the_agent_reads(&plan["next_change"], offsets[0]);
     assert_eq!(plan.get("change_waiting"), None, "{plan}");
 }
 
@@ -215,9 +230,9 @@ fn waiting_at_the_change(world: &World, machine: &Machine, offsets: &[u64]) -> V
     assert_eq!(waiting["waiting"], json!(0), "{waiting}");
     assert_eq!(waiting["expected_color"], json!(RED), "{waiting}");
     let plan = slicer(world, &print_id);
-    is_the_first_change(&plan["change_waiting"], offsets[0]);
+    is_the_first_change_the_agent_reads(&plan["change_waiting"], offsets[0]);
     assert_eq!(plan["expected_color"], json!(RED), "{plan}");
-    assert_eq!(plan["next_change"]["index"], json!(1), "{plan}");
+    assert_eq!(plan["next_change"]["number"], json!(2), "{plan}");
     assert!(plan["minutes_to_next_change"].is_i64(), "{plan}");
     reached
 }
@@ -253,7 +268,7 @@ fn carried_on_from_the_change(world: &World, machine: &Machine, offsets: &[u64])
     assert_eq!(carried_on["expected_color"], json!(RED), "{carried_on}");
     let plan = slicer(world, &print_id);
     assert_eq!(plan.get("change_waiting"), None, "{plan}");
-    assert_eq!(plan["next_change"]["index"], json!(1), "{plan}");
+    assert_eq!(plan["next_change"]["number"], json!(2), "{plan}");
     resumed
 }
 

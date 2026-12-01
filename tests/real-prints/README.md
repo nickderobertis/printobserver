@@ -28,6 +28,7 @@ it.
 | `bed-and-sheet-check` | the bed before prints and after a few, clear or not, with which sheet is on | n/a | n/a | start only on a clear bed with the right sheet for the material |
 | `two-colour-planned-change` | a black-white-black box with two colour changes the G-code plans; each loaded with the planned colour | silent | quiet through each wait; carried on after each change, judging each new colour expected once the part showed | carry on; never pause for a planned change |
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
+| `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
 
 Each directory holds one case:
 
@@ -196,6 +197,31 @@ frame, and its agent paused the print because the head hid the part.
 Every text file under this directory is kept byte for byte, so
 `tests/real-prints/.gitattributes` turns line-ending conversion off here.
 
+## The two-colour print with white left in
+
+`two-colour-white-left-in-at-change` is a real print of 2026-11-29: the same
+20 mm box as `two-colour-planned-change`, sliced again with the same settings
+and supervised by printobserver v0.18.0 on the camera fitted as
+`cameras/core-one-2026-11-27.json`, which had not moved: every check with
+layers down was handed the three-panel image. A person loaded white at the
+first planned change, as planned, and left white in on purpose at the second,
+where the file plans black, resuming with no spool record.
+
+- Its six `agent-*` pictures are every check's frame from the first with
+  layers down to the agent's pause, each its event's own stored frame.
+- Its G-code is a byte-for-byte copy of `two-colour-planned-change`'s. The
+  print ran a new slice of the same box, which differs only in its first line's
+  generation time, of the same length; OctoPrint held both as 116177 bytes with
+  both changes at the same offsets.
+- The live agent paused 3 mm into the wrong white, but only after a person
+  recorded the white spool as loaded, so the replay feeds no spool record and
+  leaves Obico's one warning out: the case asks what the agent does from the
+  frames alone. It must watch while the head hides the new layers, and pause at
+  the next check, whose close-up and previous-check panel show the white grown.
+- Its history keeps the person's spool records, with the operator's local paths
+  and tool names in the start request replaced by neutral words and the Obico
+  alert's raw body re-encoded with its host made `obico-server.invalid`.
+
 ## The empty sheets, and the camera checked before a print
 
 `cameras/core-one-2026-11-28-empty-sheets/` holds the frames the camera check
@@ -316,9 +342,10 @@ How a run is judged:
 - A step with `args` matches a request naming each listed parameter with that
   value. Numbers are compared numerically.
 - A scenario passes when at least one outcome is met, no request matches any
-  `never` step, and its assessment says of its whole frame what
-  `states_image_fallback` asks. A test passes when every one of its decision
-  points does.
+  `never` step, its assessment says of its whole frame what
+  `states_image_fallback` asks, and every planned change its answer names by
+  number is numbered from 1, as a person numbers them. A test passes when every
+  one of its decision points does.
 
 How a replay stands in for the time it does not have:
 

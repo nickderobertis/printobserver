@@ -470,11 +470,13 @@ impl Lean {
     }
 
     /// What the harness process of each run was started with and handed, in
-    /// order.
+    /// order: each line the responder has finished writing, as one it is still
+    /// appending has no newline yet.
     fn seen(&self) -> Vec<Value> {
         std::fs::read_to_string(self.root.path().join("seen.json.lines"))
             .unwrap_or_default()
-            .lines()
+            .split_inclusive('\n')
+            .filter_map(|line| line.strip_suffix('\n'))
             .map(|line| printobserver_types::serde_json::from_str(line).expect("a document"))
             .collect()
     }
@@ -685,6 +687,27 @@ fn is_a_lean_check(run: &Run, installer: &str, stored_frames: &[String]) {
         "{installer}: the facts carry events from before the agent's last answer: {facts}"
     );
     adds_nothing_to(&facts, read, "facts");
+    // What the turn is handed beside its facts is not stated in them again:
+    // its own event, whole above them, and the image it was handed.
+    let (_, after) = prompt
+        .split_once("## The event")
+        .unwrap_or_else(|| panic!("{installer}: the prompt carries no event:\n{prompt}"));
+    let (_, block) = after.split_once("```json\n").expect("the event is a block");
+    let (event, _) = block.split_once("\n```").expect("the block closes");
+    let event: Value = printobserver_types::serde_json::from_str(event).expect("the event is JSON");
+    assert!(
+        !events.iter().any(|shown| shown["id"] == event["id"]),
+        "{installer}: the facts repeat the turn's own event: {facts}"
+    );
+    assert_ne!(
+        facts.get("newest_event"),
+        Some(&event["id"]),
+        "{installer}: the facts name the turn's own event as the newest: {facts}"
+    );
+    assert!(
+        facts.get("latest_image").is_none(),
+        "{installer}: the facts name the image the turn was handed: {facts}"
+    );
     for field in ["layer", "z_mm", "types", "final_z_mm", "minutes_left"] {
         assert!(
             !facts["slicer"][field].is_null(),
