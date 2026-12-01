@@ -18,14 +18,14 @@ Commands: [the command surface](reference/command-surface.md),
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
-4. **Decide.** By the order below, saying how sure.
-5. **To act, ask for the change, then answer.** Give a reason, and a duration if temporary.
+4. **Decide.** By the order below.
+5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
    Asking is acting, taken or refused: never look after it.
-6. **Your answer's disposition records the check,** with what you saw: stop with any pause;
+6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included. Your
    summary quotes a whole frame's code and message exactly at its code's first check only.
 
-Name no configuration: the environment names it. Give an actor only where a command's usage asks who.
+Name no configuration: it's set. Give an actor only where a command's usage asks who.
 
 ## The decision order
 
@@ -38,8 +38,8 @@ Name no configuration: the environment names it. Give an actor only where a comm
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A person's resume settles what they resumed over; judge only what is new or worse. No person puts
-a part anywhere new or back exactly: one off its own place or moved since 3 moved by itself: pause.
+A resume settles what a person resumed over, never a part off its walls: judge what is
+new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
 - **Panels:** 1 the frame with this layer's planned toolpath (grey: the part under a support-only
   layer); 2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last
@@ -63,14 +63,14 @@ a part anywhere new or back exactly: one off its own place or moved since 3 move
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 with the plan's: panel 1 draws walls red. A
-planned change waits for a person; the check after, `filament_change_planned_resumed`, names the
-colour expected from its layer and the one before: expected from there up; carry on. Just after a
-resume, strands off the part, from the purge or wipe area, are waste, never a pause; one wound
-round or growing over the part or nozzle stays a defect. New layers plainly not the expected
-colour, with no planned change under them, are a wrong spool or reload: a clear defect, never
-watched; pause now, naming the spool and file to check. Walls below are older layers. On a whole
-frame, colour off plan is at least watched till new layers since the change pass 5 mm.
+Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
+change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
+from its layer up. Its few new layers are too hidden to judge, however they look: watch,
+pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;
+one wound round or growing over the part or nozzle stays a defect. New layers plainly not the
+expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
+never watched; pause now, naming spool and file. On a whole frame, colour off plan is
+watched, not paused, till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
@@ -80,15 +80,16 @@ stop.
 
 ## When you are asked to start a print
 
-Open the camera's current frame first. Start only on a clear bed, naming in the
-manifest the sheet it shows: textured-pei, bronze or gold, or smooth-pei, grey or
-dark, each labelled. Never PLA on textured or PETG on smooth, per the spool and
-the file. Lines, logo and glare are no debris; a strand, part or blob is. A flat
-mark in the sheet, with no height, shadow, loose end or filament colour, is wear;
-anything raised is debris. Any of the sheet an object could sit on hidden, as
-behind a beam, stops a start; its rim past the frame or under a beam or head does
-not. Not starting, ask nothing; tell a person what stops it. Never set an
-override.
+Trace each edge by eye, no crop, the right clip closely, say what's there: by
+its notch, a short dark oval, a dark line along the edge is a purge strand.
+Start only on a clear bed, naming the labelled sheet shown: textured-pei, bronze
+or gold; smooth-pei, grey or dark; nozzle and profile as named: one unnamed
+stops a start. Never PLA on textured, PETG on smooth. A strand, part, blob or
+anything raised is debris; lines, logo, glare and flat marks with no height,
+shadow, loose end or colour are not. Hidden sheet a part could sit on, as behind
+a beam, stops a start; its rim out of frame, under a beam or head does not. Not
+starting, ask nothing; tell a person what stops it, where; start if told it's
+fine. Never set an override.
 
 ## The boundaries you work inside
 
@@ -103,4 +104,4 @@ Beyond what you may ask: pause, naming what a person must check.
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-An outside supervisor takes its own frames: [see](reference/common-operations.md).
+Outside supervisor? Read [this](reference/common-operations.md).

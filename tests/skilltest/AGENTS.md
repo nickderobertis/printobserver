@@ -71,6 +71,11 @@ The rules the real-print suite is held to, and why.
 - **An answer of `stop` that asked for no pause fails its decision point.** The
   server refuses it once in the same turn and writes down `agent_stop_unacted`
   when it comes again.
+- **A planned change is named from 1, as a person names it.** A check fails whose
+  answer or request reasons name a `colour change <n>`, or a `change <n>` beside a
+  layer, that is not the file's change of that number starting that layer, counted
+  from 1 in file order: the live agent of 2026-11-29 called the change at layer 40
+  `change 1`.
 - **A case's position and time are data,** in `case.json`; `checks_real_prints` and
   `tests/skilltest-wiring` hold them. `just skilltest-record` folds a run into
   `results/latest.json`.

@@ -309,11 +309,13 @@ impl Compacting {
         .await;
     }
 
-    /// What each harness process recorded as it started, in order.
+    /// What each harness process recorded as it started, in order: each line
+    /// it has finished writing, as one it is still appending has no newline yet.
     fn seen(&self) -> Vec<Value> {
         std::fs::read_to_string(self.path("seen.json.lines"))
             .unwrap_or_default()
-            .lines()
+            .split_inclusive('\n')
+            .filter_map(|line| line.strip_suffix('\n'))
             .map(|line| printobserver_types::serde_json::from_str(line).expect("a document"))
             .collect()
     }

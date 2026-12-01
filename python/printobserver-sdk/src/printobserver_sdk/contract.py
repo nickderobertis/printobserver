@@ -383,7 +383,7 @@ class AgentContext(TypedDict):
     # ones when none was named, newest first.
     recent_events: list[AgentEvent]
     # What the slicer planned at the job's current file position.
-    slicer: NotRequired[SlicerPlan | None]
+    slicer: NotRequired[AgentSlicerPlan | None]
 
 
 class AgentEvent(TypedDict):
@@ -419,6 +419,36 @@ class AgentHeater(TypedDict):
     target_c: NotRequired[float | None]
 
 
+class AgentPlannedChange(TypedDict):
+    """`AgentPlannedChange`, as the contracts declare it.
+
+    One stop the print's own G-code plans, as a turn reads it:
+    `PlannedChange`
+    numbered the way a person counts a print's changes, the first being 1.
+
+    The record a change is kept under counts from 0, as the file's own
+    order
+    does; a turn is never handed that count, so that the number it reads
+    and the
+    number it says are the ones the operator says.
+    """
+
+    # The colour loaded at it, as `#RRGGBB` in upper case; null for an
+    # `M601`, and for an `M600` whose file names no colour.
+    color: str | None
+    # What it stops the print for.
+    kind: PlannedChangeKind
+    # The first layer printed after it, counting the first as 1: the layer
+    # whose `;Z:` is the change's height.
+    layer: int
+    # Its number among the file's changes, counting from 1 in file order.
+    number: int
+    # The byte offset of the first byte of its `M600` or `M601` line.
+    offset_bytes: int
+    # That layer's height, in millimetres.
+    z_mm: float
+
+
 class AgentPrint(TypedDict):
     """`AgentPrint`, as the contracts declare it.
 
@@ -444,6 +474,61 @@ class AgentPrinter(TypedDict):
     bed: NotRequired[AgentHeater | None]
     # Each tool's heater, in order.
     tools: NotRequired[list[AgentHeater]]
+
+
+class AgentSlicerPlan(TypedDict):
+    """`AgentSlicerPlan`, as the contracts declare it.
+
+    What the slicer planned at the job's current file position, as a turn
+    reads
+    it: `SlicerPlan` with each planned change an `AgentPlannedChange`.
+    """
+
+    # Each setting in force the plan at this height says is wrong.
+    at_odds: NotRequired[list[PlanMismatch]]
+    # The planned change the printer is waiting at now, for a person to
+    # finish; absent when it is waiting at none.
+    change_waiting: NotRequired[AgentPlannedChange | None]
+    # The colour the print should be laying at the current position, as
+    # `#RRGGBB`; absent when the file plans no change or names no colour
+    # there.
+    expected_color: NotRequired[str | None]
+    # The part-cooling fan speed, in percent.
+    fan_percent: NotRequired[SetValue | None]
+    # The final layer's height, in millimetres.
+    final_z_mm: NotRequired[float | None]
+    # The flow factor, one meaning one hundred percent.
+    flow_factor: NotRequired[SetValue | None]
+    # The layer the print is in, counting the first as 1; absent before the
+    # first.
+    layer: NotRequired[int | None]
+    # The slicer's own estimate of the minutes left, at the current
+    # position.
+    minutes_left: NotRequired[int | None]
+    # The slicer's own count of the minutes to that change, from the latest
+    # `M73 C` the position has reached; absent when there is no next change
+    # or no count.
+    minutes_to_next_change: NotRequired[int | None]
+    # The next change the file plans after the current position; absent when
+    # it plans none there.
+    next_change: NotRequired[AgentPlannedChange | None]
+    # How many objects the file lays down; absent when it labels none.
+    object_count: NotRequired[int | None]
+    # The bed area each object the file lays down covers, unnamed, as
+    # `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
+    # the file's object numbers.
+    objects: NotRequired[list[list[int]]]
+    # How far the plan has risen since an earlier frame; absent before any
+    # frame is half an hour old.
+    rise: NotRequired[Rise | None]
+    # What the current layer lays material as, in the order the file first
+    # names each: `Perimeter`, `Support material`, `Bridge infill`.
+    types: NotRequired[list[str]]
+    # The facts the file does not state, which are therefore unknown rather
+    # than absent.
+    unknown: NotRequired[list[PlanFact]]
+    # The current layer's height, in millimetres.
+    z_mm: NotRequired[float | None]
 
 
 class AgentStopUnactedPayload(TypedDict):
@@ -4140,68 +4225,6 @@ class SignalPosition(TypedDict):
     position: FilePosition
 
 
-class SlicerPlan(TypedDict):
-    """`SlicerPlan`, as the contracts declare it.
-
-    What the slicer planned at the print's current file position: the
-    shape
-    and place of what should be printing, read from the print's own
-    G-code.
-
-    These are the slicer's plan rather than an observation: a feature
-    named
-    here is part of the design at this height, and nothing here says how
-    well
-    it printed.
-    """
-
-    # Each setting in force the plan at this height says is wrong.
-    at_odds: NotRequired[list[PlanMismatch]]
-    # The planned change the printer is waiting at now, for a person to
-    # finish; absent when it is waiting at none.
-    change_waiting: NotRequired[PlannedChange | None]
-    # The colour the print should be laying at the current position, as
-    # `#RRGGBB`; absent when the file plans no change or names no colour
-    # there.
-    expected_color: NotRequired[str | None]
-    # The part-cooling fan speed, in percent.
-    fan_percent: NotRequired[SetValue | None]
-    # The final layer's height, in millimetres.
-    final_z_mm: NotRequired[float | None]
-    # The flow factor, one meaning one hundred percent.
-    flow_factor: NotRequired[SetValue | None]
-    # The layer the print is in, counting the first as 1; absent before the
-    # first.
-    layer: NotRequired[int | None]
-    # The slicer's own estimate of the minutes left, at the current
-    # position.
-    minutes_left: NotRequired[int | None]
-    # The slicer's own count of the minutes to that change, from the latest
-    # `M73 C` the position has reached; absent when there is no next change
-    # or no count.
-    minutes_to_next_change: NotRequired[int | None]
-    # The next change the file plans after the current position; absent when
-    # it plans none there.
-    next_change: NotRequired[PlannedChange | None]
-    # How many objects the file lays down; absent when it labels none.
-    object_count: NotRequired[int | None]
-    # The bed area each object the file lays down covers, unnamed, as
-    # `[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of
-    # the file's object numbers.
-    objects: NotRequired[list[list[int]]]
-    # How far the plan has risen since an earlier frame; absent before any
-    # frame is half an hour old.
-    rise: NotRequired[Rise | None]
-    # What the current layer lays material as, in the order the file first
-    # names each: `Perimeter`, `Support material`, `Bridge infill`.
-    types: NotRequired[list[str]]
-    # The facts the file does not state, which are therefore unknown rather
-    # than absent.
-    unknown: NotRequired[list[PlanFact]]
-    # The current layer's height, in millimetres.
-    z_mm: NotRequired[float | None]
-
-
 class SpoolAdjustedPayload(TypedDict):
     """`SpoolAdjustedPayload`, as the contracts declare it.
 
@@ -5998,7 +6021,7 @@ SHAPES: dict[str, object] = json.loads(
      "required": false,
      "shape": {
       "nullable": {
-       "ref": "SlicerPlan"
+       "ref": "AgentSlicerPlan"
       }
      }
     }
@@ -6069,6 +6092,58 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "AgentPlannedChange": {
+  "struct": {
+   "fields": {
+    "color": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "kind": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PlannedChangeKind"
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "number": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "offset_bytes": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "AgentPrint": {
   "struct": {
    "fields": {
@@ -6120,6 +6195,165 @@ SHAPES: dict[str, object] = json.loads(
        "ref": "AgentHeater"
       },
       "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "AgentSlicerPlan": {
+  "struct": {
+   "fields": {
+    "at_odds": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "PlanMismatch"
+      },
+      "non_empty": false
+     }
+    },
+    "change_waiting": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "AgentPlannedChange"
+      }
+     }
+    },
+    "expected_color": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "fan_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "SetValue"
+      }
+     }
+    },
+    "final_z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "flow_factor": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "SetValue"
+      }
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "minutes_left": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "minutes_to_next_change": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "next_change": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "AgentPlannedChange"
+      }
+     }
+    },
+    "object_count": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "objects": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "list": {
+        "scalar": "integer"
+       },
+       "non_empty": true
+      },
+      "non_empty": false
+     }
+    },
+    "rise": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Rise"
+      }
+     }
+    },
+    "types": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "scalar": "string"
+      },
+      "non_empty": false
+     }
+    },
+    "unknown": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "PlanFact"
+      },
+      "non_empty": false
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
      }
     }
    },
@@ -12090,165 +12324,6 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "ref": "FilePosition"
-     }
-    }
-   },
-   "tag_field": "",
-   "variants": {}
-  }
- },
- "SlicerPlan": {
-  "struct": {
-   "fields": {
-    "at_odds": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "ref": "PlanMismatch"
-      },
-      "non_empty": false
-     }
-    },
-    "change_waiting": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "PlannedChange"
-      }
-     }
-    },
-    "expected_color": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "string"
-      }
-     }
-    },
-    "fan_percent": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "SetValue"
-      }
-     }
-    },
-    "final_z_mm": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "number"
-      }
-     }
-    },
-    "flow_factor": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "SetValue"
-      }
-     }
-    },
-    "layer": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "minutes_left": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "minutes_to_next_change": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "next_change": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "PlannedChange"
-      }
-     }
-    },
-    "object_count": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "integer"
-      }
-     }
-    },
-    "objects": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "list": {
-        "scalar": "integer"
-       },
-       "non_empty": true
-      },
-      "non_empty": false
-     }
-    },
-    "rise": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "ref": "Rise"
-      }
-     }
-    },
-    "types": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "scalar": "string"
-      },
-      "non_empty": false
-     }
-    },
-    "unknown": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "list": {
-       "ref": "PlanFact"
-      },
-      "non_empty": false
-     }
-    },
-    "z_mm": {
-     "paired_with": "",
-     "required": false,
-     "shape": {
-      "nullable": {
-       "scalar": "number"
-      }
      }
     }
    },

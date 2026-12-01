@@ -27,11 +27,12 @@ fn control(record: &Path) -> (String, mpsc::Receiver<String>) {
             let read = connection.read(&mut request).expect("a request");
             let text = String::from_utf8_lossy(&request[..read]).into_owned();
             let path = text.split_whitespace().nth(1).unwrap_or("").to_owned();
-            let body = if path == "/started" || path == "/compaction-started" {
-                record.clone()
-            } else {
-                String::new()
-            };
+            let body =
+                if ["/started", "/compaction-started", "/check-started"].contains(&path.as_str()) {
+                    record.clone()
+                } else {
+                    String::new()
+                };
             connection
                 .write_all(
                     format!(
@@ -150,6 +151,111 @@ fn a_compaction_is_reported_as_one_and_its_output_is_kept() {
     assert_eq!(std::fs::read_to_string(&record).expect("kept"), answer);
     assert_eq!(heard.recv().expect("a report"), "/compaction-started");
     assert_eq!(heard.recv().expect("a report"), "/compaction-exited");
+}
+
+/// The launcher with `arguments`, its prompt fed on its input and closed, as the
+/// engine hands a run its prompt under `--input-format text`, and the input the
+/// responder says it was handed.
+fn prompted(launcher: &Path, arguments: &[&str], prompt: &str) -> (Output, String) {
+    let input = launcher.with_file_name("input.json");
+    let mut child = when_not_busy(|| {
+        Command::new(launcher)
+            .args(arguments)
+            .env("PRINTOBSERVER_RESPONDER_SEEN", &input)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    })
+    .expect("the launcher starts");
+    child
+        .stdin
+        .take()
+        .expect("its input")
+        .write_all(prompt.as_bytes())
+        .expect("it reads");
+    let output = child.wait_with_output().expect("it ends");
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    let seen: printobserver_types::serde_json::Value = printobserver_types::serde_json::from_str(
+        &std::fs::read_to_string(&input).unwrap_or_else(|_| panic!("the responder ran: {said}")),
+    )
+    .expect("the responder's record");
+    let handed = seen["stdin"].as_str().expect("its input").to_owned();
+    (output, handed)
+}
+
+/// The server's readiness check turn, the one `printobserver check-harness`
+/// asks for, is reported on its own two paths rather than as a supervision
+/// turn, and its prompt still reaches the harness byte for byte.
+#[test]
+fn a_readiness_check_is_reported_as_one_and_its_prompt_is_handed_on() {
+    let scratch = TempDir::new().expect("a directory");
+    let record = scratch.path().join("record");
+    let (address, heard) = control(&record);
+    let launcher = installed(scratch.path(), &address, &responder());
+    let prompt = printobserver_server::readiness::check_prompt();
+    let (output, handed) = prompted(&launcher, &["-p", "--input-format", "text"], &prompt);
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{said}");
+    assert_eq!(handed, prompt);
+    assert!(record.exists(), "the check's output is kept");
+    assert_eq!(heard.recv().expect("a report"), "/check-started");
+    assert_eq!(heard.recv().expect("a report"), "/check-exited");
+}
+
+/// A turn handed any other prompt on its input is a supervision turn, however
+/// the prompt arrives, and its prompt reaches the harness unchanged.
+#[test]
+fn a_turn_prompted_on_its_input_is_reported_as_a_turn() {
+    let scratch = TempDir::new().expect("a directory");
+    let record = scratch.path().join("record");
+    let (address, heard) = control(&record);
+    let launcher = installed(scratch.path(), &address, &responder());
+    let prompt = "printobserver context --print-id P: caf\u{e9}, is the print right?";
+    let (output, handed) = prompted(&launcher, &["-p", "--input-format", "text"], prompt);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(handed, prompt);
+    assert_eq!(heard.recv().expect("a report"), "/started");
+    assert_eq!(heard.recv().expect("a report"), "/exited");
+}
+
+/// The harness's own sign-in status command, which a check runs before its
+/// turn, is no run: it passes straight through with its exit, reports nothing
+/// and keeps no record.
+#[test]
+fn a_status_command_is_passed_through_and_reported_nowhere() {
+    let scratch = TempDir::new().expect("a directory");
+    let record = scratch.path().join("record");
+    let (address, heard) = control(&record);
+    let launcher = installed(scratch.path(), &address, &responder());
+    let mut command = Command::new(&launcher);
+    command
+        .args(["auth", "status", "--json"])
+        .stdin(Stdio::null())
+        .env("MOCK_STDOUT", "{\"loggedIn\": true}")
+        .env("MOCK_EXIT", "4");
+    let output = when_not_busy(|| command.output()).expect("the launcher starts");
+    assert_eq!(
+        output.status.code(),
+        Some(4),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "{\"loggedIn\": true}"
+    );
+    assert!(!record.exists());
+    assert!(
+        heard
+            .recv_timeout(std::time::Duration::from_millis(500))
+            .is_err(),
+        "a status command reported to the replay"
+    );
 }
 
 /// The harness's input and error streams are the caller's, and its output arrives

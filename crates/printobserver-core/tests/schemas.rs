@@ -40,8 +40,9 @@ use printobserver_core::{
     UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
 };
 use printobserver_core::{
-    AgentContext, AgentEvent, AgentHeater, AgentPrint, AgentPrinter, PlanFact, PlanMismatch,
-    PlannedChange, PlannedChangeKind, PlannedChanges, PlannedSegment, Rise, SetValue, SlicerPlan,
+    AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
+    AgentSlicerPlan, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, PlannedChanges,
+    PlannedSegment, Rise, SetValue, SlicerPlan,
 };
 use printobserver_types::contract::{Sample, TypeContract, schema_of};
 use printobserver_types::serde_json::Value;
@@ -219,6 +220,14 @@ fn generated() -> Vec<(String, Value)> {
     entries.push(("AgentPrinter.json".to_owned(), schema_of::<AgentPrinter>()));
     entries.push(("AgentHeater.json".to_owned(), schema_of::<AgentHeater>()));
     entries.push(("AgentEvent.json".to_owned(), schema_of::<AgentEvent>()));
+    entries.push((
+        "AgentSlicerPlan.json".to_owned(),
+        schema_of::<AgentSlicerPlan>(),
+    ));
+    entries.push((
+        "AgentPlannedChange.json".to_owned(),
+        schema_of::<AgentPlannedChange>(),
+    ));
     entries.push(("PlanMismatch.json".to_owned(), schema_of::<PlanMismatch>()));
     entries.push(("PlanFact.json".to_owned(), schema_of::<PlanFact>()));
     let context = print_context();

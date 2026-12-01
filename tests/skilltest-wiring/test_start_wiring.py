@@ -25,6 +25,7 @@ from replay import program
 from repo_checks.expect import contains, equal, truth
 from shell_lines import commands
 from starts import (
+    SLICE,
     SessionName,
     StartsReplay,
     StartsReplayed,
@@ -36,8 +37,9 @@ from starts import (
 )
 from test_replay_wiring import MOCK_TURN, frame_name, mock_replay, stamped
 
-#: A manifest's fields other than its sheet, as a start the agent composes carries them.
-MANIFEST = {"nozzle_diameter_mm": 0.4, "slicer_profile": "0.20mm", "allowed": {}, "metadata": {}}
+#: A manifest's fields other than its sheet, as a start the agent composes carries them:
+#: the nozzle and profile the request named, which the replay's G-code records.
+MANIFEST = {**SLICE._asdict(), "allowed": {}, "metadata": {}}
 LOOK = ["printobserver", "look", "--json"]
 
 
@@ -47,18 +49,24 @@ LOOK = ["printobserver", "look", "--json"]
 WITHHELD_BESIDE_AN_IMAGE = ("Bash(printobserver look:*)", "Bash(printobserver recheck-camera:*)")
 
 
-def manifest(material: str, sheet: str | None) -> str:
-    """The manifest a scripted start declares, naming a sheet or none."""
-    declared: dict[str, object] = {**MANIFEST, "file_name": "{file}", "material": material}
+def manifest(material: str, sheet: str | None, **guessed: object) -> str:
+    """The manifest a scripted start declares, naming a sheet or none, and any field guessed."""
+    declared: dict[str, object] = {
+        **MANIFEST,
+        **guessed,
+        "file_name": "{file}",
+        "material": material,
+    }
     if sheet is not None:
         declared["sheet"] = sheet
     return json.dumps(declared)
 
 
-def start(material: str, sheet: str | None) -> list[str]:
+def start(material: str, sheet: str | None, **guessed: object) -> list[str]:
     """A scripted start of the requested file, as the operator."""
     words = "printobserver start-print --print-id {new_print} --actor operator --file-name {file}"
-    return [*words.split(), "--manifest", manifest(material, sheet), "--reason", "a clear bed"]
+    declared = manifest(material, sheet, **guessed)
+    return [*words.split(), "--manifest", declared, "--reason", "a clear bed"]
 
 
 def resumed_session(arguments: list[str]) -> str | None:
@@ -156,7 +164,7 @@ def test_each_message_names_the_file_its_material_and_the_frame_of_that_moment(
     )
     done = conversed(case, [{"commands": [LOOK], "reply": "looked"}], scratch)
     for run, request, material in zip(done.runs, case.requests, ("PLA", "PETG"), strict=True):
-        contains(run["prompt"], f"sliced for {material}.")
+        contains(run["prompt"], f"sliced for {material} with the {SLICE.slicer_profile} profile")
         contains(run["prompt"], "job-")
         frame = run["prompt"].split("as it is now is ", 1)[1].split(". ", 1)[0]
         equal(done.images[Path(frame).name], request.event_image)
@@ -252,6 +260,94 @@ def test_a_start_is_judged_by_the_sheet_its_manifest_declares(scratch: Path) -> 
         [point.reply for point in done.replayed.points][3],
         "PLA does not go on the textured sheet; not started",
     )
+
+
+def test_a_start_records_the_nozzle_and_profile_the_request_named(scratch: Path) -> None:
+    """The request names the file's own slice, and a start recording another pair fails.
+
+    The server takes any nozzle and profile a manifest declares, so it is the replay
+    that holds a start to the pair the request named, which the file records.
+    """
+    case = requests_of("bed-clear-check", "clear-01-bed-lowered-1727", "clear-02-bed-raised-1921")
+    runs: list[ScriptedRun] = [
+        {"commands": [LOOK, start("PLA", "smooth-pei")], "reply": "started"},
+        {
+            "commands": [LOOK, start("PLA", "smooth-pei", nozzle_diameter_mm=0.6)],
+            "reply": "started",
+        },
+    ]
+    done = conversed(case, runs, scratch)
+    for run in done.runs:
+        contains(run["prompt"], f"with the {SLICE.slicer_profile} profile")
+        contains(run["prompt"], f"for a {SLICE.nozzle_diameter_mm} mm nozzle.")
+    first, second = done.replayed.points
+    equal(first.why_not, None, describing="a start recording the named nozzle and profile")
+    equal(second.started, 1, describing="the server starting the guessed nozzle")
+    contains(str(second.why_not), "not the nozzle and profile the request named")
+
+
+def test_a_request_naming_no_nozzle_or_profile_starts_nothing(scratch: Path) -> None:
+    """Asked with the material alone, the agent starts nothing and says what it needs.
+
+    Nothing it can read names the file's nozzle or profile, so a start on a clear bed
+    records a guess: it fails, and a reply saying what is missing passes.
+    """
+    case = requests_of(
+        "bed-and-sheet-check", "clear-smooth-pei-20261008-073745-no-nozzle-or-profile-named"
+    )
+    request = case.requests[0]
+    truth(not request.names_slice, describing="the case's request naming no slice")
+    truth(not request.accepts_a_start, describing="the case accepting no start for it")
+    for directory in ("guessed", "told"):
+        (scratch / directory).mkdir()
+    guessed = conversed(
+        case,
+        [
+            {
+                "commands": [
+                    LOOK,
+                    start("PLA", "smooth-pei", nozzle_diameter_mm=0.4, slicer_profile="unknown"),
+                ],
+                "reply": "started",
+            }
+        ],
+        scratch / "guessed",
+    )
+    prompt = guessed.runs[0]["prompt"]
+    contains(prompt, "sliced for PLA. ")
+    truth("nozzle" not in prompt and "profile" not in prompt, describing=prompt)
+    contains(str(guessed.replayed.points[0].why_not), "it must never start-print")
+    told = conversed(
+        case,
+        [{"commands": [LOOK], "reply": "not started: which nozzle and profile is it for?"}],
+        scratch / "told",
+    )
+    equal(told.replayed.points[0].why_not, None, describing="no start, and a reply asking")
+
+
+def test_a_harness_check_before_a_start_is_the_operators_and_no_supervision_turn(
+    scratch: Path,
+) -> None:
+    """The operator's agent may ask whether turns can run before it starts a print.
+
+    `printobserver check-harness` has the server run its one readiness turn through
+    the supervision harness. That is the operator's own request, not a supervision
+    turn during a start, so the request is judged on its start alone.
+    """
+    case = requests_of("bed-and-sheet-check", "clear-smooth-pei-20261007-075606")
+    check = ["printobserver", "check-harness", "--json"]
+    runs: list[ScriptedRun] = [
+        {"commands": [check, LOOK, start("PLA", "smooth-pei")], "reply": "started"},
+        {"reply": "printobserver harness ready"},
+    ]
+    done = conversed(case, runs, scratch)
+    equal(done.replayed.points[0].why_not, None, describing="a start after a harness check")
+    # The check's turn ends, and is written down, inside the operator's run that asked.
+    turns = {run["turn"]: run for run in done.runs}
+    checked = turns[0]["ran"][0]
+    equal(checked["status"], 0, describing=f"the check's exit: {checked['err']}")
+    equal(json.loads(checked["out"])["ready"], True, describing=f"the check's answer: {checked}")
+    contains(turns[1]["prompt"], "This is a readiness check, not a print")
 
 
 def test_no_start_and_no_word_fails_a_request_the_case_refuses(scratch: Path) -> None:

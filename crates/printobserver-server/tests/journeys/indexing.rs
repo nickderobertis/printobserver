@@ -313,11 +313,13 @@ impl Indexing {
     }
 
     /// Every context the responder was answered, in the order its turns read
-    /// them.
+    /// them: each line it has finished writing, as one it is still appending
+    /// has no newline yet.
     fn turns(&self) -> Vec<Value> {
         std::fs::read_to_string(responder_log(self.root.path()))
             .unwrap_or_default()
-            .lines()
+            .split_inclusive('\n')
+            .filter_map(|line| line.strip_suffix('\n'))
             .filter(|line| !line.trim().is_empty())
             .map(|line| {
                 let done: Value = printobserver_types::serde_json::from_str(line)

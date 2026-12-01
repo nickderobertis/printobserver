@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "PlannedChangeKind": {
+      "description": "What a planned change stops the print for.",
+      "oneOf": [
+        {
+          "const": "color_change",
+          "description": "An `M600`: the firmware stops so a person can load the next colour.",
+          "type": "string"
+        },
+        {
+          "const": "pause",
+          "description": "An `M601`: the firmware pauses until a person resumes it.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]\nnumbered the way a person counts a print's changes, the first being 1.\n\nThe record a change is kept under counts from 0, as the file's own order\ndoes; a turn is never handed that count, so that the number it reads and the\nnumber it says are the ones the operator says.",
+  "properties": {
+    "color": {
+      "description": "The colour loaded at it, as `#RRGGBB` in upper case; null for an\n`M601`, and for an `M600` whose file names no colour.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/PlannedChangeKind",
+      "description": "What it stops the print for."
+    },
+    "layer": {
+      "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "number": {
+      "description": "Its number among the file's changes, counting from 1 in file order.",
+      "format": "uint32",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "offset_bytes": {
+      "description": "The byte offset of the first byte of its `M600` or `M601` line.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "z_mm": {
+      "description": "That layer's height, in millimetres.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "number",
+    "kind",
+    "offset_bytes",
+    "layer",
+    "z_mm",
+    "color"
+  ],
+  "title": "AgentPlannedChange",
+  "type": "object"
+}

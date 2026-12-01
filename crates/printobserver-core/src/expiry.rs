@@ -318,9 +318,10 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             z_mm,
             color,
         } => format!(
-            "the printer is waiting at planned change {change_index}, for {} to be loaded for \
-             layer {layer} (Z {z_mm} mm): a person finishes it on the printer, and nothing \
-             pauses, resumes or adjusts the print until it carries on",
+            "the printer is waiting at planned change {}, for {} to be loaded for layer \
+             {layer} (Z {z_mm} mm): a person finishes it on the printer, and nothing pauses, \
+             resumes or adjusts the print until it carries on",
+            change_index.saturating_add(1),
             color.as_deref().unwrap_or("the next filament")
         ),
         RejectionReason::AnalysisUnavailable {

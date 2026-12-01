@@ -689,12 +689,11 @@ async fn scheduled_check_and_look(
     assert_eq!(
         scheduled.note,
         format!(
-            "the three-panel check image, 1024x1848: panel 1 this check's own frame, captured \
-             {scheduled_at}, with this layer's planned toolpath drawn on it, panel 2 a close-up \
-             of the part being printed, panel 3 empty, no earlier check's frame being at hand; \
-             the camera does not shift in regular operation and the drawing already accounts \
-             for the bed's travel, so a part off its drawn walls in panel 1 has moved unless \
-             there is strong evidence otherwise, and no later frame undoes that"
+            "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+             {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
+             the part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+             drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
+             strongly shown otherwise; no later frame undoes that"
         ),
         "{installer}: the check's note names its own frame and when it was captured"
     );
@@ -724,8 +723,8 @@ async fn scheduled_check_and_look(
         look["image_note"],
         json!(
             "the three-panel check image, 1024x1848: panel 1 this layer's planned toolpath \
-             drawn on the frame, panel 2 a close-up of the part being printed, panel 3 the \
-             previous check's frame"
+             drawn on the frame, panel 2 a close-up of the part, panel 3 the previous check's \
+             frame"
         ),
         "{installer}: {look}"
     );
@@ -793,13 +792,12 @@ async fn alert_check_after_a_restart(
     assert_eq!(
         alerted.note,
         format!(
-            "the three-panel check image, 1024x1848: panel 1 this check's own frame, captured \
-             {alerted_at}, with this layer's planned toolpath drawn on it, panel 2 a close-up of \
-             the part being printed, panel 3 the previous check's frame, captured \
-             {scheduled_at}; the camera does not shift in regular operation and the drawing \
-             already accounts for the bed's travel, so a part off its drawn walls in panel 1, or \
-             moved since panel 3, has moved unless there is strong evidence otherwise, and no \
-             later frame undoes that; panel 1 is the printer's camera's own frame, taken as the \
+            "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+             {alerted_at}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
+             part, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
+             still and the drawing follows the bed, so a part off its drawn walls in panel 1, or \
+             moved since panel 3, has moved unless strongly shown otherwise; no later frame \
+             undoes that; panel 1 is the printer's camera's own frame, taken as the \
              detector's alert arrived, not the detector's picture"
         ),
         "{installer}: the alert's check names its own frame and the previous one, with when each was captured"
@@ -957,13 +955,11 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
         assert_eq!(
             alerted.note,
             format!(
-                "the three-panel check image, 1024x1848: panel 1 this check's own frame, captured \
-                 {captured}, with this layer's planned toolpath drawn on it, panel 2 a close-up \
-                 of the part being printed, panel 3 empty, no earlier check's frame being at \
-                 hand; the camera does not shift in regular operation and the drawing already \
-                 accounts for the bed's travel, so a part off its drawn walls in panel 1 has \
-                 moved unless there is strong evidence otherwise, and no later frame undoes \
-                 that; panel 1 is the printer's camera's own frame, taken as the detector's \
+                "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+                 {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
+                 part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+                 drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
+                 unless strongly shown otherwise; no later frame undoes that; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"
             ),
             "{installer}: the alert's image line names the camera's frame and when it was captured"

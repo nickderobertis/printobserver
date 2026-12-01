@@ -100,8 +100,8 @@ pub use config::{
     SheetTable, SpoolPolicy,
 };
 pub use context::{
-    AgentContext, AgentEvent, AgentHeater, AgentPrint, AgentPrinter, PrintContext, Since,
-    newer_than,
+    AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
+    AgentSlicerPlan, PrintContext, Since, UNREAD_EVENT_KINDS, newer_than,
 };
 pub use decision::{DecisionInput, adjustment, changes_the_machine, decide, valid_from};
 pub use error::CoreError;
