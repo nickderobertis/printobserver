@@ -19,7 +19,7 @@ Commands: [the command surface](reference/command-surface.md),
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
 4. **Decide.** By the order below.
-5. **To act, ask for the change, then answer.** Give a reason, and a duration if temporary.
+5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included. Your
@@ -80,7 +80,7 @@ stop.
 
 ## When you are asked to start a print
 
-Trace each edge by eye, no crop, the right clip closely, saying what's there: by
+Trace each edge by eye, no crop, the right clip closely, say what's there: by
 its notch, a short dark oval, a dark line along the edge is a purge strand.
 Start only on a clear bed, naming the labelled sheet shown: textured-pei, bronze
 or gold; smooth-pei, grey or dark; nozzle and profile as named: one unnamed
@@ -104,4 +104,4 @@ Beyond what you may ask: pause, naming what a person must check.
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-Outside supervisor? First read [this](reference/common-operations.md).
+Outside supervisor? Read [this](reference/common-operations.md).
