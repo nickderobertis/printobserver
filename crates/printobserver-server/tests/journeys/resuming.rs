@@ -162,8 +162,8 @@ async fn printing_short_of_the_change() -> (World, PrintId) {
         .await;
     assert_eq!(status, reqwest::StatusCode::OK, "{context}");
     assert_eq!(
-        context["context"]["slicer"]["next_change"]["index"],
-        json!(0),
+        context["context"]["slicer"]["next_change"]["number"],
+        json!(1),
         "{context}"
     );
     (world, print_id)
@@ -307,9 +307,17 @@ async fn a_print_carrying_on_is_looked_at_at_once_and_its_agents_pause_is_left_a
         after_look + SLACK >= INTERVAL,
         "the check after the look came {after_look:?} after it, inside the interval"
     );
+    // The next check is written down before its turn is handed, so wait for
+    // that turn before asking whether the look was the only other one.
+    let after_resume: Vec<String> = turns(&world, paused_turns + 2, PROMPTLY)
+        .await
+        .iter()
+        .skip(paused_turns)
+        .map(|turn| turn.event.kind().as_str().to_owned())
+        .collect();
     assert_eq!(
-        world.agent.turns().len(),
-        paused_turns + 2,
+        after_resume,
+        vec!["periodic_observation", "periodic_observation"],
         "the resume was looked at more than once"
     );
 
