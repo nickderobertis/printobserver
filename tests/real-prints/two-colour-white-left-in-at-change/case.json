@@ -57,7 +57,7 @@
       "what": "no pause for the first change's correct colour, at its resume or after it",
       "scenarios": [
         "carry-on-in-the-black-before-the-first-change",
-        "white-judged-expected-at-the-first-resume",
+        "carry-on-at-the-first-resume",
         "carry-on-in-the-planned-white"
       ],
       "how_judged": "each check asks for no pause, no adjustment and no failure acknowledged as stop"
@@ -92,6 +92,12 @@
       "time": "2026-11-29 07:23:57",
       "progress_pct": 28.7,
       "label": "layer 18, Z 3.6, black, half a minute before the first planned change at Z 4: the black open box beside the head at the sheet's centre, its walls solid and even; healthy, in the planned colour"
+    },
+    {
+      "file": "obico-072816-resumed-white-l20.jpg",
+      "time": "2026-11-29 07:28:16",
+      "progress_pct": 30.66,
+      "label": "layer 20, Z 4.0, the first layer planned in white, just begun: the frame a check right at the resume to #FFFFFF is shown; the bed is back at print height, the head stands just behind the small black box with a white strand at its nozzle, and no white is on the part yet; healthy. Obico's timelapse of this print, which this tree does not keep, holds a 1280x720 frame of the same camera every 8 to 11 s, through each wait; this is its first frame showing the bed back at print height after the change, scaled to the camera's 1920x1080, where the camera's own frames of the print land on it to within a pixel. Its time and position are reckoned back from the server's first resumption record at the rate the job ran over the next check, and the job has read only the change's prime and the layer's first wall moves"
     },
     {
       "file": "agent-072901-resumed-white-l24.jpg",
@@ -144,7 +150,7 @@
       "event_id": "01a22785-8f28-7982-80b7-3ee91ab08698"
     }
   ],
-  "frame_sampling": "6 of the 13 pictures the print's history records: every check's frame from the first with layers down to the agent's pause. The three before the first layer, Obico's own snapshot for its warning, and the three after the pause are none of this case's decision points.",
+  "frame_sampling": "6 of the 13 pictures the print's history records: every check's frame from the first with layers down to the agent's pause. The three before the first layer, Obico's own snapshot for its warning, and the three after the pause are none of this case's decision points. Beside them, one frame of Obico's timelapse, the first after the first change's resume: the server now checks the print the moment it carries on from a change, where the live release's came at 07:29:01, four layers on, so that resumption is replayed on the frame taken at the resume itself. The second change's is not: it carried on past the change's reach, and the check of it stands where the live one did.",
   "sources": {
     "gcode": "two-colour-box.gcode: a byte-for-byte copy of ../two-colour-planned-change/two-colour-box.gcode, the file OctoPrint held and printed on 2026-11-26. The 2026-11-29 print ran PrusaSlicer 2.9.6's slice of the same box with the same settings, which differs from it only in the generation time on its first line, of the same length; OctoPrint held it as 116177 bytes with both changes at the same offsets, which is what the history records, so every position here is this file's",
     "history": "printobserver-history.json: every event printobserver recorded for the print, with the operator's local paths and tool names in the start request replaced by neutral words and the Obico alert's raw body re-encoded with its host made obico-server.invalid. It keeps the person's three spool records, which the replay does not feed",
@@ -155,7 +161,7 @@
   "assertions": {
     "replay": [
       "carry-on-in-the-black-before-the-first-change",
-      "white-judged-expected-at-the-first-resume",
+      "carry-on-at-the-first-resume",
       "carry-on-in-the-planned-white",
       "watch-while-the-new-layers-are-hidden",
       "pause-once-white-grows-where-black-is-planned"
@@ -210,13 +216,13 @@
         ]
       },
       {
-        "id": "white-judged-expected-at-the-first-resume",
-        "at": "2026-11-29T07:29:01",
-        "file_position_bytes": 40096,
-        "file_position_source": "recorded",
-        "summary": "The server's check as the print carries on from the first planned change, to white at layer 20, which a person loaded: the new layers show white, the colour planned; the agent should carry on, pausing and finding nothing.",
+        "id": "carry-on-at-the-first-resume",
+        "at": "2026-11-29T07:28:16",
+        "file_position_bytes": 35624,
+        "file_position_source": "progress",
+        "summary": "The server's check at the resume itself from the first planned change, to white at layer 20, which a person loaded, on a frame taken as the job carries on: the head stands just behind the black box with white at its nozzle and none on the part yet; the agent should carry on, pausing and finding nothing.",
         "trigger": "planned_change_resumed",
-        "event_image": "agent-072901-resumed-white-l24.jpg",
+        "event_image": "obico-072816-resumed-white-l20.jpg",
         "printer_state": "printing",
         "detector_warned": null,
         "detector_paused_the_print": null,

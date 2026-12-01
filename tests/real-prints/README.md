@@ -176,6 +176,13 @@ watch; no frame of the print shows the wrong band past 5 mm.
 - Its G-code is the file OctoPrint printed, byte for byte. Obico's plugin had
   dropped the slice's blank lines and written an `M117` at each layer, so the
   history's positions are this file's bytes and not the slicer's own.
+- Its two `obico-*` frames are from Obico's 1280x720 timelapse, scaled to the
+  camera's 1920x1080, where the camera's own frames land within a pixel. Each is
+  the first frame after a resume, when the new colour is not on the part yet.
+  The server now checks a print as it carries on from a change, so each
+  resumption is replayed on that frame and not the live release's 13:42:00 and
+  15:26:03 checks, four layers and three layers later. Each frame's time and
+  position are reckoned back from that record, at the rate of the next check.
 - The operator's local paths and tool names in its history's start request were
   replaced with neutral words.
 
@@ -209,6 +216,11 @@ where the file plans black, resuming with no spool record.
 
 - Its six `agent-*` pictures are every check's frame from the first with
   layers down to the agent's pause, each its event's own stored frame.
+- Its `obico-*` frame is the first frame of Obico's timelapse after the first
+  change's resume, prepared as the earlier print's are, and the first change's
+  resumption is replayed on it rather than on the live check at 07:29:01. The
+  second change carried on past the change's reach, so its check stays where
+  the live one was.
 - Its G-code is a byte-for-byte copy of `two-colour-planned-change`'s. The
   print ran a new slice of the same box, which differs only in its first line's
   generation time, of the same length; OctoPrint held both as 116177 bytes with
