@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-245 types. The set is every type any crate declares under
+247 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -8335,6 +8335,55 @@ Declared by `printobserver-core`.
       },
       "type": "object"
     },
+    "AgentPlannedChange": {
+      "additionalProperties": false,
+      "description": "One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]\nnumbered the way a person counts a print's changes, the first being 1.\n\nThe record a change is kept under counts from 0, as the file's own order\ndoes; a turn is never handed that count, so that the number it reads and the\nnumber it says are the ones the operator says.",
+      "properties": {
+        "color": {
+          "description": "The colour loaded at it, as `#RRGGBB` in upper case; null for an\n`M601`, and for an `M600` whose file names no colour.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlannedChangeKind",
+          "description": "What it stops the print for."
+        },
+        "layer": {
+          "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "number": {
+          "description": "Its number among the file's changes, counting from 1 in file order.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset_bytes": {
+          "description": "The byte offset of the first byte of its `M600` or `M601` line.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "z_mm": {
+          "description": "That layer's height, in millimetres.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "kind",
+        "offset_bytes",
+        "layer",
+        "z_mm",
+        "color"
+      ],
+      "type": "object"
+    },
     "AgentPrint": {
       "additionalProperties": false,
       "description": "The print a context is about.",
@@ -8382,6 +8431,159 @@ Declared by `printobserver-core`.
             "$ref": "#/$defs/AgentHeater"
           },
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AgentSlicerPlan": {
+      "additionalProperties": false,
+      "description": "What the slicer planned at the job's current file position, as a turn reads\nit: [`SlicerPlan`] with each planned change an [`AgentPlannedChange`].",
+      "properties": {
+        "at_odds": {
+          "description": "Each setting in force the plan at this height says is wrong.",
+          "items": {
+            "$ref": "#/$defs/PlanMismatch"
+          },
+          "type": "array"
+        },
+        "change_waiting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentPlannedChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The planned change the printer is waiting at now, for a person to\nfinish; absent when it is waiting at none."
+        },
+        "expected_color": {
+          "description": "The colour the print should be laying at the current position, as\n`#RRGGBB`; absent when the file plans no change or names no colour\nthere.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fan_percent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part-cooling fan speed, in percent."
+        },
+        "final_z_mm": {
+          "description": "The final layer's height, in millimetres.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "flow_factor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flow factor, one meaning one hundred percent."
+        },
+        "layer": {
+          "description": "The layer the print is in, counting the first as 1; absent before the\nfirst.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minutes_left": {
+          "description": "The slicer's own estimate of the minutes left, at the current position.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minutes_to_next_change": {
+          "description": "The slicer's own count of the minutes to that change, from the latest\n`M73 C` the position has reached; absent when there is no next change\nor no count.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "next_change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentPlannedChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The next change the file plans after the current position; absent when\nit plans none there."
+        },
+        "object_count": {
+          "description": "How many objects the file lays down; absent when it labels none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "objects": {
+          "description": "The bed area each object the file lays down covers, unnamed, as\n`[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of\nthe file's object numbers.",
+          "items": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "rise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rise"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far the plan has risen since an earlier frame; absent before any\nframe is half an hour old."
+        },
+        "types": {
+          "description": "What the current layer lays material as, in the order the file first\nnames each: `Perimeter`, `Support material`, `Bridge infill`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unknown": {
+          "description": "The facts the file does not state, which are therefore unknown rather\nthan absent.",
+          "items": {
+            "$ref": "#/$defs/PlanFact"
+          },
+          "type": "array"
+        },
+        "z_mm": {
+          "description": "The current layer's height, in millimetres.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -8711,55 +8913,6 @@ Declared by `printobserver-core`.
         }
       ]
     },
-    "PlannedChange": {
-      "additionalProperties": false,
-      "description": "One stop the print's own G-code plans: an `M600` colour change or an\n`M601` pause, where the firmware waits for a person.",
-      "properties": {
-        "color": {
-          "description": "The colour loaded at it, as `#RRGGBB` in upper case, from the\n`;COLOR_CHANGE,T<n>,#RRGGBB` line just before its `M600`; null for an\n`M601`, and for an `M600` with no such line.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "index": {
-          "description": "Its place among the file's changes, counting from 0 in file order.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "kind": {
-          "$ref": "#/$defs/PlannedChangeKind",
-          "description": "What it stops the print for."
-        },
-        "layer": {
-          "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "offset_bytes": {
-          "description": "The byte offset of the first byte of its `M600` or `M601` line.",
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "z_mm": {
-          "description": "That layer's height, in millimetres.",
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "index",
-        "kind",
-        "offset_bytes",
-        "layer",
-        "z_mm",
-        "color"
-      ],
-      "type": "object"
-    },
     "PlannedChangeKind": {
       "description": "What a planned change stops the print for.",
       "oneOf": [
@@ -8899,159 +9052,6 @@ Declared by `printobserver-core`.
       },
       "type": "object"
     },
-    "SlicerPlan": {
-      "additionalProperties": false,
-      "description": "What the slicer planned at the print's current file position: the shape\nand place of what should be printing, read from the print's own G-code.\n\nThese are the slicer's plan rather than an observation: a feature named\nhere is part of the design at this height, and nothing here says how well\nit printed.",
-      "properties": {
-        "at_odds": {
-          "description": "Each setting in force the plan at this height says is wrong.",
-          "items": {
-            "$ref": "#/$defs/PlanMismatch"
-          },
-          "type": "array"
-        },
-        "change_waiting": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PlannedChange"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The planned change the printer is waiting at now, for a person to\nfinish; absent when it is waiting at none."
-        },
-        "expected_color": {
-          "description": "The colour the print should be laying at the current position, as\n`#RRGGBB`; absent when the file plans no change or names no colour\nthere.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "fan_percent": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SetValue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The part-cooling fan speed, in percent."
-        },
-        "final_z_mm": {
-          "description": "The final layer's height, in millimetres.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "flow_factor": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SetValue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The flow factor, one meaning one hundred percent."
-        },
-        "layer": {
-          "description": "The layer the print is in, counting the first as 1; absent before the\nfirst.",
-          "format": "uint",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "minutes_left": {
-          "description": "The slicer's own estimate of the minutes left, at the current position.",
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "minutes_to_next_change": {
-          "description": "The slicer's own count of the minutes to that change, from the latest\n`M73 C` the position has reached; absent when there is no next change\nor no count.",
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "next_change": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PlannedChange"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The next change the file plans after the current position; absent when\nit plans none there."
-        },
-        "object_count": {
-          "description": "How many objects the file lays down; absent when it labels none.",
-          "format": "uint",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "objects": {
-          "description": "The bed area each object the file lays down covers, unnamed, as\n`[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of\nthe file's object numbers.",
-          "items": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "maxItems": 4,
-            "minItems": 4,
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "rise": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Rise"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How far the plan has risen since an earlier frame; absent before any\nframe is half an hour old."
-        },
-        "types": {
-          "description": "What the current layer lays material as, in the order the file first\nnames each: `Perimeter`, `Support material`, `Bridge infill`.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "unknown": {
-          "description": "The facts the file does not state, which are therefore unknown rather\nthan absent.",
-          "items": {
-            "$ref": "#/$defs/PlanFact"
-          },
-          "type": "array"
-        },
-        "z_mm": {
-          "description": "The current layer's height, in millimetres.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
     "Timestamp": {
       "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
       "format": "date-time",
@@ -9136,7 +9136,7 @@ Declared by `printobserver-core`.
     "slicer": {
       "anyOf": [
         {
-          "$ref": "#/$defs/SlicerPlan"
+          "$ref": "#/$defs/AgentSlicerPlan"
         },
         {
           "type": "null"
@@ -9242,6 +9242,81 @@ Declared by `printobserver-core`.
     }
   },
   "title": "AgentHeater",
+  "type": "object"
+}
+```
+
+### AgentPlannedChange
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "PlannedChangeKind": {
+      "description": "What a planned change stops the print for.",
+      "oneOf": [
+        {
+          "const": "color_change",
+          "description": "An `M600`: the firmware stops so a person can load the next colour.",
+          "type": "string"
+        },
+        {
+          "const": "pause",
+          "description": "An `M601`: the firmware pauses until a person resumes it.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]\nnumbered the way a person counts a print's changes, the first being 1.\n\nThe record a change is kept under counts from 0, as the file's own order\ndoes; a turn is never handed that count, so that the number it reads and the\nnumber it says are the ones the operator says.",
+  "properties": {
+    "color": {
+      "description": "The colour loaded at it, as `#RRGGBB` in upper case; null for an\n`M601`, and for an `M600` whose file names no colour.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/PlannedChangeKind",
+      "description": "What it stops the print for."
+    },
+    "layer": {
+      "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "number": {
+      "description": "Its number among the file's changes, counting from 1 in file order.",
+      "format": "uint32",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "offset_bytes": {
+      "description": "The byte offset of the first byte of its `M600` or `M601` line.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "z_mm": {
+      "description": "That layer's height, in millimetres.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "number",
+    "kind",
+    "offset_bytes",
+    "layer",
+    "z_mm",
+    "color"
+  ],
+  "title": "AgentPlannedChange",
   "type": "object"
 }
 ```
@@ -9393,6 +9468,348 @@ Declared by `printobserver-core`.
     }
   },
   "title": "AgentPrinter",
+  "type": "object"
+}
+```
+
+### AgentSlicerPlan
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "AgentPlannedChange": {
+      "additionalProperties": false,
+      "description": "One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]\nnumbered the way a person counts a print's changes, the first being 1.\n\nThe record a change is kept under counts from 0, as the file's own order\ndoes; a turn is never handed that count, so that the number it reads and the\nnumber it says are the ones the operator says.",
+      "properties": {
+        "color": {
+          "description": "The colour loaded at it, as `#RRGGBB` in upper case; null for an\n`M601`, and for an `M600` whose file names no colour.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlannedChangeKind",
+          "description": "What it stops the print for."
+        },
+        "layer": {
+          "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "number": {
+          "description": "Its number among the file's changes, counting from 1 in file order.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset_bytes": {
+          "description": "The byte offset of the first byte of its `M600` or `M601` line.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "z_mm": {
+          "description": "That layer's height, in millimetres.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "kind",
+        "offset_bytes",
+        "layer",
+        "z_mm",
+        "color"
+      ],
+      "type": "object"
+    },
+    "PlanFact": {
+      "description": "A fact of the plan the print's file does not state.",
+      "oneOf": [
+        {
+          "const": "layer",
+          "description": "The file marks no layers.",
+          "type": "string"
+        },
+        {
+          "const": "final_z",
+          "description": "The file states no final height.",
+          "type": "string"
+        },
+        {
+          "const": "types",
+          "description": "The file labels no extrusion types.",
+          "type": "string"
+        },
+        {
+          "const": "minutes_left",
+          "description": "The file carries no estimate of the time left, by the current position.",
+          "type": "string"
+        },
+        {
+          "const": "flow_factor",
+          "description": "The file sets no flow factor, by the current position.",
+          "type": "string"
+        },
+        {
+          "const": "fan_percent",
+          "description": "The file sets no part-cooling fan speed, by the current position.",
+          "type": "string"
+        },
+        {
+          "const": "objects",
+          "description": "The file labels no objects.",
+          "type": "string"
+        },
+        {
+          "const": "rise",
+          "description": "No frame of this print is half an hour old with a position to rise\nfrom, so how far the parts should have grown is not known, and no\ngrowth can be judged from frames closer together.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlanMismatch": {
+      "description": "A setting in force that the plan at this height says is wrong for what is\nbeing laid.",
+      "oneOf": [
+        {
+          "const": "fan_off_over_bridges",
+          "description": "The part-cooling fan is off while the current layer or the few below\nit, which a frame shows, bridge or overhang.",
+          "type": "string"
+        },
+        {
+          "const": "flow_low_over_walls",
+          "description": "The flow factor is well under one while the current layer lays walls.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlannedChangeKind": {
+      "description": "What a planned change stops the print for.",
+      "oneOf": [
+        {
+          "const": "color_change",
+          "description": "An `M600`: the firmware stops so a person can load the next colour.",
+          "type": "string"
+        },
+        {
+          "const": "pause",
+          "description": "An `M601`: the firmware pauses until a person resumes it.",
+          "type": "string"
+        }
+      ]
+    },
+    "Rise": {
+      "additionalProperties": false,
+      "description": "How far the plan has risen since one earlier frame of this print that was\nseen: the height a camera should show the parts to have gained since then.",
+      "properties": {
+        "mm": {
+          "description": "Two heights of the print's highest point, in millimetres: the first\nis where the plan had it when that frame was captured, the second how\nfar it should have risen since \u2014 the rise of every layer since that\nlays anything but supports. They are the plate's, not every part's: a\npart the plan has finished does not grow with it.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When that earlier frame was captured: the newest frame at least half\nan hour old that a check of this print \u2014 a periodic observation or an\nalert \u2014 or a look at it was given, as that check or look states its\ncapture time."
+        }
+      },
+      "required": [
+        "since",
+        "mm"
+      ],
+      "type": "object"
+    },
+    "SetValue": {
+      "additionalProperties": false,
+      "description": "One adjustable as the print's file set it at the current position, and as\na change made through this program since then left it.",
+      "properties": {
+        "changed": {
+          "description": "What the latest change made through this program set it to, when one\nwas made after the file last set it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "What the file's own commands set it to, by the current position.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the slicer planned at the job's current file position, as a turn reads\nit: [`SlicerPlan`] with each planned change an [`AgentPlannedChange`].",
+  "properties": {
+    "at_odds": {
+      "description": "Each setting in force the plan at this height says is wrong.",
+      "items": {
+        "$ref": "#/$defs/PlanMismatch"
+      },
+      "type": "array"
+    },
+    "change_waiting": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentPlannedChange"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The planned change the printer is waiting at now, for a person to\nfinish; absent when it is waiting at none."
+    },
+    "expected_color": {
+      "description": "The colour the print should be laying at the current position, as\n`#RRGGBB`; absent when the file plans no change or names no colour\nthere.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fan_percent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SetValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The part-cooling fan speed, in percent."
+    },
+    "final_z_mm": {
+      "description": "The final layer's height, in millimetres.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "flow_factor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SetValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The flow factor, one meaning one hundred percent."
+    },
+    "layer": {
+      "description": "The layer the print is in, counting the first as 1; absent before the\nfirst.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "minutes_left": {
+      "description": "The slicer's own estimate of the minutes left, at the current position.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "minutes_to_next_change": {
+      "description": "The slicer's own count of the minutes to that change, from the latest\n`M73 C` the position has reached; absent when there is no next change\nor no count.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "next_change": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentPlannedChange"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The next change the file plans after the current position; absent when\nit plans none there."
+    },
+    "object_count": {
+      "description": "How many objects the file lays down; absent when it labels none.",
+      "format": "uint",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "objects": {
+      "description": "The bed area each object the file lays down covers, unnamed, as\n`[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of\nthe file's object numbers.",
+      "items": {
+        "items": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "rise": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Rise"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How far the plan has risen since an earlier frame; absent before any\nframe is half an hour old."
+    },
+    "types": {
+      "description": "What the current layer lays material as, in the order the file first\nnames each: `Perimeter`, `Support material`, `Bridge infill`.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unknown": {
+      "description": "The facts the file does not state, which are therefore unknown rather\nthan absent.",
+      "items": {
+        "$ref": "#/$defs/PlanFact"
+      },
+      "type": "array"
+    },
+    "z_mm": {
+      "description": "The current layer's height, in millimetres.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "title": "AgentSlicerPlan",
   "type": "object"
 }
 ```
@@ -12056,7 +12473,7 @@ Declared by `printobserver-server`.
         "slicer": {
           "anyOf": [
             {
-              "$ref": "#/$defs/SlicerPlan"
+              "$ref": "#/$defs/AgentSlicerPlan"
             },
             {
               "type": "null"
@@ -12124,6 +12541,55 @@ Declared by `printobserver-server`.
       },
       "type": "object"
     },
+    "AgentPlannedChange": {
+      "additionalProperties": false,
+      "description": "One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]\nnumbered the way a person counts a print's changes, the first being 1.\n\nThe record a change is kept under counts from 0, as the file's own order\ndoes; a turn is never handed that count, so that the number it reads and the\nnumber it says are the ones the operator says.",
+      "properties": {
+        "color": {
+          "description": "The colour loaded at it, as `#RRGGBB` in upper case; null for an\n`M601`, and for an `M600` whose file names no colour.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlannedChangeKind",
+          "description": "What it stops the print for."
+        },
+        "layer": {
+          "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "number": {
+          "description": "Its number among the file's changes, counting from 1 in file order.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset_bytes": {
+          "description": "The byte offset of the first byte of its `M600` or `M601` line.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "z_mm": {
+          "description": "That layer's height, in millimetres.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "kind",
+        "offset_bytes",
+        "layer",
+        "z_mm",
+        "color"
+      ],
+      "type": "object"
+    },
     "AgentPrint": {
       "additionalProperties": false,
       "description": "The print a context is about.",
@@ -12171,6 +12637,159 @@ Declared by `printobserver-server`.
             "$ref": "#/$defs/AgentHeater"
           },
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AgentSlicerPlan": {
+      "additionalProperties": false,
+      "description": "What the slicer planned at the job's current file position, as a turn reads\nit: [`SlicerPlan`] with each planned change an [`AgentPlannedChange`].",
+      "properties": {
+        "at_odds": {
+          "description": "Each setting in force the plan at this height says is wrong.",
+          "items": {
+            "$ref": "#/$defs/PlanMismatch"
+          },
+          "type": "array"
+        },
+        "change_waiting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentPlannedChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The planned change the printer is waiting at now, for a person to\nfinish; absent when it is waiting at none."
+        },
+        "expected_color": {
+          "description": "The colour the print should be laying at the current position, as\n`#RRGGBB`; absent when the file plans no change or names no colour\nthere.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fan_percent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part-cooling fan speed, in percent."
+        },
+        "final_z_mm": {
+          "description": "The final layer's height, in millimetres.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "flow_factor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flow factor, one meaning one hundred percent."
+        },
+        "layer": {
+          "description": "The layer the print is in, counting the first as 1; absent before the\nfirst.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minutes_left": {
+          "description": "The slicer's own estimate of the minutes left, at the current position.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minutes_to_next_change": {
+          "description": "The slicer's own count of the minutes to that change, from the latest\n`M73 C` the position has reached; absent when there is no next change\nor no count.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "next_change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentPlannedChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The next change the file plans after the current position; absent when\nit plans none there."
+        },
+        "object_count": {
+          "description": "How many objects the file lays down; absent when it labels none.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "objects": {
+          "description": "The bed area each object the file lays down covers, unnamed, as\n`[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of\nthe file's object numbers.",
+          "items": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "rise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rise"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far the plan has risen since an earlier frame; absent before any\nframe is half an hour old."
+        },
+        "types": {
+          "description": "What the current layer lays material as, in the order the file first\nnames each: `Perimeter`, `Support material`, `Bridge infill`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unknown": {
+          "description": "The facts the file does not state, which are therefore unknown rather\nthan absent.",
+          "items": {
+            "$ref": "#/$defs/PlanFact"
+          },
+          "type": "array"
+        },
+        "z_mm": {
+          "description": "The current layer's height, in millimetres.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -12500,55 +13119,6 @@ Declared by `printobserver-server`.
         }
       ]
     },
-    "PlannedChange": {
-      "additionalProperties": false,
-      "description": "One stop the print's own G-code plans: an `M600` colour change or an\n`M601` pause, where the firmware waits for a person.",
-      "properties": {
-        "color": {
-          "description": "The colour loaded at it, as `#RRGGBB` in upper case, from the\n`;COLOR_CHANGE,T<n>,#RRGGBB` line just before its `M600`; null for an\n`M601`, and for an `M600` with no such line.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "index": {
-          "description": "Its place among the file's changes, counting from 0 in file order.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "kind": {
-          "$ref": "#/$defs/PlannedChangeKind",
-          "description": "What it stops the print for."
-        },
-        "layer": {
-          "description": "The first layer printed after it, counting the first as 1: the layer\nwhose `;Z:` is the change's height.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "offset_bytes": {
-          "description": "The byte offset of the first byte of its `M600` or `M601` line.",
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "z_mm": {
-          "description": "That layer's height, in millimetres.",
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "index",
-        "kind",
-        "offset_bytes",
-        "layer",
-        "z_mm",
-        "color"
-      ],
-      "type": "object"
-    },
     "PlannedChangeKind": {
       "description": "What a planned change stops the print for.",
       "oneOf": [
@@ -12679,159 +13249,6 @@ Declared by `printobserver-server`.
         },
         "file": {
           "description": "What the file's own commands set it to, by the current position.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "SlicerPlan": {
-      "additionalProperties": false,
-      "description": "What the slicer planned at the print's current file position: the shape\nand place of what should be printing, read from the print's own G-code.\n\nThese are the slicer's plan rather than an observation: a feature named\nhere is part of the design at this height, and nothing here says how well\nit printed.",
-      "properties": {
-        "at_odds": {
-          "description": "Each setting in force the plan at this height says is wrong.",
-          "items": {
-            "$ref": "#/$defs/PlanMismatch"
-          },
-          "type": "array"
-        },
-        "change_waiting": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PlannedChange"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The planned change the printer is waiting at now, for a person to\nfinish; absent when it is waiting at none."
-        },
-        "expected_color": {
-          "description": "The colour the print should be laying at the current position, as\n`#RRGGBB`; absent when the file plans no change or names no colour\nthere.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "fan_percent": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SetValue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The part-cooling fan speed, in percent."
-        },
-        "final_z_mm": {
-          "description": "The final layer's height, in millimetres.",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "flow_factor": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SetValue"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The flow factor, one meaning one hundred percent."
-        },
-        "layer": {
-          "description": "The layer the print is in, counting the first as 1; absent before the\nfirst.",
-          "format": "uint",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "minutes_left": {
-          "description": "The slicer's own estimate of the minutes left, at the current position.",
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "minutes_to_next_change": {
-          "description": "The slicer's own count of the minutes to that change, from the latest\n`M73 C` the position has reached; absent when there is no next change\nor no count.",
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "next_change": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PlannedChange"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The next change the file plans after the current position; absent when\nit plans none there."
-        },
-        "object_count": {
-          "description": "How many objects the file lays down; absent when it labels none.",
-          "format": "uint",
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "objects": {
-          "description": "The bed area each object the file lays down covers, unnamed, as\n`[x_min, y_min, x_max, y_max]` in whole millimetres, in the order of\nthe file's object numbers.",
-          "items": {
-            "items": {
-              "format": "int64",
-              "type": "integer"
-            },
-            "maxItems": 4,
-            "minItems": 4,
-            "type": "array"
-          },
-          "type": "array"
-        },
-        "rise": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Rise"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "How far the plan has risen since an earlier frame; absent before any\nframe is half an hour old."
-        },
-        "types": {
-          "description": "What the current layer lays material as, in the order the file first\nnames each: `Perimeter`, `Support material`, `Bridge infill`.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "unknown": {
-          "description": "The facts the file does not state, which are therefore unknown rather\nthan absent.",
-          "items": {
-            "$ref": "#/$defs/PlanFact"
-          },
-          "type": "array"
-        },
-        "z_mm": {
-          "description": "The current layer's height, in millimetres.",
           "format": "double",
           "type": [
             "number",

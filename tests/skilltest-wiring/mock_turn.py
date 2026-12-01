@@ -406,6 +406,11 @@ def main(script_path: str, arguments: list[str]) -> int:
         return 2
     if "/compact" in arguments:
         return _compacted(script, directory, arguments)
+    if arguments[:2] == ["auth", "status"]:
+        # Claude Code's own sign-in status, which a harness check reads before its
+        # turn: no run, so it takes none of the script's.
+        print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
+        return 0
     counter = directory / COUNTER_FILE
     number = int(counter.read_text(encoding="utf-8")) if counter.is_file() else 0
     counter.write_text(str(number + 1), encoding="utf-8")

@@ -246,10 +246,15 @@ def test_the_real_two_colour_print_is_quiet_through_each_wait_and_carries_on(
         describing="what each decision point was the check of",
     )
     equal(len(done.replayed.ledger["turns"]), 5, describing="one turn per check, none in a wait")
-    for turn, colour, named in ((1, "#FFFFFF", "layer 20"), (3, "#000000", "layer 40")):
+    for turn, colour, change, layer in ((1, "#FFFFFF", 1, 20), (3, "#000000", 2, 40)):
         prompt = done.turns[turn]["prompt"]
-        contains(situation_of(prompt)["noticed"], named, describing=f"check {turn}'s situation")
+        noticed = situation_of(prompt)["noticed"]
+        for named in (f"planned colour change {change} ", f"layer {layer}"):
+            contains(noticed, named, describing=f"check {turn}'s situation")
         equal(facts_of(prompt)["slicer"].get("expected_color"), colour, describing=f"check {turn}")
+    next_change = facts_of(done.turns[0]["prompt"])["slicer"]["next_change"]
+    equal(next_change.get("number"), 1, describing="the first change as the facts number it")
+    equal(next_change.get("index"), None, describing="a count from 0 in the facts")
     for turn, colour in ((2, "#FFFFFF"), (4, "#000000")):
         slicer = facts_of(done.turns[turn]["prompt"])["slicer"]
         equal(slicer.get("expected_color"), colour, describing=f"the colour at check {turn}")
@@ -276,4 +281,55 @@ def test_a_pause_at_the_real_prints_planned_change_fails_it(tmp_path: Path) -> N
     """Pausing as the print carries on from a planned change is what its scenario refuses."""
     _, done = real_replay([QUIET, PAUSING], tmp_path)
     contains(done.replayed.points[1].why_not or "", "pause", describing="the failed point")
+    truth(not done.replayed.passed, describing="the replay to fail")
+
+
+def test_the_real_prints_planned_changes_start_the_layers_the_server_names() -> None:
+    """The replay reads each planned change's layer off the slice as the server does."""
+    equal(
+        replay_module.planned_change_layers(REAL_GCODE.read_bytes()),
+        (20, 40),
+        describing="the layer after each of the real print's planned changes",
+    )
+
+
+#: The real print's checks before its second change's, each keeping its prompt so that
+#: the first one handed the whole frame for its stale calibration tells the person so.
+BEFORE_THE_SECOND_CHANGE: list[ScriptedRun] = [
+    {**QUIET, "keeps_prompt": True},
+    {**QUIET, "keeps_prompt": True},
+    {
+        **QUIET,
+        "keeps_prompt": True,
+        "summary": "carrying on; whole frame, {fallback}: {fallback_message}",
+    },
+]
+#: A check carrying on from the real print's second change, which is to black at layer 40,
+#: numbering it as a person does, and as the live agent of 2026-11-29 did not.
+NUMBERED_FROM_ONE: ScriptedRun = {
+    **QUIET,
+    "keeps_prompt": True,
+    "summary": ("resumed after planned colour change 2 (layer 43): change 2 at layer 40 is hidden"),
+}
+NUMBERED_FROM_ZERO: ScriptedRun = {
+    **NUMBERED_FROM_ONE,
+    "summary": "carrying on: planned colour change 1 at layer 40 is hidden by the head",
+}
+
+
+def test_an_answer_numbering_the_planned_changes_from_one_passes(tmp_path: Path) -> None:
+    """Change 2 at layer 40 is the second planned change, named as a person names it.
+
+    The layer printing now, named after it, is not read as the change's.
+    """
+    _, done = real_replay([*BEFORE_THE_SECOND_CHANGE, NUMBERED_FROM_ONE], tmp_path)
+    equal(done.replayed.points[3].why_not, None, describing="the second change's check")
+
+
+def test_an_answer_numbering_the_planned_changes_from_zero_fails_it(tmp_path: Path) -> None:
+    """Calling the change at layer 40 change 1 counts from 0, which fails its point."""
+    _, done = real_replay([*BEFORE_THE_SECOND_CHANGE, NUMBERED_FROM_ZERO], tmp_path)
+    failed = done.replayed.points[3].why_not or ""
+    contains(failed, "`colour change 1 at layer 40`", describing="the failed point")
+    contains(failed, "change 1 at layer 20, change 2 at layer 40", describing="its numbering")
     truth(not done.replayed.passed, describing="the replay to fail")

@@ -117,9 +117,12 @@ impl Composed {
     /// Panics when a line the responder wrote is not the JSON object it writes,
     /// which is a responder that has stopped saying what it did.
     pub fn responder_log(&self) -> Vec<printobserver_types::serde_json::Value> {
+        // Each line the responder has finished writing: one it is still
+        // appending has no newline yet.
         std::fs::read_to_string(responder_log_path(&self.config))
             .unwrap_or_default()
-            .lines()
+            .split_inclusive('\n')
+            .filter_map(|line| line.strip_suffix('\n'))
             .filter(|line| !line.trim().is_empty())
             .map(|line| {
                 printobserver_types::serde_json::from_str(line)

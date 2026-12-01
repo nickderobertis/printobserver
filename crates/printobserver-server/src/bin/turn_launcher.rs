@@ -12,6 +12,11 @@
 //!   so the replay's stand-ins stand at the next event before the server can
 //!   release the print and let its scheduled check fire.
 //!
+//! A compaction and the operator's harness check are runs too, and a status
+//! command is no run at all, so each is told apart from a turn: a turn's exit
+//! is what moves the replay, and a turn's start during a start request is a
+//! fault in the replay rather than the operator asking whether turns can run.
+//!
 //! A program rather than a script because the wiring tests that run it are in the
 //! gate on every platform, and a Windows harness has to be an executable.
 
@@ -43,6 +48,12 @@ enum Report {
     CompactionStarted,
     /// The compacting harness has exited.
     CompactionExited,
+    /// The harness is about to take the server's readiness check turn, the one
+    /// `printobserver check-harness` asks for; the answer is where to keep its
+    /// output.
+    CheckStarted,
+    /// The checking harness has exited.
+    CheckExited,
 }
 
 impl Report {
@@ -53,6 +64,8 @@ impl Report {
             Self::Exited => "/exited",
             Self::CompactionStarted => "/compaction-started",
             Self::CompactionExited => "/compaction-exited",
+            Self::CheckStarted => "/check-started",
+            Self::CheckExited => "/check-exited",
         }
     }
 }
@@ -61,6 +74,27 @@ impl Report {
 /// how a compaction is told from a turn: the replay moves to the next event at
 /// a turn's exit and at nothing else.
 const COMPACT_PROMPT: &str = "/compact";
+
+/// The first argument of the harness's own sign-in status command, which the
+/// harness check runs before its turn: no run, so nothing is reported.
+const STATUS_COMMAND: &str = "auth";
+
+/// The two arguments a run is handed its whole prompt on its standard input
+/// under, as one blob the engine writes and closes.
+const TEXT_INPUT: [&str; 2] = ["--input-format", "text"];
+
+/// What a run was handed on its standard input, read whole, when it was handed
+/// its prompt there as one blob; none when the harness reads its input itself.
+fn text_prompt(arguments: &[String]) -> Result<Option<Vec<u8>>, String> {
+    if !arguments.windows(2).any(|pair| pair == TEXT_INPUT) {
+        return Ok(None);
+    }
+    let mut prompt = Vec::new();
+    std::io::stdin()
+        .read_to_end(&mut prompt)
+        .map_err(|error| format!("the prompt could not be read: {error}"))?;
+    Ok(Some(prompt))
+}
 
 /// One report to the replay's control address, and the body of its answer.
 fn tell(control: SocketAddr, report: Report) -> Result<String, String> {
@@ -118,19 +152,47 @@ fn launch() -> Result<Launch, String> {
         .map_err(|error| format!("{} is no launch file: {error}", beside.display()))
 }
 
+/// Start the target with the caller's streams and no report, and answer its status.
+fn passed_through(launch: &Launch) -> Result<ExitCode, String> {
+    let program = launch.program.display();
+    let status = Command::new(&launch.program)
+        .args(&launch.arguments)
+        .args(std::env::args_os().skip(1))
+        .status()
+        .map_err(|error| format!("{program} could not be started: {error}"))?;
+    Ok(status
+        .code()
+        .and_then(|code| u8::try_from(code).ok())
+        .map_or(ExitCode::FAILURE, ExitCode::from))
+}
+
 /// Start the target, copy its output through and keep it, and answer its status.
-fn run(launch: &Launch, record: &Path) -> Result<ExitCode, String> {
+///
+/// A prompt already read off the caller's input is handed on as the target's
+/// whole input, byte for byte; otherwise the target has the caller's.
+fn run(launch: &Launch, record: &Path, prompt: Option<Vec<u8>>) -> Result<ExitCode, String> {
     let program = launch.program.display();
     let mut kept = std::fs::File::create(record)
         .map_err(|error| format!("{} could not be created: {error}", record.display()))?;
     let mut child = Command::new(&launch.program)
         .args(&launch.arguments)
         .args(std::env::args_os().skip(1))
-        .stdin(Stdio::inherit())
+        .stdin(if prompt.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::inherit()
+        })
         .stderr(Stdio::inherit())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|error| format!("{program} could not be started: {error}"))?;
+    let feeding = prompt
+        .zip(child.stdin.take())
+        .map(|(prompt, mut to_child)| {
+            // Written beside the output's copying, so a target that answers before
+            // it has read its whole input never waits on this.
+            std::thread::spawn(move || to_child.write_all(&prompt))
+        });
     // llmlint: ignore[changed_behavior_has_e2e] See suppressions.toml.
     let mut from_child = child
         .stdout
@@ -159,6 +221,11 @@ fn run(launch: &Launch, record: &Path) -> Result<ExitCode, String> {
         .wait()
         // llmlint: ignore[changed_behavior_has_e2e] See suppressions.toml.
         .map_err(|error| format!("{program} could not be waited for: {error}"))?;
+    // A target that exits without reading its input leaves the write refused,
+    // which is the target's own answer rather than this launch's failure.
+    if let Some(feeding) = feeding {
+        let _ = feeding.join();
+    }
     Ok(status
         .code()
         .and_then(|code| u8::try_from(code).ok())
@@ -167,14 +234,23 @@ fn run(launch: &Launch, record: &Path) -> Result<ExitCode, String> {
 
 fn launched() -> Result<ExitCode, String> {
     let launch = launch()?;
-    let compacting = std::env::args().any(|argument| argument == COMPACT_PROMPT);
-    let (started, exited) = if compacting {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().map(String::as_str) == Some(STATUS_COMMAND) {
+        return passed_through(&launch);
+    }
+    let prompt = text_prompt(&arguments)?;
+    let checking = prompt.as_deref().is_some_and(|prompt| {
+        String::from_utf8_lossy(prompt).trim() == printobserver_server::readiness::check_prompt()
+    });
+    let (started, exited) = if arguments.iter().any(|argument| argument == COMPACT_PROMPT) {
         (Report::CompactionStarted, Report::CompactionExited)
+    } else if checking {
+        (Report::CheckStarted, Report::CheckExited)
     } else {
         (Report::Started, Report::Exited)
     };
     let record = tell(launch.control, started)?;
-    let status = run(&launch, Path::new(record.trim()))?;
+    let status = run(&launch, Path::new(record.trim()), prompt)?;
     tell(launch.control, exited)?;
     Ok(status)
 }

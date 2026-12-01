@@ -152,6 +152,13 @@ REPLAYS = {
         "carried-on-from-the-change-to-red",
         "white-seen-where-red-is-planned",
     ],
+    "two-colour-white-left-in-at-change": [
+        "carry-on-in-the-black-before-the-first-change",
+        "white-judged-expected-at-the-first-resume",
+        "carry-on-in-the-planned-white",
+        "watch-while-the-new-layers-are-hidden",
+        "pause-once-white-grows-where-black-is-planned",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
@@ -188,6 +195,7 @@ START_REPLAYS = {
     "bed-and-sheet-check": [
         "clear-smooth-pei-20261007-075606",
         "not-clear-smooth-pei-20261007-105905",
+        "clear-smooth-pei-20261008-073745-no-nozzle-or-profile-named",
         "partial-textured-20261008-140612",
         "not-clear-textured-20261008-172933",
         "clear-textured-20261010-061436",

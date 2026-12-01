@@ -476,9 +476,9 @@ fn facts_event_ids(turn: &printobserver_supervisor_api::TurnRequest) -> Vec<Stri
 
 /// A turn's facts carry what happened since the agent last answered: before
 /// any answer, the print's whole recent window; after one, every event newer
-/// than it and none from before it, its own event among them — but for the
-/// acknowledgement written from that answer and its outcome, which repeat the
-/// answer the conversation already holds.
+/// than it and none from before it — but for the acknowledgement written from
+/// that answer and its outcome, which repeat the answer the conversation
+/// already holds. Neither carries the turn's own event, which it is handed whole.
 #[test]
 fn a_turns_facts_carry_the_events_since_the_agents_last_answer() {
     let world = World::new();
@@ -493,7 +493,10 @@ fn a_turns_facts_carry_the_events_since_the_agents_last_answer() {
     let turns = world.agent.turns();
     assert_eq!(turns.len(), 2);
     let before = facts_event_ids(&turns[0]);
-    assert!(before.contains(&first.id.to_string()), "{before:?}");
+    assert!(
+        !before.contains(&first.id.to_string()),
+        "the facts repeat the turn's own event: {before:?}"
+    );
 
     // The store keeps a print's events in the order they were appended, which
     // is the order "newer" means while the clock stands still.
@@ -507,7 +510,10 @@ fn a_turns_facts_carry_the_events_since_the_agents_last_answer() {
         .position(|record| record.id == second.id)
         .expect("the second event is kept");
     let after = facts_event_ids(&turns[1]);
-    assert!(after.contains(&second.id.to_string()), "{after:?}");
+    assert!(
+        !after.contains(&second.id.to_string()),
+        "the facts repeat the turn's own event: {after:?}"
+    );
     assert!(
         !after.contains(&first.id.to_string()),
         "an event before the answer: {after:?}"
@@ -544,7 +550,7 @@ fn a_turns_facts_carry_the_events_since_the_agents_last_answer() {
     let newer: Vec<String> = held[answered + 1..=asked]
         .iter()
         .map(|record| record.id.to_string())
-        .filter(|id| !echoed.contains(id))
+        .filter(|id| !echoed.contains(id) && *id != second.id.to_string())
         .collect();
     for id in &newer {
         assert!(

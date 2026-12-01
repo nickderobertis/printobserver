@@ -226,6 +226,56 @@ fn situation(seen: &Value) -> Value {
     block_under(&prompt, "## The situation when this turn began")
 }
 
+/// The facts a check's prompt carried.
+fn facts(seen: &Value) -> Value {
+    let (prompt, _) = handed(seen);
+    block_under(&prompt, "## The print's facts")
+}
+
+/// Hold each check's facts to none of the bookkeeping a turn is not shown: the
+/// history keeps every judgement and image change, and the check's situation
+/// says what they decided.
+fn shown_no_bookkeeping(shown: &[Value]) {
+    for (index, facts) in shown.iter().enumerate() {
+        let kinds: Vec<&Value> = facts["recent_events"]
+            .as_array()
+            .unwrap_or_else(|| panic!("check {index} read the print's events: {facts}"))
+            .iter()
+            .map(|event| &event["kind"])
+            .collect();
+        for kind in printobserver_core::UNREAD_EVENT_KINDS {
+            assert!(
+                !kinds.contains(&&json!(kind)),
+                "check {index} was shown {kind}: {kinds:?}"
+            );
+        }
+    }
+}
+
+/// One check, once its facts are held to none of the bookkeeping.
+fn bookkept(seen: Value) -> Value {
+    shown_no_bookkeeping(&[facts(&seen)]);
+    seen
+}
+
+/// The server's camera bookkeeping is what the agent's context leaves out of
+/// its events, and the list it leaves out names each by the server's own kind.
+#[test]
+fn the_camera_bookkeeping_a_turn_is_not_shown_is_the_servers_own() {
+    use printobserver_types::EventPayload as _;
+    for kind in [
+        printobserver_server::CameraViewJudgedPayload::KIND,
+        printobserver_server::CameraViewRefitPayload::KIND,
+        printobserver_server::CheckImageChangedPayload::KIND,
+        printobserver_server::FirstLayerAlignmentJudgedPayload::KIND,
+    ] {
+        assert!(
+            printobserver_core::UNREAD_EVENT_KINDS.contains(&kind),
+            "a turn is shown the server's {kind}"
+        );
+    }
+}
+
 /// What a whole frame's image line says of a rise judged by eye on it, where
 /// the frame is shown for the camera's own sake rather than the print's.
 const UNSEEN_RISE_BOUND: &str = "; on this frame a part that is not plainly higher is no grounds to pause on its own until the plan's rise since the frame it is compared against exceeds 5 mm";
@@ -535,7 +585,7 @@ async fn every_judgement_is_one_record_naming_its_own_frame() {
     let print_id = adopted(server).await;
     let mut situations = Vec::new();
     for position in positions {
-        situations.push(situation(&checks.next(position, false).await));
+        situations.push(situation(&bookkept(checks.next(position, false).await)));
     }
     let events = history(server, print_id).await;
     checks.release();
