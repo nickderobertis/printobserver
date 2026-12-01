@@ -99,7 +99,7 @@ pub fn over_one_snapshot(
         // state: an invalid document must never be hidden by another read.
         the_machine_output_is_a_document_the_schema_admits(&machine, operation, answer);
         the_default_output_is_not_that_document(&plain);
-        if matches!(operation.name, "history" | "context")
+        if matches!(operation.name, "history" | "context" | "status")
             && snapshot_ids(&answered(&machine, true)) != snapshot_ids(&labelled(&plain.out))
             && attempt + 1 < HISTORY_ATTEMPTS
         {
@@ -110,18 +110,29 @@ pub fn over_one_snapshot(
     }
 }
 
-/// The existing history-read bound also covers context's moving event window.
+/// The existing history-read bound also covers context's moving event window,
+/// and the check image status shows, which a check the printer watch starts on
+/// its own — the look at a print it reads carrying on again — moves between
+/// two reads.
 const HISTORY_ATTEMPTS: usize = 5;
 
 /// Event and image identities distinguish actual snapshots before comparing
 /// their complete field sets and values. No field is removed from that check.
-fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, &String> {
+///
+/// The check image status shows is identified by the fields it carries rather
+/// than by their values: before the first check it is one empty field, after
+/// it the image's own, and the instant it carries is one the comparison skips.
+fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, Option<&String>> {
     fields
         .iter()
-        .filter(|(at, _)| {
-            at.as_str() == "context.latest_image.id"
+        .filter_map(|(at, value)| {
+            if at.as_str() == "last_check_image" || at.starts_with("last_check_image.") {
+                return Some((at, None));
+            }
+            (at.as_str() == "context.latest_image.id"
                 || ((at.starts_with("events.") || at.starts_with("context.recent_events."))
-                    && at.rsplit('.').next() == Some("id"))
+                    && at.rsplit('.').next() == Some("id")))
+            .then_some((at, Some(value)))
         })
         .collect()
 }
