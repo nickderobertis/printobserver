@@ -119,15 +119,15 @@ const HISTORY_ATTEMPTS: usize = 5;
 /// Event and image identities distinguish actual snapshots before comparing
 /// their complete field sets and values. No field is removed from that check.
 ///
-/// The check image status shows is identified by the fields it carries rather
-/// than by their values: before the first check it is one empty field, after
-/// it the image's own, and the instant it carries is one the comparison skips.
+/// The check image status shows is identified by every field it carries and
+/// every value but its instant, which the comparison skips: before the first
+/// check it is one empty field, and after it the image's own.
 fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, Option<&String>> {
     fields
         .iter()
         .filter_map(|(at, value)| {
             if at.as_str() == "last_check_image" || at.starts_with("last_check_image.") {
-                return Some((at, None));
+                return Some((at, (at.as_str() != "last_check_image.at").then_some(value)));
             }
             (at.as_str() == "context.latest_image.id"
                 || ((at.starts_with("events.") || at.starts_with("context.recent_events."))
