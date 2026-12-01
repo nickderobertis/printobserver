@@ -18,10 +18,10 @@ Commands: [the command surface](reference/command-surface.md),
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
-4. **Decide.** By the order below, saying how sure.
+4. **Decide.** By the order below.
 5. **To act, ask for the change, then answer.** Give a reason, and a duration if temporary.
    Asking is acting, taken or refused: never look after it.
-6. **Your answer's disposition records the check,** with what you saw: stop with any pause;
+6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included. Your
    summary quotes a whole frame's code and message exactly at its code's first check only.
 
