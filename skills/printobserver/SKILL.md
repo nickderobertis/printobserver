@@ -38,7 +38,7 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A person's resume settles what they resumed over, never a part off its walls: judge what is
+A resume settles what a person resumed over, never a part off its walls: judge what is
 new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
 - **Panels:** 1 the frame with this layer's planned toolpath (grey: the part under a support-only
@@ -80,15 +80,15 @@ stop.
 
 ## When you are asked to start a print
 
-Trace each edge by eye, no crop, the right edge's clip closely,
-saying what is there: a dark line there is a purge strand, not hardware.
-Start only on a clear bed, naming the labelled sheet shown:
-textured-pei, bronze or gold; smooth-pei, grey or dark; nozzle and profile as
-named: one unnamed stops a start. Never PLA on textured or PETG on smooth. A
-strand, part, blob or anything raised is debris; lines, logo, glare and flat
-marks with no height, shadow, loose end or colour are not. Hidden sheet a
-part could sit on, as behind a beam, stops a start; its rim out of frame, under
-a beam or head does not. Not starting, ask nothing; tell a person what stops it, where; start if told it's
+Trace each edge by eye, no crop, the right clip closely, saying what's there: by
+its notch, a short dark oval, a dark line along the edge is a purge strand.
+Start only on a clear bed, naming the labelled sheet shown: textured-pei, bronze
+or gold; smooth-pei, grey or dark; nozzle and profile as named: one unnamed
+stops a start. Never PLA on textured, PETG on smooth. A strand, part, blob or
+anything raised is debris; lines, logo, glare and flat marks with no height,
+shadow, loose end or colour are not. Hidden sheet a part could sit on, as behind
+a beam, stops a start; its rim out of frame, under a beam or head does not. Not
+starting, ask nothing; tell a person what stops it, where; start if told it's
 fine. Never set an override.
 
 ## The boundaries you work inside
@@ -104,4 +104,4 @@ Beyond what you may ask: pause, naming what a person must check.
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-An outside supervisor takes its own frames: [see](reference/common-operations.md).
+Outside supervisor? First read [this](reference/common-operations.md).
