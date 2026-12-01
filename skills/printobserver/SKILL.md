@@ -38,8 +38,8 @@ Name no configuration: the environment names it. Give an actor only where a comm
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A person's resume settles what they resumed over; judge only what is new or worse. No person puts
-a part anywhere new or back exactly: one off its own place or moved since 3 moved by itself: pause.
+A person's resume settles what they resumed over, never a part off its walls: judge what is
+new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
 - **Panels:** 1 the frame with this layer's planned toolpath (grey: the part under a support-only
   layer); 2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last
@@ -65,11 +65,11 @@ a part anywhere new or back exactly: one off its own place or moved since 3 move
 
 Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
-expected from its layer up. Its few new layers are too hidden to judge, however they look: watch,
-pausing on no colour. Just after a resume, strands off the part are purge or wipe waste, no pause;
+from its layer up. Its few new layers are too hidden to judge, however they look: watch,
+pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;
 one wound round or growing over the part or nozzle stays a defect. New layers plainly not the
-expected colour, with no planned change under them, are a wrong spool or reload: a clear defect,
-never watched; pause now, naming spool and file to check. On a whole frame, colour off plan is
+expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
+never watched; pause now, naming spool and file. On a whole frame, colour off plan is
 watched, not paused, till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
@@ -80,13 +80,14 @@ stop.
 
 ## When you are asked to start a print
 
-Search edges and clips first. Start only on a clear bed, the manifest naming the
-labelled sheet shown: textured-pei, bronze or gold; smooth-pei, grey or dark;
-nozzle and profile as given, not guessed. Never PLA on textured or PETG on
-smooth. A strand, part, blob or anything raised is debris, a dark line along an
-edge by a clip a purge strand; lines, logo, glare and flat marks with no height,
-shadow, loose end or colour are not. Hidden sheet a part could sit on, as behind
-a beam, stops a start; its rim out of frame, under a beam or head does not. Not
+Search edges and clips by eye; no crops. Start only on a clear bed,
+the manifest naming the labelled sheet shown: textured-pei, bronze or gold;
+smooth-pei, grey or dark; nozzle and profile as named: one unnamed stops a
+start. Never PLA on textured or PETG on smooth. A strand, part,
+blob or anything raised is debris, a dark line along an edge by a clip a purge
+strand, not hardware; lines, logo, glare and flat marks with no height, shadow,
+loose end or colour are not. Hidden sheet a part could sit on, as behind a beam,
+stops a start; its rim out of frame, under a beam or head does not. Not
 starting, ask nothing; tell a person what stops it, where; start if told it's
 fine. Never set an override.
 
