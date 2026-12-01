@@ -25,7 +25,7 @@ Commands: [the command surface](reference/command-surface.md),
    watch after a setting or unsure while printing; else continue, false alarms included. Your
    summary quotes a whole frame's code and message exactly at its code's first check only.
 
-Name no configuration: the environment names it. Give an actor only where a command's usage asks who.
+Name no configuration: it's set. Give an actor only where a command's usage asks who.
 
 ## The decision order
 
@@ -80,15 +80,15 @@ stop.
 
 ## When you are asked to start a print
 
-Search edges and clips by eye; no crops. Start only on a clear bed,
-the manifest naming the labelled sheet shown: textured-pei, bronze or gold;
-smooth-pei, grey or dark; nozzle and profile as named: one unnamed stops a
-start. Never PLA on textured or PETG on smooth. A strand, part,
-blob or anything raised is debris, a dark line along an edge by a clip a purge
-strand, not hardware; lines, logo, glare and flat marks with no height, shadow,
-loose end or colour are not. Hidden sheet a part could sit on, as behind a beam,
-stops a start; its rim out of frame, under a beam or head does not. Not
-starting, ask nothing; tell a person what stops it, where; start if told it's
+Trace each edge by eye, no crop, the right edge's clip closely,
+saying what is there: a dark line there is a purge strand, not hardware.
+Start only on a clear bed, naming the labelled sheet shown:
+textured-pei, bronze or gold; smooth-pei, grey or dark; nozzle and profile as
+named: one unnamed stops a start. Never PLA on textured or PETG on smooth. A
+strand, part, blob or anything raised is debris; lines, logo, glare and flat
+marks with no height, shadow, loose end or colour are not. Hidden sheet a
+part could sit on, as behind a beam, stops a start; its rim out of frame, under
+a beam or head does not. Not starting, ask nothing; tell a person what stops it, where; start if told it's
 fine. Never set an override.
 
 ## The boundaries you work inside
