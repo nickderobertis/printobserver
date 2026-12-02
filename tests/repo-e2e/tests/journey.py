@@ -52,8 +52,9 @@ RELEASE_BUILD = pytest.mark.xdist_group("repo-root-release-build")
 #: or build into that root's `target` from a copy, and the service-manager
 #: journey, which also takes the host's one launchd label or service control
 #: manager and its machine-wide paths. Each builds with the program's default
-#: features after the tier's own `printobserver:build`, so a build here waits on
-#: cargo's lock and finds nothing to do; the group keeps them on one worker so a
+#: features, after `printobserver:build` wherever a project of the session waits
+#: on it, so a build here waits on cargo's lock and finds nothing to do, and
+#: builds what it needs where none does; the group keeps them on one worker so a
 #: host without that graph target — a run of pytest by hand — never has one
 #: journey replace a program another is running, nor two service journeys
 #: register the same service.

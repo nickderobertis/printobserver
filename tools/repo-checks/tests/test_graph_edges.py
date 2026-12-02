@@ -202,17 +202,49 @@ def test_a_change_to_an_imported_tool_package_selects_every_suite_importing_it()
     """The release tooling's importers are exactly the suites a change there must run."""
     selected = affected_by("tools/release-artifacts/src/release_artifacts/wheels.py")
 
-    for importer in ("release-artifacts", "repo-checks", "contract-codegen", "repo-e2e"):
+    for importer in (
+        "release-artifacts",
+        "release-artifacts-program",
+        "contract-codegen-tests",
+        "repo-e2e-install",
+    ):
         contains(selected, importer, describing="what a release-tooling change selects")
-    for unrelated in ("printobserver-core", "printobserver-sdk-node"):
+    # The checks and the generator import none of it — only the generator's own
+    # suites do — so the suites importing the checks are not selected through them.
+    for unrelated in (
+        "printobserver-core",
+        "printobserver-sdk-node",
+        "repo-checks",
+        "contract-codegen",
+        "repo-e2e-server",
+        "repo-e2e-sdk",
+    ):
         truth(unrelated not in selected, describing=f"{unrelated} left out of {sorted(selected)}")
+
+
+def test_a_change_to_a_crate_reaches_the_release_tooling_only_where_it_runs_the_program() -> None:
+    """The release tooling packages the program and does not run it; its program suites do."""
+    selected = affected_by("crates/printobserver-core/src/lib.rs")
+
+    for runs_it in ("printobserver", "release-artifacts-program", "repo-e2e-service"):
+        contains(selected, runs_it, describing="what a change to the supervision domain selects")
+    for packages_it in ("release-artifacts", "repo-e2e-install", "repo-e2e-sdk", "repo-checks"):
+        truth(
+            packages_it not in selected, describing=f"{packages_it} left out of {sorted(selected)}"
+        )
 
 
 def test_a_change_to_repo_checks_selects_the_suites_that_import_it() -> None:
     """The checks package is imported by suites in every corner of the tree."""
     selected = affected_by("tools/repo-checks/src/repo_checks/expect.py")
 
-    for importer in ("repo-e2e", "printobserver-sdk-python", "skill-install", "obico-env"):
+    for importer in (
+        "repo-e2e",
+        "repo-e2e-gate",
+        "printobserver-sdk-python",
+        "skill-install",
+        "obico-env",
+    ):
         contains(selected, importer, describing="what a repo-checks change selects")
 
 

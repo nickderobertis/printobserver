@@ -1,13 +1,15 @@
 """How many xdist workers each of this repository's xdist suites runs on, read off the host.
 
-Four suites run under pytest-xdist — the end-to-end tier's two projects,
-`repo-checks` and `release-artifacts` — and each asks `pytest_xdist_auto_num_workers` what
-`-n auto` is. This is the one answer all three take. It starts from the
-host's logical processors, bounded by its memory at `MEMORY_PER_WORKER_GIB` a
-worker:
+Every suite `SUITES` names runs under pytest-xdist — the end-to-end tier's
+projects, and the test tier's `repo-checks`, `release-artifacts` and
+`release-artifacts-program` — and each asks `pytest_xdist_auto_num_workers` what
+`-n auto` is. This is the one answer they all take. It starts from the host's
+logical processors, bounded by its memory at `MEMORY_PER_WORKER_GIB` a worker:
 
 - The end-to-end tier is its own Nx invocation, and keeps that whole budget:
-  Nx runs its two projects one after the other, so each keeps all of it.
+  Nx runs its projects one after the other, and the journey projects a run
+  selects run as one session (`repo_checks.e2e_session`), so each session keeps
+  all of it.
 - Where the root `justfile` starts it beside the test tier — everywhere but
   Windows, by its `E2E_BESIDE_TESTS` — the test tier's suites run on one worker
   each, as they ran before they were parallelised. The end-to-end tier is the
@@ -28,9 +30,9 @@ worker:
   run 38591562924 on Windows aarch64 as well, and in neither before run. Those
   journeys, not these suites, are the longest part of Windows' test tier, so the
   extra workers bought it about a minute.
-- Elsewhere, where the tiers run in turn, `repo-checks:test` and
-  `release-artifacts:test` divide the budget between them whenever Nx's
-  parallelism lets one invocation run both, and what an even share leaves over
+- Elsewhere, where the tiers run in turn, the test tier's suites divide the
+  budget between them whenever Nx's parallelism lets one invocation run them
+  together, and what an even share leaves over
   goes to the suite with the most serial work, in `SUITES`' order. No suite is
   given none.
 
@@ -95,16 +97,25 @@ END_TO_END = "test-e2e"
 #: Every suite run under xdist, the one with the most serial work first: the
 #: order the processors an even share leaves over are handed out in.
 SUITES = (
+    Suite("repo-e2e-service", "test-e2e"),
+    Suite("repo-e2e-gate", "test-e2e"),
+    Suite("repo-e2e-tier", "test-e2e"),
+    Suite("repo-e2e-install", "test-e2e"),
+    Suite("repo-e2e-release", "test-e2e"),
+    Suite("repo-e2e-sdk", "test-e2e"),
+    Suite("repo-e2e-printer", "test-e2e"),
     Suite("repo-e2e", "test-e2e"),
+    Suite("repo-e2e-server", "test-e2e"),
     Suite("repo-checks", "test"),
     Suite("release-artifacts", "test"),
+    Suite("release-artifacts-program", "test"),
     Suite("repo-e2e-independent", "test-e2e"),
 )
 
 #: The targets `nx.json` declares `"parallelism": false`, whose tasks Nx runs one
-#: after another however many it may run at once: the end-to-end tier's two
-#: projects share the repository root's builds, so neither runs beside the other
-#: and each keeps the host. `test_worker_share.py` holds this to `nx.json`.
+#: after another however many it may run at once: the end-to-end tier's
+#: projects share the repository root's builds, so none runs beside another and
+#: each keeps the host. `test_worker_share.py` holds this to `nx.json`.
 ONE_AT_A_TIME = frozenset({END_TO_END})
 
 

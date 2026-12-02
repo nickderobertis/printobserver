@@ -1,0 +1,21 @@
+{
+  "name": "repo-e2e-gate",
+  "root": "tests/repo-e2e-gate",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journeys over the gate and the toolchain as a clone or a host takes them: bootstrap in a fresh copy, a never-bootstrapped clone, the commit-msg hook, the cargo build contract, host portability and the Windows-target lint. They drive the justfile, the repository checks and root files no project owns, and use a crate only as something to build, so a change to a crate selects none of them."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-gate" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-gate" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-gate" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-gate && uv run -q ty check --python-platform win32 tests/repo-e2e-gate"
+    },
+    "test-e2e": {
+      "command": "uv run -q pytest tests/repo-e2e-gate/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}

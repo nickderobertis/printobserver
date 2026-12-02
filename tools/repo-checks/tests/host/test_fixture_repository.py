@@ -30,6 +30,14 @@ SUITES = (
     "tools/repo-checks/tests",
     "tools/release-artifacts/tests",
     "tests/repo-e2e/tests",
+    "tests/repo-e2e-gate/tests",
+    "tests/repo-e2e-install/tests",
+    "tests/repo-e2e-printer/tests",
+    "tests/repo-e2e-release/tests",
+    "tests/repo-e2e-sdk/tests",
+    "tests/repo-e2e-server/tests",
+    "tests/repo-e2e-service/tests",
+    "tests/repo-e2e-tier/tests",
     "tests/repo-e2e-independent/tests",
 )
 

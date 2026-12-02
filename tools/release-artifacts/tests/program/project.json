@@ -1,0 +1,29 @@
+{
+  "name": "release-artifacts-program",
+  "root": "tools/release-artifacts/tests/program",
+  "projectType": "library",
+  "metadata": {
+    "description": "The release tooling's suites that build the real printobserver program and run it: test_built.py builds every artifact the release carries and proves what it wrote against a real supervisor, and test_clients.py builds, installs and proves the three clients against one. Nested in release-artifacts, whose fixtures and helpers they import, so that release-artifacts itself no longer depends on the program: every other suite there drives a stand-in program of its own, and a change to a crate the program is built from selects these two rather than every importer of the release tooling."
+  },
+  "tags": ["lang:python", "type:tooling"],
+  "implicitDependencies": [
+    "contract-codegen",
+    "printobserver",
+    "printobserver-sdk-node",
+    "printobserver-sdk-python",
+    "release-artifacts",
+    "repo-checks"
+  ],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tools/release-artifacts/tests/program" },
+    "format-check": { "command": "uv run -q ruff format --check tools/release-artifacts/tests/program" },
+    "lint": { "command": "uv run -q ruff check tools/release-artifacts/tests/program" },
+    "typecheck": {
+      "command": "uv run -q ty check tools/release-artifacts/tests/program && uv run -q ty check --python-platform win32 tools/release-artifacts/tests/program"
+    },
+    "test": {
+      "dependsOn": [{ "projects": ["printobserver"], "target": "build" }],
+      "command": "uv run -q coverage run -m pytest tools/release-artifacts/tests/program -n auto"
+    }
+  }
+}

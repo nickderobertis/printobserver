@@ -110,7 +110,7 @@ PROVING = (
 #: What the release's macOS build cell proves before anything is published:
 #: the built artifacts installed and run, and the launchd service loaded. The
 #: first needs the release build this journey records rather than makes, and
-#: the second a launchd; `tools/release-artifacts/tests/test_built.py` runs the
+#: the second a launchd; `tools/release-artifacts/tests/program/test_built.py` runs the
 #: first over a real build and `test_prove_service_journey.py` the second
 #: against the launchd stand-in. Here the question is only where they run.
 PROVING_BUILT = ("prove-built-artifacts", "prove-built-service")

@@ -1,0 +1,21 @@
+{
+  "name": "repo-e2e-tier",
+  "root": "tests/repo-e2e-tier",
+  "projectType": "library",
+  "metadata": {
+    "description": "The gate tier's own journey: which projects each tier selects, read off Nx for a change to each thing the end-to-end projects exercise. What it asserts is the graph those projects' own edges draw, and it runs the Python client's test target in a copy, so it depends on every end-to-end project and on that client: an edge dropped from any of them is a failure here."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["printobserver-sdk-python", "release-drafting", "repo-checks", "repo-e2e", "repo-e2e-gate", "repo-e2e-independent", "repo-e2e-install", "repo-e2e-printer", "repo-e2e-release", "repo-e2e-sdk", "repo-e2e-server", "repo-e2e-service"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-tier" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-tier" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-tier" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-tier && uv run -q ty check --python-platform win32 tests/repo-e2e-tier"
+    },
+    "test-e2e": {
+      "command": "uv run -q pytest tests/repo-e2e-tier/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}

@@ -3,7 +3,7 @@
   "root": "tools/release-artifacts",
   "projectType": "library",
   "tags": ["lang:python", "type:tooling"],
-  "implicitDependencies": ["contract-codegen", "printobserver", "repo-checks"],
+  "implicitDependencies": ["contract-codegen", "repo-checks"],
   "targets": {
     "format": { "command": "uv run -q ruff format tools/release-artifacts" },
     "format-check": { "command": "uv run -q ruff format --check tools/release-artifacts" },
@@ -12,7 +12,7 @@
       "command": "uv run -q ty check tools/release-artifacts && uv run -q ty check --python-platform win32 tools/release-artifacts"
     },
     "test": {
-      "command": "uv run -q coverage run -m pytest tools/release-artifacts/tests --ignore=tools/release-artifacts/tests/independent --ignore=tools/release-artifacts/tests/test_registries.py -n auto"
+      "command": "uv run -q coverage run -m pytest tools/release-artifacts/tests --ignore=tools/release-artifacts/tests/independent --ignore=tools/release-artifacts/tests/program --ignore=tools/release-artifacts/tests/test_registries.py -n auto"
     }
   }
 }

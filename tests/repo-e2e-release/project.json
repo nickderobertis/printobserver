@@ -1,0 +1,22 @@
+{
+  "name": "repo-e2e-release",
+  "root": "tests/repo-e2e-release",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journeys over the shipped artifacts and the registry proof: every artifact built from the tree and taken the way a consumer takes it, and each route and client proved from stand-in registries, the clients by their smoke checks against a real supervisor. They build both clients and the program, run the release tooling and read the committed workflow the proof's version comes from."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["github-workflows", "printobserver", "printobserver-sdk-node", "printobserver-sdk-python", "release-artifacts", "repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-release" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-release" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-release" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-release && uv run -q ty check --python-platform win32 tests/repo-e2e-release"
+    },
+    "test-e2e": {
+      "dependsOn": [{ "projects": ["printobserver"], "target": "build" }],
+      "command": "uv run -q pytest tests/repo-e2e-release/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}
