@@ -80,13 +80,13 @@ stop.
 
 ## When you are asked to start a print
 
-Say what's on each edge and clip in panel 2; no tool enlarges it. Start only on
-a clear bed, naming the labelled sheet shown: textured-pei, bronze or gold;
-smooth-pei, grey or dark; nozzle and profile as named: one unnamed stops a
-start. Never PLA on textured or PETG on smooth. Debris: a part, blob, anything
-raised, or a strand of any colour, even faint: a line with width and two edges,
-or a short oval; not a hairline scratch, sheet lines, logo, glare, pegs, holes.
-Hidden sheet a part could sit on stops a start; a rim out of frame, under a beam
+Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
+bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey
+or dark; nozzle and profile as named: one unnamed stops a start. Never PLA on
+textured or PETG on smooth. Debris: a part, blob, anything raised, or a strand,
+any colour, even faint: a line with width and two edges, or a short oval; not a
+hairline scratch, sheet lines, logo, glare, pegs, holes. Hidden sheet a part
+could sit on, as behind a beam, stops a start; a rim out of frame, under a beam
 or head does not, nor excuses what's on it. Not starting, ask nothing; tell a
 person what stops it, where; start if told it's fine. Never set an override.
 
