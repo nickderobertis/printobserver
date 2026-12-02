@@ -22,8 +22,9 @@ Commands: [the command surface](reference/command-surface.md),
 5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
-   watch after a setting or unsure while printing; else continue, false alarms included. Your
-   summary quotes a whole frame's code and message exactly once, at its code's first check.
+   watch after a setting or unsure while printing; else continue, false alarms included.
+   Your summary quotes a whole frame's code and message at its code's first check; later answers
+   name neither.
 
 Name no configuration: it's set. Give an actor only where a command's usage asks who.
 
