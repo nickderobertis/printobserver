@@ -402,10 +402,10 @@ def lead(repo: Repo, session: Session, own: str) -> SessionRecord:
     reported: dict[str, Outcome] = {}
     exits: list[int] = []
     if not stopped:
-        directories = [member.tests for member in chosen]
+        journeys = collection_order(repo, chosen)
         try:
             for options in ([*PARALLEL_OPTIONS, "-m", PARALLEL_MARKS], ["-m", ALONE_MARKS]):
-                code, outcomes = _pass(repo, [*directories, *options])
+                code, outcomes = _pass(repo, [*journeys, *options])
                 exits.append(code)
                 reported.update(outcomes)
         except SessionError as unreadable:
@@ -425,6 +425,34 @@ def lead(repo: Repo, session: Session, own: str) -> SessionRecord:
         unreached = "" if mine or stopped else f"no journey under {member.tests} was collected"
         projects[member.name] = ProjectOutcome(len(mine), failed, stopped or unreached)
     return SessionRecord(own, tuple(exits), projects)
+
+
+#: The file names pytest collects journeys from, as its own default `python_files` reads them.
+JOURNEY_FILES = ("test_*.py", "*_test.py")
+
+
+def collection_order(repo: Repo, chosen: Sequence[Member]) -> list[str]:
+    """The members' journey files in the order one directory of them all would be collected in.
+
+    The journeys were one directory before they were split into projects, and
+    pytest collected them by file name. `--dist loadgroup` hands work out in
+    collection order, so that order decides which journey of a long xdist group
+    runs first: collected directory by directory instead, the debug build's
+    group starts on the Windows-target lint, which competes for every processor
+    with the release build from the session's first second rather than after the
+    group's quick installer journeys, and the session runs minutes longer. So
+    the files are named one by one, by file name across every member. A tree of
+    members carrying no journey file answers their directories, so pytest
+    collects nothing rather than the whole tree.
+    """
+    files = sorted(
+        (path.name, path.relative_to(repo.root).as_posix())
+        for member in chosen
+        for pattern in JOURNEY_FILES
+        for path in (repo.root / member.tests).glob(pattern)
+        if path.is_file()
+    )
+    return [relative for _, relative in files] or [member.tests for member in chosen]
 
 
 def _unanswered(exits: Sequence[int], reported: Mapping[str, Outcome]) -> str:

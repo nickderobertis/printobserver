@@ -225,6 +225,45 @@ def test_a_member_with_no_journey_collected_fails(
     contains(capsys.readouterr().err, "no journey under delta/tests was collected")
 
 
+#: A journey of one xdist group that writes its name where `RAN` says, when it runs.
+GROUPED = """
+import os
+import pytest
+
+@pytest.mark.xdist_group("one-worker")
+def test_{name}():
+    with open(os.environ["RAN"], "a", encoding="utf-8") as ran:
+        ran.write("{name}\\n")
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in Nx is a script run by its #!")
+def test_a_group_spread_over_members_runs_in_file_name_order_as_one_directory_would(
+    tree: Callable[[], Repo], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A group runs its journeys by file name across every member, not member by member.
+
+    xdist runs one group on one worker in collection order, so which journey of a
+    group runs first is the order the session collects in.
+    """
+    repo = tree()
+    project(repo.root, "delta", tests={"test_zulu.py": GROUPED.format(name="zulu")})
+    project(repo.root, "epsilon", tests={"test_mike.py": GROUPED.format(name="mike")})
+    (repo.root / "delta" / "tests" / "test_alpha.py").write_text(
+        GROUPED.format(name="alpha"), encoding="utf-8"
+    )
+    ran = tmp_path / "ran.txt"
+    monkeypatch.setenv("RAN", str(ran))
+
+    equal(e2e_session.answer(repo, Session(SESSION.token, ("delta", "epsilon")), "delta"), 0)
+
+    equal(
+        ran.read_text(encoding="utf-8").split(),
+        ["alpha", "mike", "zulu"],
+        describing="the group's journeys, in the order they ran",
+    )
+
+
 def test_a_session_names_its_projects_and_round_trips() -> None:
     """What `gate_tier` exports is what each task reads back."""
     equal(Session.decode(SESSION.encode()), SESSION)
