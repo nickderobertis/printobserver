@@ -9,8 +9,9 @@
 //! ([`compose`]), whether the view still matches the print's correction
 //! ([`view`]), the measurement of whether the parts grew since an earlier
 //! frame ([`growth`]), the camera's alignment judged on the empty build
-//! sheet before a print ([`sheet`]), and the whole camera frame scaled to a check's bound
-//! ([`whole_frame`]).
+//! sheet before a print ([`sheet`]), the whole camera frame scaled to a check's bound
+//! ([`whole_frame`]), and a look at the printer's image of the whole frame over a
+//! close-up of the sheet's edges and clips ([`sheet_edges`]).
 //!
 //! May depend on: `printobserver-types`; `printobserver-vision-api`, whose
 //! validated web address the calibration's snapshot URL is held to; and
@@ -28,6 +29,7 @@ pub mod error;
 mod geometry;
 pub mod growth;
 pub mod sheet;
+pub mod sheet_edges;
 mod text;
 pub mod view;
 pub mod whole_frame;
@@ -43,6 +45,7 @@ pub use compose::{CheckImage, CheckImageInputs, compose_check_image, is_drawn};
 pub use error::{ComposeError, FrameField};
 pub use growth::{Growth, GrowthInputs, measure_growth};
 pub use sheet::{SheetFit, SheetInputs, SheetOutline, SheetVerdict, UnjudgeableCause, fit_sheet};
+pub use sheet_edges::{LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges};
 pub use view::{
     FoundLandmark, ReferenceLandmark, ViewCorrection, ViewJudgement, ViewModel, ViewOutcome,
     found_landmarks, judge_found, judge_view, landmarks_in_frame,

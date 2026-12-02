@@ -489,6 +489,8 @@ owed_paths = [
     "crates/printobserver-panels/src/drift.rs",
     "crates/printobserver-panels/src/calibration.rs",
     "crates/printobserver-panels/src/alignment.rs",
+    "crates/printobserver-panels/src/sheet.rs",
+    "crates/printobserver-panels/src/sheet_edges.rs",
     "crates/printobserver-server/src/alignment.rs",
     "crates/printobserver-core/src/toolpath.rs",
     "crates/printobserver-core/src/look.rs",
