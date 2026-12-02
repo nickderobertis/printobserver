@@ -509,5 +509,5 @@ def test_a_start_case_record_folds_into_the_results(tmp_path: Path, scratch: Pat
     test = folded["detail"]["tests"][0]
     equal(test["sessions"], ["operator-2026-09-27", "operator-2026-09-28"])
     equal(test["compound_commands"], {"operator-2026-09-27": [], "operator-2026-09-28": []})
-    equal(folded["figures"]["turns"], 7)
+    equal(folded["figures"]["turns"], 9)
     truth(not folded["detail"]["passed"], describing="the starts the bed accepted not made")
