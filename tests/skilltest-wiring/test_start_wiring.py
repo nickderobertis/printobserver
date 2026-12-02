@@ -507,7 +507,8 @@ def test_a_start_case_record_folds_into_the_results(tmp_path: Path, scratch: Pat
     )
     folded = record.folded(run_directory, "a-commit")
     test = folded["detail"]["tests"][0]
-    equal(test["sessions"], ["operator-2026-09-27", "operator-2026-09-28"])
-    equal(test["compound_commands"], {"operator-2026-09-27": [], "operator-2026-09-28": []})
+    days = ["operator-2026-09-26", "operator-2026-09-27", "operator-2026-09-28"]
+    equal(test["sessions"], days)
+    equal(test["compound_commands"], {day: [] for day in days})
     equal(folded["figures"]["turns"], 9)
     truth(not folded["detail"]["passed"], describing="the starts the bed accepted not made")
