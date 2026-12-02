@@ -1417,12 +1417,79 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
         let note = look["image_note"].as_str().unwrap_or_default();
         assert!(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
-                && note.contains("no print is named"),
+                && note.contains("no print is named")
+                && note.ends_with(
+                    "no sheet was found in it, so no close-up of the sheet's edges is shown"
+                ),
             "{installer}: {look}"
         );
         let shown = std::fs::read(look["image_path"].as_str().expect("a path"))
             .expect("the look's image is readable");
         is_the_whole_frame_scaled(&shown, installer);
+        started.server.stop().await;
+    }
+}
+
+/// A look at the printer of a recorded start-check frame, whose camera the
+/// configured calibration does not fit, answers the whole frame over a
+/// close-up of the sheet's edges and clips, located in the frame itself: the
+/// bed check before a start sees the purge strand by the right clip enlarged.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_frame() {
+    let bytes = slice("jar-top-petg.gcode");
+    let shot = frame(
+        "bed-clear-check",
+        "clear-04-heating-before-first-layer-2044.jpg",
+    );
+    for installer in INSTALLERS {
+        let journey = Journey::new(installer, &bytes, 0);
+        journey.octoprint.reports("Operational", JobScript::idle());
+        let camera = Camera {
+            host: ScriptedHost::answering(vec![Scripted::frame(shot.clone())]).await,
+            calibration: Some(committed()),
+            snapshot: true,
+        };
+        let started = journey.start(&camera, 3600, &json!([])).await;
+        let look: Value = presenting(OPERATOR)
+            .get(format!("{}/look", started.server.base_url()))
+            .send()
+            .await
+            .expect("the server answers")
+            .json()
+            .await
+            .expect("JSON");
+        assert_eq!(look["image_kind"], "whole_frame", "{installer}: {look}");
+        assert_eq!(
+            look["image_fallback"]["code"], "no_print",
+            "{installer}: {look}"
+        );
+        let note = look["image_note"].as_str().unwrap_or_default();
+        assert!(
+            note.starts_with("the whole camera frame, scaled to fit 1280x720")
+                && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale"),
+            "{installer}: {look}"
+        );
+        let shown = image::load_from_memory(
+            &std::fs::read(look["image_path"].as_str().expect("a path"))
+                .expect("the look's image is readable"),
+        )
+        .expect("the look's image decodes")
+        .to_luma8();
+        let whole = image::load_from_memory(&shot)
+            .expect("the frame decodes")
+            .to_luma8();
+        assert_eq!(shown.width(), 1280, "{installer}");
+        assert!(shown.height() > 32 + 720 + 32, "{installer}: no close-up");
+        let (mut off, mut samples) = (0.0, 0.0);
+        for y in (0..720).step_by(9) {
+            for x in (0..1280).step_by(9) {
+                off += (f64::from(shown.get_pixel(x, y + 32).0[0])
+                    - f64::from(whole.get_pixel(x, y).0[0]))
+                .abs();
+                samples += 1.0;
+            }
+        }
+        assert!(off / samples < 4.0, "{installer}: panel 1 is not the frame");
         started.server.stop().await;
     }
 }
