@@ -11,7 +11,8 @@ Supervise one print, an event a turn: is it right, and what bounded change fits?
 
 ## The normal workflow
 
-Commands: [the command surface](reference/command-surface.md).
+Commands: [the command surface](reference/command-surface.md),
+[common operations](reference/common-operations.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -100,4 +101,3 @@ naming what a person must check.
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-Outside supervision: [this](reference/common-operations.md).
