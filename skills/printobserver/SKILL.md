@@ -23,7 +23,7 @@ Commands: [the command surface](reference/command-surface.md).
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
    Your summary quotes a whole frame's code and message at its code's first check; later answers
-   name neither.
+   name neither, though it still holds.
 
 Name no configuration: it's set. Give an actor only where a command's usage asks who.
 
