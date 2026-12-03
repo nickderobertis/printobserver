@@ -11,8 +11,7 @@ Supervise one print, an event a turn: is it right, and what bounded change fits?
 
 ## The normal workflow
 
-Commands: [the command surface](reference/command-surface.md),
-[common operations](reference/common-operations.md).
+Commands: [the command surface](reference/command-surface.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -95,13 +94,10 @@ person what stops it, where; start if told it's fine. Never set an override.
 
 Ask inside the context's range. The vocabulary is closed: no path in this system sends a command
 to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
-pipe, redirection, `cd` or usage listing; rewrite a refused one.
-
-## When to escalate instead
-
-Beyond what you may ask: pause, naming what a person must check.
+pipe, redirection, `cd` or usage listing; rewrite a refused one. Beyond what you may ask: pause,
+naming what a person must check.
 
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-Outside supervisor? Read [this](reference/common-operations.md).
+Outside supervision: [this](reference/common-operations.md).
