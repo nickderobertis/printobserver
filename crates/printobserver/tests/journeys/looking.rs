@@ -285,8 +285,9 @@ fn open_prints(world: &World) -> Vec<Value> {
 
 /// A look with no print named, before any print and with none open, takes a
 /// frame of the printer now, keeps it as the printer's own, and answers the
-/// path the frame is at — which the operator's credential reads back through
-/// `image` as a frame that belongs to no print.
+/// path of that frame over a close-up of its sheet's edges — the frame itself
+/// the operator's credential reads back through `image`, as one that belongs
+/// to no print.
 #[test]
 fn a_look_naming_no_print_takes_and_keeps_a_frame_of_the_printer() {
     let world = World::open(STOOD_IN);
@@ -304,10 +305,20 @@ fn a_look_naming_no_print_takes_and_keeps_a_frame_of_the_printer() {
     assert!(look.get("arrived").is_none(), "{look}");
     assert_eq!(look["frame"]["sha256"], World::frame_digest(), "{look}");
     assert_eq!(look["event"]["image"], look["frame"], "{look}");
-    let path = look["image_path"].as_str().expect("the frame's path");
-    assert_eq!(
-        std::fs::read(path).expect("the frame's path opens"),
-        crate::world::FRAME_BYTES
+    // The image to open is the whole frame over a close-up of its sheet's
+    // edges: 1280 wide, and taller than the frame and its band.
+    let shown = image::load_from_memory(
+        &std::fs::read(look["image_path"].as_str().expect("the image's path"))
+            .expect("the image's path opens"),
+    )
+    .expect("the image decodes");
+    assert_eq!(shown.width(), 1280, "{look}");
+    assert!(shown.height() > 32 + 720 + 32, "no close-up: {look}");
+    assert!(
+        look["image_note"].as_str().is_some_and(
+            |note| note.contains("panel 2 under it is a close-up of the sheet's edges")
+        ),
+        "{look}"
     );
     assert!(look["printer"].is_object(), "{look}");
     assert_eq!(
@@ -320,7 +331,12 @@ fn a_look_naming_no_print_takes_and_keeps_a_frame_of_the_printer() {
         .as_str()
         .expect("the frame's identifier");
     let image = running::read(&world, &["image", "--image-id", image_id]);
-    assert_eq!(image["path"].as_str(), Some(path), "{image}");
+    let path = image["path"].as_str().expect("the frame's path");
+    assert_eq!(
+        std::fs::read(path).expect("the frame's path opens"),
+        crate::world::FRAME_BYTES,
+        "{image}"
+    );
     assert_eq!(image["record"]["event_id"], look["event"]["id"], "{image}");
     assert!(
         image["record"].get("print_id").is_none(),

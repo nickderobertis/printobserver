@@ -99,7 +99,7 @@ pub fn over_one_snapshot(
         // state: an invalid document must never be hidden by another read.
         the_machine_output_is_a_document_the_schema_admits(&machine, operation, answer);
         the_default_output_is_not_that_document(&plain);
-        if matches!(operation.name, "history" | "context")
+        if matches!(operation.name, "history" | "context" | "status")
             && snapshot_ids(&answered(&machine, true)) != snapshot_ids(&labelled(&plain.out))
             && attempt + 1 < HISTORY_ATTEMPTS
         {
@@ -110,7 +110,9 @@ pub fn over_one_snapshot(
     }
 }
 
-/// The existing history-read bound also covers context's moving event window.
+/// The existing history-read bound also covers context's moving event window
+/// and the check image a status read answers, which a supervision check the
+/// supervisor runs of its own accord can replace between two reads.
 const HISTORY_ATTEMPTS: usize = 5;
 
 /// Event and image identities distinguish actual snapshots before comparing
@@ -120,6 +122,8 @@ fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, &String>
         .iter()
         .filter(|(at, _)| {
             at.as_str() == "context.latest_image.id"
+                || at.as_str() == "last_check_image"
+                || at.starts_with("last_check_image.")
                 || ((at.starts_with("events.") || at.starts_with("context.recent_events."))
                     && at.rsplit('.').next() == Some("id"))
         })

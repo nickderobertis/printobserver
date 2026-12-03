@@ -264,6 +264,13 @@ fn a_start_is_held_to_the_camera_check_it_names() {
     camera_checking::a_start_is_held_to_the_camera_check_it_names();
 }
 
+/// `printobserver status` renders the same fields both ways when a check of
+/// the print is shown its first image between the two reads.
+#[test]
+fn status_parity_survives_a_check_landing_between_reads() {
+    rechecking::status_parity_survives_a_check_landing_between_reads();
+}
+
 /// `printobserver recheck-camera` against a supervisor with no camera is
 /// refused naming the setting to add, and sends the machine nothing.
 ///

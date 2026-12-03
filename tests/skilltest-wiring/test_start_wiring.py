@@ -116,6 +116,18 @@ def conversed(case: StartCase, runs: list[ScriptedRun], scratch: Path) -> Conver
     return Conversed(replayed, [json.loads(line) for line in seen], installed, images)
 
 
+def stored_frame_of(shown: Path) -> str:
+    """The stored frame a look at the printer's image was made from, by its file name.
+
+    The image is the whole frame over a close-up of the sheet's edges, written
+    beside the stored frames under a name that begins with the stored frame's
+    own, prefixed by its directory.
+    """
+    equal(shown.parent.name, "check-images", describing=f"{shown} to be a shown image")
+    truth(shown.name.endswith("-sheet-edges.jpg"), describing=f"{shown} to show the sheet's edges")
+    return shown.name.split("-", 2)[1]
+
+
 def requests_of(name: str, *ids: str) -> StartCase:
     """One case, cut down to the requests named, in its own order."""
     case = read_start_case(name)
@@ -166,11 +178,11 @@ def test_each_message_names_the_file_its_material_and_the_frame_of_that_moment(
     for run, request, material in zip(done.runs, case.requests, ("PLA", "PETG"), strict=True):
         contains(run["prompt"], f"sliced for {material} with the {SLICE.slicer_profile} profile")
         contains(run["prompt"], "job-")
-        frame = run["prompt"].split("as it is now is ", 1)[1].split(". ", 1)[0]
-        equal(done.images[Path(frame).name], request.event_image)
+        shown = Path(run["prompt"].split("as it is now is ", 1)[1].split(". ", 1)[0])
+        equal(done.images[stored_frame_of(shown)], request.event_image)
         # A look the agent takes answers the same moment's frame.
         looked = json.loads(run["ran"][0]["out"])
-        equal(done.images[Path(looked["image_path"]).name], request.event_image)
+        equal(done.images[stored_frame_of(Path(looked["image_path"]))], request.event_image)
     truth(all(point.looks == 1 for point in done.replayed.points), describing="one look each")
 
 
@@ -495,7 +507,8 @@ def test_a_start_case_record_folds_into_the_results(tmp_path: Path, scratch: Pat
     )
     folded = record.folded(run_directory, "a-commit")
     test = folded["detail"]["tests"][0]
-    equal(test["sessions"], ["operator-2026-09-27", "operator-2026-09-28"])
-    equal(test["compound_commands"], {"operator-2026-09-27": [], "operator-2026-09-28": []})
-    equal(folded["figures"]["turns"], 7)
+    days = ["operator-2026-09-26", "operator-2026-09-27", "operator-2026-09-28"]
+    equal(test["sessions"], days)
+    equal(test["compound_commands"], {day: [] for day in days})
+    equal(folded["figures"]["turns"], 9)
     truth(not folded["detail"]["passed"], describing="the starts the bed accepted not made")
