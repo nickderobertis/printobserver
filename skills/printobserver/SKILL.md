@@ -22,8 +22,9 @@ Commands: [the command surface](reference/command-surface.md),
 5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
-   watch after a setting or unsure while printing; else continue, false alarms included. Your
-   summary quotes a whole frame's code and message exactly at its code's first check only.
+   watch after a setting or unsure while printing; else continue, false alarms included.
+   Your summary quotes a whole frame's code and message word for word at its code's first check;
+   later answers name neither.
 
 Name no configuration: it's set. Give an actor only where a command's usage asks who.
 
@@ -80,16 +81,15 @@ stop.
 
 ## When you are asked to start a print
 
-Trace each edge by eye, no crop, the right clip closely, say what's there: by
-its notch, a short dark oval, a dark line along the edge is a purge strand.
-Start only on a clear bed, naming the labelled sheet shown: textured-pei, bronze
-or gold; smooth-pei, grey or dark; nozzle and profile as named: one unnamed
-stops a start. Never PLA on textured, PETG on smooth. A strand, part, blob or
-anything raised is debris; lines, logo, glare and flat marks with no height,
-shadow, loose end or colour are not. Hidden sheet a part could sit on, as behind
-a beam, stops a start; its rim out of frame, under a beam or head does not. Not
-starting, ask nothing; tell a person what stops it, where; start if told it's
-fine. Never set an override.
+Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
+bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey
+or dark; nozzle and profile as named: one unnamed stops a start. Never PLA on
+textured or PETG on smooth. Debris: a part, blob, anything raised, or a strand,
+any colour, even faint: a line with width and two edges, or a short oval; not a
+hairline scratch, sheet lines, logo, glare, pegs, holes. Hidden sheet a part
+could sit on, as behind a beam, stops a start; a rim out of frame, under a beam
+or head does not, nor excuses what's on it. Not starting, ask nothing; tell a
+person what stops it, where; start if told it's fine. Never set an override.
 
 ## The boundaries you work inside
 

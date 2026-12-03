@@ -1,0 +1,22 @@
+{
+  "name": "repo-e2e-server",
+  "root": "tests/repo-e2e-server",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journey over the supervisor's own shutdown: the real server, started over a stand-in OctoPrint, stopped the way its platform stops a process. It runs the program and nothing else this repository ships."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["printobserver", "repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-server" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-server" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-server" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-server && uv run -q ty check --python-platform win32 tests/repo-e2e-server"
+    },
+    "test-e2e": {
+      "dependsOn": [{ "projects": ["printobserver"], "target": "build" }],
+      "command": "uv run -q pytest tests/repo-e2e-server/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}

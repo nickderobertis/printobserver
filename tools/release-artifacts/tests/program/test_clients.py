@@ -71,7 +71,7 @@ HYPHEN_LEADING = Credential("-qx_generated-shaped_credential_of_43_chars")
 @pytest.fixture(scope="module")
 def supervisor(request: pytest.FixtureRequest) -> Path:
     """The program a client's smoke check is proved against, built once."""
-    repo = Repo(Path(__file__).resolve().parents[3])
+    repo = Repo(Path(__file__).resolve().parents[4])
     built = repo.root / "target" / "debug" / platforms.host(repo).program
     if not built.is_file():
         passing(
@@ -93,7 +93,7 @@ def supervisor(request: pytest.FixtureRequest) -> Path:
 #: Every one with any text is spelled so a search for it finds only a quotation.
 UNPRESENTABLE: list[dict[str, str]] = json.loads(
     (
-        Path(__file__).resolve().parents[3]
+        Path(__file__).resolve().parents[4]
         / "crates/printobserver-server/tests/fixtures/unpresentable-credentials.json"
     ).read_text(encoding="utf-8")
 )

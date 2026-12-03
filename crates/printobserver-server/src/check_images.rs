@@ -27,8 +27,9 @@ use printobserver_core::check_image::PlanPosition;
 use printobserver_core::{CheckImageRequest, CheckImages, GcodeIndex, ImageUse, ShownImage};
 use printobserver_panels::growth::MIN_RISE_MM;
 use printobserver_panels::{
-    CameraCalibration, CheckImage, CheckImageInputs, ComposeError, GrowthInputs,
-    WHOLE_FRAME_HEIGHT, WHOLE_FRAME_WIDTH, compose_check_image, measure_growth, whole_frame,
+    CameraCalibration, CheckImage, CheckImageInputs, ComposeError, GrowthInputs, SheetEdgesInputs,
+    WHOLE_FRAME_HEIGHT, WHOLE_FRAME_WIDTH, compose_check_image, measure_growth, sheet_edges,
+    whole_frame,
 };
 use printobserver_types::{PrintId, Timestamp};
 
@@ -74,6 +75,17 @@ impl WholeFrames {
         self.directory.join(format!(
             "{parent}-{file}-{WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT}.jpg"
         ))
+    }
+}
+
+impl WholeFrames {
+    /// Where the image of one stored frame with its sheet's edges is written.
+    fn sheet_edges_destination(&self, frame: &Path) -> PathBuf {
+        let scaled = self.destination(frame);
+        let stem = scaled
+            .file_stem()
+            .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        self.directory.join(format!("{stem}-sheet-edges.jpg"))
     }
 }
 
@@ -280,6 +292,21 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
     };
     format!(
         "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{bound}"
+    )
+}
+
+/// What the line of a look at the printer adds when the frame shows no sheet
+/// to cut a close-up of its edges from.
+pub const NO_SHEET_CLAUSE: &str =
+    "; no sheet was found in it, so no close-up of the sheet's edges is shown";
+
+/// The line saying a look at the printer was shown the whole frame over a
+/// close-up of the sheet's edges and clips. It begins as every whole frame's
+/// line does, because panel 1 is that frame, scaled the same way.
+#[must_use]
+pub fn sheet_edges_note(reason: &WholeFrameReason) -> String {
+    format!(
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down"
     )
 }
 
@@ -596,6 +623,55 @@ impl PanelImages {
         })
     }
 
+    /// The image of a frame no print is named for — a look at the printer,
+    /// before, between or after prints, a start's bed check among them: the
+    /// whole frame over a close-up of the sheet's edges and clips
+    /// ([`sheet_edges`]), with the line saying so; or, where no sheet is
+    /// located in the frame, the whole frame alone, its line saying why there
+    /// is no close-up. Either way the reason it is the whole frame is
+    /// [`WholeFrameReason::NoPrint`].
+    ///
+    /// The sheet is located through the configured calibration only for the
+    /// camera's own frame, which alone its calibration can fit.
+    fn printer_look(&self, frame: &Path, own_camera: bool) -> Result<ShownImage, String> {
+        let reason = WholeFrameReason::NoPrint;
+        let destination = self.whole.sheet_edges_destination(frame);
+        if !destination.is_file() {
+            let bytes = std::fs::read(frame)
+                .map_err(|error| format!("{} is unreadable: {error}", frame.display()))?;
+            let calibration = if own_camera {
+                self.alignments
+                    .calibration()
+                    .zip(self.camera_snapshot_url.as_deref())
+            } else {
+                None
+            };
+            let made = sheet_edges(&SheetEdgesInputs {
+                frame_jpeg: &bytes,
+                calibration,
+            });
+            match made {
+                Ok(Some(edges)) => write_image(&self.whole.directory, &destination, &edges.jpeg)?,
+                Ok(None) => {
+                    let mut shown = self.whole_frame(frame, &reason)?;
+                    shown.note = shown.note.map(|note| format!("{note}{NO_SHEET_CLAUSE}"));
+                    return Ok(shown);
+                }
+                // The frame was judged whole by the vision port before it was
+                // stored, so neither refusal is reached by a frame the camera
+                // gave; one that is is shown as any image that cannot be made.
+                Err(error) => return Err(error.to_string()),
+            }
+        }
+        Ok(ShownImage {
+            fallback: Some(ImageFallback {
+                code: reason.code(),
+                message: reason.to_string(),
+            }),
+            ..ShownImage::plain(destination, Some(sheet_edges_note(&reason)))
+        })
+    }
+
     /// Keep the camera check a print started under, from its record, so its
     /// checks are drawn through it from now on.
     pub fn adopt_camera_check(
@@ -833,7 +909,7 @@ impl CheckImages for PanelImages {
 
     fn shown_image(&self, request: &CheckImageRequest<'_>) -> Result<ShownImage, String> {
         let Some(print_id) = request.print_id else {
-            return self.whole_frame(request.frame, &WholeFrameReason::NoPrint);
+            return self.printer_look(request.frame, request.own_camera);
         };
         if let Some(record) = &request.camera_check {
             self.alignments.adopt_camera_check(print_id, record);

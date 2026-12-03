@@ -162,7 +162,8 @@ def _color(text: str) -> str:
     return text
 
 
-def _polygon(text: str) -> np.ndarray:
+def polygon(text: str) -> np.ndarray:
+    """A polygon of pixel corners, written `x,y` and separated by spaces, as an argument."""
     try:
         corners = [tuple(int(value) for value in corner.split(",")) for corner in text.split()]
     except ValueError:
@@ -186,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--color", type=_color, required=True, help="the new colour, #RRGGBB")
     parser.add_argument(
         "--leave",
-        type=_polygon,
+        type=polygon,
         action="append",
         default=[],
         help="a polygon of pixels left as they were, 'x,y x,y x,y ...'; repeatable",
@@ -215,8 +216,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             raise RecolourError(msg)
         mask = wall_mask(parse(args.gcode), lens, frame.shape[:2], args.from_z, args.to_z)
-        for polygon in args.leave:
-            cv2.fillPoly(mask, [polygon], 0)
+        for left in args.leave:
+            cv2.fillPoly(mask, [left], 0)
         out, changed = recoloured(frame, mask, args.color)
         if changed == 0:
             msg = (

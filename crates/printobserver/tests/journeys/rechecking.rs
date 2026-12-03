@@ -14,13 +14,14 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use printobserver_types::serde_json::{Value, json};
 
-use crate::machine::Reports;
-use crate::world::{Printer, TWO_COLOUR_BOX, World, committed_skill};
+use crate::machine::{RUNNING_FILE, Reports};
+use crate::world::{Printer, STOOD_IN, TWO_COLOUR_BOX, World, committed_skill};
 
-use super::running;
+use super::{formats, running};
 
 /// The reason every recheck here gives.
 const REASON: &str = "the camera was nudged while the bed was being cleared";
@@ -425,4 +426,49 @@ pub fn a_recheck_with_no_camera_configured_is_refused_naming_the_setting() {
         commanded,
         "a refused recheck sends the machine nothing"
     );
+}
+
+/// A real check of the print lands between two real `status` reads — the
+/// detector's alert, carrying the camera's frame — so the `--json` one is
+/// answered before the print's first check image and the labelled one after
+/// it, and the two renderings are still compared over one snapshot.
+pub fn status_parity_survives_a_check_landing_between_reads() {
+    const OBICO: i64 = 7301;
+    let world = World::open(STOOD_IN);
+    world.wants(Reports::Printing);
+    let print = world.open_record_an_alert_reaches(RUNNING_FILE, OBICO);
+    let camera = Camera::showing(frame(COVERED.0));
+    let operation = printobserver_server::operation("status").expect("status operation");
+    let mut reads = 0;
+    formats::over_one_snapshot(
+        |machine_readable| {
+            reads += 1;
+            if reads == 2 {
+                let answered = world.post_a_failure_alert_showing(OBICO, &camera.url());
+                assert_eq!(
+                    answered.split_whitespace().nth(1),
+                    Some("202"),
+                    "the ingress takes the alert: {answered}"
+                );
+                let deadline = Instant::now() + Duration::from_secs(60);
+                while running::read(&world, &["status", "--print-id", &print])["last_check_image"]
+                    .is_null()
+                {
+                    assert!(
+                        Instant::now() < deadline,
+                        "the alert's check was never shown an image"
+                    );
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+            let mut arguments = vec!["status", "--print-id", &print];
+            if machine_readable {
+                arguments.push("--json");
+            }
+            running::command(&world, &arguments)
+        },
+        operation,
+        printobserver_server::Answer::Success,
+    );
+    assert!(reads > 2, "the changed snapshot was not encountered");
 }

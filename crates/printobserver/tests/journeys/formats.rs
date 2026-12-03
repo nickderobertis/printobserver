@@ -110,10 +110,10 @@ pub fn over_one_snapshot(
     }
 }
 
-/// The existing history-read bound also covers context's moving event window,
-/// and the check image status shows, which a check the printer watch starts on
-/// its own — the look at a print it reads carrying on again — moves between
-/// two reads.
+/// The existing history-read bound also covers context's moving event window
+/// and the check image a status read answers, which a supervision check the
+/// supervisor runs of its own accord — the look at a print it reads carrying
+/// on again among them — can replace between two reads.
 const HISTORY_ATTEMPTS: usize = 5;
 
 /// Event and image identities distinguish actual snapshots before comparing

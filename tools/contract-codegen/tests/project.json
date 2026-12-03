@@ -1,0 +1,21 @@
+{
+  "name": "contract-codegen-tests",
+  "root": "tools/contract-codegen/tests",
+  "projectType": "library",
+  "metadata": {
+    "description": "The client generator's own suites, nested in contract-codegen so that the generator's sources stay apart from the release tooling these suites import: conftest.py and test_version_bump.py read the release tooling's bumping and build modules, and the repository checks import the generator's sources. With those suites in contract-codegen itself, the checks reached the release tooling through it, and every suite in the repository that imports the checks was selected by a change to the release tooling."
+  },
+  "tags": ["lang:python", "type:tooling", "platform:independent"],
+  "implicitDependencies": ["contract-codegen", "release-artifacts", "repo-checks"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tools/contract-codegen/tests" },
+    "format-check": { "command": "uv run -q ruff format --check tools/contract-codegen/tests" },
+    "lint": { "command": "uv run -q ruff check tools/contract-codegen/tests" },
+    "typecheck": {
+      "command": "uv run -q ty check tools/contract-codegen/tests && uv run -q ty check --python-platform win32 tools/contract-codegen/tests"
+    },
+    "test": {
+      "command": "uv run -q coverage run -m pytest tools/contract-codegen/tests"
+    }
+  }
+}

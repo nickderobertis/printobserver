@@ -13,6 +13,10 @@
 //! planned change interposes a check of its own and every byte offset stays the
 //! print's. Each check is held open while the journey moves the job on, so
 //! every check reads exactly the frame and position the journey means.
+//!
+//! The 2026-11-29 print's frames, under that day's calibration, prove what
+//! each check's `camera_view_judged` measured: its own frame's landmarks and
+//! residual, alongside the correction it was judged against.
 
 use core::time::Duration;
 use std::path::PathBuf;
@@ -51,12 +55,18 @@ const JUDGED: [(&str, u64); 3] = [
 /// A later position of the print, for a check whose camera has moved.
 const LATER: u64 = 60_000;
 
-/// The calibration the frames were taken under.
+/// The calibration the 2026-11-28 frames were taken under.
 fn calibration() -> Value {
+    calibration_named("core-one-2026-11-27.json")
+}
+
+/// One committed calibration.
+fn calibration_named(name: &str) -> Value {
     printobserver_types::serde_json::from_slice(
         &std::fs::read(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../tests/real-prints/cameras/core-one-2026-11-27.json"),
+                .join("../../tests/real-prints/cameras")
+                .join(name),
         )
         .expect("the committed calibration"),
     )
@@ -257,10 +267,21 @@ fn shift_of(check: &Value) -> [f64; 2] {
 /// The server over a journey's state, its camera answering `frames` in turn,
 /// a check due every `interval_s` seconds.
 async fn serving(journey: &Journey, frames: Vec<Vec<u8>>, interval_s: i64) -> (Running, Camera) {
+    serving_under(journey, calibration(), frames, interval_s).await
+}
+
+/// The server over a journey's state under `calibration`, its camera
+/// answering `frames` in turn, a check due every `interval_s` seconds.
+async fn serving_under(
+    journey: &Journey,
+    calibration: Value,
+    frames: Vec<Vec<u8>>,
+    interval_s: i64,
+) -> (Running, Camera) {
     let host = ScriptedHost::answering(frames.into_iter().map(Scripted::frame).collect()).await;
     let camera = Camera {
         host,
-        calibration: Some(calibration()),
+        calibration: Some(calibration),
         snapshot: true,
     };
     let started = journey.start(&camera, interval_s, &json!([])).await;
@@ -460,6 +481,303 @@ async fn a_shifted_camera_is_drawn_through_the_shift_its_check_found() {
         image,
         drawn(None),
         "the first check is not drawn where the uncorrected projection puts it"
+    );
+    checks.release();
+    server.stop().await;
+}
+
+/// The 2026-11-29 print: the calibration fitted that morning, and the frames
+/// of its checks, in the order they were judged.
+const NOV_29: &str = "two-colour-box-2026-11-29";
+
+/// The empty smooth sheet the 2026-11-29 print's camera check was made on,
+/// and the bed height it was made at.
+const NOV_29_EMPTY: (&str, f64) = ("131508-empty-smooth-pei.jpg", 59.67);
+
+/// The stored frames the 2026-11-29 print's camera view was judged on, in
+/// order. That print judged eleven; the eleventh, at 13:30:28, was kept only
+/// as its three-panel image, so its frame is not among these.
+const NOV_29_JUDGED: [&str; 10] = [
+    "131554-b01119f6990d.jpg",
+    "131755-5842c74b5065.jpg",
+    "131956-8a3ce32a6fef.jpg",
+    "132157-5d22bfb320b6.jpg",
+    "132358-816895e6f37e.jpg",
+    "132902-97a82c15735e.jpg",
+    "133103-1641ff612f0d.jpg",
+    "133433-6a83aa24e6f8.jpg",
+    "133634-c89df3006848.jpg",
+    "134237-d01779ded38c.jpg",
+];
+
+/// Check the camera on the empty smooth sheet of 2026-11-29 under that day's
+/// calibration and start the print naming the check; then serve the print's
+/// checks, a check due every [`INTERVAL_S`] seconds, its camera answering
+/// `frames` in turn. Answers the check, the print, the server and its camera.
+///
+/// The frames are judged against the plan of the 2026-11-28 slice, the same
+/// box, at positions past its first layer: a view judgement reads the
+/// frame's landmarks alone, and a print under a camera check is drawn through
+/// that check's correction whatever its first-layer search found.
+async fn nov_29_print(
+    journey: &Journey,
+    frames: Vec<Vec<u8>>,
+) -> (Value, PrintId, Running, Camera) {
+    let calibration = calibration_named("core-one-2026-11-29.json");
+    journey.octoprint.reports("Operational", JobScript::idle());
+    let (server, _camera) = serving_under(
+        journey,
+        calibration.clone(),
+        vec![frame(NOV_29, NOV_29_EMPTY.0)],
+        3600,
+    )
+    .await;
+    let check = checked(&server, "smooth-pei", NOV_29_EMPTY.1).await;
+    assert_eq!(check["verdict"], "aligned", "{check:#}");
+    let print_id = started_under(&server, "smooth-pei", &check["id"]).await;
+    job_at(journey, JUDGED[0].1);
+    server.stop().await;
+    let (server, camera) = serving_under(journey, calibration, frames, INTERVAL_S).await;
+    (check, print_id, server, camera)
+}
+
+/// Every landmark of the 2026-11-29 calibration as `bytes` shows it, found by
+/// the panels crate's own search: what a judgement of that frame measures.
+fn measured(camera: &Camera, bytes: &[u8]) -> Vec<printobserver_panels::FoundLandmark> {
+    let url = camera.host.url();
+    let calibrated = calibration_at(&calibration_named("core-one-2026-11-29.json"), &url);
+    printobserver_panels::landmarks_in_frame(&calibrated, bytes, &url)
+        .expect("the frame is the calibration's")
+}
+
+/// That a judgement's record carries the landmarks `found` on its own frame:
+/// each one's offset and score, and whether it was visible.
+fn carries_its_frames_landmarks(
+    judged: &Value,
+    found: &[printobserver_panels::FoundLandmark],
+    what: &str,
+) {
+    let carried = judged["landmarks"].as_array().unwrap_or_else(|| {
+        panic!("{what}: the judgement says which landmarks it measured: {judged:#}")
+    });
+    assert_eq!(carried.len(), found.len(), "{what}: {judged:#}");
+    for (carried, found) in carried.iter().zip(found) {
+        assert_eq!(carried["name"], found.name.as_str(), "{what}");
+        for axis in 0..2 {
+            let written = carried["offset_px"][axis].as_f64().expect("an offset");
+            assert!(
+                (written - found.located.offset_px[axis]).abs() < 1e-9,
+                "{what}: {} is written at {written} on axis {axis}, and the frame shows it at {}",
+                found.name,
+                found.located.offset_px[axis]
+            );
+        }
+        let score = carried["score"].as_f64().expect("a score");
+        assert!(
+            (score - f64::from(found.located.score)).abs() < 1e-6,
+            "{what}: {}",
+            found.name
+        );
+        assert_eq!(
+            carried["visible"],
+            found.visible(),
+            "{what}: {}",
+            found.name
+        );
+    }
+}
+
+/// The RMS distance of `found`'s visible landmarks from where `reference`
+/// had them, over those it names.
+fn residual_from(reference: &Value, found: &[printobserver_panels::FoundLandmark]) -> f64 {
+    let distances: Vec<f64> = found
+        .iter()
+        .filter(|landmark| landmark.visible())
+        .filter_map(|landmark| {
+            let at = reference["landmarks"]
+                .as_array()?
+                .iter()
+                .find(|kept| kept["name"] == landmark.name.as_str())?;
+            let [x, y] = [0, 1].map(|axis| at["offset_px"][axis].as_f64().unwrap_or(f64::NAN));
+            Some((landmark.located.offset_px[0] - x).hypot(landmark.located.offset_px[1] - y))
+        })
+        .collect();
+    let count = f64::from(u32::try_from(distances.len()).expect("a few"));
+    (distances
+        .iter()
+        .map(|distance| distance * distance)
+        .sum::<f64>()
+        / count)
+        .sqrt()
+}
+
+/// The 2026-11-29 print's own frames, its camera unmoved, judged at each check
+/// through the supervisor's own path: every judgement names the frame it read
+/// and carries that frame's own landmark offsets and residual, which differ
+/// from frame to frame though its correction — what each was judged against —
+/// stays the camera check's; and none of them finds a shift, takes a re-fit,
+/// raises a camera notice or shows the plain frame, and nothing is sent to the
+/// printer.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_check_of_an_unmoved_camera_records_its_own_frames_landmarks() {
+    let slice = box_slice();
+    let journey = Journey::new(INSTALLER, &slice, 0);
+    let frames: Vec<Vec<u8>> = NOV_29_JUDGED
+        .iter()
+        .map(|file| frame(NOV_29, file))
+        .collect();
+    let (check, print_id, server, camera) = nov_29_print(&journey, frames.clone()).await;
+    let sent = journey.octoprint.job_commands();
+    let mut checks = Checks::holding(&journey);
+    for (at, file) in NOV_29_JUDGED.iter().enumerate() {
+        let position = JUDGED[0].1 + 7_000 * u64::try_from(at).expect("a few");
+        let seen = checks.next(position).await;
+        let shown = situation(&seen);
+        assert_eq!(shown["image_kind"], "three_panel", "{file}: {shown:#}");
+        assert!(shown["image_fallback"].is_null(), "{file}: {shown:#}");
+    }
+    let events = history(&server, print_id).await;
+    let judged = payloads(&events, "camera_view_judged");
+    assert_eq!(
+        judged.len(),
+        frames.len(),
+        "one judgement a check: {judged:#?}"
+    );
+    let tolerance = calibration_named("core-one-2026-11-29.json")["drift_tolerance_px"]
+        .as_f64()
+        .expect("a tolerance");
+    let mut residuals = Vec::new();
+    for ((file, bytes), judged) in NOV_29_JUDGED.iter().zip(&frames).zip(&judged) {
+        assert_eq!(judged["frame_sha256"], sha256(bytes), "{file}");
+        assert_eq!(
+            judged["schema_version"],
+            printobserver_server::CAMERA_VIEW_JUDGED_SCHEMA_VERSION,
+            "{file} is written at the version carrying its own measurements"
+        );
+        assert_eq!(judged["outcome"], "unshifted", "{file}: {judged:#}");
+        assert_eq!(
+            judged["view_correction"], check["correction"],
+            "{file} is judged against the camera check's correction"
+        );
+        let found = measured(&camera, bytes);
+        carries_its_frames_landmarks(judged, &found, file);
+        let residual = judged["residual_px"].as_f64().expect("a residual");
+        let expected = residual_from(&check["correction"], &found);
+        assert!(
+            (residual - expected).abs() < 1e-9,
+            "{file}: its residual is its own landmarks' from the check's: {residual} against {expected}"
+        );
+        assert!(residual < tolerance, "{file}: {residual} px");
+        residuals.push(residual);
+    }
+    let first = residuals[0];
+    assert!(
+        residuals
+            .iter()
+            .any(|residual| (residual - first).abs() > 1e-6),
+        "the frames' own residuals are not one number repeated: {residuals:?}"
+    );
+    let offsets: Vec<&Value> = judged.iter().map(|payload| &payload["landmarks"]).collect();
+    assert!(
+        offsets.iter().any(|landmarks| *landmarks != offsets[0]),
+        "the frames' own landmark offsets are not one set repeated"
+    );
+    assert!(
+        payloads(&events, "camera_view_refit").is_empty(),
+        "no re-fit"
+    );
+    assert!(
+        payloads(&events, "camera_degraded").is_empty(),
+        "no camera notice"
+    );
+    let changed = payloads(&events, "check_image_changed");
+    assert!(
+        changed
+            .iter()
+            .all(|payload| payload["kind"] == "three_panel" && payload["fallback"].is_null()),
+        "no check is shown the plain frame: {changed:#?}"
+    );
+    assert_eq!(
+        journey.octoprint.job_commands(),
+        sent,
+        "an unmoved camera sends the printer nothing after the print's start"
+    );
+    checks.release();
+    server.stop().await;
+}
+
+/// Two checks of one print, its camera knocked 40 px sideways between them —
+/// beyond the calibration's tolerance — judged through the supervisor's own
+/// path: each judgement names its own frame and carries that frame's own
+/// landmarks, the second's moved by the knock and its residual the knock's;
+/// the second is refused and shown the plain frame saying why, and nothing is
+/// sent to the printer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_camera_knocked_between_two_checks_is_measured_and_refused_on_the_second() {
+    let slice = box_slice();
+    let journey = Journey::new(INSTALLER, &slice, 0);
+    let before = frame(NOV_29, NOV_29_JUDGED[3]);
+    let after = shifted(&before, 40);
+    let frames = vec![before.clone(), after.clone()];
+    let (check, print_id, server, camera) = nov_29_print(&journey, frames).await;
+    let sent = journey.octoprint.job_commands();
+    let mut checks = Checks::holding(&journey);
+    let seen = checks.next(JUDGED[0].1).await;
+    assert_eq!(situation(&seen)["image_kind"], "three_panel");
+    let seen = checks.next(JUDGED[1].1).await;
+    let shown = situation(&seen);
+    assert_eq!(shown["image_kind"], "whole_frame", "{shown:#}");
+    assert_eq!(
+        shown["image_fallback"]["code"], "view_refit_rejected",
+        "{shown:#}"
+    );
+
+    let events = history(&server, print_id).await;
+    let judged = payloads(&events, "camera_view_judged");
+    assert_eq!(judged.len(), 2, "{judged:#?}");
+    assert_eq!(judged[0]["frame_sha256"], sha256(&before));
+    assert_eq!(judged[1]["frame_sha256"], sha256(&after));
+    for payload in &judged {
+        assert_eq!(
+            payload["schema_version"],
+            printobserver_server::CAMERA_VIEW_JUDGED_SCHEMA_VERSION,
+            "{payload:#}"
+        );
+    }
+    assert_eq!(judged[0]["outcome"], "unshifted", "{:#}", judged[0]);
+    assert_eq!(
+        judged[1]["outcome"], "view_refit_rejected",
+        "{:#}",
+        judged[1]
+    );
+    let (found_before, found_after) = (measured(&camera, &before), measured(&camera, &after));
+    carries_its_frames_landmarks(&judged[0], &found_before, "before the knock");
+    carries_its_frames_landmarks(&judged[1], &found_after, "after the knock");
+    let moved = found_before
+        .iter()
+        .zip(&found_after)
+        .filter(|(was, now)| was.visible() && now.visible())
+        .filter(|(was, now)| {
+            (now.located.offset_px[0] - was.located.offset_px[0] - 40.0).abs() <= 2.0
+                && (now.located.offset_px[1] - was.located.offset_px[1]).abs() <= 2.0
+        })
+        .count();
+    assert!(
+        moved >= 2,
+        "the second frame's landmarks moved with the knock"
+    );
+    let residual = |payload: &Value| payload["residual_px"].as_f64().expect("a residual");
+    assert!(residual(&judged[0]) < 6.0, "{:#}", judged[0]);
+    assert!(
+        (residual(&judged[1]) - residual_from(&check["correction"], &found_after)).abs() < 1e-9
+            && residual(&judged[1]) > 30.0,
+        "the second frame's residual is the knock's: {:#}",
+        judged[1]
+    );
+    assert_eq!(
+        journey.octoprint.job_commands(),
+        sent,
+        "a knocked camera sends the printer nothing after the print's start"
     );
     checks.release();
     server.stop().await;

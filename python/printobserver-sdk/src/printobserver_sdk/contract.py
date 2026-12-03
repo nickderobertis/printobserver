@@ -845,17 +845,38 @@ class CameraViewJudgedPayload(TypedDict):
 
     One judgement of a print's camera view, on one frame: one for every
     judgement, whatever it found and whether or not it repeats the last.
+
+    `view_correction` is what the frame was judged *against*, so it
+    repeats
+    from check to check for as long as one correction stays in force;
+    `landmarks` and `residual_px` are what was measured on *this* frame.
     """
 
     # The stored frame it was judged on.
     frame_sha256: str
+    # Every landmark of the calibration as this frame showed it, in the
+    # calibration's order; absent when the frame could not be searched, as
+    # one of another size or stream cannot.
+    landmarks: NotRequired[list[JudgedLandmark]]
     # What it found.
     outcome: ViewOutcome
     # Why the frame may not be drawn on: for the three refusals, and for a
     # refit view, whose camera has moved since its calibration; null for an
     # unshifted one.
     reason: NotRequired[str | None]
+    # The RMS distance, over this frame's visible landmarks, between where
+    # it showed them and where the judgement expected them: the correction
+    # in force's reference, over the landmarks it names, or each landmark's
+    # calibrated place when none is in force. Absent when no landmark it
+    # compared was visible.
+    residual_px: NotRequired[float | None]
+    # The version of this record: the schema's maximum for every record
+    # this server writes, and 1 for a record stating none, which was written
+    # before `landmarks` and `residual_px` existed.
+    schema_version: NotRequired[int]
     # The correction in force when the frame was judged; null when none was.
+    # Its landmarks are the reference this frame was compared against, found
+    # on the frame the correction was taken on rather than on this one.
     view_correction: NotRequired[ViewCorrection | None]
 
 
@@ -1838,6 +1859,29 @@ class JobSnapshot(TypedDict):
     size_bytes: NotRequired[int | None]
     # The state the source reports the job to be in.
     state: PrinterState
+
+
+class JudgedLandmark(TypedDict):
+    """`JudgedLandmark`, as the contracts declare it.
+
+    One landmark of the calibration as one judged frame showed it.
+    """
+
+    # How far it lies from where the correction in force's reference had it,
+    # in pixels; absent when no correction is in force or its reference does
+    # not name this landmark.
+    from_reference_px: NotRequired[float | None]
+    # The calibration's name for it.
+    name: str
+    # How far from its calibrated place this frame showed it, `[dx, dy]`
+    # pixels.
+    offset_px: list[float]
+    # The correlation it was found at.
+    score: float
+    # Whether it was found at all, rather than hidden by the head, the
+    # gantry or a part; a hidden landmark's offset is where its search
+    # scored best, and counts for nothing.
+    visible: bool
 
 
 class LastCheckImage(TypedDict):
@@ -6847,6 +6891,16 @@ SHAPES: dict[str, object] = json.loads(
       "scalar": "string"
      }
     },
+    "landmarks": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "JudgedLandmark"
+      },
+      "non_empty": false
+     }
+    },
     "outcome": {
      "paired_with": "",
      "required": true,
@@ -6861,6 +6915,22 @@ SHAPES: dict[str, object] = json.loads(
       "nullable": {
        "scalar": "string"
       }
+     }
+    },
+    "residual_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "schema_version": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "scalar": "integer"
      }
     },
     "view_correction": {
@@ -8600,6 +8670,54 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "ref": "PrinterState"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "JudgedLandmark": {
+  "struct": {
+   "fields": {
+    "from_reference_px": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "name": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "offset_px": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "scalar": "number"
+      },
+      "non_empty": true
+     }
+    },
+    "score": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "visible": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
      }
     }
    },

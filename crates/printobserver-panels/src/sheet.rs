@@ -309,6 +309,105 @@ pub fn fit_sheet(inputs: &SheetInputs<'_>) -> Result<SheetFit, ComposeError> {
     })
 }
 
+/// The highest bed height, in millimetres, [`calibrated_outline`] looks for
+/// the sheet at: no printer this crate carries a sheet for lowers it further.
+const OUTLINE_SEARCH_TOP_MM: u32 = 220;
+
+/// The step between the bed heights [`calibrated_outline`] tries, in
+/// millimetres: at most 3.6 px of the outline's move per millimetre, so every
+/// height lies within [`SHEET_TOLERANCE_PX`] of one tried.
+const OUTLINE_SEARCH_STEP_MM: u32 = 2;
+
+/// Where the sheet's outline lies on a frame of a calibration's own size and
+/// stream, in frame pixels, when the frame shows it: the committed sheet and
+/// bed height whose projection the frame's edges support best, shifted by the
+/// translation fitted to them. Nothing when the frame is not the
+/// calibration's, when its landmarks show the camera moved, or when no sheet
+/// and height is fitted by [`MIN_SUPPORT`] of its samples within
+/// [`MAX_RESIDUAL_PX`].
+///
+/// A look at the printer names neither the sheet nor the bed's height, so
+/// both are searched for; the height is found only roughly, which is all a
+/// close-up cut around the outline needs.
+pub(crate) fn calibrated_outline(
+    frame: &RgbImage,
+    camera_snapshot_url: &str,
+    calibration: &CameraCalibration,
+) -> Option<Vec<[f64; 2]>> {
+    let size = [frame.width(), frame.height()];
+    check_frame(calibration, size, camera_snapshot_url).ok()?;
+    let grey = image::imageops::grayscale(frame);
+    let moved = found_landmarks(calibration, &grey)
+        .iter()
+        .filter(|found| found.visible() && found.distance_px() > calibration.drift_tolerance_px)
+        .count();
+    if moved >= 2 {
+        return None;
+    }
+    let gradients = Gradients::of(&grey);
+    let projector = calibration.projector();
+    let mut best: Option<(f64, f64, &SheetOutline, f64, [f64; 2])> = None;
+    for sheet in SheetOutline::committed_sheets() {
+        let Some(outline) = SheetOutline::committed(sheet) else {
+            continue;
+        };
+        for step in 0..=OUTLINE_SEARCH_TOP_MM / OUTLINE_SEARCH_STEP_MM {
+            let bed_z_mm = f64::from(step * OUTLINE_SEARCH_STEP_MM);
+            let samples = Samples::projected(&projector, outline, bed_z_mm, size);
+            let measured = measure(&gradients, &samples);
+            let (Some(shift), Some(residual)) = (measured.shift, measured.residual) else {
+                continue;
+            };
+            if measured.unfitted.is_some() || residual > MAX_RESIDUAL_PX {
+                continue;
+            }
+            if best.is_none_or(|(support, least, ..)| {
+                measured
+                    .support
+                    .total_cmp(&support)
+                    .then(least.total_cmp(&residual))
+                    .is_gt()
+            }) {
+                best = Some((measured.support, residual, outline, bed_z_mm, shift));
+            }
+        }
+    }
+    let (_, _, outline, bed_z_mm, [dx, dy]) = best?;
+    Some(
+        outline_points_mm(outline)
+            .into_iter()
+            .filter_map(|[x, y]| projector.pixel([x, y, -bed_z_mm]))
+            .map(|[u, v]| [u + dx, v + dy])
+            .collect(),
+    )
+}
+
+/// Every point of a sheet's outline the committed geometry places, in bed
+/// millimetres: each edge's two ends and each point of its profile.
+fn outline_points_mm(sheet: &SheetOutline) -> Vec<[f64; 2]> {
+    let mut points = Vec::new();
+    for edge in &sheet.edges {
+        let (dx, dy) = (
+            edge.to_mm[0] - edge.from_mm[0],
+            edge.to_mm[1] - edge.from_mm[1],
+        );
+        let length = dx.hypot(dy);
+        if length <= 0.0 {
+            continue;
+        }
+        let direction = [dx / length, dy / length];
+        points.push(edge.from_mm);
+        points.extend(edge.profile_t_across_mm.iter().map(|[t, across]| {
+            [
+                edge.from_mm[0] + t * direction[0] + across * edge.outward[0],
+                edge.from_mm[1] + t * direction[1] + across * edge.outward[1],
+            ]
+        }));
+        points.push(edge.to_mm);
+    }
+    points
+}
+
 /// Which verdict the two gates come to, the camera's own evidence first: two
 /// or more moved landmarks are a moved camera whatever the sheet found.
 fn ruled(measured: &Measured, visible: usize, moved: usize) -> SheetVerdict {
@@ -429,7 +528,7 @@ impl Gradients {
 }
 
 /// A separable Gaussian blur of a grey plane, its border replicated.
-fn blurred(plane: &[f64], width: usize, height: usize, sigma: f64) -> Vec<f64> {
+pub(crate) fn blurred(plane: &[f64], width: usize, height: usize, sigma: f64) -> Vec<f64> {
     let radius = (sigma * 4.0).ceil();
     #[expect(
         clippy::cast_possible_truncation,

@@ -219,18 +219,21 @@ pub fn carries_out_the_section(world: &World, machine: &Slicing) -> Vec<Vec<Ran>
         looked.command, "printobserver look",
         "the section's look names more than the look at the printer"
     );
-    let path = value_of(&looked.printed, "image_path").expect("the look's frame path");
-    assert_eq!(
-        std::fs::read(&path).expect("the look's frame opens"),
-        crate::world::FRAME_BYTES,
-        "the look's frame is not the camera's"
+    let path = value_of(&looked.printed, "image_path").expect("the look's image path");
+    let shown = image::load_from_memory(&std::fs::read(&path).expect("the look's image opens"))
+        .expect("the look's image decodes");
+    assert!(
+        shown.width() == 1280 && shown.height() > 32 + 720 + 32,
+        "the look's image is not the frame over its sheet's edges: {}x{}",
+        shown.width(),
+        shown.height()
     );
     let frame = value_of(&looked.printed, "frame.id").expect("the look's frame");
     let image = running::read(world, &["image", "--image-id", &frame]);
     assert_eq!(
-        image["path"].as_str(),
-        Some(path.as_str()),
-        "`image` serves the operator another file than the look's frame: {image}"
+        std::fs::read(image["path"].as_str().expect("the frame's path")).expect("the frame opens"),
+        crate::world::FRAME_BYTES,
+        "`image` serves the operator another file than the camera's frame: {image}"
     );
     assert!(
         image["record"].get("print_id").is_none_or(Value::is_null),

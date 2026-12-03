@@ -260,6 +260,15 @@ Under the calibration the uncorrected drawing lies on the box at those heights.
 The gate's tests read plain copies of both sets, under
 `crates/printobserver-panels/tests/fixtures/frames/`.
 
+`cameras/core-one-2026-11-29.json` is the calibration fitted on 2026-11-29 and
+deployed for that day's two-colour box print, which started under a camera check
+of the empty smooth sheet at bed Z 59.67 mm. That check's frame and ten of the
+eleven frames the print's camera view was judged on are kept only as plain copies,
+under `crates/printobserver-panels/tests/fixtures/frames/two-colour-box-2026-11-29/`.
+The eleventh, judged at 13:30:28, was kept only as its three-panel image. The
+camera did not move during that print: every frame's visible landmarks sit within
+0.5 px of where the calibration has them.
+
 ## Where the G-code and the crops are
 
 In this tree, as Git LFS objects beside the frames, in the directory of the

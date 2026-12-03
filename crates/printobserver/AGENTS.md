@@ -10,7 +10,7 @@ what every other crate needs.
 definition's own start command starts a server that answers. Whether the service
 manager itself starts the service, reports it as one it starts at boot, and
 brings it back after it is killed is
-`tests/repo-e2e/tests/test_service_manager_journey.py`'s: one walk, in the
+`tests/repo-e2e-service/tests/test_service_manager_journey.py`'s: one walk, in the
 `test-e2e` tier, with one adapter per service manager — systemd as the first
 process of a throwaway Docker container, launchd on the host through a
 password-free `sudo` on macOS and against a `launchctl` stand-in on Linux, and

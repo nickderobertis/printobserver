@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One landmark of the calibration as one judged frame showed it.",
+  "properties": {
+    "from_reference_px": {
+      "description": "How far it lies from where the correction in force's reference had it,\nin pixels; absent when no correction is in force or its reference does\nnot name this landmark.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "The calibration's name for it.",
+      "type": "string"
+    },
+    "offset_px": {
+      "description": "How far from its calibrated place this frame showed it, `[dx, dy]`\npixels.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "score": {
+      "description": "The correlation it was found at.",
+      "format": "double",
+      "type": "number"
+    },
+    "visible": {
+      "description": "Whether it was found at all, rather than hidden by the head, the\ngantry or a part; a hidden landmark's offset is where its search\nscored best, and counts for nothing.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "offset_px",
+    "score",
+    "visible"
+  ],
+  "title": "JudgedLandmark",
+  "type": "object"
+}
