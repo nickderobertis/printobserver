@@ -95,8 +95,11 @@ person what stops it, where; start if told it's fine. Never set an override.
 
 Ask inside the context's range. The vocabulary is closed: no path in this system sends a command
 to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
-pipe, redirection, `cd` or usage listing; rewrite a refused one. Beyond what you may ask: pause,
-naming what a person must check.
+pipe, redirection, `cd` or usage listing; rewrite a refused one.
+
+## When to escalate instead
+
+Beyond what you may ask: pause, naming what a person must check.
 
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
