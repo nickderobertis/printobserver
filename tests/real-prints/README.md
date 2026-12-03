@@ -145,7 +145,7 @@ Frames, case by case:
   minutes, every 60 s from 10:35 to 10:45 and every 40 s from 15:55 to the last
   at 16:10:23; the 4 `agent-*` pictures its history records; and 4 `after-*`
   frames.
-- `bed-and-sheet-check`: 51 bed frames named `<bed>-<sheet>-<date>-<time>.jpg`,
+- `bed-and-sheet-check`: 50 bed frames named `<bed>-<sheet>-<date>-<time>.jpg`,
   each taken just before a print or after one.
 
 What is missing: the October plates' 3MF models, whose cases keep the G-code and
