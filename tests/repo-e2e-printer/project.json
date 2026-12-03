@@ -1,0 +1,21 @@
+{
+  "name": "repo-e2e-printer",
+  "root": "tests/repo-e2e-printer",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journeys over the printer recipes: the OctoPrint bring-up and bring-down from a clean copy, and the real-printer smoke selected by its recipe and by nothing else. They drive the OctoPrint environment and the smoke, whose own edges carry what those run."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["octoprint-env", "printer-smoke", "repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-printer" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-printer" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-printer" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-printer && uv run -q ty check --python-platform win32 tests/repo-e2e-printer"
+    },
+    "test-e2e": {
+      "command": "uv run -q pytest tests/repo-e2e-printer/tests -n auto --dist loadgroup --durations=15 -m \"not alone\" && uv run -q pytest tests/repo-e2e-printer/tests -m alone"
+    }
+  }
+}

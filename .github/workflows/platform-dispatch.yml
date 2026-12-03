@@ -16,7 +16,7 @@
 # runs; `run` runs on that answer and hands the same two inputs to the same
 # script (`just dispatch-run`), which runs the source job's own `run:` steps
 # off the committed source workflow — each step's command, its condition and
-# whether its failure is waived. `tests/repo-e2e` drives that script exactly as
+# whether its failure is waived. `tests/repo-e2e-independent` drives that script exactly as
 # these two jobs do, and `just check-repo`'s `platform-dispatch` holds this
 # file to that shape: the trigger set, the two inputs and their options, and
 # that these two jobs are the whole of it.

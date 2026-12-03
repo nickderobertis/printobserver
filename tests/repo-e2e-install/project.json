@@ -1,0 +1,21 @@
+{
+  "name": "repo-e2e-install",
+  "root": "tests/repo-e2e-install",
+  "projectType": "library",
+  "metadata": {
+    "description": "The journeys over the install scripts and the release probe, with the program as an artifact they carry: the shell and PowerShell route scripts, the service installer's options, the release probe and the install-path workflow's report. Each runs the program at most for the version it reports, so its edges are the release tooling it imports, the workflow it reads and the checks, and not the program: a change to a crate the program is built from cannot change what these assert."
+  },
+  "tags": ["lang:python", "type:e2e", "e2e:session"],
+  "implicitDependencies": ["github-workflows", "release-artifacts", "repo-checks", "repo-e2e"],
+  "targets": {
+    "format": { "command": "uv run -q ruff format tests/repo-e2e-install" },
+    "format-check": { "command": "uv run -q ruff format --check tests/repo-e2e-install" },
+    "lint": { "command": "uv run -q ruff check tests/repo-e2e-install" },
+    "typecheck": {
+      "command": "uv run -q ty check tests/repo-e2e-install && uv run -q ty check --python-platform win32 tests/repo-e2e-install"
+    },
+    "test-e2e": {
+      "command": "uv run -q pytest tests/repo-e2e-install/tests -n auto --dist loadgroup --durations=15"
+    }
+  }
+}

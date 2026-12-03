@@ -109,9 +109,10 @@ def test_the_default_tier_runs_the_changed_project_and_its_dependents_alone(
 
 
 #: A file in every project the end-to-end tier's journeys drive or import, and
-#: one the program is built from: a change to any of them can break a journey,
-#: so each has to select the tier. Written out rather than read off the tier's
-#: own edges, so an edge dropped there is a failure here.
+#: one the program is built from, each with the tier's projects a change to it
+#: has to run: every one whose journeys it can break, and no other. Written out
+#: rather than read off the projects' own edges, so an edge dropped there — or
+#: one drawn where nothing needs it — is a failure here.
 EXERCISED_BY_THE_E2E_TIER = {
     "printobserver": "crates/printobserver/src/main.rs",
     "printobserver-server": "crates/printobserver-server/src/lib.rs",
@@ -123,11 +124,66 @@ EXERCISED_BY_THE_E2E_TIER = {
     "printer-smoke": "tools/printer-smoke/printer_smoke.py",
 }
 
-#: The line Nx prints as it runs the tier's target, which is what selection
-#: means: read off Nx itself, as `RAN` reads `format-check`, rather than off what
-#: the target printed, which Nx does not always pass on for a command that
-#: finishes at once.
-SELECTED = "> nx run repo-e2e:test-e2e"
+#: The projects that run the real program, the selection journey over every
+#: project's edges, and the release journeys drafting over every crate.
+RUNS_THE_PROGRAM = frozenset(
+    {
+        "repo-e2e-independent",
+        "repo-e2e-printer",
+        "repo-e2e-release",
+        "repo-e2e-server",
+        "repo-e2e-service",
+        "repo-e2e-tier",
+    }
+)
+SELECTED_BY = {
+    "crates/printobserver/src/main.rs": RUNS_THE_PROGRAM,
+    "crates/printobserver-server/src/lib.rs": RUNS_THE_PROGRAM,
+    "npm/printobserver-sdk/src/index.ts": frozenset(
+        {"repo-e2e-release", "repo-e2e-sdk", "repo-e2e-tier"}
+    ),
+    "python/printobserver-sdk/src/printobserver_sdk/__init__.py": frozenset(
+        {"repo-e2e-printer", "repo-e2e-release", "repo-e2e-sdk", "repo-e2e-tier"}
+    ),
+    "tools/release-artifacts/src/release_artifacts/__init__.py": frozenset(
+        {
+            "repo-e2e-independent",
+            "repo-e2e-install",
+            "repo-e2e-printer",
+            "repo-e2e-release",
+            "repo-e2e-service",
+            "repo-e2e-tier",
+        }
+    ),
+    "tools/repo-checks/src/repo_checks/__init__.py": frozenset(
+        {
+            "release-drafting",
+            "repo-e2e",
+            "repo-e2e-gate",
+            "repo-e2e-independent",
+            "repo-e2e-install",
+            "repo-e2e-printer",
+            "repo-e2e-release",
+            "repo-e2e-sdk",
+            "repo-e2e-server",
+            "repo-e2e-service",
+            "repo-e2e-tier",
+        }
+    ),
+    "tools/octoprint-env/octoprint_env.py": frozenset({"repo-e2e-printer", "repo-e2e-tier"}),
+    "tools/printer-smoke/printer_smoke.py": frozenset({"repo-e2e-printer", "repo-e2e-tier"}),
+}
+
+#: The line Nx prints as it runs one project's task of the tier's target, which
+#: is what selection means: read off Nx itself, as `RAN` reads `format-check`,
+#: rather than off what the target printed, which Nx does not always pass on for
+#: a command that finishes at once.
+SELECTED = re.compile(r"> nx run (?P<project>[^:\s]+):test-e2e")
+
+
+def selected(output: str) -> set[str]:
+    """The projects whose `test-e2e` task one run of the tier ran."""
+    return {match["project"] for match in SELECTED.finditer(plain(output))}
 
 
 @pytest.fixture(scope="module")
@@ -165,7 +221,11 @@ def test_a_change_to_what_the_end_to_end_tier_exercises_selects_it(
 
     passing(result, describing=f"`just test-e2e` over a change to {changed}")
     contains(plain(result.stderr), "gate-tier: affected: the projects the change since")
-    contains(plain(result.stdout), SELECTED, describing=f"what a change to {changed} runs")
+    equal(
+        selected(result.stdout),
+        set(SELECTED_BY[changed]),
+        describing=f"what a change to {changed} runs",
+    )
 
 
 def test_a_change_to_what_the_end_to_end_tier_never_reaches_leaves_it_out(
@@ -179,13 +239,23 @@ def test_a_change_to_what_the_end_to_end_tier_never_reaches_leaves_it_out(
 
     passing(result, describing="`just test-e2e` over a change to the Obico environment")
     contains(plain(result.stderr), "gate-tier: affected: the projects the change since")
-    truth(
-        SELECTED not in plain(result.stdout), describing=f"the tier left out of:\n{result.stdout}"
-    )
+    equal(selected(result.stdout), set(), describing=f"the tier left out of:\n{result.stdout}")
 
 
 #: The projects carrying the end-to-end tier's target, by their directory.
-END_TO_END_PROJECTS = ("tests/repo-e2e", "tests/repo-e2e-independent", "tests/release-drafting")
+END_TO_END_PROJECTS = (
+    "tests/repo-e2e",
+    "tests/repo-e2e-gate",
+    "tests/repo-e2e-independent",
+    "tests/repo-e2e-install",
+    "tests/repo-e2e-printer",
+    "tests/repo-e2e-release",
+    "tests/repo-e2e-sdk",
+    "tests/repo-e2e-server",
+    "tests/repo-e2e-service",
+    "tests/repo-e2e-tier",
+    "tests/release-drafting",
+)
 
 
 def standing_in_for_the_suite(copy: GateCopy) -> None:

@@ -192,7 +192,7 @@ repository being operated on and everything that hook starts inherits it.
 `repo_checks.shell.run` drops the variables that name a repository, so a
 subprocess works on the directory it was given; without that, the suites that
 build repositories in temporary directories commit into the ambient one
-instead. Both of these are proven by `tests/repo-e2e` driving a committed hook
+instead. Both of these are proven by `tests/repo-e2e-gate` driving a committed hook
 over a copy carrying neither installed dependencies nor a clean environment —
 where they fail, rather than argued about here.
 
@@ -1545,15 +1545,21 @@ the way a user does: the compiled binary as a subprocess, the real recipes, the
 real checks. "Done" means every user-facing journey, happy path **and**
 failure/recovery — not one smoke test. Coverage is a floor, not the target.
 
-The end-to-end tier lives in `tests/repo-e2e` and `tests/repo-e2e-independent`.
-It drives bootstrap in a fresh copy carrying no build products, dependency
-installation, hooks, repository checks, release tooling, the opt-in smoke
-interface and the real OctoPrint recipes. A journey whose subject behaves the
-same on every platform — one driving only this repository's own tooling,
-workflows and records — belongs to `tests/repo-e2e-independent`, whose project
-carries the `platform:independent` tag so CI may run it once; every other
-journey belongs to `tests/repo-e2e`, which runs on every platform.
-`test_end_to_end_projects.py` is the record of which file is whose. A journey
+The end-to-end tier lives in `tests/repo-e2e*`. It drives bootstrap in a fresh
+copy carrying no build products, dependency installation, hooks, repository
+checks, release tooling, the opt-in smoke interface and the real OctoPrint
+recipes. Its journeys are split into projects by what each exercises — the
+gate, its tier selection, the clients, the printer recipes, the install
+scripts, the installed service, the release's artifacts and registries, the
+server — each edged only to what its journeys drive, so the affected tier runs
+the ones a change can break; `tests/repo-e2e` holds their shared harness. A
+journey that runs the real program edges on it; one that only carries it, as
+an install script does, does not. A journey whose subject behaves the same on
+every platform belongs to `tests/repo-e2e-independent`, tagged
+`platform:independent` so CI may run it once; every other runs on every
+platform, and the ones a run selects run as one pytest session
+(`repo_checks.e2e_session`). `test_end_to_end_projects.py` is the record of
+which file is whose, and refuses a journey no project collects. A journey
 over a fixture of its own rather than a copy of this tree takes a project of its
 own instead, edged to what it reads: `tests/release-drafting`. A gate that stops gating is not a silent failure: the next defective
 change exposes it, so we do not run whole gates over defect copies to test that

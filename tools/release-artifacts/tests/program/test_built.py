@@ -40,7 +40,7 @@ from repo_checks.expect import contains, equal, passing, truth
 from repo_checks.model import Repo
 from repo_checks.shell import run
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 #: How long the one program build these share is given.
 BUILD_TIMEOUT_SECONDS = 2400

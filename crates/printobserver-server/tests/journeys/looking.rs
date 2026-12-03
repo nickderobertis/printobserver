@@ -292,10 +292,12 @@ async fn a_look_at_the_printer_is_kept_as_the_printers_own() {
     assert_eq!(look["event"]["payload"]["waited_s"], 1, "{look}");
     assert_eq!(look["detector_paused"], false, "{look}");
     let path = look["image_path"].as_str().expect("the frame's path");
-    assert_eq!(
-        std::fs::read(path).expect("the frame is on disk"),
-        snapshot_bytes()
+    is_the_frame_over_its_sheets_edges(
+        &std::fs::read(path).expect("the image is on disk"),
+        &snapshot_bytes(),
     );
+    assert_eq!(look["image_kind"], "whole_frame", "{look}");
+    assert_eq!(look["image_fallback"]["code"], "no_print", "{look}");
     let history = world
         .stores
         .events
@@ -318,4 +320,39 @@ async fn a_look_at_the_printer_is_kept_as_the_printers_own() {
     let (status, refused) = world.get(&world.url("/look?wait_s=91")).await;
     assert_eq!(status, reqwest::StatusCode::BAD_REQUEST, "{refused}");
     world.server.stop().await;
+}
+
+/// A look at the printer's image of a recorded frame: the frame itself, scaled
+/// to 1280 wide under a band naming it, over a close-up of its sheet's edges.
+fn is_the_frame_over_its_sheets_edges(shown: &[u8], frame: &[u8]) {
+    let shown = image::load_from_memory(shown)
+        .expect("the look's image decodes")
+        .to_luma8();
+    let frame = image::load_from_memory(frame)
+        .expect("the recorded frame decodes")
+        .to_luma8();
+    let height = frame.height() * 1280 / frame.width();
+    let frame =
+        image::imageops::resize(&frame, 1280, height, image::imageops::FilterType::Triangle);
+    assert_eq!(shown.width(), 1280, "panel 1 is the whole frame's width");
+    assert!(
+        shown.height() > 32 + height + 32,
+        "no close-up under the whole frame: {}x{}",
+        shown.width(),
+        shown.height()
+    );
+    let (mut off, mut samples) = (0.0, 0.0);
+    for y in (0..height).step_by(9) {
+        for x in (0..1280).step_by(9) {
+            off += (f64::from(shown.get_pixel(x, y + 32).0[0])
+                - f64::from(frame.get_pixel(x, y).0[0]))
+            .abs();
+            samples += 1.0;
+        }
+    }
+    assert!(
+        off / samples < 4.0,
+        "panel 1 is {} grey levels off the frame",
+        off / samples
+    );
 }

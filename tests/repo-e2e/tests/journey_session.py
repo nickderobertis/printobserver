@@ -1,24 +1,40 @@
-"""What both end-to-end projects' sessions share: their hooks and their fixtures.
+"""What every end-to-end project's session shares: its hooks and its fixtures.
 
-The end-to-end tier is two Nx projects — `repo-e2e`, whose journeys drive what
-behaves differently by platform, and `repo-e2e-independent`, whose journeys
-drive only this repository's own tooling, workflows and records — and each
-project's `conftest.py` takes its hooks and fixtures from here, so the two
-sessions are one tier's sessions rather than two that drift apart.
+The end-to-end tier's journeys over a copy of this tree are several Nx projects
+— `repo-e2e`, whose own tests hold the helpers here, a project for each area the
+journeys exercise, and `repo-e2e-independent`, whose journeys drive only this
+repository's own tooling, workflows and records — and each project's
+`conftest.py` takes its hooks and fixtures from here, so the sessions are one
+tier's sessions rather than several that drift apart.
 
-A hook here is made for one project's directory, so a session collecting both
-directories has each project's conftest rule on its own files alone.
+A fixture here is made for one project's directory, and a hook that a session
+collecting several directories would otherwise run once for each of their
+conftests runs once: `repo_checks.e2e_session` runs the selected journey
+projects as one session, and this module is where its leader starts and where
+the outcomes it reads are recorded.
 """
 
 from __future__ import annotations
 
+import os
+import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from journey import REPO_ROOT, GateCopy
-from repo_checks import gate_tier, windows_lint, workers
+from repo_checks import e2e_session, gate_tier, windows_lint, workers
+from repo_checks.e2e_session import (
+    pytest_collectreport as pytest_collectreport,
+)
+from repo_checks.e2e_session import (
+    pytest_runtest_logreport as pytest_runtest_logreport,
+)
+from repo_checks.e2e_session import (
+    pytest_sessionfinish as pytest_sessionfinish,
+)
+from repo_checks.model import Repo
 from repo_checks.tree_lock import TreeLock
 
 #: The tier's own target, the suite `repo_checks.workers` chooses a worker count for.
@@ -47,6 +63,33 @@ def worker_count(project: str) -> Callable[[pytest.Config], int]:
     return pytest_xdist_auto_num_workers
 
 
+#: Set on a session's configuration once its per-file summary is written, so a
+#: session collecting several projects' directories writes it once.
+SUMMARISED = pytest.StashKey[bool]()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_cmdline_main(config: pytest.Config) -> int | None:
+    """Answer for this project from the run's one session, where `gate_tier` named one.
+
+    pytest calls this for the conftest of the directory it was asked to run,
+    before any session starts. Where the run names no session, or one this
+    project is not a member of, pytest goes on to run this directory as asked.
+    """
+    repo = Repo(REPO_ROOT)
+    try:
+        session = e2e_session.Session.named(os.environ)
+        if session is None:
+            return None
+        own = e2e_session.own_project(repo, config.args, Path(config.invocation_params.dir))
+        if own is None or own not in session.projects:
+            return None
+        return e2e_session.answer(repo, session, own)
+    except e2e_session.SessionError as refused:
+        print(f"e2e-session: refused: {refused}", file=sys.stderr, flush=True)
+        return e2e_session.REFUSED
+
+
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     """Where the session's time went, one line a test file, slowest first.
 
@@ -54,6 +97,9 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
     whole share — its setup, calls and teardowns summed over every test it
     holds — so this prints that, for the files that spent the most.
     """
+    if terminalreporter.config.stash.get(SUMMARISED, False):
+        return
+    terminalreporter.config.stash[SUMMARISED] = True
     spent: defaultdict[str, float] = defaultdict(float)
     tests: defaultdict[str, set[str]] = defaultdict(set)
     for reports in terminalreporter.stats.values():
@@ -96,6 +142,11 @@ def no_ambient_gate_base(monkeypatch: pytest.MonkeyPatch) -> None:
     # The side of a project tag the `ci-measured` recipe narrows its tiers to:
     # a tier a journey drives in a copy is never narrowed by the run around it.
     monkeypatch.delenv(gate_tier.PROJECTS_VARIABLE, raising=False)
+    # The run's one end-to-end session, and where its leader reads a pass's
+    # outcomes: a journey that runs a project's target or a pytest of its own
+    # runs that alone, and never writes over the session's record.
+    monkeypatch.delenv(e2e_session.VARIABLE, raising=False)
+    monkeypatch.delenv(e2e_session.OUTCOMES_VARIABLE, raising=False)
 
 
 @pytest.fixture

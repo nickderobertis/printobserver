@@ -568,9 +568,11 @@ check-repo:
     uv run -q python -m repo_checks all
 
 # The end-to-end tier: journeys that drive the real gate, checks and bootstrap,
-# over the tier's projects — `repo-e2e`, `repo-e2e-independent` and
-# `release-drafting`, the projects carrying the target, which Nx runs one after
-# the other — wherever their edges or a file no project owns reach them.
+# over the tier's projects — the `repo-e2e*` projects and `release-drafting`,
+# the projects carrying the target, which Nx runs one after the other —
+# wherever their edges or a file no project owns reach them. The journey
+# projects a run selects run as one pytest session, led by the first of their
+# tasks (`repo_checks.e2e_session`).
 #
 # release-plz first, by name: `repo-policy.toml` declares it `bootstrap = false`
 # — only this tier, `release-dry-run` and the release workflow run it — and the

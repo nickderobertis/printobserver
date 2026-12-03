@@ -83,6 +83,7 @@ SCENARIOS = {
         "clear-02-bed-raised-1921",
         "clear-03-bed-raised-2044",
         "clear-04-heating-before-first-layer-2044",
+        "recolour-clear-04-white-purge-strand-2044",
         "clear-05-head-parked-2219",
         "not-clear-01-one-stray-strand-2218",
         "not-clear-02-failed-print-left-on-bed-1546",

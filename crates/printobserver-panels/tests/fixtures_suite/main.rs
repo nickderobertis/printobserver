@@ -16,4 +16,5 @@ mod growth;
 mod placement;
 mod recovery;
 mod sheet;
+mod sheet_edges;
 mod support;

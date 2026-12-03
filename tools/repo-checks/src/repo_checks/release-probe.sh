@@ -69,7 +69,7 @@
 # failure is "not answered", which the caller re-asks later.
 #
 # Every answer, for every registry, is driven end to end by
-# tests/repo-e2e/tests/test_release_probe_journey.py.
+# tests/repo-e2e-install/tests/test_release_probe_journey.py.
 
 set -euo pipefail
 
