@@ -75,8 +75,9 @@ pub use config::{
 pub use events::{DEFAULT_EVENTS_LIMIT, MAX_EVENTS_LIMIT, MAX_EVENTS_WAIT_S, Stored};
 pub use ingress::{IngressState, QUEUE_DEPTH, TOKEN_HEADER, TOKEN_PARAM};
 pub use judgements::{
-    AlignmentJudgedVerdict, CameraViewJudgedPayload, CameraViewRefitPayload,
-    CheckImageChangedPayload, FirstLayerAlignmentJudgedPayload,
+    AlignmentJudgedVerdict, CAMERA_VIEW_JUDGED_SCHEMA_VERSION, CameraViewJudgedPayload,
+    CameraViewRefitPayload, CheckImageChangedPayload, FirstLayerAlignmentJudgedPayload,
+    JudgedLandmark,
 };
 pub use operations::{
     Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CAMERA_CHECK_IMAGE_FIELD, CHECK_CAMERA, CHECK_HARNESS,
