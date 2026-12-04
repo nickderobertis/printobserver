@@ -42,11 +42,12 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 A resume settles what a person resumed over, never a part off its walls: judge what is
 new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
-- **Panels:** 1 the frame with this layer's planned toolpath (grey: the part under a support-only
-  layer); 2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last
-  check. Panel 1's lines are plan, not plastic. A part off its drawn walls, bare sheet inside them,
-  or moved since 3 came loose. An outline or new layers under the head or gantry, or too small or
-  thin to see, are hidden: judged next check, not paused. A whole frame is no defect.
+- **Panels:** 1 the frame, this layer's plan bold where sent, grey to print, dim grey
+  the part under support; its text: layer, colour, what is hidden; 2 a close-up, nothing drawn:
+  every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not
+  plastic. A part off its drawn walls, bare sheet inside them, or moved since 3 came loose. What
+  head or gantry covers, or too thin to see, is hidden: judged next check, not paused. A whole
+  frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below too: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
   Rough, porous or strung material is a defect even where planned: judge it in the close-up.
@@ -64,7 +65,7 @@ new or worse. No person moves a part: one off its place or moved since 3 moved i
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
+Each check, compare new layers' colour in panel 2 to panel 1's expected one. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 from its layer up. Its few new layers are too hidden to judge, however they look: watch,
 pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;
