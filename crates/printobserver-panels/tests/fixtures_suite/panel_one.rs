@@ -1,7 +1,7 @@
 //! Panel 1's whole plan of the current layer: each extrusion kind in its own
 //! colour, solid and top solid infill at their extrusion width, the split at
-//! what the job has sent, the text block, what the head hides, and no head
-//! mark without a reported position.
+//! what the job has sent, the lines the turn is told of it, what the head
+//! hides, and no head mark without a reported position.
 //!
 //! The kinds, widths and split are drawn from `gcode/panel-one-kinds.gcode`,
 //! a three-layer slice written for this, read through the real index builder
@@ -368,12 +368,13 @@ fn the_layer_is_split_where_the_job_stands_and_the_split_moves_with_it() {
     assert!((facts.progress.sent_mm - sent_mm).abs() < 1e-6);
 }
 
-/// The text block carries the layer as N of M with its Z, the colour it
-/// should be, the planned change numbered from one — the next one before it
-/// is made, the one just made after — what is sent and what is still to
-/// print, and the share sent by path length.
+/// The lines the turn is told carry the layer as N of M with its Z, the
+/// colour it should be, the planned change numbered from one — the next one
+/// before it is made, the one just made after — what is sent and what is
+/// still to print, the share sent by path length, and what each colour drawn
+/// means.
 #[test]
-fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
+fn the_turns_lines_say_the_layer_its_colour_its_change_and_its_progress() {
     let (_, path, _) = compose_kinds(0, &Asked::default());
     let position = split_run(&path)[3].1;
     let (image, _, _) = compose_kinds(
@@ -390,6 +391,9 @@ fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
         "bold: wall, sparse, solid, top solid, bridge, support, overhang",
         "to print, grey: sparse",
         "no head mark",
+        "colours, sent: red wall, blue sparse infill, yellow solid infill, \
+         orange top solid, magenta bridge, cyan support, green overhang; \
+         thin grey: to print; dashed: maybe hidden",
     ] {
         assert!(text.contains(said), "{said:?} is in {text:?}");
     }

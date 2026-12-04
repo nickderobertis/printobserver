@@ -1,6 +1,7 @@
 //! Panel 1: the current frame with the current layer's whole plan drawn over
-//! it, split where the job's file position stands, and the text block above
-//! it saying what the drawing shows.
+//! it, split where the job's file position stands; and the lines the turn is
+//! told of it, saying what the drawing shows and what each colour means. The
+//! image itself carries no text of the layer's.
 //!
 //! Every segment the job has sent is drawn bold in its kind's colour ([`style`]):
 //! walls and the like as lines, sparse infill as lines thick enough to see at
@@ -102,15 +103,16 @@ const DRAW_ORDER: [ExtrusionKind; 8] = [
     ExtrusionKind::Wall,
 ];
 
-/// The colour key the text block ends with, in its order.
-pub const KEY: [(&str, ExtrusionKind); 7] = [
-    ("wall", ExtrusionKind::Wall),
-    ("sparse", ExtrusionKind::SparseInfill),
-    ("solid", ExtrusionKind::SolidInfill),
-    ("top solid", ExtrusionKind::TopSolidInfill),
-    ("bridge", ExtrusionKind::Bridge),
-    ("support", ExtrusionKind::Support),
-    ("overhang", ExtrusionKind::Overhang),
+/// What each colour drawn means, as the turn is told it, in its order: each
+/// kind, and the colour it is drawn in once sent, named.
+pub const KEY: [(&str, ExtrusionKind, &str); 7] = [
+    ("wall", ExtrusionKind::Wall, "red"),
+    ("sparse infill", ExtrusionKind::SparseInfill, "blue"),
+    ("solid infill", ExtrusionKind::SolidInfill, "yellow"),
+    ("top solid", ExtrusionKind::TopSolidInfill, "orange"),
+    ("bridge", ExtrusionKind::Bridge, "magenta"),
+    ("support", ExtrusionKind::Support, "cyan"),
+    ("overhang", ExtrusionKind::Overhang, "green"),
 ];
 
 /// What panel 1 draws over its frame.
@@ -405,9 +407,9 @@ fn mark_head(panel: &mut RgbImage, [x, y]: [f32; 2]) {
     draw_hollow_circle_mut(panel, centre, 12, HEAD_MARK);
 }
 
-/// The text block's lines: the layer's facts, then one line of what is
-/// hidden and whether the head is marked; the same lines a check's turn is
-/// told.
+/// The lines a check's turn is told of panel 1: the layer's facts, one line
+/// of what is hidden and whether the head is marked, and one of what each
+/// colour drawn means.
 #[must_use]
 pub(crate) fn lines(
     facts: Option<&LayerFacts>,
@@ -422,7 +424,18 @@ pub(crate) fn lines(
         "no head mark: no position reported"
     };
     lines.push(format!("{}; {head}", hidden_line(occluded, drawn)));
+    lines.push(key_line());
     lines
+}
+
+/// What each colour drawn means, in one line.
+fn key_line() -> String {
+    let kinds = KEY
+        .iter()
+        .map(|(name, _, colour)| format!("{colour} {name}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("colours, sent: {kinds}; thin grey: to print; dashed: maybe hidden")
 }
 
 /// What the text says of the head and gantry.

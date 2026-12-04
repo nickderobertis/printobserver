@@ -43,7 +43,7 @@ A resume settles what a person resumed over, never a part off its walls: judge w
 new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
 - **Panels:** 1 the frame, this layer's plan bold if sent, else grey, dashed if maybe covered,
-  dim grey: part under support; its text: layer, colour, what is hidden; 2 a close-up, nothing
+  dim grey: part under support; the note says layer, colour, what is hidden; 2 a close-up, nothing
   drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan,
   not plastic. A part off its walls, dashed or not, bare sheet inside them, or moved since
   3 came loose. What head or gantry covers, or too thin, is hidden: judged next check, not paused.

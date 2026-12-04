@@ -5,7 +5,7 @@ use image::{Rgb, RgbImage, imageops::FilterType};
 use printobserver_core::{ExtrusionKind, LayerRef, LayerToolpath, ObjectOutline};
 use printobserver_panels::compose::{
     BAND_HEIGHT, IMAGE_HEIGHT, MARGIN_PX, MIN_CROP_WIDTH_PX, PANEL_HEIGHT, PANEL_WIDTH,
-    PREVIOUS_HEIGHT, PREVIOUS_WIDTH, TEXT_BLOCK_HEIGHT, band_top, panel_top,
+    PREVIOUS_HEIGHT, PREVIOUS_WIDTH, band_top, panel_top,
 };
 use printobserver_panels::{CameraCalibration, CheckImage, CheckImageInputs, compose_check_image};
 use printobserver_types::Timestamp;
@@ -450,15 +450,20 @@ fn drawn_pixels(panel: &RgbImage) -> usize {
         .count()
 }
 
-/// The composite is 1024x1668: panels 1 and 2 under label bands that each
-/// carry text, panel 1 under its text block too, and panel 3 at 576x324 with
+/// The composite is 1024x1556: panels 1 and 2 under label bands that each
+/// carry text, panel 1 straight under its band, and panel 3 at 576x324 with
 /// its label beside it; panels 2 and 3 carry no drawn colour; panel 2 is the
 /// frame cropped to the reported rectangle and not the whole frame; panel 3
 /// is the previous frame scaled whole, or on a first check the placeholder.
 #[test]
 fn the_composite_is_three_labelled_panels() {
     let (image, _) = compose(PETG, PETG_WALLS, Some(PETG_BEFORE), None);
-    assert_eq!((image.width, image.height), (1024, 1668));
+    assert_eq!((image.width, image.height), (1024, 1556));
+    assert_eq!(
+        panel_top(0),
+        BAND_HEIGHT,
+        "no text block stands above panel 1"
+    );
     let composite = decode(&image);
     assert_eq!(composite.dimensions(), (PANEL_WIDTH, IMAGE_HEIGHT));
     for n in 0..2 {
@@ -648,11 +653,12 @@ fn the_close_up_is_the_active_objects_not_every_objects() {
     );
 }
 
-/// Panel 1's text block carries the colour key, a square of each kind's colour;
-/// and panel 3's label carries the previous frame's capture time, so frames
-/// captured at different times are labelled apart and one time alike.
+/// Panel 1's band carries no colour key — what each colour means is told in
+/// the turn's text, not drawn — so no pixel above panel 1 is a kind's
+/// colour; and panel 3's label carries the previous frame's capture time, so
+/// frames captured at different times are labelled apart and one time alike.
 #[test]
-fn the_bands_carry_the_colour_key_and_the_previous_checks_time() {
+fn the_image_carries_no_colour_key_and_the_label_the_previous_checks_time() {
     let (image, _) = compose(PETG, PETG_WALLS, None, None);
     let composite = decode(&image);
     for kind in [
@@ -665,13 +671,13 @@ fn the_bands_carry_the_colour_key_and_the_previous_checks_time() {
         ExtrusionKind::Overhang,
     ] {
         let colour = colour_of(kind);
-        let square = (BAND_HEIGHT..BAND_HEIGHT + TEXT_BLOCK_HEIGHT)
+        let keyed = (0..panel_top(0))
             .flat_map(|y| (0..PANEL_WIDTH).map(move |x| (x, y)))
             .filter(|(x, y)| colour_distance(*composite.get_pixel(*x, *y), colour) <= 40)
             .count();
-        assert!(
-            square >= 60,
-            "the text block keys {kind:?} ({square} pixels of its colour)"
+        assert_eq!(
+            keyed, 0,
+            "nothing above panel 1 keys {kind:?} ({keyed} pixels of its colour)"
         );
     }
     let band = |image: &CheckImage| {
@@ -714,19 +720,18 @@ fn pixels_apart(a: &RgbImage, b: &RgbImage) -> usize {
 }
 
 /// The check image the renderer drew before panel 1 drew the layer's whole
-/// plan (`main` at 53890e6d, whose layout put no text block above panel 1),
+/// plan (`main` at 53890e6d),
 /// for [`PETG`]'s [`PETG_WALLS`] frame with no previous check: the inputs
 /// [`compose`] hands it here.
 const BEFORE_PANEL_ONE_PLAN: &str =
     "tests/fixtures/golden/before-panel-one-plan-jar-top-petg-125703.jpg";
-/// Where that renderer put panel 2: under two bands and panel 1.
+/// Where that renderer put panel 2: under two bands and panel 1, where it
+/// stands now.
 const BEFORE_PANEL_TWO_TOP: u32 = 2 * BAND_HEIGHT + PANEL_HEIGHT;
 
 /// Panel 2 is byte for byte the close-up the renderer drew before panel 1
-/// drew the whole plan: the same inputs decode to the same pixels in it. The
-/// text block above panel 1 is a whole number of the JPEG's 16 px blocks, so
-/// panel 2's blocks, and the band rows either side of it, are encoded from
-/// the same pixels as before.
+/// drew the whole plan: the same inputs decode to the same pixels in it, at
+/// the same place in the image.
 #[test]
 fn panel_two_is_the_close_up_the_renderer_drew_before() {
     let before = image::load_from_memory(
@@ -739,6 +744,7 @@ fn panel_two_is_the_close_up_the_renderer_drew_before() {
     .to_rgb8();
     let (image, _) = compose(PETG, PETG_WALLS, None, None);
     let now = decode(&image);
+    assert_eq!(panel_top(1), BEFORE_PANEL_TWO_TOP);
     let earlier =
         image::imageops::crop_imm(&before, 0, BEFORE_PANEL_TWO_TOP, PANEL_WIDTH, PANEL_HEIGHT)
             .to_image();

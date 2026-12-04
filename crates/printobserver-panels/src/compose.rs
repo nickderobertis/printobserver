@@ -1,21 +1,20 @@
 //! The check image, as one JPEG: panels 1 and 2 at 1024x576, each under a
-//! 40 px label band, panel 1's band followed by a [`TEXT_BLOCK_HEIGHT`] text
-//! block; and under them panel 3 at [`PREVIOUS_WIDTH`]x[`PREVIOUS_HEIGHT`],
-//! its label in the column beside it. Panel 2 starts on a whole number of the
-//! JPEG's 16 px blocks, so it is encoded from the same pixels, block for
-//! block, as before panel 1 carried its text. Panel 3 is nine sixteenths of a
-//! full panel's width, the least that still shows a part's place beside panel
-//! 1, so that the image, text block and all, costs a turn fewer image tokens
-//! than the three full panels it replaced.
+//! 40 px label band; and under them panel 3 at
+//! [`PREVIOUS_WIDTH`]x[`PREVIOUS_HEIGHT`], its label in the column beside it.
+//! Panel 3 is nine sixteenths of a full panel's width, the least that still
+//! shows a part's place beside panel 1, so that the image costs a turn fewer
+//! image tokens than the three full panels it replaced. The image carries no
+//! text of the layer's: what panel 1's drawing means is told in the turn's
+//! own text, from [`CheckImage::text`].
 //!
 //! 1. The current frame scaled whole, the current layer's whole plan drawn
 //!    over it ([`crate::panel_one`]): what the job has sent bold in each
 //!    kind's colour, what it has still to send thin and grey, thin dashes
 //!    where the head or gantry may stand, and — when that layer lays supports
 //!    alone — the nearest object layer below it in grey beneath, so the part
-//!    still shows. The text block above it says the layer, its colour, the
-//!    planned change nearest it, how far through it the job is, and what is
-//!    hidden.
+//!    still shows. The turn's text says the layer, its colour, the planned
+//!    change nearest it, how far through it the job is, what is hidden, and
+//!    what each colour drawn means.
 //! 2. The current frame cropped to the active object's outline projected at
 //!    the bed and at the current height, with a [`MARGIN_PX`] margin, widened
 //!    to 16:9, never narrower than [`MIN_CROP_WIDTH_PX`] (so upscaled at most
@@ -34,7 +33,7 @@ use crate::drift::{check_drift, check_frame};
 use crate::error::ComposeError;
 use crate::geometry::project_toolpath;
 use crate::occlusion::Occluders;
-use crate::panel_one::{self, KEY, TO_PRINT_GREY};
+use crate::panel_one;
 use crate::text::draw_text;
 use crate::view::ViewCorrection;
 
@@ -44,17 +43,13 @@ pub const PANEL_WIDTH: u32 = 1024;
 pub const PANEL_HEIGHT: u32 = 576;
 /// The label band above each panel.
 pub const BAND_HEIGHT: u32 = 40;
-/// The text block between panel 1's band and panel 1: four lines of facts
-/// and the colour key.
-pub const TEXT_BLOCK_HEIGHT: u32 = 112;
 /// Panel 3's width: the previous check's frame, scaled whole.
 pub const PREVIOUS_WIDTH: u32 = 576;
 /// Panel 3's height.
 pub const PREVIOUS_HEIGHT: u32 = 324;
-/// The whole image's height: panels 1 and 2 under their bands, panel 1's
-/// text block, and panel 3, whose label stands beside it.
-pub const IMAGE_HEIGHT: u32 =
-    2 * (BAND_HEIGHT + PANEL_HEIGHT) + TEXT_BLOCK_HEIGHT + PREVIOUS_HEIGHT;
+/// The whole image's height: panels 1 and 2 under their bands, and panel 3,
+/// whose label stands beside it.
+pub const IMAGE_HEIGHT: u32 = 2 * (BAND_HEIGHT + PANEL_HEIGHT) + PREVIOUS_HEIGHT;
 /// The close-up's margin around the active object, in source pixels.
 pub const MARGIN_PX: f64 = 48.0;
 /// The close-up's least width, in source pixels.
@@ -109,7 +104,7 @@ pub struct CheckImageInputs<'a> {
     /// its file: what splits the layer into sent and still to send. With
     /// none, the whole layer is drawn as sent.
     pub file_position_bytes: Option<u64>,
-    /// What the text block says of the layer, when the index answers it.
+    /// What the turn's text says of the layer, when the index answers it.
     pub facts: Option<&'a LayerFacts>,
     /// Where the plan has had the nozzle over the moves the printer may still
     /// hold queued, in bed millimetres: where the head and gantry may stand.
@@ -131,7 +126,8 @@ pub struct CheckImage {
     pub height: u32,
     /// Panel 2's source, `[x, y, w, h]` in current-frame pixels.
     pub close_up_source_rect: [u32; 4],
-    /// The text block's lines, which a check's turn is told too.
+    /// What panel 1's drawing shows, in lines a check's turn is told: the
+    /// layer's facts, what is hidden, and what each colour drawn means.
     pub text: Vec<String>,
 }
 
@@ -197,7 +193,6 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
         0,
         "1 NOW: this layer's plan, sent bold, to print grey",
     );
-    text_block(&mut image, &text);
 
     paste(&mut image, &scaled(&current, Some(rect)), 1);
     band(&mut image, 1, "2 NOW: close-up, nothing drawn");
@@ -250,7 +245,7 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
 }
 
 /// Panel 1: the current frame scaled whole with the layer's plan drawn over
-/// it, and the text block's lines.
+/// it, and the lines its turn is told of it.
 fn first_panel(
     inputs: &CheckImageInputs<'_>,
     current: &RgbImage,
@@ -329,17 +324,17 @@ fn signed(value: u32) -> i32 {
 pub const fn band_top(panel: u32) -> u32 {
     match panel {
         0 => 0,
-        1 => BAND_HEIGHT + TEXT_BLOCK_HEIGHT + PANEL_HEIGHT,
+        1 => BAND_HEIGHT + PANEL_HEIGHT,
         _ => panel_top(2),
     }
 }
 
-/// Where panel `n` itself starts: panels 1 and 2 under their bands, panel 1
-/// under its text block too, and panel 3 straight under panel 2.
+/// Where panel `n` itself starts: panels 1 and 2 under their bands, and
+/// panel 3 straight under panel 2.
 #[must_use]
 pub const fn panel_top(panel: u32) -> u32 {
     match panel {
-        0 => BAND_HEIGHT + TEXT_BLOCK_HEIGHT,
+        0 => BAND_HEIGHT,
         1 => band_top(1) + BAND_HEIGHT,
         _ => panel_top(1) + PANEL_HEIGHT,
     }
@@ -371,43 +366,6 @@ fn beside_panel_three(image: &mut RgbImage, lines: &[&str]) {
         draw_text(image, TEXT, signed(PREVIOUS_WIDTH) + 10, y, 20.0, line);
         y += 28;
     }
-}
-
-/// Panel 1's text block: its lines, then the colour key.
-fn text_block(image: &mut RgbImage, lines: &[String]) {
-    /// Each line's height.
-    const LINE: i32 = 20;
-    let top = signed(BAND_HEIGHT) + 2;
-    let mut y = top;
-    for line in lines.iter().take(4) {
-        draw_text(image, TEXT, 8, y, 16.0, line);
-        y += LINE;
-    }
-    let key_y = signed(BAND_HEIGHT + TEXT_BLOCK_HEIGHT) - LINE - 2;
-    let mut x = 8;
-    let mut swatch = |x: i32, colour: Rgb<u8>| {
-        draw_filled_rect_mut(image, Rect::at(x, key_y + 4).of_size(12, 12), colour);
-    };
-    for (name, kind) in KEY {
-        swatch(x, colour_of(kind));
-        x += 16 + 10 * i32::try_from(name.len()).unwrap_or(0) + 14;
-    }
-    swatch(x, TO_PRINT_GREY);
-    let mut x = 8;
-    for (name, _) in KEY {
-        draw_text(image, TEXT, x + 16, key_y + 1, 16.0, name);
-        x += 16 + 10 * i32::try_from(name.len()).unwrap_or(0) + 14;
-    }
-    draw_text(image, TEXT, x + 16, key_y + 1, 16.0, "to print");
-    let x = x + 16 + 10 * 8 + 14;
-    for dash in 0..2 {
-        draw_filled_rect_mut(
-            image,
-            Rect::at(x + 8 * dash, key_y + 9).of_size(4, 2),
-            TO_PRINT_GREY,
-        );
-    }
-    draw_text(image, TEXT, x + 16, key_y + 1, 16.0, "maybe hidden");
 }
 
 /// The whole frame's width at 16:9, centred: what panel 2 shows when the

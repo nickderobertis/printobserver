@@ -282,8 +282,8 @@ pub struct ChangeFact {
 }
 
 impl LayerFacts {
-    /// The facts as three lines of text, each short enough for the check
-    /// image's text block: the layer, its colour and the planned change; how
+    /// The facts as three short lines of text, as a check's turn is told
+    /// them of panel 1: the layer, its colour and the planned change; how
     /// far through the layer the job has sent and the kinds sent; and the
     /// kinds still to print.
     #[must_use]

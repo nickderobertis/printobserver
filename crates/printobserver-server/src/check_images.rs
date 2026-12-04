@@ -467,8 +467,8 @@ pub fn compose_at(
     .map_err(WholeFrameReason::Refused)
 }
 
-/// What a check's line adds of panel 1's text block: its lines, as the
-/// image shows them.
+/// What a check's line adds of panel 1: the lines the turn is told of its
+/// drawing, which the image itself carries no text of.
 #[must_use]
 pub fn panel_one_clause(text: &[String]) -> String {
     if text.is_empty() {
