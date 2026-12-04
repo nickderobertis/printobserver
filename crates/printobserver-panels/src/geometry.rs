@@ -30,6 +30,8 @@ pub(crate) struct Projected {
     pub(crate) ends_at: u64,
     /// Its middle on the bed, in millimetres.
     pub(crate) middle_mm: [f64; 2],
+    /// Its unit direction on the bed.
+    pub(crate) direction_mm: [f64; 2],
     /// Its length on the bed, in millimetres.
     pub(crate) length_mm: f64,
 }
@@ -48,8 +50,8 @@ pub(crate) fn project_toolpath(
     for segment in &toolpath.segments {
         let from = segment.from_mm.map(f64::from);
         let to = segment.to_mm.map(f64::from);
-        let length = (to[0] - from[0]).hypot(to[1] - from[1]);
-        let pieces = (length / PIECE_MM).ceil().clamp(1.0, 1024.0);
+        let length_mm = (to[0] - from[0]).hypot(to[1] - from[1]);
+        let pieces = (length_mm / PIECE_MM).ceil().clamp(1.0, 1024.0);
         let mut previous = projector.pixel([from[0], from[1], z]);
         let mut k = 1.0;
         while k <= pieces {
@@ -73,7 +75,12 @@ pub(crate) fn project_toolpath(
                             from[0] + half * (to[0] - from[0]),
                             from[1] + half * (to[1] - from[1]),
                         ],
-                        length_mm: length / pieces,
+                        length_mm: length_mm / pieces,
+                        direction_mm: if length_mm > 0.0 {
+                            [(to[0] - from[0]) / length_mm, (to[1] - from[1]) / length_mm]
+                        } else {
+                            [1.0, 0.0]
+                        },
                     });
                 }
             }

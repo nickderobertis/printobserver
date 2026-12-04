@@ -199,6 +199,23 @@ impl Overlay {
         draw_polygon_mut(&mut self.alpha, &corners, Luma([alpha]));
     }
 
+    /// A quadrilateral, its corners in panel pixels, filled.
+    fn fill(&mut self, corners: [[f32; 2]; 4], colour: Rgb<u8>, alpha: u8) {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a panel pixel; one far off the panel is clipped by the drawing call"
+        )]
+        let points = corners.map(|[x, y]| Point::new(x.round() as i32, y.round() as i32));
+        if points[0] == points[3] || points[1] == points[2] {
+            let (a, b) = (corners[0], corners[1]);
+            draw_line_segment_mut(&mut self.colour, (a[0], a[1]), (b[0], b[1]), colour);
+            draw_line_segment_mut(&mut self.alpha, (a[0], a[1]), (b[0], b[1]), Luma([alpha]));
+            return;
+        }
+        draw_polygon_mut(&mut self.colour, &points, colour);
+        draw_polygon_mut(&mut self.alpha, &points, Luma([alpha]));
+    }
+
     /// Blend what is painted over the panel.
     fn blend(&self, panel: &mut RgbImage) {
         for ((pixel, painted), Luma([alpha])) in panel
@@ -275,11 +292,13 @@ pub(crate) fn draw(panel: &mut RgbImage, plan: &Plan<'_>) -> Drawn {
                 at_panel(piece.from, plan.scale),
                 at_panel(piece.to, plan.scale),
             );
-            let width = match stroke {
-                Stroke::Line(width) => width,
-                Stroke::Extrusion => extrusion_px(piece, a, b),
-            };
-            overlay.stroke(a, b, width, colour_of(kind), alpha);
+            match stroke {
+                Stroke::Line(width) => overlay.stroke(a, b, width, colour_of(kind), alpha),
+                Stroke::Extrusion => match extrusion_corners(piece, plan) {
+                    Some(corners) => overlay.fill(corners, colour_of(kind), alpha),
+                    None => overlay.stroke(a, b, 1.0, colour_of(kind), alpha),
+                },
+            }
         }
     }
     overlay.blend(panel);
@@ -292,24 +311,29 @@ pub(crate) fn draw(panel: &mut RgbImage, plan: &Plan<'_>) -> Drawn {
     drawn
 }
 
-/// A piece's extrusion width in panel pixels, at the scale its own projection
-/// has: never under one pixel.
-fn extrusion_px(piece: &Projected, a: [f32; 2], b: [f32; 2]) -> f32 {
-    if piece.length_mm < 1e-3 {
-        return 1.0;
-    }
+/// A piece laid at its extrusion width, as the four corners of that strip on
+/// the nozzle's plane projected into panel pixels: across the bed's own
+/// millimetres, which the camera's oblique view foreshortens differently
+/// from along them. Nothing when a corner does not project.
+fn extrusion_corners(piece: &Projected, plan: &Plan<'_>) -> Option<[[f32; 2]; 4]> {
     let width_mm = if piece.width_mm > 0.0 {
         f64::from(piece.width_mm)
     } else {
         NOMINAL_WIDTH_MM
     };
-    let per_mm = f64::from((b[0] - a[0]).hypot(b[1] - a[1])) / piece.length_mm;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a width of a few panel pixels"
-    )]
-    let width = (width_mm * per_mm) as f32;
-    width.max(1.0)
+    let [dx, dy] = piece.direction_mm;
+    let (half_length, half_width) = (piece.length_mm / 2.0, width_mm / 2.0);
+    let [mx, my] = piece.middle_mm;
+    let corner = |along: f64, across: f64| {
+        (plan.project)([mx + dx * along - dy * across, my + dy * along + dx * across])
+            .map(|pixel| at_panel(pixel, plan.scale))
+    };
+    Some([
+        corner(-half_length, half_width)?,
+        corner(half_length, half_width)?,
+        corner(half_length, -half_width)?,
+        corner(-half_length, -half_width)?,
+    ])
 }
 
 /// Dot the edge of what the head or gantry may hide, where it crosses the

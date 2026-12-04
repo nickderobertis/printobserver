@@ -124,6 +124,7 @@ fn gcode_of(case: &str) -> PathBuf {
         ),
         "petg-spool-jam-air-print" => core.join("air-print-plate-three-layers.gcode"),
         "two-colour-planned-change" => core.join("two-colour-box.gcode"),
+        "panel-one-kinds" => fixtures().join("gcode/panel-one-kinds.gcode"),
         other => panic!("no slice for {other}"),
     }
 }

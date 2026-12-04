@@ -13,6 +13,7 @@ mod alignment;
 mod composite;
 mod drift;
 mod growth;
+mod panel_one;
 mod placement;
 mod recovery;
 mod sheet;

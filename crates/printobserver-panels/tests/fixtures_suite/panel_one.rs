@@ -1,0 +1,604 @@
+//! Panel 1's whole plan of the current layer: each extrusion kind in its own
+//! colour, solid and top solid infill at their extrusion width, the split at
+//! what the job has sent, the text block, what the head hides, and no head
+//! mark without a reported position.
+//!
+//! The kinds, widths and split are drawn from `gcode/panel-one-kinds.gcode`,
+//! a three-layer slice written for this, read through the real index builder
+//! and its spool, over a plain grey frame of the calibration's size, so a
+//! drawn colour is read against nothing but the drawing. What the head hides
+//! is read on a recorded frame with the head over the part.
+
+use image::{Rgb, RgbImage, imageops::FilterType};
+use printobserver_core::{ExtrusionKind, GcodeIndex, LayerRef, LayerToolpath};
+use printobserver_panels::compose::{PANEL_HEIGHT, PANEL_WIDTH, panel_top};
+use printobserver_panels::occlusion::QUEUED_MOVES;
+use printobserver_panels::{
+    CameraCalibration, CheckImage, CheckImageInputs, ViewCorrection, compose_check_image,
+};
+use printobserver_types::Timestamp;
+
+use crate::support::{calibration, decoded, frame, index, recorded_position, snapshot_url};
+
+/// The fixture slice's case name.
+const KINDS: &str = "panel-one-kinds";
+
+/// The grey of the plain frame the fixture is drawn over.
+const GREY: u8 = 96;
+
+/// A plain grey frame of the calibration's size.
+fn grey_frame(calibration: &CameraCalibration) -> Vec<u8> {
+    let [w, h] = calibration.image_size_px;
+    let image = RgbImage::from_pixel(w, h, Rgb([GREY, GREY, GREY]));
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 95)
+        .encode_image(&image)
+        .expect("the grey frame encodes");
+    jpeg
+}
+
+/// What one composition is asked beyond the fixture's layer.
+#[derive(Default)]
+struct Asked<'a> {
+    /// The job's file position.
+    position: Option<u64>,
+    /// Where the plan has had the nozzle.
+    trail: &'a [[f64; 2]],
+    /// A reported head position.
+    reported: Option<[f64; 2]>,
+}
+
+/// Compose the fixture's layer over the grey frame. A correction of no shift
+/// stands in for a judged view, so the plain frame is not asked for the
+/// landmarks a drift check reads.
+fn compose_kinds(layer: usize, asked: &Asked<'_>) -> (CheckImage, LayerToolpath, f64) {
+    let calibration = calibration();
+    let index = index(KINDS);
+    let path = index
+        .layer_toolpath(LayerRef::of_index(layer))
+        .expect("the layer reads back");
+    let print_z = f64::from(path.z_mm);
+    let facts = asked
+        .position
+        .and_then(|position| index.layer_facts(position, &path));
+    let current = grey_frame(&calibration);
+    let correction = ViewCorrection::translation([0.0, 0.0], Vec::new());
+    let url = snapshot_url();
+    let image = compose_check_image(&CheckImageInputs {
+        current_jpeg: &current,
+        current_at: Timestamp::now(),
+        camera_snapshot_url: &url,
+        previous: None,
+        outlines: index.object_outlines(),
+        active_object: 0,
+        toolpath: &path,
+        object_layer_below: None,
+        print_z_mm: print_z,
+        calibration: &calibration,
+        correction: Some(&correction),
+        file_position_bytes: asked.position,
+        facts: facts.as_ref(),
+        head_trail_mm: asked.trail,
+        reported_head_mm: asked.reported,
+    })
+    .expect("the fixture's layer composes");
+    (image, path, print_z)
+}
+
+/// The composite, decoded.
+fn decode(image: &CheckImage) -> RgbImage {
+    image::load_from_memory(&image.jpeg)
+        .expect("the check image decodes")
+        .to_rgb8()
+}
+
+/// Panel 1 of a decoded composite.
+fn first_panel(composite: &RgbImage) -> RgbImage {
+    image::imageops::crop_imm(composite, 0, panel_top(0), PANEL_WIDTH, PANEL_HEIGHT).to_image()
+}
+
+/// Where a point of the nozzle's plane lands in panel 1, in panel pixels.
+fn at_panel(calibration: &CameraCalibration, [x, y]: [f64; 2], print_z: f64) -> [f64; 2] {
+    let source = calibration.project(&[[x, y, print_z]], print_z, [100_000, 100_000])[0]
+        .expect("the point is in front of the camera");
+    [
+        source[0] * f64::from(PANEL_WIDTH) / f64::from(calibration.image_size_px[0]),
+        source[1] * f64::from(PANEL_HEIGHT) / f64::from(calibration.image_size_px[1]),
+    ]
+}
+
+/// The panel's pixel at a point.
+fn pixel(panel: &RgbImage, [x, y]: [f64; 2]) -> Rgb<u8> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a point inside the panel"
+    )]
+    let (x, y) = (x.round() as u32, y.round() as u32);
+    *panel.get_pixel(x.min(PANEL_WIDTH - 1), y.min(PANEL_HEIGHT - 1))
+}
+
+/// The colour within one pixel of a point nearest another.
+fn nearest(panel: &RgbImage, [x, y]: [f64; 2], to: Rgb<u8>) -> Rgb<u8> {
+    let mut best = pixel(panel, [x, y]);
+    for dx in [-1.0, 0.0, 1.0] {
+        for dy in [-1.0, 0.0, 1.0] {
+            let here = pixel(panel, [x + dx, y + dy]);
+            if distance(here, to) < distance(best, to) {
+                best = here;
+            }
+        }
+    }
+    best
+}
+
+/// How far one colour is from another, the largest channel difference.
+fn distance(a: Rgb<u8>, b: Rgb<u8>) -> u8 {
+    a.0.iter()
+        .zip(b.0)
+        .map(|(x, y)| x.abs_diff(y))
+        .max()
+        .unwrap_or(0)
+}
+
+/// A colour painted at an opacity over the grey frame.
+fn over_grey(colour: [u8; 3], alpha: u16) -> Rgb<u8> {
+    Rgb(colour.map(|channel| {
+        u8::try_from((u16::from(GREY) * (255 - alpha) + u16::from(channel) * alpha) / 255)
+            .expect("a channel")
+    }))
+}
+
+/// The colours the task asks each kind to be drawn in once sent, written out
+/// here rather than read from the crate, at the opacity each is painted:
+/// solid and top solid infill part-transparent so the plastic shows.
+const SENT: [(ExtrusionKind, [u8; 3], u16); 7] = [
+    (ExtrusionKind::Wall, [255, 40, 40], 255),
+    (ExtrusionKind::SparseInfill, [70, 140, 255], 230),
+    (ExtrusionKind::SolidInfill, [255, 214, 0], 150),
+    (ExtrusionKind::TopSolidInfill, [255, 128, 0], 150),
+    (ExtrusionKind::Bridge, [255, 0, 255], 255),
+    (ExtrusionKind::Support, [0, 200, 255], 255),
+    (ExtrusionKind::Overhang, [0, 230, 0], 255),
+];
+
+/// The middle of the first segment of a kind, in bed millimetres.
+fn middle_of(path: &LayerToolpath, kind: ExtrusionKind) -> [f64; 2] {
+    let segment = path
+        .segments
+        .iter()
+        .find(|segment| segment.kind == kind)
+        .unwrap_or_else(|| panic!("the fixture lays {kind:?}"));
+    [
+        f64::midpoint(f64::from(segment.from_mm[0]), f64::from(segment.to_mm[0])),
+        f64::midpoint(f64::from(segment.from_mm[1]), f64::from(segment.to_mm[1])),
+    ]
+}
+
+/// Every kind the layer lays is drawn, once sent, in its own colour.
+#[test]
+fn each_kind_is_drawn_in_its_own_colour() {
+    let calibration = calibration();
+    let (image, path, print_z) = compose_kinds(0, &Asked::default());
+    let first = first_panel(&decode(&image));
+    for (kind, colour, alpha) in SENT {
+        let at = at_panel(&calibration, middle_of(&path, kind), print_z);
+        let got = pixel(&first, at);
+        let want = over_grey(colour, alpha);
+        assert!(
+            distance(got, want) <= 30,
+            "{kind:?} at {at:?} is {got:?}, not its colour {want:?}"
+        );
+    }
+}
+
+/// The unit normal, in panel pixels, of a line the fixture lays along the
+/// bed direction `along`, at a point on it.
+fn normal_at(calibration: &CameraCalibration, at: [f64; 2], along: [f64; 2], z: f64) -> [f64; 2] {
+    let a = at_panel(calibration, [at[0] - along[0], at[1] - along[1]], z);
+    let b = at_panel(calibration, [at[0] + along[0], at[1] + along[1]], z);
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx.hypot(dy);
+    [-dy / length, dx / length]
+}
+
+/// How many panel pixels across a drawn line along the bed direction `along`
+/// is at a point on it, measured along its normal in the panel: the run of
+/// pixels that are not the plain grey.
+fn drawn_width(
+    panel: &RgbImage,
+    calibration: &CameraCalibration,
+    at: [f64; 2],
+    along: [f64; 2],
+    z: f64,
+) -> f64 {
+    let centre = at_panel(calibration, at, z);
+    let [ux, uy] = normal_at(calibration, at, along, z);
+    let painted = |step: f64| {
+        distance(
+            pixel(panel, [centre[0] + ux * step, centre[1] + uy * step]),
+            Rgb([GREY, GREY, GREY]),
+        ) > 40
+    };
+    let mut width = 0.0;
+    for direction in [1.0, -1.0] {
+        let mut step = 0.25;
+        while step < 30.0 && painted(direction * step) {
+            step += 0.25;
+        }
+        width += step;
+    }
+    width
+}
+
+/// A line along the bed's X.
+const ALONG_X: [f64; 2] = [1.0, 0.0];
+
+/// How many panel pixels a width on the bed spans across a line along X, along
+/// the line's normal in the panel.
+fn projected_width(calibration: &CameraCalibration, at: [f64; 2], z: f64, width: f64) -> f64 {
+    let a = at_panel(calibration, [at[0], at[1] - width / 2.0], z);
+    let b = at_panel(calibration, [at[0], at[1] + width / 2.0], z);
+    let [nx, ny] = normal_at(calibration, at, ALONG_X, z);
+    ((b[0] - a[0]) * nx + (b[1] - a[1]) * ny).abs()
+}
+
+/// Solid and top solid infill are drawn at their own extrusion width: the
+/// fixture lays each at 0.45 mm and at 2.4 mm, and each drawn line spans what
+/// its width projects to, within the JPEG's softening. Sparse infill, laid at
+/// 0.45 mm, is drawn at least three pixels across, which a 1024 px panel
+/// shows.
+#[test]
+fn solid_infill_is_drawn_at_its_width_and_sparse_infill_is_visible() {
+    let calibration = calibration();
+    let (image, _, z) = compose_kinds(0, &Asked::default());
+    let first = first_panel(&decode(&image));
+    for (x0, kind) in [
+        (120.0, ExtrusionKind::SolidInfill),
+        (155.0, ExtrusionKind::TopSolidInfill),
+    ] {
+        let mut drawn = Vec::new();
+        for (y, width) in [(65.0, 0.45), (80.0, 2.4)] {
+            let at = [x0 + 12.5, y];
+            let got = drawn_width(&first, &calibration, at, ALONG_X, z);
+            let want = projected_width(&calibration, at, z, width).max(1.0);
+            assert!(
+                (got - want).abs() <= 2.5,
+                "{kind:?} laid {width} mm wide is drawn {got:.1} px across, not {want:.1}"
+            );
+            drawn.push(got);
+        }
+        assert!(
+            drawn[1] >= drawn[0] + 3.0,
+            "{kind:?}'s wide line is drawn wider than its narrow one: {drawn:?}"
+        );
+    }
+    // The first sparse line runs from (85, 60) to (102, 85).
+    let diagonal = [17.0_f64, 25.0_f64];
+    let unit = [
+        diagonal[0] / diagonal[0].hypot(diagonal[1]),
+        diagonal[1] / diagonal[0].hypot(diagonal[1]),
+    ];
+    let sparse = drawn_width(&first, &calibration, [93.5, 72.5], unit, z);
+    assert!(sparse >= 2.5, "sparse infill is {sparse:.1} px across");
+}
+
+/// The ten lines of the fixture's split run, each with the file offset just
+/// past its line.
+fn split_run(path: &LayerToolpath) -> Vec<([f64; 2], u64)> {
+    path.segments
+        .iter()
+        .filter(|segment| {
+            segment.kind == ExtrusionKind::SparseInfill && (segment.from_mm[1] - 95.0) >= -1e-3
+        })
+        .map(|segment| {
+            (
+                [
+                    f64::midpoint(f64::from(segment.from_mm[0]), f64::from(segment.to_mm[0])),
+                    f64::from(segment.from_mm[1]),
+                ],
+                segment.ends_at,
+            )
+        })
+        .collect()
+}
+
+/// Which of the split run's lines panel 1 shows as sent, in their colour,
+/// and which as still to print, thin grey.
+fn split_as_drawn(position: u64) -> Vec<bool> {
+    let calibration = calibration();
+    let (image, path, z) = compose_kinds(
+        0,
+        &Asked {
+            position: Some(position),
+            ..Asked::default()
+        },
+    );
+    let first = first_panel(&decode(&image));
+    let sent = over_grey([70, 140, 255], 230);
+    let grey = over_grey([215, 215, 215], 200);
+    split_run(&path)
+        .into_iter()
+        .map(|(at, _)| {
+            let at = at_panel(&calibration, at, z);
+            if distance(nearest(&first, at, sent), sent) <= 40 {
+                true
+            } else {
+                let got = nearest(&first, at, grey);
+                assert!(
+                    distance(got, grey) <= 50,
+                    "a line not sent is drawn thin grey, not {got:?}"
+                );
+                false
+            }
+        })
+        .collect()
+}
+
+/// The layer is split at the job's file position: the lines whose line the
+/// position has passed are drawn bold in their colour and the rest thin and
+/// grey, and moving the position moves the split with it.
+#[test]
+fn the_layer_is_split_where_the_job_stands_and_the_split_moves_with_it() {
+    let (_, path, _) = compose_kinds(0, &Asked::default());
+    let run = split_run(&path);
+    assert_eq!(run.len(), 10, "the fixture's run is ten lines");
+    let early = run[3].1;
+    let late = run[7].1;
+    assert_eq!(
+        split_as_drawn(early),
+        [
+            true, true, true, true, false, false, false, false, false, false
+        ]
+    );
+    assert_eq!(
+        split_as_drawn(late),
+        [true, true, true, true, true, true, true, true, false, false]
+    );
+    let index: std::sync::Arc<GcodeIndex> = index(KINDS);
+    let facts = index
+        .layer_facts(early, &path)
+        .expect("the position is in a layer");
+    let sent_mm: f64 = path
+        .segments
+        .iter()
+        .filter(|segment| segment.ends_at <= early)
+        .map(printobserver_core::ToolpathSegment::length_mm)
+        .sum();
+    assert!((facts.progress.sent_mm - sent_mm).abs() < 1e-6);
+}
+
+/// The text block carries the layer as N of M with its Z, the colour it
+/// should be, the planned change numbered from one — the next one before it
+/// is made, the one just made after — what is sent and what is still to
+/// print, and the share sent by path length.
+#[test]
+fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
+    let (_, path, _) = compose_kinds(0, &Asked::default());
+    let position = split_run(&path)[3].1;
+    let (image, _, _) = compose_kinds(
+        0,
+        &Asked {
+            position: Some(position),
+            ..Asked::default()
+        },
+    );
+    let text = image.text.join("\n");
+    for said in [
+        "layer 1 of 3, Z 0.20 mm, expect #000000",
+        "next: colour change 1 at layer 2, Z 0.40 mm, to #FFFFFF",
+        "sent (bold, in colour): wall, sparse infill, solid infill, top solid infill, bridge, support, overhang",
+        "still to print (thin grey): sparse infill",
+        "no head mark",
+    ] {
+        assert!(text.contains(said), "{said:?} is in {text:?}");
+    }
+    let index = index(KINDS);
+    let share = index
+        .layer_facts(position, &path)
+        .expect("facts")
+        .progress
+        .percent_sent();
+    assert!((1..100).contains(&share));
+    assert!(text.contains(&format!("{share}% of this layer sent, by path length")));
+
+    let second = index
+        .layer_toolpath(LayerRef::of_index(1))
+        .expect("the second layer");
+    let after = second.segments.last().expect("segments").ends_at;
+    let (image, _, _) = compose_kinds(
+        1,
+        &Asked {
+            position: Some(after),
+            ..Asked::default()
+        },
+    );
+    let text = image.text.join("\n");
+    for said in [
+        "layer 2 of 3, Z 0.40 mm, expect #FFFFFF",
+        "colour change 1 made just before this layer, to #FFFFFF",
+        "100% of this layer sent",
+        "still to print (thin grey): nothing",
+    ] {
+        assert!(text.contains(said), "{said:?} is in {text:?}");
+    }
+}
+
+/// No head mark is drawn when the printer reports no position: the ring a
+/// reported position is marked with appears only when one is given.
+#[test]
+fn no_head_mark_is_drawn_without_a_reported_position() {
+    let calibration = calibration();
+    let head = [140.0, 125.0];
+    let (unmarked, _, z) = compose_kinds(0, &Asked::default());
+    let (marked, _, _) = compose_kinds(
+        0,
+        &Asked {
+            reported: Some(head),
+            ..Asked::default()
+        },
+    );
+    let at = at_panel(&calibration, head, z);
+    let ring = |panel: &RgbImage| {
+        (0..32)
+            .filter(|k| {
+                let angle = f64::from(*k) * core::f64::consts::TAU / 32.0;
+                let point = [at[0] + 12.5 * angle.cos(), at[1] + 12.5 * angle.sin()];
+                distance(pixel(panel, point), Rgb([255, 255, 255])) <= 60
+            })
+            .count()
+    };
+    assert_eq!(
+        ring(&first_panel(&decode(&unmarked))),
+        0,
+        "no ring unmarked"
+    );
+    assert!(
+        ring(&first_panel(&decode(&marked))) >= 24,
+        "a ring when reported"
+    );
+    assert!(
+        unmarked
+            .text
+            .iter()
+            .any(|line| line.starts_with("no head mark"))
+    );
+    assert!(
+        marked
+            .text
+            .iter()
+            .any(|line| line.starts_with("white ring"))
+    );
+}
+
+/// Panel 2 is the close-up of the frame and nothing else: what panel 1 draws,
+/// and where the job stands, change none of its pixels.
+#[test]
+fn panel_two_is_untouched_by_what_panel_one_draws() {
+    let (_, path, _) = compose_kinds(0, &Asked::default());
+    let run = split_run(&path);
+    let (a, _, _) = compose_kinds(
+        0,
+        &Asked {
+            position: Some(run[1].1),
+            ..Asked::default()
+        },
+    );
+    let (b, _, _) = compose_kinds(
+        0,
+        &Asked {
+            position: Some(run[8].1),
+            trail: &[[160.0, 100.0]],
+            reported: Some([140.0, 125.0]),
+        },
+    );
+    assert_ne!(first_panel(&decode(&a)), first_panel(&decode(&b)));
+    let second = |image: &CheckImage| {
+        image::imageops::crop_imm(&decode(image), 0, panel_top(1), PANEL_WIDTH, PANEL_HEIGHT)
+            .to_image()
+    };
+    assert_eq!(
+        second(&a),
+        second(&b),
+        "panel 2 is the same, pixel for pixel"
+    );
+}
+
+/// The jar top, its frame with the print head over the part.
+const JAR: &str = "jar-top-petg-healthy";
+
+/// `agent-027-obs-124858-p38.9.jpg`: the head stands over the jar's top
+/// surface. It is rendered at file position 2198070, the position the case
+/// recorded for that frame (`tests/fixtures/frames.json`, from
+/// `tests/real-prints/jar-top-petg-healthy/case.json`).
+const HEAD_OVER: &str = "agent-027-obs-124858-p38.9.jpg";
+
+/// The head's hot end and duct in that frame, in source pixels `[x0, y0, x1,
+/// y1]`, marked by eye inside the head's own outline.
+const HEAD_BODY_PX: [u32; 4] = [880, 40, 990, 130];
+
+/// Compose the head-over frame with the layer at its recorded position, and
+/// the plan's queued moves as the head's trail, or none.
+fn compose_head_over(trail: bool) -> CheckImage {
+    let calibration = calibration();
+    let index = index(JAR);
+    let position = recorded_position(JAR, HEAD_OVER);
+    let layer = index.layer_at(position).expect("a layer");
+    let path = index.layer_toolpath(layer).expect("the layer");
+    let print_z = index.layer_z_mm(layer).expect("a height");
+    let facts = index.layer_facts(position, &path);
+    let heads = index
+        .planned_heads_before(position, QUEUED_MOVES)
+        .expect("the spool reads")
+        .expect("a layer")
+        .trail;
+    let current = frame(JAR, HEAD_OVER);
+    let url = snapshot_url();
+    compose_check_image(&CheckImageInputs {
+        current_jpeg: &current,
+        current_at: Timestamp::now(),
+        camera_snapshot_url: &url,
+        previous: None,
+        outlines: index.object_outlines(),
+        active_object: 0,
+        toolpath: &path,
+        object_layer_below: None,
+        print_z_mm: print_z,
+        calibration: &calibration,
+        correction: None,
+        file_position_bytes: Some(position),
+        facts: facts.as_ref(),
+        head_trail_mm: if trail { &heads } else { &[] },
+        reported_head_mm: None,
+    })
+    .expect("the frame composes")
+}
+
+/// How many pixels of the head's body in panel 1 the drawing changed from
+/// the plain scaled frame.
+fn drawn_over_head(image: &CheckImage) -> usize {
+    let first = first_panel(&decode(image));
+    let plain = image::imageops::resize(
+        &decoded(JAR, HEAD_OVER),
+        PANEL_WIDTH,
+        PANEL_HEIGHT,
+        FilterType::Triangle,
+    );
+    let [x0, y0, x1, y1] = HEAD_BODY_PX.map(|value| value * PANEL_WIDTH / 1920);
+    (x0..x1)
+        .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+        .filter(|(x, y)| distance(*first.get_pixel(*x, *y), *plain.get_pixel(*x, *y)) > 60)
+        .count()
+}
+
+/// With the print head over the part, no path is drawn over the head: the
+/// layer's plan under it, drawn there when where the head stands is not
+/// known, is left undrawn once the plan's queued moves place it, and the text
+/// says how much of the layer is hidden and that it is not visible.
+#[test]
+fn nothing_is_drawn_over_the_print_head_and_the_text_says_it_is_hidden() {
+    let unplaced = compose_head_over(false);
+    let placed = compose_head_over(true);
+    let over_unplaced = drawn_over_head(&unplaced);
+    assert!(
+        over_unplaced >= 200,
+        "unplaced, the plan is drawn over the head ({over_unplaced} pixels)"
+    );
+    let over_placed = drawn_over_head(&placed);
+    assert!(
+        over_placed <= 20,
+        "placed, nothing is drawn over the head ({over_placed} pixels)"
+    );
+    let hidden = placed
+        .text
+        .iter()
+        .find(|line| line.starts_with("hidden by head or gantry"))
+        .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
+    assert!(hidden.ends_with("not drawn, not visible"), "{hidden}");
+    assert!(
+        unplaced
+            .text
+            .iter()
+            .any(|line| line.contains("where the head and gantry stand is unknown"))
+    );
+}
