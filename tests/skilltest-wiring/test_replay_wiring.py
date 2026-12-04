@@ -2602,7 +2602,7 @@ def test_the_composers_image_line_reads_as_the_composite(tmp_path: Path) -> None
         calibration,
         out,
     )
-    equal((said["width"], said["height"], said["bytes"]), (1024, 1776, out.stat().st_size))
+    equal((said["width"], said["height"], said["bytes"]), (1024, 1668, out.stat().st_size))
     equal(check_image(said["note"])["kind"], "composite", describing=said["note"])
     with pytest.raises(ReplayError, match="could not be composed"):
         composed_check_image(b"", tmp_path / "absent.jpg", 1, calibration, tmp_path / "x.jpg")
@@ -2610,7 +2610,7 @@ def test_the_composers_image_line_reads_as_the_composite(tmp_path: Path) -> None
 
 def test_each_image_line_the_server_writes_is_read_as_its_kind() -> None:
     """The composite, the whole frame with its reason, and a frame no line names apart."""
-    equal(check_image("the three-panel check image, 1024x1776: panel 1 ...")["kind"], "composite")
+    equal(check_image("the three-panel check image, 1024x1668: panel 1 ...")["kind"], "composite")
     whole = check_image(
         "the whole camera frame, scaled to fit 1280x720 and uncropped, because no camera "
         "calibration is configured"
@@ -2797,7 +2797,7 @@ def test_a_whole_frame_for_want_of_a_fitting_calibration_is_told_from_any_other(
         f"the whole camera frame, scaled to fit 1280x720 and uncropped, because {why}"
     )
     equal(calibration_fallback(image), why if fell_back else None)
-    equal(calibration_fallback(check_image("the three-panel check image, 1024x1776: ...")), None)
+    equal(calibration_fallback(check_image("the three-panel check image, 1024x1668: ...")), None)
 
 
 @pytest.mark.parametrize(

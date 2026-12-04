@@ -3,9 +3,10 @@
 //! block; and under them panel 3 at [`PREVIOUS_WIDTH`]x[`PREVIOUS_HEIGHT`],
 //! its label in the column beside it. Panel 2 starts on a whole number of the
 //! JPEG's 16 px blocks, so it is encoded from the same pixels, block for
-//! block, as before panel 1 carried its text. Panel 3 is three quarters of a
-//! full panel's size so that the image, text block and all, costs a turn no
-//! more image tokens than the three full panels it replaced.
+//! block, as before panel 1 carried its text. Panel 3 is nine sixteenths of a
+//! full panel's width, the least that still shows a part's place beside panel
+//! 1, so that the image, text block and all, costs a turn fewer image tokens
+//! than the three full panels it replaced.
 //!
 //! 1. The current frame scaled whole, the current layer's whole plan drawn
 //!    over it ([`crate::panel_one`]): what the job has sent bold in each
@@ -47,9 +48,9 @@ pub const BAND_HEIGHT: u32 = 40;
 /// and the colour key.
 pub const TEXT_BLOCK_HEIGHT: u32 = 112;
 /// Panel 3's width: the previous check's frame, scaled whole.
-pub const PREVIOUS_WIDTH: u32 = 768;
+pub const PREVIOUS_WIDTH: u32 = 576;
 /// Panel 3's height.
-pub const PREVIOUS_HEIGHT: u32 = 432;
+pub const PREVIOUS_HEIGHT: u32 = 324;
 /// The whole image's height: panels 1 and 2 under their bands, panel 1's
 /// text block, and panel 3, whose label stands beside it.
 pub const IMAGE_HEIGHT: u32 =

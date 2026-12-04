@@ -19,7 +19,7 @@ Commands: [the command surface](reference/command-surface.md),
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
 4. **Decide.** By the order below.
-5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
+5. **To act, ask for the change, then answer.** Give a brief reason, a duration if temporary.
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
@@ -64,7 +64,7 @@ new or worse. No person moves a part: one off its place or moved since 3 moved i
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 to any panel 1 expects. A planned
+Compare new layers' colour in panel 2 to any panel 1 expects. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 from its layer up. Its few new layers are too hidden to judge, however they look: watch,
 pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;

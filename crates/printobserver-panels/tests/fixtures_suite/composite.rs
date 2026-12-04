@@ -450,15 +450,15 @@ fn drawn_pixels(panel: &RgbImage) -> usize {
         .count()
 }
 
-/// The composite is 1024x1776: panels 1 and 2 under label bands that each
-/// carry text, panel 1 under its text block too, and panel 3 at 768x432 with
+/// The composite is 1024x1668: panels 1 and 2 under label bands that each
+/// carry text, panel 1 under its text block too, and panel 3 at 576x324 with
 /// its label beside it; panels 2 and 3 carry no drawn colour; panel 2 is the
 /// frame cropped to the reported rectangle and not the whole frame; panel 3
 /// is the previous frame scaled whole, or on a first check the placeholder.
 #[test]
 fn the_composite_is_three_labelled_panels() {
     let (image, _) = compose(PETG, PETG_WALLS, Some(PETG_BEFORE), None);
-    assert_eq!((image.width, image.height), (1024, 1776));
+    assert_eq!((image.width, image.height), (1024, 1668));
     let composite = decode(&image);
     assert_eq!(composite.dimensions(), (PANEL_WIDTH, IMAGE_HEIGHT));
     for n in 0..2 {
