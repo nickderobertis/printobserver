@@ -42,12 +42,11 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 A resume settles what a person resumed over, never a part off its walls: judge what is
 new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
-- **Panels:** 1 the frame, this layer's plan bold where sent, grey to print, dim grey
-  the part under support; its text: layer, colour, what is hidden; 2 a close-up, nothing drawn:
-  every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not
-  plastic. A part off its drawn walls, bare sheet inside them, or moved since 3 came loose. What
-  head or gantry covers, or too thin to see, is hidden: judged next check, not paused. A whole
-  frame is no defect.
+- **Panels:** 1 the frame, this layer's plan bold if sent, else grey, dim grey: part under
+  support; its text: layer, colour, what is hidden; 2 a close-up, nothing drawn: every colour in
+  it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part
+  off its drawn walls, bare sheet inside them, or moved since 3 came loose. What head or gantry
+  covers, or too thin, is hidden: judged next check, not paused. A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below too: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
   Rough, porous or strung material is a defect even where planned: judge it in the close-up.
