@@ -714,3 +714,29 @@ G3 X40 Y20 I5 J0 E6
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A file planning no colour change expects no colour of a check, though it
+/// was sliced naming one: the PETG jar top names `#FF8000` and was printed in
+/// black, and its sliced colour says nothing of the spool loaded.
+#[test]
+fn a_file_planning_no_colour_change_expects_no_colour() {
+    let (world, print) = printing(JAR_TOP, Some(spool_dir("no-change-colour")));
+    let index = index_of(&world, &print);
+    assert!(JAR_TOP.contains("; filament_colour = #FF8000"));
+    let layer = LayerRef::of_index(10);
+    let path = index.layer_toolpath(layer).expect("the spool holds it");
+    let position = path.segments[0].ends_at;
+    let facts = index.layer_facts(position, &path).expect("a layer's facts");
+    assert_eq!(facts.number, 11);
+    assert_eq!(facts.expected_colour, None);
+    assert!(facts.change.is_none());
+    let lines = facts.lines();
+    assert!(
+        lines[0].ends_with("no colour expected: the file plans no colour change here"),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().all(|line| !line.contains("#FF8000")),
+        "{lines:?}"
+    );
+}

@@ -65,7 +65,7 @@ new or worse. No person moves a part: one off its place or moved since 3 moved i
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 to panel 1's expected one. A planned
+Each check, compare new layers' colour in panel 2 to any panel 1 expects. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 from its layer up. Its few new layers are too hidden to judge, however they look: watch,
 pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;

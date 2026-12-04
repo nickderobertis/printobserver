@@ -238,8 +238,10 @@ pub struct LayerFacts {
     pub count: usize,
     /// The layer's height, in millimetres.
     pub z_mm: f64,
-    /// The colour the job should be laying, as `#RRGGBB`, when the file names
-    /// one.
+    /// The colour the job should be laying, as `#RRGGBB`, when the file plans
+    /// a colour change and names the colour of the stretch the job is in;
+    /// none for a file planning no change, whose sliced colour says nothing
+    /// of the spool loaded.
     pub expected_colour: Option<String>,
     /// The planned change just made before this layer, else the next one.
     pub change: Option<ChangeFact>,
@@ -270,10 +272,10 @@ impl LayerFacts {
     /// through the layer the job has sent.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
-        let colour = self
-            .expected_colour
-            .as_deref()
-            .map_or_else(|| "no colour named".to_owned(), |c| format!("expect {c}"));
+        let colour = self.expected_colour.as_deref().map_or_else(
+            || "no colour expected: the file plans no colour change here".to_owned(),
+            |c| format!("expect {c}"),
+        );
         let mut lines = vec![format!(
             "layer {} of {}, Z {:.2} mm, {colour}",
             self.number, self.count, self.z_mm

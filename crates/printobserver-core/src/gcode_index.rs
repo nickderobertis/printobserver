@@ -639,9 +639,10 @@ impl GcodeIndex {
         let layer = self.layer_at(file_position_bytes)?;
         let number = layer.0 + 1;
         let position = i64::try_from(file_position_bytes).unwrap_or(i64::MAX);
-        let expected_colour = self
-            .expected_color_at(position)
-            .or_else(|| self.first_colour.clone());
+        // A file planning no change names only the colour it was sliced in,
+        // which says nothing of the spool loaded: none is expected then, as
+        // the context's `expected_colour` is absent.
+        let expected_colour = self.expected_color_at(position);
         let fact = |mark: &ChangeMark, just_made: bool| ChangeFact {
             just_made,
             number: mark.change.index.saturating_add(1),
