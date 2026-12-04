@@ -4,7 +4,7 @@ r"""Recolour the layers a camera frame shows between two heights, as a colour ch
         --frame FRAME.jpg --calibration CALIBRATION.json --gcode SLICE.gcode \\
         --from-z 50 --to-z 58.8 --color '#FF0000' \\
         --leave '1005,60 1100,60 1100,188 1008,190' --out recolour-FRAME.jpg \\
-        [--filament light] [--every-extrusion] [--quality 25 --progressive]
+        [--filament light] [--every-extrusion]
 
 A real-print case's frames show one filament throughout. A case about a colour
 change is derived from one: every outer wall the slice lays from `--from-z` up to
@@ -27,10 +27,6 @@ to a pale tint.
 `--every-extrusion` recolours everything the slice lays in that range, infill and
 inner walls included, rather than its outer walls alone: what a whole spool of
 the wrong colour lays, where its walls alone are what a part shows from outside.
-
-`--quality` is the output's JPEG quality, 75 by default, and `--progressive`
-encodes it progressively: both keep a derived frame smaller where the colour it
-plants still reads plainly.
 
 The output is a pure function of the inputs: the same frame, calibration, slice
 and arguments give the same JPEG bytes, which is what lets a test reproduce a
@@ -186,18 +182,6 @@ def _height(text: str) -> float:
     return value
 
 
-def _quality(text: str) -> int:
-    """A JPEG quality, 1 to 100."""
-    try:
-        quality = int(text)
-    except ValueError:
-        quality = 0
-    if not 1 <= quality <= 100:
-        msg = f"{text!r} is no JPEG quality from 1 to 100"
-        raise argparse.ArgumentTypeError(msg)
-    return quality
-
-
 def _color(text: str) -> str:
     if COLOR.fullmatch(text) is None:
         msg = f"{text!r} is not a colour written #RRGGBB in upper case"
@@ -246,15 +230,6 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="recolour every extrusion of those layers, infill included, not the outer walls alone",
     )
-    parser.add_argument(
-        "--quality",
-        type=_quality,
-        default=JPEG_QUALITY,
-        help=f"the output's JPEG quality, 1 to 100 (default {JPEG_QUALITY})",
-    )
-    parser.add_argument(
-        "--progressive", action="store_true", help="encode the output as a progressive JPEG"
-    )
     parser.add_argument("--out", type=Path, required=True, help="where the JPEG is written")
     args = parser.parse_args(argv)
     if args.from_z > args.to_z:
@@ -296,16 +271,7 @@ def main(argv: list[str] | None = None) -> int:
                 "outside the polygons left as they were: nothing would change"
             )
             raise RecolourError(msg)
-        written, data = cv2.imencode(
-            ".jpg",
-            out,
-            [
-                cv2.IMWRITE_JPEG_QUALITY,
-                args.quality,
-                cv2.IMWRITE_JPEG_PROGRESSIVE,
-                int(args.progressive),
-            ],
-        )
+        written, data = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
         # OpenCV answers false only for an encoder it lacks; this build carries
         # libjpeg-turbo, so no test reaches it, and a test that could would have
         # to build OpenCV without JPEG support.
