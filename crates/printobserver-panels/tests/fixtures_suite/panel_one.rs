@@ -784,15 +784,26 @@ fn drawn_over_gantry(image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
         .count()
 }
 
-/// With the gantry lowered across the front of the bed, no path of the box's
+/// The wiring of what the gantry hides, on a real frame: no path of the box's
 /// first layer is drawn over the gantry's beam, and once the probe's moves
-/// place the gantry the whole layer is drawn thin and dashed and named
+/// place the gantry the layer is drawn thin and dashed and the text names it
 /// hidden and not visible. The probe stands far right of the box, so it is
-/// the gantry, not the head, that hides it.
+/// the gantry's box, not the head's, that marks it.
 ///
-/// The gantry's box marks more of the bed hidden than this frame shows
-/// covered: the box's place, beyond the beam, is in view here. Dashed means
-/// maybe hidden, so that errs towards claiming no plastic.
+/// This is not evidence that the gantry is placed accurately. On this frame
+/// the model hides far more than the gantry covers. The frame shows the beam
+/// across the bed's front-right only, with the bed centre, where the box
+/// prints, in plain view beyond it. The model marks all of the box's layer
+/// hidden, and about nine tenths of the bed. That is not because the queued
+/// moves sweep the bed: the moves sent by 1480 are the one probed rectangle,
+/// X 208–240 and Y −2.5 to 1.5 mm. It is because the committed calibration
+/// puts the camera's centre at about (−24.8, 14.8, 129.6) mm. That is inside
+/// the gantry box's Y span, −22.5 to 21.5 mm around that rectangle, and just
+/// above its top at 125 mm. So the line from nearly any bed point to the
+/// camera passes through the box: at X 125 every point from the front up to
+/// about Y 205 is hidden. The 26 Nov camera had also shifted since that
+/// calibration. Accurate gantry occlusion over a printed part is left to the
+/// banded-sign follow-up.
 #[test]
 fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
     let position = recorded_position(GANTRY_CASE, GANTRY_FILE);
