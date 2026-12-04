@@ -1177,3 +1177,226 @@ fn a_restart_before_a_change_still_reaches_it_by_position() {
         }
     }
 }
+
+/// A configured duration in whole seconds, as the fake clock advances.
+fn secs(duration: core::time::Duration) -> i64 {
+    i64::try_from(duration.as_secs()).expect("a short duration")
+}
+
+/// Reach the first change with the job read printing just past its line.
+fn reached_the_first_change(world: &World, print_id: PrintId) {
+    world.printer.extrudes(
+        FILE,
+        line_offset("M600", 0),
+        vec![on_tool(0, fed_before(0))],
+    );
+    printing_at(world, past_change(0));
+    assert!(
+        watch(world).is_empty(),
+        "reaching the change claimed a turn"
+    );
+    assert_eq!(
+        of_print::<FilamentChangePlannedReachedPayload>(world, print_id).len(),
+        1
+    );
+}
+
+/// The lines the host had already sent as the change was reached move the
+/// job on a little before it stands; that is not carrying on. Once a read a
+/// whole poll later finds it standing, the first read finding it moved on —
+/// well inside the change's reach — records it resumed, at that position, and
+/// claims its one check.
+#[test]
+fn a_change_is_carried_on_from_once_the_job_moves_after_standing_still() {
+    let (world, _, _) = colour_world();
+    let print_id = printing(&world);
+    reached_the_first_change(&world, print_id);
+    let poll = secs(world.config.printer_poll);
+
+    let crept = past_change(0) + 40;
+    printing_at(&world, crept);
+    assert!(
+        watch(&world).is_empty(),
+        "the creep was read as carrying on"
+    );
+    world.clock.advance(poll - 1);
+    assert!(watch(&world).is_empty());
+    printing_at(&world, crept + 10);
+    assert!(
+        watch(&world).is_empty(),
+        "a job standing less than a poll was read as carrying on"
+    );
+    world.clock.advance(poll);
+    assert!(
+        watch(&world).is_empty(),
+        "standing still was read as carrying on"
+    );
+    assert!(
+        of_print::<FilamentChangePlannedResumedPayload>(&world, print_id).is_empty(),
+        "the change was resumed before the job moved on"
+    );
+
+    let carried_on = crept + 10 + 200;
+    assert!(carried_on < line_offset("M600", 0) + 4096);
+    printing_at(&world, carried_on);
+    let check = watch(&world);
+    assert_eq!(check.len(), 1, "carrying on did not claim one check");
+    let resumed = of_print::<FilamentChangePlannedResumedPayload>(&world, print_id);
+    assert_eq!(resumed.len(), 1, "{resumed:?}");
+    assert_eq!(resumed[0].1.position.bytes, carried_on);
+    run(&world, check);
+    world.journal.assert_no_violations();
+}
+
+/// A job read paused at a change it waits at is never read as carrying on by
+/// moving: `OctoPrint` paused there has not been told to go on.
+#[test]
+fn a_paused_job_at_a_change_is_not_read_as_carrying_on() {
+    let (world, _, _) = colour_world();
+    let print_id = printing(&world);
+    reached_the_first_change(&world, print_id);
+    world.clock.advance(secs(world.config.printer_poll) * 2);
+    assert!(watch(&world).is_empty());
+
+    world.printer.reports_state(PrinterState::Paused);
+    world.printer.reports_job(Some(FILE), PrinterState::Paused);
+    world
+        .printer
+        .reports_position(Some(past_change(0) + 200), Some(SIZE));
+    assert!(
+        watch(&world).is_empty(),
+        "a paused job was read as carrying on"
+    );
+    assert!(of_print::<FilamentChangePlannedResumedPayload>(&world, print_id).is_empty());
+
+    printing_at(&world, carried_on_from(0));
+    let check = watch(&world);
+    assert_eq!(
+        check.len(),
+        1,
+        "carrying on past the reach claimed no check"
+    );
+    run(&world, check);
+}
+
+/// The printer reports the job paused where it stands.
+fn paused_at(world: &World, position: i64) {
+    world.printer.reports_state(PrinterState::Paused);
+    world.printer.reports_job(Some(FILE), PrinterState::Paused);
+    world.printer.reports_position(Some(position), Some(SIZE));
+}
+
+/// Carry the print on past both of its changes, so a pause is one at no
+/// change.
+fn past_the_changes(world: &World) -> i64 {
+    let position = line_offset("M600", 1) + 4096 + 512;
+    let position = position.min(SIZE - 1);
+    printing_at(world, position);
+    position
+}
+
+/// The agent's own pause is given no scheduled check however long it holds;
+/// a person resuming it at the machine is looked at by the watch's first read
+/// that finds it printing, at once, and the next scheduled check is an
+/// interval after that look.
+#[test]
+fn the_agents_own_pause_is_left_alone_and_its_resume_is_looked_at_at_once() {
+    let (world, _, _) = colour_world();
+    let print_id = printing(&world);
+    let position = past_the_changes(&world);
+    let pause = world
+        .request(
+            print_id,
+            PrintAction::Pause {
+                reason: "the wrong colour is going down".to_owned(),
+                actor: agent_actor(print_id),
+            },
+        )
+        .expect("the pause is recorded");
+    assert!(
+        pause.executed.as_ref().is_some_and(Result::is_ok),
+        "{pause:?}"
+    );
+    paused_at(&world, position);
+    assert!(watch(&world).is_empty());
+
+    let checks_before = world.agent.turns().len();
+    let observations = of_print::<PeriodicObservationPayload>(&world, print_id).len();
+    let interval = secs(world.config.observation_interval);
+    for _ in 0..3 {
+        world.clock.advance(interval);
+        assert!(watch(&world).is_empty());
+        assert!(
+            observe(&world).is_empty(),
+            "a scheduled check ran while the agent's pause held"
+        );
+    }
+    assert_eq!(world.agent.turns().len(), checks_before);
+    assert_eq!(
+        of_print::<PeriodicObservationPayload>(&world, print_id).len(),
+        observations
+    );
+
+    world.clock.advance(interval / 3);
+    printing_at(&world, position + 64);
+    let look = watch(&world);
+    assert_eq!(look.len(), 1, "the resume was not looked at");
+    run(&world, look);
+    assert_eq!(world.agent.turns().len(), checks_before + 1);
+    assert_eq!(
+        of_print::<PeriodicObservationPayload>(&world, print_id).len(),
+        observations + 1
+    );
+    assert!(watch(&world).is_empty(), "the resume was looked at twice");
+
+    world.clock.advance(interval - 1);
+    assert!(
+        observe(&world).is_empty(),
+        "the old schedule's check ran inside the interval after the look"
+    );
+    assert_eq!(
+        world.core.until_next_observation(),
+        core::time::Duration::from_secs(1)
+    );
+    world.clock.advance(1);
+    let next = observe(&world);
+    assert_eq!(next.len(), 1, "no check ran an interval after the look");
+    run(&world, next);
+    world.journal.assert_no_violations();
+}
+
+/// A pause somebody else made keeps its scheduled checks; a scheduled check
+/// that reads the print printing again before the watch does has seen it carry
+/// on, so the watch owes it no second look.
+#[test]
+fn a_pause_somebody_else_made_keeps_its_checks_and_is_looked_at_once() {
+    let (world, _, _) = colour_world();
+    let print_id = printing(&world);
+    let position = past_the_changes(&world);
+    world
+        .request(
+            print_id,
+            PrintAction::Pause {
+                reason: "a person stopped it to look".to_owned(),
+                actor: Actor::Operator,
+            },
+        )
+        .expect("the pause is recorded");
+    paused_at(&world, position);
+    assert!(watch(&world).is_empty());
+    let interval = secs(world.config.observation_interval);
+    world.clock.advance(interval);
+    let paused_check = observe(&world);
+    assert_eq!(paused_check.len(), 1, "a person's pause lost its checks");
+    run(&world, paused_check);
+
+    printing_at(&world, position + 64);
+    world.clock.advance(interval);
+    let check = observe(&world);
+    assert_eq!(check.len(), 1);
+    run(&world, check);
+    let checks = world.agent.turns().len();
+    assert!(watch(&world).is_empty(), "the watch looked again");
+    assert_eq!(world.agent.turns().len(), checks);
+    world.journal.assert_no_violations();
+}

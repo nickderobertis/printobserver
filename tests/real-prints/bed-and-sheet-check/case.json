@@ -310,16 +310,6 @@
       "near_duplicate_of": "clear-textured-20261027-153224.jpg"
     },
     {
-      "file": "clear-textured-20261027-155210.jpg",
-      "bed": "clear",
-      "sheet": "textured",
-      "label": "Raised textured sheet, clear.",
-      "notes": "1920x1080. Same as 153224: raised textured sheet, nothing on it.",
-      "taken": "preflight bed frame before 2026-10-27-jar-top-3423-revf's print",
-      "sliced_material": "PLA",
-      "near_duplicate_of": "clear-textured-20261027-153224.jpg"
-    },
-    {
       "file": "clear-textured-20261027-155327.jpg",
       "bed": "clear",
       "sheet": "textured",

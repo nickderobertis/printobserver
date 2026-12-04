@@ -112,7 +112,7 @@ impl Supervisor {
         let scoring_failed = self.read_scoring(&prints).await;
         for print in prints {
             let print_id = print.id;
-            match self.observe(print, scoring_failed.as_deref()).await {
+            match self.observe(print, scoring_failed.as_deref(), false).await {
                 Ok(Some(turn)) => observed.turns.push(turn),
                 Ok(None) => {}
                 Err(error) => observed.refused.push((print_id, error)),
@@ -140,11 +140,14 @@ impl Supervisor {
         })
     }
 
-    /// Observe one print, when it is printing and nobody is watching it.
-    async fn observe(
+    /// Observe one print, when it is printing and nobody is watching it:
+    /// when its scheduled check is due, or — `at_resume` — at once, because it
+    /// has just carried on from a pause ([`crate::resumes`]).
+    pub(crate) async fn observe(
         &self,
         print: PrintRecord,
         scoring_failed: Option<&str>,
+        at_resume: bool,
     ) -> Result<Option<PendingTurn>, CoreError> {
         // A scheduled check continues the session it is about, so it lets an
         // idle compaction of that session end rather than cancel it, and reads
@@ -153,8 +156,11 @@ impl Supervisor {
         // A turn ending after the wait may start idle work it never saw, so
         // the claim below is refused when one has, leaving the check to the
         // next round, whose wait sees that work.
+        // A look as the print carries on is an event's, and starts at once.
         let ended = self.inboxes().turns_ended(print.id);
-        let _ = self.agent().idle_work_ended(print.id).await;
+        if !at_resume {
+            let _ = self.agent().idle_work_ended(print.id).await;
+        }
         let printer = self.read_snapshot().await;
         if printer
             .as_ref()
@@ -170,24 +176,36 @@ impl Supervisor {
         }
         // A print waiting at a planned change is not checked until it carries
         // on, nor one paused at a planned change its signal has yet to reach,
-        // and one checked as it carried on is next checked an interval after
-        // that check.
+        // nor one its agent's own pause holds; and one checked as it carried
+        // on is next checked an interval after that check.
         if !self.turns_allowed(print.id).await?
-            || job
-                .as_ref()
-                .is_ok_and(|read| self.paused_at_planned_change(&print, read))
-            || !self.observation_due(print.id)
+            || job.as_ref().is_ok_and(|read| {
+                self.paused_at_planned_change(&print, read)
+                    || self.agent_pause_holds(print.id, read)
+            })
+            || !(at_resume || self.observation_due(print.id))
         {
             return Ok(None);
         }
-        if !self.inboxes().claim_if_idle_since(print.id, ended) {
+        let printing = job
+            .as_ref()
+            .is_ok_and(|read| read.state == printobserver_printer_api::PrinterState::Printing);
+        let claimed = if at_resume {
+            self.inboxes().claim_if_idle(print.id)
+        } else {
+            self.inboxes().claim_if_idle_since(print.id, ended)
+        };
+        if !claimed {
             return Ok(None);
         }
         match self
             .write_observation_down(&print, printer, job, scoring_failed)
             .await
         {
-            Ok(arrival) => Ok(Some(PendingTurn::new(print, arrival, Vec::new()))),
+            Ok(arrival) => {
+                self.note_looked(print.id, printing);
+                Ok(Some(PendingTurn::new(print, arrival, Vec::new())))
+            }
             Err(error) => {
                 // Anything handed to the print while it was claimed is owed a
                 // turn of its own, and is answered as one rather than dropped.

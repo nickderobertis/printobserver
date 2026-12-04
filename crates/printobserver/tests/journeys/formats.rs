@@ -112,20 +112,27 @@ pub fn over_one_snapshot(
 
 /// The existing history-read bound also covers context's moving event window
 /// and the check image a status read answers, which a supervision check the
-/// supervisor runs of its own accord can replace between two reads.
+/// supervisor runs of its own accord — the look at a print it reads carrying
+/// on again among them — can replace between two reads.
 const HISTORY_ATTEMPTS: usize = 5;
 
 /// Event and image identities distinguish actual snapshots before comparing
 /// their complete field sets and values. No field is removed from that check.
-fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, &String> {
+///
+/// The check image status shows is identified by every field it carries and
+/// every value but its instant, which the comparison skips: before the first
+/// check it is one empty field, and after it the image's own.
+fn snapshot_ids(fields: &BTreeMap<String, String>) -> BTreeMap<&String, Option<&String>> {
     fields
         .iter()
-        .filter(|(at, _)| {
-            at.as_str() == "context.latest_image.id"
-                || at.as_str() == "last_check_image"
-                || at.starts_with("last_check_image.")
+        .filter_map(|(at, value)| {
+            if at.as_str() == "last_check_image" || at.starts_with("last_check_image.") {
+                return Some((at, (at.as_str() != "last_check_image.at").then_some(value)));
+            }
+            (at.as_str() == "context.latest_image.id"
                 || ((at.starts_with("events.") || at.starts_with("context.recent_events."))
-                    && at.rsplit('.').next() == Some("id"))
+                    && at.rsplit('.').next() == Some("id")))
+            .then_some((at, Some(value)))
         })
         .collect()
 }

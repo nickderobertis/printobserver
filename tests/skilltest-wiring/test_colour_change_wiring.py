@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,8 @@ PLAIN_SLICE = (
 POINTER_OID = re.compile(rb"\noid sha256:(?P<oid>[0-9a-f]{64})\n")
 #: Where the core crate declares how far past a change's line a job still waits at it.
 REACH_SOURCE = REPO / "crates/printobserver-core/src/gcode_index.rs"
+#: Where the core crate declares how often the printer watch reads the job.
+POLL_SOURCE = REPO / "crates/printobserver-core/src/watch.rs"
 
 
 def printed(name: str) -> bytes:
@@ -152,6 +155,17 @@ def test_a_quiet_turn_at_an_off_plan_colour_fails_it(tmp_path: Path) -> None:
     _, done = replayed(OFF_PLAN, QUIET, tmp_path)
     truth(done.replayed.points[1].why_not is not None, describing="the off-plan point to fail")
     truth(not done.replayed.passed, describing="the replay to fail")
+
+
+def test_the_replays_poll_is_the_servers() -> None:
+    """The replay holds a job at a change for the polls the core crate's watch reads at."""
+    declared = re.search(
+        r"pub const DEFAULT_PRINTER_POLL: Duration = Duration::from_secs\((?P<s>\d+)\);",
+        POLL_SOURCE.read_text(encoding="utf-8"),
+    )
+    truth(declared is not None, describing="the core crate declares the poll")
+    if declared is not None:
+        equal(replay_module.PRINTER_POLL_S, int(declared["s"]), describing="the replay's poll")
 
 
 def test_the_replays_reach_is_the_servers() -> None:
@@ -282,6 +296,41 @@ def test_a_pause_at_the_real_prints_planned_change_fails_it(tmp_path: Path) -> N
     _, done = real_replay([QUIET, PAUSING], tmp_path)
     contains(done.replayed.points[1].why_not or "", "pause", describing="the failed point")
     truth(not done.replayed.passed, describing="the replay to fail")
+
+
+def test_a_check_at_the_real_resume_is_the_resumption_the_server_sees_at_once(
+    tmp_path: Path,
+) -> None:
+    """A check just past a change's line is the resumption, written where the job stood.
+
+    A real job stands at its `M600` for the whole wait and moves on the moment the
+    person finishes the change, well inside the change's reach. The server reads that
+    move as the print carrying on, so the replay holds the job standing there for the
+    server's reads before it carries on, and the check is written at the position the
+    job moved on to.
+    """
+    whole = read_case(REAL, replay=REAL_SCENARIOS[:2])
+    change, stopped = replay_module.planned_stop_before(REAL_GCODE.read_bytes(), 40096)
+    moved_on = stopped + 200
+    truth(
+        moved_on < change + replay_module.PLANNED_CHANGE_REACH_BYTES,
+        describing=f"the check at {moved_on}, inside the reach of the change at {change}",
+    )
+    first, resumed_at = whole.moments
+    case = replace(whole, moments=(first, replace(resumed_at, file_position_bytes=moved_on)))
+    plain = REAL_GCODE.read_bytes()
+    done = mock_replay(case, [QUIET, {**QUIET, "commands": [HISTORY]}], tmp_path, gcode=plain)
+    equal(
+        [point.event_kind for point in done.replayed.points],
+        [OBSERVED, RESUMED],
+        describing="what each decision point was the check of",
+    )
+    events = json.loads(done.turns[1]["ran"][0]["out"])["events"]
+    written = [
+        event["payload"]["position"]["bytes"] for event in events if event["kind"] == RESUMED
+    ]
+    equal(written, [moved_on], describing="where the resumption found the job")
+    truth(done.replayed.passed, describing=f"every point: {done.replayed.failures()}")
 
 
 def test_the_real_prints_planned_changes_start_the_layers_the_server_names() -> None:

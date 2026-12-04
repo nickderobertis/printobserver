@@ -74,6 +74,7 @@ pub mod planned;
 pub mod preflight;
 pub mod records;
 pub mod recovery;
+mod resumes;
 pub mod scoring;
 pub mod spools;
 pub mod store;

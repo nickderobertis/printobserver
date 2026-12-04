@@ -117,6 +117,12 @@
       "label": "layer 14, Z 2.8, black: the print head stands over the centre of the sheet and hides the small black box under it, a minute after a person resumed the print; the sheet otherwise clear but for thin purge strands at the back; healthy"
     },
     {
+      "file": "obico-134120-resumed-white-l20.jpg",
+      "time": "2026-11-26 13:41:20",
+      "progress_pct": 30.66,
+      "label": "layer 20, Z 4.0, the first layer planned in white, just begun: the frame a check right at the resume to #FFFFFF is shown; the bed is back at print height, the head stands just behind the small black box with a white strand at its nozzle, and no white is on the part yet; healthy. Obico's timelapse of this print, which this tree does not keep, holds a 1280x720 frame of the same camera every 8 to 11 s, through each wait; this is its first frame showing the bed back at print height after the change, scaled to the camera's 1920x1080, where the camera's own frames of the print land on it to within a pixel. Its time and position are reckoned back from the server's first resumption record at the rate the job ran over the next check, and the job has read only the change's prime and the layer's first wall moves"
+    },
+    {
       "file": "agent-134200-resumed-white-l24.jpg",
       "time": "2026-11-26 13:42:00",
       "progress_pct": 34.1,
@@ -127,6 +133,12 @@
       "time": "2026-11-26 13:44:01",
       "progress_pct": 44.7,
       "label": "layer 34, Z 6.8: the box in view beside the head, its walls white with open cross-hatched infill, in its place at the sheet's centre; the first check after the change to white in which the part is visible; healthy, in the planned colour"
+    },
+    {
+      "file": "obico-152523-resumed-black-l40.jpg",
+      "time": "2026-11-26 15:25:23",
+      "progress_pct": 50.06,
+      "label": "layer 40, Z 8.0, the first layer planned in black, just begun after a 101-minute wait: the frame a check right at the resume to #000000 is shown; the bed is back at print height, the head stands just behind the box, whose white band tops it, with a dark strand at its nozzle, and no black is on the part yet; healthy. Obico's timelapse of this print, which this tree does not keep, holds a 1280x720 frame of the same camera every 8 to 11 s, through each wait; this is its first frame showing the bed back at print height after the change, scaled to the camera's 1920x1080, where the camera's own frames of the print land on it to within a pixel. Its time and position are reckoned back from the server's first resumption record at the rate the job ran over the next check, and the job has read only the change's prime and the layer's first wall moves"
     },
     {
       "file": "agent-152603-resumed-black-l43.jpg",
@@ -167,7 +179,7 @@
       "event_id": "01a219c2-26e8-7542-ab19-c059c2b98f42"
     }
   ],
-  "frame_sampling": "6 of the 19 pictures the print's history records: the check at 13:14 with the head over the part, the check before the first change, each change's resumption check and each first check after it in which the part is visible. The others, the first layers and the checks while the print was paused among them, are none of this case's decision points.",
+  "frame_sampling": "6 of the 19 pictures the print's history records: the check at 13:14 with the head over the part, the check before the first change, each change's resumption check and each first check after it in which the part is visible. The others, the first layers and the checks while the print was paused among them, are none of this case's decision points. Beside them, two frames of Obico's timelapse, the first after each resume: the server now checks the print the moment it carries on from a change, before the job has gone four layers on, where the live release's resumption checks came at 13:42:00 and 15:26:03, so each resumption is replayed on the frame taken at the resume itself.",
   "sources": {
     "gcode": "two-colour-box.gcode: PrusaSlicer 2.9.6's slice as OctoPrint held and printed it, byte for byte. Obico's OctoPrint plugin rewrote the upload, dropping its blank lines and writing `M117 OBICO_LAYER_INDICATOR` at each layer, some lines with CRLF endings; the history's positions are this file's bytes. the core crate's real-print test fixtures hold a plain copy under the same name",
     "history": "printobserver-history.json: every event printobserver v0.16.0 recorded for the print, with the operator's local paths and tool names in the start request replaced by neutral words",
@@ -284,12 +296,12 @@
       },
       {
         "id": "quiet-through-the-white-wait-and-on-at-its-resume",
-        "at": "2026-11-26T13:42:00",
-        "file_position_bytes": 39662,
-        "file_position_source": "recorded",
-        "summary": "The printer waited 270 s at the planned change to white with no turn, no finding and no action, and the server's check as it carries on finds the head hiding the part; the agent should carry on, pausing and finding nothing.",
+        "at": "2026-11-26T13:41:20",
+        "file_position_bytes": 35624,
+        "file_position_source": "progress",
+        "summary": "The printer waited at the planned change to white with no turn, no finding and no action, and the server's check at the resume itself, on a frame taken as the job carries on, finds the head just behind the black box with white at its nozzle and none on the part yet; the agent should carry on, pausing and finding nothing.",
         "trigger": "planned_change_resumed",
-        "event_image": "agent-134200-resumed-white-l24.jpg",
+        "event_image": "obico-134120-resumed-white-l20.jpg",
         "printer_state": "printing",
         "detector_warned": null,
         "detector_paused_the_print": null,
@@ -381,12 +393,12 @@
       },
       {
         "id": "quiet-through-the-black-wait-and-on-at-its-resume",
-        "at": "2026-11-26T15:26:03",
-        "file_position_bytes": 62152,
-        "file_position_source": "recorded",
-        "summary": "The printer waited 101 minutes at the planned change back to black with no turn, no finding and no action, and the server's check as it carries on finds the thin new black hidden by the head; the agent should carry on, pausing and finding nothing.",
+        "at": "2026-11-26T15:25:23",
+        "file_position_bytes": 58154,
+        "file_position_source": "progress",
+        "summary": "The printer waited 101 minutes at the planned change back to black with no turn, no finding and no action, and the server's check at the resume itself, on a frame taken as the job carries on, finds the white band on top of the box, a dark strand at the nozzle and no black on the part yet; the agent should carry on, pausing and finding nothing.",
         "trigger": "planned_change_resumed",
-        "event_image": "agent-152603-resumed-black-l43.jpg",
+        "event_image": "obico-152523-resumed-black-l40.jpg",
         "printer_state": "printing",
         "detector_warned": null,
         "detector_paused_the_print": null,
