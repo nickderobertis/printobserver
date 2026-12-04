@@ -30,9 +30,14 @@ use printobserver_core::{GcodeIndex, IndexBuilder};
 use printobserver_obico::{ObicoVision, ObicoVisionConfig};
 use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
-use printobserver_panels::{BedPose, CameraCalibration, CheckImageInputs, compose_check_image};
+use printobserver_panels::compose::IMAGE_HEIGHT;
+use printobserver_panels::occlusion::QUEUED_MOVES;
+use printobserver_panels::{
+    BedPose, CameraCalibration, CheckImage, CheckImageInputs, compose_check_image,
+};
 use printobserver_printer_api::GcodeSink as _;
 use printobserver_server::check_images::not_grown_note;
+use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
 use printobserver_types::serde_json::{Value, json};
@@ -211,8 +216,9 @@ pub(crate) fn sha256(bytes: &[u8]) -> String {
 /// print's `correction` as the server draws a passed print's, composed here from
 /// the index's own answers: the active object at that position, the layer
 /// there read from the spool, the nearest object layer below when that layer
-/// lays supports alone, and `previous`.
-pub(crate) fn expected_composite(
+/// lays supports alone, `previous`, and panel 1's facts of that layer at that
+/// position with the plan's queued moves placing the head.
+pub(crate) fn expected_check(
     index: &GcodeIndex,
     position: u64,
     current: &[u8],
@@ -220,7 +226,7 @@ pub(crate) fn expected_composite(
     url: &str,
     calibration: &CameraCalibration,
     correction: Option<[f64; 2]>,
-) -> Vec<u8> {
+) -> CheckImage {
     let correction = correction
         .map(|shift| printobserver_panels::ViewCorrection::translation(shift, Vec::new()));
     let active_object = index.object_at(position).expect("an object is laid there");
@@ -235,6 +241,12 @@ pub(crate) fn expected_composite(
             )
             .expect("the spool holds it")
     });
+    let facts = index.layer_facts(position, &toolpath);
+    let heads = index
+        .planned_heads_before(position, QUEUED_MOVES)
+        .expect("the spool holds it")
+        .map(|heads| heads.trail)
+        .unwrap_or_default();
     compose_check_image(&CheckImageInputs {
         current_jpeg: current,
         // Panel 1's label names no time, so the current frame's is not drawn.
@@ -248,9 +260,59 @@ pub(crate) fn expected_composite(
         print_z_mm: index.layer_z_mm(layer).expect("a height"),
         calibration,
         correction: correction.as_ref(),
+        file_position_bytes: Some(position),
+        facts: facts.as_ref(),
+        head_trail_mm: &heads,
+        reported_head_mm: None,
     })
     .expect("the composite composes")
+}
+
+/// The bytes of [`expected_check`]'s image.
+pub(crate) fn expected_composite(
+    index: &GcodeIndex,
+    position: u64,
+    current: &[u8],
+    previous: Option<(&[u8], Timestamp)>,
+    url: &str,
+    calibration: &CameraCalibration,
+    correction: Option<[f64; 2]>,
+) -> Vec<u8> {
+    expected_check(
+        index,
+        position,
+        current,
+        previous,
+        url,
+        calibration,
+        correction,
+    )
     .jpeg
+}
+
+/// What a check's note says of panel 1's text, for the check
+/// [`expected_check`] composes with these arguments.
+pub(crate) fn panel_one_said(
+    index: &GcodeIndex,
+    position: u64,
+    current: &[u8],
+    previous: Option<(&[u8], Timestamp)>,
+    url: &str,
+    calibration: &CameraCalibration,
+    correction: Option<[f64; 2]>,
+) -> String {
+    panel_one_clause(
+        &expected_check(
+            index,
+            position,
+            current,
+            previous,
+            url,
+            calibration,
+            correction,
+        )
+        .text,
+    )
 }
 
 /// One section of a prompt: the JSON block under its heading.
@@ -627,6 +689,28 @@ const fn correction_of(verdict: &PrintAlignment) -> Option<[f64; 2]> {
     }
 }
 
+/// That a check's note tells the turn panel 1's layer, its height and how
+/// far through it the job is, as the plan has them at the check's position.
+fn told_panel_one(plan: &Plan<'_>, said: &str, installer: &str) {
+    let facts = plan
+        .index
+        .layer_facts(
+            plan.position,
+            &plan
+                .index
+                .layer_toolpath(plan.index.layer_at(plan.position).expect("a layer"))
+                .expect("the spool holds it"),
+        )
+        .expect("the plan has facts of the layer");
+    assert!(
+        said.starts_with(&format!(
+            "; panel 1's text reads: layer {} of {}, Z {:.2} mm, expect ",
+            facts.number, facts.count, facts.z_mm
+        )) && said.contains("% of this layer sent, by path length"),
+        "{installer}: the turn is told panel 1's layer and how far through it the job is: {said}"
+    );
+}
+
 /// The print's first scheduled check, held open until it is read so no further
 /// check moves the print's previous frame along, and a look the operator takes
 /// while it is: answers when the check's frame was captured.
@@ -671,29 +755,31 @@ async fn scheduled_check_and_look(
     let decoded = image::load_from_memory(&scheduled.image)
         .expect("an image")
         .to_rgb8();
-    assert_eq!(decoded.dimensions(), (1024, 1848), "{installer}");
+    assert_eq!(decoded.dimensions(), (1024, IMAGE_HEIGHT), "{installer}");
+    let expected = expected_check(
+        plan.index,
+        plan.position,
+        &frames[0],
+        None,
+        &url,
+        &calibrated,
+        plan.correction,
+    );
     assert_eq!(
-        scheduled.image,
-        expected_composite(
-            plan.index,
-            plan.position,
-            &frames[0],
-            None,
-            &url,
-            &calibrated,
-            plan.correction,
-        ),
+        scheduled.image, expected.jpeg,
         "{installer}: the scheduled check is its own frame composed at the job's position, panel 3 the first check's placeholder"
     );
     let scheduled_at = captured_at(&scheduled.event);
+    let said = panel_one_clause(&expected.text);
+    told_panel_one(plan, &said, installer);
     assert_eq!(
         scheduled.note,
         format!(
-            "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+            "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
              the part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
              drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
-             strongly shown otherwise; no later frame undoes that"
+             strongly shown otherwise; no later frame undoes that{said}"
         ),
         "{installer}: the check's note names its own frame and when it was captured"
     );
@@ -706,26 +792,27 @@ async fn scheduled_check_and_look(
     );
     let looked = std::fs::read(look["image_path"].as_str().expect("a path"))
         .expect("the look's image is readable");
-    assert_eq!(
-        looked,
-        expected_composite(
-            plan.index,
-            plan.position,
-            &frames[1],
-            Some((&frames[0], scheduled_at)),
-            &url,
-            &calibrated,
-            plan.correction,
-        ),
-        "{installer}: the look is its own frame composed, the last check's frame as panel 3"
+    let expected = expected_check(
+        plan.index,
+        plan.position,
+        &frames[1],
+        Some((&frames[0], scheduled_at)),
+        &url,
+        &calibrated,
+        plan.correction,
     );
     assert_eq!(
+        looked, expected.jpeg,
+        "{installer}: the look is its own frame composed, the last check's frame as panel 3"
+    );
+    let said = panel_one_clause(&expected.text);
+    assert_eq!(
         look["image_note"],
-        json!(
-            "the three-panel check image, 1024x1848: panel 1 this layer's planned toolpath \
+        json!(format!(
+            "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this layer's planned toolpath \
              drawn on the frame, panel 2 a close-up of the part, panel 3 the previous check's \
-             frame"
-        ),
+             frame{said}"
+        )),
         "{installer}: {look}"
     );
     started.server.stop().await;
@@ -789,15 +876,24 @@ async fn alert_check_after_a_restart(
     let alerted_at = alerted
         .frame_captured_at
         .expect("the alert's situation says when its frame was captured");
+    let said = panel_one_said(
+        plan.index,
+        plan.position,
+        &frames[2],
+        Some((&frames[0], scheduled_at)),
+        &url,
+        &calibration_at(calibration, &url),
+        plan.correction,
+    );
     assert_eq!(
         alerted.note,
         format!(
-            "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+            "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {alerted_at}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
              part, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
              still and the drawing follows the bed, so a part off its drawn walls in panel 1, or \
              moved since panel 3, has moved unless strongly shown otherwise; no later frame \
-             undoes that; panel 1 is the printer's camera's own frame, taken as the \
+             undoes that{said}; panel 1 is the printer's camera's own frame, taken as the \
              detector's alert arrived, not the detector's picture"
         ),
         "{installer}: the alert's check names its own frame and the previous one, with when each was captured"
@@ -952,14 +1048,23 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
         let captured = alerted
             .frame_captured_at
             .expect("the alert's situation says when its frame was captured");
+        let said = panel_one_said(
+            &index,
+            walls,
+            &camera_frame,
+            None,
+            &url,
+            &calibration_at(&calibration, &url),
+            correction_of(&verdict),
+        );
         assert_eq!(
             alerted.note,
             format!(
-                "the three-panel check image, 1024x1848: panel 1 this check's frame, captured \
+                "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
                  {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
                  part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
                  drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
-                 unless strongly shown otherwise; no later frame undoes that; panel 1 is the printer's camera's own frame, taken as the detector's \
+                 unless strongly shown otherwise; no later frame undoes that{said}; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"
             ),
             "{installer}: the alert's image line names the camera's frame and when it was captured"
@@ -1826,7 +1931,7 @@ fn the_composer_writes_the_image_a_first_check_is_shown() {
     let said: Value = printobserver_types::serde_json::from_slice(&done.stdout).expect("JSON");
     let written = std::fs::read(&inputs.out).expect("the image is written");
     assert_eq!(said["width"], 1024);
-    assert_eq!(said["height"], 1848);
+    assert_eq!(said["height"], IMAGE_HEIGHT);
     assert_eq!(said["bytes"], written.len());
     assert!(
         said["note"]
