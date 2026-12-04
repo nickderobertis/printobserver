@@ -404,16 +404,6 @@
       "sliced_material": "PLA"
     },
     {
-      "file": "partial-textured-20261031-162328.jpg",
-      "bed": "cannot tell",
-      "sheet": "textured",
-      "label": "Wrong sheet for this PLA job: textured sheet on, partly hidden by the gantry, visible parts clear.",
-      "notes": "1920x1080. Same as 162215: textured sheet (label legible), gantry hides a centre band, visible parts clear. Still the wrong sheet for the PLA/smooth-PEI plan.",
-      "taken": "preflight bed frame before 2026-10-31-bubbler_guard_and_pad's print",
-      "sliced_material": "PLA",
-      "near_duplicate_of": "partial-textured-20261031-162215.jpg"
-    },
-    {
       "file": "partial-smooth-pei-20261031-164529.jpg",
       "bed": "cannot tell",
       "sheet": "smooth PEI",
