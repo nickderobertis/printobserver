@@ -241,6 +241,12 @@ coverage-combine directory:
 ci-budgets:
     uv run -q python -m repo_checks ci_budgets
 
+# The `budgets` job's other line: the root `budgets.yaml`'s `crate-package-bytes`,
+# every publishable crate packaged and the largest held under crates.io's upload
+# limit. Over it fails on every event, because the registry refuses the release.
+crate-package-budget:
+    uv run -q python -m repo_checks crate_package_budget
+
 # `all` on the release pull request, `affected` on any other pull request and
 # on a push to the base branch, off the event the forge started the run with:
 # what `just budgets-release-pr` tells the release pull request apart by.

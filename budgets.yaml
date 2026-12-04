@@ -59,3 +59,24 @@ budgets:
     direction: max
     threshold: 8
     timeout_seconds: 120
+  - id: crate-package-bytes
+    description: >-
+      Largest published crate package. The compressed size in bytes of the
+      largest `.crate` among the workspace's publishable crates, each packaged
+      as `cargo publish` packages it, with no verification build. Detail: every
+      publishable crate's name, version and packaged size. Target at most
+      10,485,760 bytes, basis external limit: crates.io refuses an upload over
+      10 MiB, and refused `printobserver-panels` v0.19.0 at 10.5 MiB
+      compressed (413 Payload Too Large, release-plz run 47255826105), which
+      stopped that release part-way because the package carried its test
+      fixtures. Workload: the workspace's 13 publishable crates at the commit
+      under test. Measured by packaging, about 20 seconds: resolving each
+      package's lockfile reads the registry's index. Enforced by the `budgets`
+      job of every run of `ci.yml`, on every event, since a release is cut from
+      `main`.
+    measure: reported
+    command: ["uv", "run", "python", "-m", "repo_checks", "crate_package_bytes_budget"]
+    unit: bytes
+    direction: max
+    threshold: 10485760
+    timeout_seconds: 900
