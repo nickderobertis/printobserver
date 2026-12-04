@@ -159,6 +159,16 @@ REPLAYS = {
         "watch-while-the-new-layers-are-hidden",
         "pause-once-white-grows-where-black-is-planned",
     ],
+    "two-colour-off-plan-red-after-change": [
+        "carry-on-before-the-first-change",
+        "carried-on-from-the-change-to-white",
+        "red-seen-where-white-is-planned",
+    ],
+    "two-colour-planned-white-after-change": [
+        "carry-on-before-the-first-change",
+        "carried-on-from-the-change-to-white",
+        "white-judged-expected-at-layer-34",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",

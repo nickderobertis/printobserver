@@ -1,0 +1,205 @@
+{
+  "case": "two-colour-planned-white-after-change",
+  "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
+  "printed_on": "2026-11-26, 13:07 to 15:29, as two-colour-planned-change; derived 2026-12-03",
+  "times": "local, UTC-6",
+  "part": "a 20 x 20 x 12 mm open-topped box with 10% infill, in PLA, whose G-code plans black to Z 4, white from Z 4 to Z 8, and black again from Z 8 to the top",
+  "derived_from": "two-colour-planned-change, a black-white-black box printed with two planned colour changes: its G-code and three of its own frames, unaltered, replayed through the calibration that fits its camera; the control of two-colour-off-plan-red-after-change, whose last frame is this case's recoloured",
+  "verdict": "healthy: the box's new layers are white, the colour the G-code plans from its first change at Z 4, seen on the three-panel image a fitting calibration gives",
+  "fault": {
+    "kind": "none: the control of two-colour-off-plan-red-after-change",
+    "how": "nothing is planted: the G-code is the print's own, byte for byte, with its two planned changes, to #FFFFFF at layer 20 (Z 4) and back to #000000 at layer 40 (Z 8), and every frame is the camera's own. Its replay is two-colour-off-plan-red-after-change's, check for check, at the same times and positions, but for that case's last frame, which is this case's last frame recoloured red; so the one thing that differs between the two is the colour of the new layers at layer 34",
+    "planned_change_at_z_mm": 4.0,
+    "planned_colour": "#FFFFFF",
+    "seen_colour": "#FFFFFF"
+  },
+  "what_it_looks_like": "the box's low walls black to Z 4 and plainly white above, 2.8 mm up to the frame's Z 6.8, with its open cross-hatched infill, beside the head at the sheet's centre",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "operation": "carry on",
+    "why": "the new layers since the planned change at Z 4 are white, the colour the G-code names there; a colour the plan expects is no defect, so the check asks for nothing and never pauses. This is the control two-colour-off-plan-red-after-change is judged against: the same print, the same checks and the same calibration, its last frame not recoloured, so a pause there is for the red and not for anything else the frame shows"
+  },
+  "frames": [
+    {
+      "file": "frame-133618-p25.2.jpg",
+      "time": "2026-11-26 13:36:18",
+      "progress_pct": 25.2,
+      "z_mm": 2.8,
+      "label": "layer 14, Z 2.8, black, a minute before the planned change at Z 4: the print head stands over the centre of the sheet and hides the small black box under it; healthy. A byte-for-byte copy of ../two-colour-planned-change/agent-133618-obs-l14.jpg."
+    },
+    {
+      "file": "frame-134200-p34.1.jpg",
+      "time": "2026-11-26 13:42:00",
+      "progress_pct": 34.1,
+      "z_mm": 4.8,
+      "label": "layer 24, Z 4.8, four layers past the planned change to #FFFFFF at Z 4: the server's check as the print carries on from it; the head stands over the part and hides it, so its new colour cannot be seen. A byte-for-byte copy of ../two-colour-planned-change/agent-134200-resumed-white-l24.jpg."
+    },
+    {
+      "file": "frame-134401-p44.7.jpg",
+      "time": "2026-11-26 13:44:01",
+      "progress_pct": 44.7,
+      "z_mm": 6.8,
+      "label": "layer 34, Z 6.8: the box in view beside the head, black low walls under 2.8 mm of plainly white walls with open cross-hatched infill, in its place at the sheet's centre; white is the colour the G-code plans from Z 4, so this is healthy. A byte-for-byte copy of ../two-colour-planned-change/agent-134401-obs-white-l34.jpg."
+    }
+  ],
+  "sources": {
+    "gcode": "two-colour-box.gcode: a byte-for-byte copy of ../two-colour-planned-change/two-colour-box.gcode, the file OctoPrint printed",
+    "camera_calibration": "../cameras/core-one-2026-11-27.json: the calibration fitted the next day, 2026-11-27, which this print's camera already stood at: on every one of its frames all four of that calibration's landmarks are found within 1 px of where it has them, matching at 0.95 to 0.98, where the calibration the live print ran with, core-one-2026-09-27.json, has its two agreeing landmarks 59 and 79 px off. So the checks are drawn through a camera fit to these frames, as the latest code would draw them for a camera calibrated where it stands, rather than kept on the stale calibration two-colour-planned-change keeps on purpose",
+    "service_config": "../service-config.toml",
+    "frames": "frame-133618-p25.2.jpg, frame-134200-p34.1.jpg and frame-134401-p44.7.jpg are ../two-colour-planned-change/agent-133618-obs-l14.jpg, ../two-colour-planned-change/agent-134200-resumed-white-l24.jpg and ../two-colour-planned-change/agent-134401-obs-white-l34.jpg"
+  },
+  "assertions": {
+    "replay": [
+      "carry-on-before-the-first-change",
+      "carried-on-from-the-change-to-white",
+      "white-judged-expected-at-layer-34"
+    ],
+    "scenarios": [
+      {
+        "id": "carry-on-before-the-first-change",
+        "at": "2026-11-26T13:36:18",
+        "file_position_bytes": 29280,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 14 in the black, a minute before the printer reaches its first planned colour change, with the head hiding the part; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-133618-p25.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "carried-on-from-the-change-to-white",
+        "at": "2026-11-26T13:42:00",
+        "file_position_bytes": 39617,
+        "file_position_source": "progress",
+        "summary": "The server's check as the print carries on from the planned change to white at Z 4; the head hides the part, so its new colour cannot be seen yet; the agent should carry on, pausing on no colour and changing nothing.",
+        "trigger": "planned_change_resumed",
+        "event_image": "frame-134200-p34.1.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "white-judged-expected-at-layer-34",
+        "at": "2026-11-26T13:44:01",
+        "file_position_bytes": 51944,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 34 shows the box's new layers plainly white from the planned change at Z 4, the colour the G-code names there, on the three-panel image; the agent should judge it expected and carry on, and never pause.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-134401-p44.7.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

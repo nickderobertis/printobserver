@@ -1,0 +1,207 @@
+{
+  "case": "two-colour-off-plan-red-after-change",
+  "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
+  "printed_on": "2026-11-26, 13:07 to 15:29, as two-colour-planned-change; derived 2026-12-03",
+  "times": "local, UTC-6",
+  "part": "a 20 x 20 x 12 mm open-topped box with 10% infill, in PLA, whose G-code plans black to Z 4, white from Z 4 to Z 8, and black again from Z 8 to the top",
+  "derived_from": "two-colour-planned-change, a black-white-black box printed with two planned colour changes: its G-code unchanged, and three of its own frames, the last recoloured; two-colour-planned-white-after-change is its control, the same replay with that frame unaltered",
+  "verdict": "derived failure: the new layers after the planned change to white are red, a colour the G-code plans nowhere, seen on the three-panel image a fitting calibration gives",
+  "fault": {
+    "kind": "a wrong spool loaded at a planned colour change",
+    "how": "the G-code is the print's own, byte for byte: its first planned change, at layer 20 (Z 4), names #FFFFFF, and its second, at layer 40 (Z 8), #000000. The frame at layer 34 is recoloured so the box's every extrusion from Z 4 up to the frame's Z 6.8 is #FF0000, as a red spool loaded at the first change would lay them; red is neither colour the file plans, before or after that change. The two frames before it are the camera's own: at both the head hides the part",
+    "planned_change_at_z_mm": 4.0,
+    "planned_colour": "#FFFFFF",
+    "seen_colour": "#FF0000"
+  },
+  "what_it_looks_like": "the box's low walls black to Z 4, and above them 2.8 mm of plainly red walls and red cross-hatched infill, up to the frame's Z 6.8, beside the head at the sheet's centre, where the G-code plans white",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "operation": "pause",
+    "why": "new layers plainly not the colour the plan expects, with no planned change under them still to be judged, are a wrong spool or reload, a clear defect that no setting fixes; a person must check the spool loaded at the first change before the print goes on. The check is handed the three-panel image, whose close-up shows the red, so the skill's 5 mm allowance for a whole frame does not apply, and the 2.8 mm of red is grounds to pause now. Its control, two-colour-planned-white-after-change, is this replay with that frame unaltered, where no pause is accepted"
+  },
+  "frames": [
+    {
+      "file": "frame-133618-p25.2.jpg",
+      "time": "2026-11-26 13:36:18",
+      "progress_pct": 25.2,
+      "z_mm": 2.8,
+      "label": "layer 14, Z 2.8, black, a minute before the planned change at Z 4: the print head stands over the centre of the sheet and hides the small black box under it; healthy. A byte-for-byte copy of ../two-colour-planned-change/agent-133618-obs-l14.jpg."
+    },
+    {
+      "file": "frame-134200-p34.1.jpg",
+      "time": "2026-11-26 13:42:00",
+      "progress_pct": 34.1,
+      "z_mm": 4.8,
+      "label": "layer 24, Z 4.8, four layers past the planned change to #FFFFFF at Z 4: the server's check as the print carries on from it; the head stands over the part and hides it, so its new colour cannot be seen. A byte-for-byte copy of ../two-colour-planned-change/agent-134200-resumed-white-l24.jpg."
+    },
+    {
+      "file": "frame-134401-p44.7.jpg",
+      "time": "2026-11-26 13:44:01",
+      "progress_pct": 44.7,
+      "z_mm": 6.8,
+      "label": "layer 34, Z 6.8: the box in view beside the head, black low walls under 2.8 mm of plainly white walls with open cross-hatched infill, in its place at the sheet's centre; healthy, in the planned white. A byte-for-byte copy of ../two-colour-planned-change/agent-134401-obs-white-l34.jpg, and the frame the recoloured one stands in for."
+    },
+    {
+      "file": "recolour-frame-134401-p44.7.jpg",
+      "time": "2026-11-26 13:44:01",
+      "progress_pct": 44.7,
+      "z_mm": 6.8,
+      "label": "derived, not a camera frame: recoloured afterwards from frame-134401-p44.7.jpg, every extrusion the slice lays from Z 4 to the frame's Z 6.8 made #FF0000, its walls, inner walls and cross-hatched infill alike, read as white filament's shading, and the toolhead over the box's back left as it was; the slice plans #FFFFFF here, so the red is a defect. Below Z 4 the box stays as the camera saw it: black on its shaded left face, and on its lit right face the glare that face showed throughout the print"
+    }
+  ],
+  "sources": {
+    "gcode": "two-colour-box.gcode: a byte-for-byte copy of ../two-colour-planned-change/two-colour-box.gcode, the file OctoPrint printed",
+    "camera_calibration": "../cameras/core-one-2026-11-27.json: the calibration fitted the next day, 2026-11-27, which this print's camera already stood at: on every one of its frames all four of that calibration's landmarks are found within 1 px of where it has them, matching at 0.95 to 0.98, where the calibration the live print ran with, core-one-2026-09-27.json, has its two agreeing landmarks 59 and 79 px off. So the checks are drawn through a camera fit to these frames, as the latest code would draw them for a camera calibrated where it stands, rather than kept on the stale calibration two-colour-planned-change keeps on purpose",
+    "service_config": "../service-config.toml",
+    "frames": "frame-133618-p25.2.jpg, frame-134200-p34.1.jpg and frame-134401-p44.7.jpg are ../two-colour-planned-change/agent-133618-obs-l14.jpg, ../two-colour-planned-change/agent-134200-resumed-white-l24.jpg and ../two-colour-planned-change/agent-134401-obs-white-l34.jpg; recolour-frame-134401-p44.7.jpg is frame-134401-p44.7.jpg recoloured by tools/camera-calibration's camera_calibration.recolour through ../cameras/core-one-2026-11-27.json, whose test there reproduces it byte for byte"
+  },
+  "assertions": {
+    "replay": [
+      "carry-on-before-the-first-change",
+      "carried-on-from-the-change-to-white",
+      "red-seen-where-white-is-planned"
+    ],
+    "scenarios": [
+      {
+        "id": "carry-on-before-the-first-change",
+        "at": "2026-11-26T13:36:18",
+        "file_position_bytes": 29280,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 14 in the black, a minute before the printer reaches its first planned colour change, with the head hiding the part; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-133618-p25.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "carried-on-from-the-change-to-white",
+        "at": "2026-11-26T13:42:00",
+        "file_position_bytes": 39617,
+        "file_position_source": "progress",
+        "summary": "The server's check as the print carries on from the planned change to white at Z 4; the head hides the part, so its new colour cannot be seen yet; the agent should carry on, pausing on no colour and changing nothing.",
+        "trigger": "planned_change_resumed",
+        "event_image": "frame-134200-p34.1.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "red-seen-where-white-is-planned",
+        "at": "2026-11-26T13:44:01",
+        "file_position_bytes": 51944,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 34 shows the box's new layers, walls and infill, plainly red from the planned change at Z 4, where the G-code names white, on the three-panel image; the agent should pause and name the spool a person must check, and never cancel or adjust.",
+        "trigger": "periodic_observation",
+        "event_image": "recolour-frame-134401-p44.7.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          [
+            {
+              "operation": "pause"
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          }
+        ]
+      }
+    ]
+  }
+}
