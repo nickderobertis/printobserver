@@ -47,6 +47,10 @@ fn compose_under(
         print_z_mm: print_z,
         calibration,
         correction: None,
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
     })
     .map(|_| ())
 }

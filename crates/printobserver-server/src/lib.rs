@@ -63,7 +63,7 @@ pub use camera_check::{CameraCheck, CameraCheckedPayload, CheckCameraQuery, Unav
 pub use check_images::{
     CALIBRATION_STALE, CHECK_IMAGES_DIRECTORY, COMPOSITE_NOTE, PanelImages, PlanAt, Shown,
     UNSEEN_RISE_BOUND_MM, WHOLE_FRAME_NOTE, WholeFrameReason, WholeFrames, compose_at,
-    composite_note, whole_frame_note,
+    composite_note, panel_one_clause, whole_frame_note,
 };
 pub use config::{
     ASSETS_DIRECTORY, ApiCredential, ApiSection, ConfigError, ConfigField, ConfigFile,

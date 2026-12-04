@@ -5,8 +5,9 @@
 //! calibration file and its fisheye projection ([`calibration`]), the check
 //! that the camera has not moved since ([`drift`]), the per-print check that
 //! the projection lands on the printed first layer ([`alignment`]), and the
-//! check image's three panels, their colours and their drawing
-//! ([`compose`]), whether the view still matches the print's correction
+//! check image's three panels and their drawing ([`compose`]), panel 1's
+//! plan of the current layer, its colours and its text ([`panel_one`]), what
+//! the head and gantry may hide of it ([`occlusion`]), whether the view still matches the print's correction
 //! ([`view`]), the measurement of whether the parts grew since an earlier
 //! frame ([`growth`]), the camera's alignment judged on the empty build
 //! sheet before a print ([`sheet`]), the whole camera frame scaled to a check's bound
@@ -28,6 +29,8 @@ pub mod drift;
 pub mod error;
 mod geometry;
 pub mod growth;
+pub mod occlusion;
+pub mod panel_one;
 pub mod sheet;
 pub mod sheet_edges;
 mod text;
@@ -41,9 +44,10 @@ pub use alignment::{
 pub use calibration::{
     BedPose, CalibrationError, CameraCalibration, Fit, Intrinsics, Landmark, Motion, SCHEMA_VERSION,
 };
-pub use compose::{CheckImage, CheckImageInputs, compose_check_image, is_drawn};
+pub use compose::{CheckImage, CheckImageInputs, compose_check_image};
 pub use error::{ComposeError, FrameField};
 pub use growth::{Growth, GrowthInputs, measure_growth};
+pub use occlusion::Occluders;
 pub use sheet::{SheetFit, SheetInputs, SheetOutline, SheetVerdict, UnjudgeableCause, fit_sheet};
 pub use sheet_edges::{LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges};
 pub use view::{

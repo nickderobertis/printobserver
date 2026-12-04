@@ -72,6 +72,10 @@ struct Direct {
     kind: ExtrusionKind,
     /// The object laying it, by its `M486` number.
     object: Option<i64>,
+    /// The `;WIDTH:` in force.
+    width: f64,
+    /// The byte offset just past its line.
+    ends_at: u64,
 }
 
 /// One layer of a direct parse.
@@ -95,9 +99,9 @@ fn word(code: &str, letter: char) -> Option<f64> {
 fn kind_named(name: &str) -> ExtrusionKind {
     match name {
         "External perimeter" | "Perimeter" => ExtrusionKind::Wall,
-        "Internal infill" | "Solid infill" | "Top solid infill" | "Gap fill" => {
-            ExtrusionKind::Infill
-        }
+        "Internal infill" => ExtrusionKind::SparseInfill,
+        "Solid infill" | "Gap fill" => ExtrusionKind::SolidInfill,
+        "Top solid infill" => ExtrusionKind::TopSolidInfill,
         "Support material" | "Support material interface" => ExtrusionKind::Support,
         "Bridge infill" => ExtrusionKind::Bridge,
         "Overhang perimeter" => ExtrusionKind::Overhang,
@@ -113,8 +117,15 @@ fn direct(text: &str) -> Vec<DirectLayer> {
     let (mut relative_axes, mut relative_e) = (false, false);
     let mut kind = ExtrusionKind::Other;
     let mut object = None;
-    for line in text.lines() {
+    let mut width = 0.0;
+    let mut ends_at = 0_u64;
+    for line in text.split_inclusive('\n') {
+        ends_at += u64::try_from(line.len()).expect("a line fits");
         let line = line.trim();
+        if let Some(value) = line.strip_prefix(";WIDTH:") {
+            width = value.trim().parse().expect("a width");
+            continue;
+        }
         if line == ";LAYER_CHANGE" {
             layers.push(DirectLayer::default());
             continue;
@@ -183,6 +194,8 @@ fn direct(text: &str) -> Vec<DirectLayer> {
                             centre,
                             kind,
                             object,
+                            width,
+                            ends_at,
                         });
                     }
                 }
@@ -215,11 +228,20 @@ fn assert_toolpath_matches(segments: &[ToolpathSegment], moves: &[Direct]) {
             "move {number} starts where parsed"
         );
         assert_eq!(first.kind, expected.kind, "move {number} keeps its kind");
+        assert!(
+            (f64::from(first.width_mm) - expected.width).abs() < 1e-4,
+            "move {number} keeps its width"
+        );
+        assert_eq!(
+            first.ends_at, expected.ends_at,
+            "move {number} ends its line where parsed"
+        );
         if let Some(centre) = expected.centre {
             let radius = (expected.from[0] - centre[0]).hypot(expected.from[1] - centre[1]);
             loop {
                 let chord = segments[at];
                 assert_eq!(chord.kind, expected.kind);
+                assert_eq!(chord.ends_at, expected.ends_at);
                 let off = (f64::from(chord.to_mm[0]) - centre[0])
                     .hypot(f64::from(chord.to_mm[1]) - centre[1])
                     - radius;
@@ -260,6 +282,9 @@ fn a_layers_toolpath_is_read_from_the_spool_as_the_file_plans_it() {
         ExtrusionKind::Support,
         ExtrusionKind::Bridge,
         ExtrusionKind::Overhang,
+        ExtrusionKind::SparseInfill,
+        ExtrusionKind::SolidInfill,
+        ExtrusionKind::TopSolidInfill,
     ];
     let mut seen = BTreeMap::new();
     for (number, layer) in parsed.iter().enumerate() {
