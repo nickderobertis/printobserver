@@ -756,6 +756,15 @@
    "z_mm": null,
    "progress_pct": null,
    "file_position_bytes": null
+  },
+  {
+   "case": "calibration-plate",
+   "file": "frame-z01.22-1920x1080.jpg",
+   "source": "camera-calibration/2026-11-27-core-one-plate/full-resolution/frame-z01.22-1920x1080.jpg in the print PC's captures, the stored 1920x1080 frame whose 1280x720 copy is tests/real-prints/cameras/core-one-2026-11-27-plate/frame-z01.22.jpg: the finished one-layer calibration plate, the head parked back right",
+   "captured_at": "2026-11-27 12:53:15",
+   "z_mm": 1.22,
+   "progress_pct": null,
+   "file_position_bytes": null
   }
  ]
 }

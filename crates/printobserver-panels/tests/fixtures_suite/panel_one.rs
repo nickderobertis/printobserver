@@ -86,14 +86,14 @@ fn compose_kinds(layer: usize, asked: &Asked<'_>) -> (CheckImage, LayerToolpath,
 }
 
 /// The composite, decoded.
-fn decode(image: &CheckImage) -> RgbImage {
+pub fn decode(image: &CheckImage) -> RgbImage {
     image::load_from_memory(&image.jpeg)
         .expect("the check image decodes")
         .to_rgb8()
 }
 
 /// Panel 1 of a decoded composite.
-fn first_panel(composite: &RgbImage) -> RgbImage {
+pub fn first_panel(composite: &RgbImage) -> RgbImage {
     image::imageops::crop_imm(composite, 0, panel_top(0), PANEL_WIDTH, PANEL_HEIGHT).to_image()
 }
 

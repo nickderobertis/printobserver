@@ -15,6 +15,7 @@ mod drift;
 mod growth;
 mod panel_one;
 mod placement;
+mod plate_render;
 mod recovery;
 mod sheet;
 mod sheet_edges;
