@@ -45,7 +45,13 @@ BUBBLER_SLICE = (
 )
 #: The plain copy of the 26 Nov two-colour box's G-code, as OctoPrint printed it.
 TWO_COLOUR_GCODE = (
-    ROOT / "crates" / "printobserver-core" / "tests" / "fixtures" / "real-prints" / "two-colour-box.gcode"
+    ROOT
+    / "crates"
+    / "printobserver-core"
+    / "tests"
+    / "fixtures"
+    / "real-prints"
+    / "two-colour-box.gcode"
 )
 #: How a recoloured frame's label names its source, as `checks_real_prints` reads it.
 RECOLOURED_FROM = re.compile(r"recoloured afterwards from (?P<source>[^\s,;]+)")
@@ -249,7 +255,9 @@ def test_a_light_filament_takes_the_colour_whole_and_every_extrusion_reaches_the
     equal(bool(np.median(before[wall]) < 20), True, describing="the wall, white before")
     equal(bool(np.median(reds["light"][wall]) > 150), True, describing="the wall, read as light")
     equal(bool(np.median(reds["dark"][wall]) < 60), True, describing="the wall, read as dark")
-    equal(bool(np.median(reds["light"][cross]) > 150), True, describing="the infill, every extrusion")
+    equal(
+        bool(np.median(reds["light"][cross]) > 150), True, describing="the infill, every extrusion"
+    )
     equal(bool(np.median(reds["walls"][cross]) < 20), True, describing="the infill, walls alone")
     equal(
         bool(np.median(reds["light"][head]) < np.median(before[head]) + 20),
