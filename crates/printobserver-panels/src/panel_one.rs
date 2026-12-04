@@ -11,16 +11,19 @@
 //! line laying it, counted in the print's own spooled copy of its file, which
 //! is the copy the printer's position counts.
 //!
-//! What the head or the gantry may stand over ([`Occluders`]) is drawn
-//! nowhere: its edge is dotted white instead, and the text says how much of
-//! the layer lies there and that none of it can be seen. No mark is drawn for
-//! the head unless the printer reported where it is: the last move sent can
-//! be far from it while the printer works through its queue.
+//! What the head or the gantry may stand over ([`Occluders`]) is drawn thin
+//! and dashed, in its kind's colour once sent and grey before, rather than
+//! bold, and the text says how much of the layer lies there and that it may
+//! not be visible. It is drawn rather than left out because the queued moves
+//! bound where the head is only loosely — on a small part they reach the
+//! whole layer — and a layer drawn nowhere leaves nothing to hold a part
+//! against: a part off its walls, or bare sheet inside them, then reads as a
+//! head in the way. No mark is drawn for the head unless the printer reported
+//! where it is: the last move sent can be far from it while the printer
+//! works through its queue.
 
 use image::{GrayImage, Luma, Rgb, RgbImage};
-use imageproc::drawing::{
-    draw_filled_circle_mut, draw_hollow_circle_mut, draw_line_segment_mut, draw_polygon_mut,
-};
+use imageproc::drawing::{draw_hollow_circle_mut, draw_line_segment_mut, draw_polygon_mut};
 use imageproc::point::Point;
 use printobserver_core::{ExtrusionKind, LayerFacts};
 
@@ -30,8 +33,9 @@ use crate::occlusion::Occluders;
 /// The colour a segment the job has still to send is drawn in.
 pub const TO_PRINT_GREY: Rgb<u8> = Rgb([215, 215, 215]);
 
-/// The colour the edge of what the head or gantry may hide is dotted in.
-pub const HIDDEN_EDGE: Rgb<u8> = Rgb([255, 255, 255]);
+/// How long each dash of a path the head or gantry may hide is, and each
+/// gap after it, in panel pixels.
+pub const HIDDEN_DASH_PX: [f32; 2] = [4.0, 4.0];
 
 /// The colour a reported head position is ringed in.
 pub const HEAD_MARK: Rgb<u8> = Rgb([255, 255, 255]);
@@ -265,12 +269,17 @@ pub(crate) fn draw(panel: &mut RgbImage, plan: &Plan<'_>) -> Drawn {
     }
 
     let mut overlay = Overlay::over(panel);
-    for piece in plan.below.iter().filter(|piece| !hidden(piece)) {
+    let mut dashes = Dashes::default();
+    for piece in plan.below {
         let (a, b) = (
             at_panel(piece.from, plan.scale),
             at_panel(piece.to, plan.scale),
         );
-        overlay.stroke(a, b, 1.0, crate::compose::BELOW_GREY, 255);
+        if hidden(piece) {
+            dashes.stroke(&mut overlay, a, b, crate::compose::BELOW_GREY);
+        } else {
+            overlay.stroke(a, b, 1.0, crate::compose::BELOW_GREY, 255);
+        }
     }
     for piece in plan
         .drawn
@@ -282,6 +291,18 @@ pub(crate) fn draw(panel: &mut RgbImage, plan: &Plan<'_>) -> Drawn {
             at_panel(piece.to, plan.scale),
         );
         overlay.stroke(a, b, 1.0, TO_PRINT_GREY, 200);
+    }
+    for piece in plan.drawn.iter().filter(|piece| hidden(piece)) {
+        let (a, b) = (
+            at_panel(piece.from, plan.scale),
+            at_panel(piece.to, plan.scale),
+        );
+        let colour = if sent(piece, plan.file_position_bytes) {
+            colour_of(piece.kind)
+        } else {
+            TO_PRINT_GREY
+        };
+        dashes.stroke(&mut overlay, a, b, colour);
     }
     for kind in DRAW_ORDER {
         let (stroke, alpha) = style(kind);
@@ -302,9 +323,6 @@ pub(crate) fn draw(panel: &mut RgbImage, plan: &Plan<'_>) -> Drawn {
         }
     }
     overlay.blend(panel);
-    if let Some(occluders) = plan.occluders {
-        dot_hidden_edge(panel, plan, occluders);
-    }
     if let Some(head) = plan.reported_head_px {
         mark_head(panel, at_panel(head, plan.scale));
     }
@@ -336,80 +354,41 @@ fn extrusion_corners(piece: &Projected, plan: &Plan<'_>) -> Option<[[f32; 2]; 4]
     ])
 }
 
-/// Dot the edge of what the head or gantry may hide, where it crosses the
-/// layer's own extent: a grid over the layer's pieces on the nozzle's plane,
-/// a dot on every cell hidden beside one that is not.
-fn dot_hidden_edge(panel: &mut RgbImage, plan: &Plan<'_>, occluders: &Occluders) {
-    /// The grid's step, in bed millimetres.
-    const STEP_MM: f64 = 2.0;
-    /// How far past the layer's extent the grid reaches.
-    const MARGIN_MM: f64 = 6.0;
-    /// The most cells along either side.
-    const MOST_CELLS: u32 = 300;
-    let Some(first) = plan.drawn.first() else {
-        return;
-    };
-    let mut bounds = [
-        first.middle_mm[0],
-        first.middle_mm[1],
-        first.middle_mm[0],
-        first.middle_mm[1],
-    ];
-    for piece in plan.drawn {
-        let [x, y] = piece.middle_mm;
-        bounds = [
-            bounds[0].min(x),
-            bounds[1].min(y),
-            bounds[2].max(x),
-            bounds[3].max(y),
-        ];
-    }
-    let span = |least: f64, most: f64| -> Vec<f64> {
-        let mut cells = Vec::new();
-        let mut at = least - MARGIN_MM;
-        while at <= most + MARGIN_MM && cells.len() < MOST_CELLS as usize {
-            cells.push(at);
-            at += STEP_MM;
-        }
-        cells
-    };
-    let xs = span(bounds[0], bounds[2]);
-    let ys = span(bounds[1], bounds[3]);
-    let grid: Vec<Vec<bool>> = ys
-        .iter()
-        .map(|y| xs.iter().map(|x| occluders.hides([*x, *y])).collect())
-        .collect();
-    let hidden_at = |row: usize, column: Option<usize>| {
-        column.and_then(|column| grid.get(row).and_then(|cells| cells.get(column)).copied())
-    };
-    for (row, y) in ys.iter().enumerate() {
-        for (column, x) in xs.iter().enumerate() {
-            if !grid[row][column] {
-                continue;
-            }
-            let beside = [
-                row.checked_sub(1).map(|r| hidden_at(r, Some(column))),
-                Some(hidden_at(row + 1, Some(column))),
-                Some(hidden_at(row, column.checked_sub(1))),
-                Some(hidden_at(row, Some(column + 1))),
-            ];
-            let edge = beside.iter().any(|cell| matches!(cell, Some(Some(false))));
-            if !edge {
-                continue;
-            }
-            if let Some(pixel) = (plan.project)([*x, *y]) {
-                let [px, py] = at_panel(pixel, plan.scale);
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "a panel pixel; one off the panel is clipped by the drawing call"
-                )]
-                draw_filled_circle_mut(
-                    panel,
-                    (px.round() as i32, py.round() as i32),
-                    1,
-                    HIDDEN_EDGE,
+/// A dashed line drawn thin, its dashes carried on from one segment to the
+/// next so that a path cut into many short segments still reads as dashed.
+#[derive(Default)]
+struct Dashes {
+    /// How far along the dash pattern the last segment ended, in panel pixels.
+    walked: f32,
+}
+
+impl Dashes {
+    /// One segment from `a` to `b`, dashed.
+    fn stroke(&mut self, overlay: &mut Overlay, a: [f32; 2], b: [f32; 2], colour: Rgb<u8>) {
+        let [on, off] = HIDDEN_DASH_PX;
+        let period = on + off;
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let mut along = 0.0_f32;
+        while along < length {
+            let phase = self.walked.rem_euclid(period);
+            let (drawing, left) = if phase < on {
+                (true, on - phase)
+            } else {
+                (false, period - phase)
+            };
+            let step = left.min(length - along);
+            if drawing {
+                let at = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                overlay.stroke(
+                    at(along / length),
+                    at((along + step) / length),
+                    1.0,
+                    colour,
+                    255,
                 );
             }
+            along += step;
+            self.walked += step;
         }
     }
 }
@@ -457,5 +436,5 @@ fn hidden_line(occluded: bool, drawn: Drawn) -> String {
     let share = (100.0 * drawn.hidden_mm / drawn.total_mm)
         .round()
         .clamp(1.0, 100.0);
-    format!("hidden by head/gantry (dotted edge): {share:.0}%, not drawn, not visible")
+    format!("dashed, maybe under head/gantry: {share:.0}%, not visible where covered")
 }

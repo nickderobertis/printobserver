@@ -19,9 +19,9 @@
 //! [`HEAD_HEIGHT_MM`] above it; the gantry spans the bed in X,
 //! [`GANTRY_HALF_DEPTH_MM`] either side of the nozzle's Y, between
 //! [`GANTRY_BOTTOM_MM`] and [`GANTRY_TOP_MM`] above it. Where the boxes are
-//! a little larger than the machine they leave a little more undrawn than
-//! need be, which is the safe direction: what this hides is drawn as hidden
-//! rather than as plastic the camera could have seen.
+//! a little larger than the machine they mark a little more as maybe hidden
+//! than need be. Panel 1 still draws what they hide, thin and dashed, because
+//! the queued moves spread the head over much of a small part's layer.
 
 use crate::calibration::CameraCalibration;
 

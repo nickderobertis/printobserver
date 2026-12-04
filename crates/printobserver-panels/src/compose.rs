@@ -10,8 +10,8 @@
 //!
 //! 1. The current frame scaled whole, the current layer's whole plan drawn
 //!    over it ([`crate::panel_one`]): what the job has sent bold in each
-//!    kind's colour, what it has still to send thin and grey, nothing where
-//!    the head or gantry may stand, and — when that layer lays supports
+//!    kind's colour, what it has still to send thin and grey, thin dashes
+//!    where the head or gantry may stand, and — when that layer lays supports
 //!    alone — the nearest object layer below it in grey beneath, so the part
 //!    still shows. The text block above it says the layer, its colour, the
 //!    planned change nearest it, how far through it the job is, and what is
@@ -399,6 +399,15 @@ fn text_block(image: &mut RgbImage, lines: &[String]) {
         x += 16 + 10 * i32::try_from(name.len()).unwrap_or(0) + 14;
     }
     draw_text(image, TEXT, x + 16, key_y + 1, 16.0, "to print");
+    let x = x + 16 + 10 * 8 + 14;
+    for dash in 0..2 {
+        draw_filled_rect_mut(
+            image,
+            Rect::at(x + 8 * dash, key_y + 9).of_size(4, 2),
+            TO_PRINT_GREY,
+        );
+    }
+    draw_text(image, TEXT, x + 16, key_y + 1, 16.0, "maybe hidden");
 }
 
 /// The whole frame's width at 16:9, centred: what panel 2 shows when the

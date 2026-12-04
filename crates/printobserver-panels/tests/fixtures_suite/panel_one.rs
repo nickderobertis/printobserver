@@ -612,9 +612,12 @@ fn head_over_drawn(over: &HeadOver) -> (usize, usize) {
     let hidden = placed
         .text
         .iter()
-        .find(|line| line.starts_with("hidden by head/gantry (dotted edge): "))
+        .find(|line| line.starts_with("dashed, maybe under head/gantry: "))
         .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
-    assert!(hidden.contains("%, not drawn, not visible; "), "{hidden}");
+    assert!(
+        hidden.contains("%, not visible where covered; "),
+        "{hidden}"
+    );
     assert!(
         unplaced
             .text
@@ -630,42 +633,44 @@ fn head_over_drawn(over: &HeadOver) -> (usize, usize) {
     )
 }
 
-/// With the print head over the jar's top, no path is drawn over the head:
-/// the layer's plan under it, drawn there when where the head stands is not
-/// known, is left undrawn once the plan's queued moves place it, and the text
-/// says how much of the layer is hidden and that it is not visible.
-#[test]
-fn nothing_is_drawn_over_the_print_head_and_the_text_says_it_is_hidden() {
-    let (unplaced, placed) = head_over_drawn(&JAR_TOP);
+/// Whether what is drawn over the head is drawn marked hidden: still there,
+/// so a part can be held against it — at least a tenth of the pixels the bold
+/// plan draws there — but thin and dashed: under half of them, the
+/// JPEG's ringing around each dash counted.
+fn marked_hidden(unplaced: usize, placed: usize) {
     assert!(
         unplaced >= 200,
-        "unplaced, the plan is drawn over the head ({unplaced} pixels)"
+        "unplaced, the plan is drawn bold over the head ({unplaced} pixels)"
     );
     assert!(
-        placed <= 20,
-        "placed, nothing is drawn over the head ({placed} pixels)"
+        placed * 10 >= unplaced && placed * 2 < unplaced,
+        "placed, the plan over the head is drawn thin and dashed ({placed} pixels against {unplaced})"
     );
+}
+
+/// With the print head over the jar's top, the layer's plan under it, drawn
+/// bold there when where the head stands is not known, is drawn thin and
+/// dashed once the plan's queued moves place it, and the text says how much
+/// of the layer may be hidden and that it is not visible.
+#[test]
+fn the_plan_over_the_print_head_is_drawn_marked_hidden_and_named_hidden() {
+    let (unplaced, placed) = head_over_drawn(&JAR_TOP);
+    marked_hidden(unplaced, placed);
 }
 
 /// With the print head standing over the 26 Nov two-colour box at layer 10,
 /// the box's walls are drawn across the head's hot end while where the head
-/// stands is unknown, and the whole layer is left undrawn and named hidden
-/// once the plan's queued moves place it.
+/// stands is unknown, and the whole layer is drawn thin and dashed and named
+/// hidden once the plan's queued moves place it: still drawn, so a box gone
+/// from under the head would show as dashes over bare sheet.
 #[test]
-fn the_two_colour_box_under_the_head_is_left_undrawn_and_named_hidden() {
+fn the_two_colour_box_under_the_head_is_drawn_marked_hidden_and_named_hidden() {
     let (unplaced, placed) = head_over_drawn(&BOX_UNDER_HEAD);
-    assert!(
-        unplaced >= 200,
-        "unplaced, the box's walls are drawn over the head ({unplaced} pixels)"
-    );
-    assert!(
-        placed <= 20,
-        "placed, nothing is drawn over the head ({placed} pixels)"
-    );
+    marked_hidden(unplaced, placed);
     let text = compose_head_over(&BOX_UNDER_HEAD, true).text;
     assert!(
         text.iter()
-            .any(|line| line.starts_with("hidden by head/gantry (dotted edge): 100%, not drawn")),
+            .any(|line| line.starts_with("dashed, maybe under head/gantry: 100%, not visible")),
         "the whole layer is under the head: {text:?}"
     );
 }
