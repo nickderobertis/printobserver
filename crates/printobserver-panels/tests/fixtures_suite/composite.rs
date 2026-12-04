@@ -684,3 +684,44 @@ fn pixels_apart(a: &RgbImage, b: &RgbImage) -> usize {
         .filter(|(x, y)| colour_distance(**x, **y) > 96)
         .count()
 }
+
+/// The check image the renderer drew before panel 1 drew the layer's whole
+/// plan (`main` at 53890e6d, whose layout put no text block above panel 1),
+/// for [`PETG`]'s [`PETG_WALLS`] frame with no previous check: the inputs
+/// [`compose`] hands it here.
+const BEFORE_PANEL_ONE_PLAN: &str =
+    "tests/fixtures/golden/before-panel-one-plan-jar-top-petg-125703.jpg";
+/// Where that renderer put panel 2: under two bands and panel 1.
+const BEFORE_PANEL_TWO_TOP: u32 = 2 * BAND_HEIGHT + PANEL_HEIGHT;
+
+/// Panel 2 is byte for byte the close-up the renderer drew before panel 1
+/// drew the whole plan: the same inputs decode to the same pixels in it. The
+/// text block above panel 1 is a whole number of the JPEG's 16 px blocks, so
+/// panel 2's blocks, and the band rows either side of it, are encoded from
+/// the same pixels as before.
+#[test]
+fn panel_two_is_the_close_up_the_renderer_drew_before() {
+    let before = image::load_from_memory(
+        &std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(BEFORE_PANEL_ONE_PLAN),
+        )
+        .expect("the earlier renderer's image is committed"),
+    )
+    .expect("it decodes")
+    .to_rgb8();
+    let (image, _) = compose(PETG, PETG_WALLS, None, None);
+    let now = decode(&image);
+    let earlier =
+        image::imageops::crop_imm(&before, 0, BEFORE_PANEL_TWO_TOP, PANEL_WIDTH, PANEL_HEIGHT)
+            .to_image();
+    let differing = panel(&now, 1)
+        .pixels()
+        .zip(earlier.pixels())
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(
+        differing, 0,
+        "{differing} pixels of panel 2 differ from before"
+    );
+    assert_eq!(panel(&now, 1).into_raw(), earlier.into_raw());
+}
