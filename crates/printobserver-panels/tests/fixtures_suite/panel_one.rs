@@ -7,18 +7,21 @@
 //! a three-layer slice written for this, read through the real index builder
 //! and its spool, over a plain grey frame of the calibration's size, so a
 //! drawn colour is read against nothing but the drawing. What the head hides
-//! is read on a recorded frame with the head over the part.
+//! is read on recorded frames with the head over the part, and what the
+//! gantry hides on a recorded frame with the gantry across the bed.
 
 use image::{Rgb, RgbImage, imageops::FilterType};
 use printobserver_core::{ExtrusionKind, GcodeIndex, LayerRef, LayerToolpath};
 use printobserver_panels::compose::{PANEL_HEIGHT, PANEL_WIDTH, panel_top};
-use printobserver_panels::occlusion::QUEUED_MOVES;
+use printobserver_panels::occlusion::{HEAD_HALF_WIDTH_MM, QUEUED_MOVES};
 use printobserver_panels::{
     CameraCalibration, CheckImage, CheckImageInputs, ViewCorrection, compose_check_image,
 };
 use printobserver_types::Timestamp;
 
-use crate::support::{calibration, decoded, frame, index, recorded_position, snapshot_url};
+use crate::support::{
+    calibration, decoded, frame, index, recorded_position, snapshot_url, spooled,
+};
 
 /// The fixture slice's case name.
 const KINDS: &str = "panel-one-kinds";
@@ -676,5 +679,179 @@ fn the_two_colour_box_under_the_head_is_drawn_marked_hidden_and_named_hidden() {
         text.iter()
             .any(|line| line.starts_with("dashed, maybe under head/gantry: 100%, not visible")),
         "the whole layer is under the head: {text:?}"
+    );
+}
+
+/// `two-colour-planned-change`'s `131006-periodic_observation.jpg`, the
+/// 26 Nov 2026 two-colour box print at 13:10:06, with the gantry lowered
+/// across the front of the bed. It is rendered at file position 1480, the
+/// position the case recorded for that frame (`tests/fixtures/frames.json`,
+/// from the print's history: the frame stored for that check), which falls
+/// just past the start G-code's `G29 P9 X208 Y-2.5 W32 H4`, the probe of the
+/// purge area, before the file's first layer.
+///
+/// No frame on this host shows the gantry across a printed part: every
+/// committed frame and every capture under `print-captures` with the gantry
+/// across the bed was taken while the bed was probed, before the first layer.
+/// So the layer drawn is the box's first, the first layer the spool reaches
+/// past 1480, and the gantry crosses where that layer will print rather than
+/// over printed plastic. The server itself sends a plain frame at this
+/// position (`no_layer`); the composition here is what panel 1 draws over
+/// that layer. The camera had shifted since its calibration, so the frame is
+/// composed through the correction of no shift, as the head-over box is.
+const GANTRY_CASE: &str = "two-colour-planned-change";
+/// The gantry frame's file.
+const GANTRY_FILE: &str = "131006-periodic_observation.jpg";
+/// The gantry's black beam in that frame, in source pixels `[x0, y0, x1,
+/// y1]`, marked by eye inside the beam's own outline.
+const GANTRY_BEAM_PX: [u32; 4] = [1060, 430, 1190, 475];
+
+/// Where the plan has had the nozzle over the moves sent before a position:
+/// the corners of the last probed rectangle, `G29 ... X Y W H`, read from
+/// the spool copy's whole lines before it.
+fn probed_before(spool: &[u8], position: u64) -> Vec<[f64; 2]> {
+    let sent = &spool[..usize::try_from(position).expect("a position")];
+    let sent = String::from_utf8_lossy(
+        &sent[..=sent
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .expect("a whole line sent")],
+    );
+    let line = sent
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("G29 ") && line.contains(" W"))
+        .expect("a probed rectangle before the position");
+    let word = |letter: char| -> f64 {
+        line.split_whitespace()
+            .find_map(|word| word.strip_prefix(letter))
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_else(|| panic!("{line} names {letter}"))
+    };
+    let ([x, y], [w, h]) = ([word('X'), word('Y')], [word('W'), word('H')]);
+    vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+}
+
+/// The gantry frame composed with the box's first layer at its recorded
+/// position, with the probe's moves as the head's trail, or none.
+fn compose_gantry(trail: &[[f64; 2]]) -> (CheckImage, LayerToolpath) {
+    let calibration = calibration();
+    let index = index(GANTRY_CASE);
+    let position = recorded_position(GANTRY_CASE, GANTRY_FILE);
+    assert_eq!(index.layer_at(position), None, "before the first layer");
+    let path = index
+        .layer_toolpath(LayerRef::of_index(0))
+        .expect("the first layer reads back");
+    let current = frame(GANTRY_CASE, GANTRY_FILE);
+    let url = snapshot_url();
+    let unshifted = ViewCorrection::translation([0.0, 0.0], Vec::new());
+    let image = compose_check_image(&CheckImageInputs {
+        current_jpeg: &current,
+        current_at: Timestamp::now(),
+        camera_snapshot_url: &url,
+        previous: None,
+        outlines: index.object_outlines(),
+        active_object: 0,
+        toolpath: &path,
+        object_layer_below: None,
+        print_z_mm: f64::from(path.z_mm),
+        calibration: &calibration,
+        correction: Some(&unshifted),
+        file_position_bytes: Some(position),
+        facts: None,
+        head_trail_mm: trail,
+        reported_head_mm: None,
+    })
+    .expect("the frame composes");
+    (image, path)
+}
+
+/// How many pixels of panel 1 inside `[x0, y0, x1, y1]` source pixels the
+/// drawing changed from the plain scaled gantry frame.
+fn drawn_over_gantry(image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
+    let first = first_panel(&decode(image));
+    let plain = image::imageops::resize(
+        &decoded(GANTRY_CASE, GANTRY_FILE),
+        PANEL_WIDTH,
+        PANEL_HEIGHT,
+        FilterType::Triangle,
+    );
+    let (x0, x1) = (x0 * PANEL_WIDTH / 1920, x1 * PANEL_WIDTH / 1920);
+    let (y0, y1) = (y0 * PANEL_HEIGHT / 1080, y1 * PANEL_HEIGHT / 1080);
+    (x0..x1)
+        .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+        .filter(|(x, y)| distance(*first.get_pixel(*x, *y), *plain.get_pixel(*x, *y)) > 60)
+        .count()
+}
+
+/// With the gantry lowered across the front of the bed, no path of the box's
+/// first layer is drawn over the gantry's beam, and once the probe's moves
+/// place the gantry the whole layer is drawn thin and dashed and named
+/// hidden and not visible. The probe stands far right of the box, so it is
+/// the gantry, not the head, that hides it.
+///
+/// The gantry's box marks more of the bed hidden than this frame shows
+/// covered: the box's place, beyond the beam, is in view here. Dashed means
+/// maybe hidden, so that errs towards claiming no plastic.
+#[test]
+fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
+    let position = recorded_position(GANTRY_CASE, GANTRY_FILE);
+    let trail = probed_before(&spooled(GANTRY_CASE), position);
+    assert!(
+        (trail[0][0] - 208.0).abs() < 1e-9 && (trail[0][1] + 2.5).abs() < 1e-9,
+        "the purge area's probe: {trail:?}"
+    );
+    let (unplaced, path) = compose_gantry(&[]);
+    let left_of_head = 208.0 - HEAD_HALF_WIDTH_MM;
+    assert!(
+        path.segments
+            .iter()
+            .all(|segment| { f64::from(segment.from_mm[0].max(segment.to_mm[0])) < left_of_head }),
+        "every path of the layer is left of the head's reach"
+    );
+    let (placed, _) = compose_gantry(&trail);
+
+    let hidden = placed
+        .text
+        .iter()
+        .find(|line| line.starts_with("dashed, maybe under head/gantry: "))
+        .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
+    assert!(
+        hidden.starts_with("dashed, maybe under head/gantry: 100%, not visible where covered"),
+        "{hidden}"
+    );
+    assert!(
+        unplaced
+            .text
+            .iter()
+            .any(|line| line
+                .starts_with("head/gantry place unknown: any of the layer may be hidden")),
+        "{:?}",
+        unplaced.text
+    );
+
+    for image in [&unplaced, &placed] {
+        assert_eq!(
+            drawn_over_gantry(image, GANTRY_BEAM_PX),
+            0,
+            "no path is drawn over the gantry's beam"
+        );
+    }
+    // At this position the whole layer is still to print, so unplaced it is
+    // drawn thin and grey whole; placed, the same lines are dashed half on
+    // and half off: still drawn, but with the JPEG's ringing around each
+    // dash counted, clearly fewer pixels.
+    let whole = [0, 0, 1920, 1080];
+    let (unplaced, placed) = (
+        drawn_over_gantry(&unplaced, whole),
+        drawn_over_gantry(&placed, whole),
+    );
+    assert!(
+        unplaced >= 200,
+        "unplaced, the layer is drawn ({unplaced} pixels)"
+    );
+    assert!(
+        placed * 10 >= unplaced && placed * 4 < unplaced * 3,
+        "placed, the layer is drawn dashed ({placed} pixels against {unplaced})"
     );
 }

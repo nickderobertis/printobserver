@@ -152,6 +152,13 @@ pub fn index(case: &str) -> Arc<GcodeIndex> {
     index
 }
 
+/// A case's spool copy, the file the server's byte offsets are measured
+/// against, as its index wrote it.
+pub fn spooled(case: &str) -> Vec<u8> {
+    let _ = index(case);
+    std::fs::read(spool_dir().join(format!("{case}.gcode"))).expect("the spool is there")
+}
+
 /// This process's spool directory.
 fn spool_dir() -> &'static Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
