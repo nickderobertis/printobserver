@@ -5,6 +5,7 @@ use image::{Rgb, RgbImage, imageops::FilterType};
 use printobserver_core::{ExtrusionKind, LayerRef, LayerToolpath, ObjectOutline};
 use printobserver_panels::compose::{
     BAND_HEIGHT, IMAGE_HEIGHT, MARGIN_PX, MIN_CROP_WIDTH_PX, PANEL_HEIGHT, PANEL_WIDTH,
+    PREVIOUS_HEIGHT, PREVIOUS_WIDTH, band_top, panel_top,
 };
 use printobserver_panels::{CameraCalibration, CheckImage, CheckImageInputs, compose_check_image};
 use printobserver_types::Timestamp;
@@ -21,7 +22,9 @@ const PETG: &str = "jar-top-petg-healthy";
 fn colour_of(kind: ExtrusionKind) -> Rgb<u8> {
     match kind {
         ExtrusionKind::Wall => Rgb([255, 40, 40]),
-        ExtrusionKind::Infill => Rgb([255, 220, 0]),
+        ExtrusionKind::SparseInfill => Rgb([70, 140, 255]),
+        ExtrusionKind::SolidInfill => Rgb([255, 214, 0]),
+        ExtrusionKind::TopSolidInfill => Rgb([255, 128, 0]),
         ExtrusionKind::Support => Rgb([0, 200, 255]),
         ExtrusionKind::Bridge => Rgb([255, 0, 255]),
         ExtrusionKind::Overhang => Rgb([0, 230, 0]),
@@ -80,6 +83,10 @@ fn compose_at(
         print_z_mm: print_z,
         calibration: &calibration,
         correction: None,
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
     })
     .expect("the check composes");
     (image, path)
@@ -92,14 +99,25 @@ fn decode(image: &CheckImage) -> RgbImage {
         .to_rgb8()
 }
 
-/// One panel of a decoded composite.
+/// One panel of a decoded composite: panels 1 and 2 full size, panel 3 at
+/// its smaller size.
 fn panel(composite: &RgbImage, n: u32) -> RgbImage {
+    let (width, height) = if n < 2 {
+        (PANEL_WIDTH, PANEL_HEIGHT)
+    } else {
+        (PREVIOUS_WIDTH, PREVIOUS_HEIGHT)
+    };
+    image::imageops::crop_imm(composite, 0, panel_top(n), width, height).to_image()
+}
+
+/// Panel 3's label: the column beside it, level with its top.
+fn panel_three_label(composite: &RgbImage) -> RgbImage {
     image::imageops::crop_imm(
         composite,
-        0,
-        n * (BAND_HEIGHT + PANEL_HEIGHT) + BAND_HEIGHT,
-        PANEL_WIDTH,
-        PANEL_HEIGHT,
+        PREVIOUS_WIDTH,
+        panel_top(2),
+        PANEL_WIDTH - PREVIOUS_WIDTH,
+        4 * 28,
     )
     .to_image()
 }
@@ -291,6 +309,10 @@ fn a_support_only_layer_shows_the_part_below_in_grey() {
         print_z_mm: print_z,
         calibration: &calibration,
         correction: None,
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
     })
     .expect("the check composes");
     let samples = sampled(&calibration, &under, &[ExtrusionKind::Wall], print_z);
@@ -303,47 +325,45 @@ fn a_support_only_layer_shows_the_part_below_in_grey() {
     );
 }
 
-/// Infill is not drawn: where the layer's infill projects, panel 1 is the
-/// plain frame rather than the infill colour, so the part's interior — or bare
-/// sheet where a part has left its place — shows; panel 1's band keys no
-/// infill colour; and the layer's walls are still drawn.
+/// Infill is drawn: where the layer's infill projects, panel 1 carries its
+/// kind's colour, and the walls are drawn over it in theirs.
 #[test]
-fn infill_is_never_drawn_over_the_part() {
+fn infill_is_drawn_in_its_kinds_colour() {
     let calibration = calibration();
     let (image, path) = compose(PETG, PETG_WALLS, None, None);
     let print_z = recorded_z(PETG, PETG_WALLS);
-    let composite = decode(&image);
-    let first = panel(&composite, 0);
-    let infill = sampled(&calibration, &path, &[ExtrusionKind::Infill], print_z);
-    assert!(infill.len() >= 20, "the layer lays infill to sample");
-    let yellow = Rgb([255, 220, 0]);
-    let share = share_carrying(&first, &infill, yellow);
-    assert!(
-        share <= 0.05,
-        "{:.0}% of sampled infill carries the infill colour; none is drawn",
-        share * 100.0
-    );
-    let keyed = (0..BAND_HEIGHT)
-        .flat_map(|y| (0..PANEL_WIDTH).map(move |x| (x, y)))
-        .filter(|(x, y)| colour_distance(*composite.get_pixel(*x, *y), yellow) <= 40)
-        .count();
-    assert!(
-        keyed < 20,
-        "band 1 keys infill ({keyed} pixels of its colour)"
-    );
+    let first = panel(&decode(&image), 0);
+    let mut sampled_any = false;
+    for kind in [
+        ExtrusionKind::SparseInfill,
+        ExtrusionKind::SolidInfill,
+        ExtrusionKind::TopSolidInfill,
+    ] {
+        let infill = sampled(&calibration, &path, &[kind], print_z);
+        if infill.len() < 20 {
+            continue;
+        }
+        sampled_any = true;
+        let share = share_carrying(&first, &infill, colour_of(kind));
+        assert!(
+            share >= 0.5,
+            "{:.0}% of sampled {kind:?} carries its colour; at least 50%",
+            share * 100.0
+        );
+    }
+    assert!(sampled_any, "the layer lays infill to sample");
     let walls = sampled(&calibration, &path, &[ExtrusionKind::Wall], print_z);
     assert!(
         share_carrying(&first, &walls, colour_of(ExtrusionKind::Wall)) >= 0.7,
-        "the walls are still drawn"
+        "the walls are drawn"
     );
-    assert!(!printobserver_panels::is_drawn(ExtrusionKind::Infill));
 }
 
-/// Walls are drawn in the wall colour where they project, 1 px wide: 2 px to
+/// Walls are drawn in the wall colour where they project, 2 px wide: 3 px to
 /// either side, where no projected segment passes, the panel is the plain
 /// scaled frame within JPEG noise.
 #[test]
-fn walls_are_drawn_where_they_project_and_one_pixel_wide() {
+fn walls_are_drawn_where_they_project_and_two_pixels_wide() {
     let calibration = calibration();
     let (image, path) = compose(PETG, PETG_WALLS, None, None);
     let print_z = recorded_z(PETG, PETG_WALLS);
@@ -364,12 +384,12 @@ fn walls_are_drawn_where_they_project_and_one_pixel_wide() {
             let (dx, dy) = (x1 - x0, y1 - y0);
             let length = (dx * dx + dy * dy).max(1e-9);
             let t = (((at[0] - x0) * dx + (at[1] - y0) * dy) / length).clamp(0.0, 1.0);
-            (at[0] - (x0 + t * dx)).hypot(at[1] - (y0 + t * dy)) > 1.5
+            (at[0] - (x0 + t * dx)).hypot(at[1] - (y0 + t * dy)) > 2.5
         })
     };
     let (mut beside, mut plain_beside) = (0, 0);
     for (at, direction) in &walls {
-        for side in [-2.0, 2.0] {
+        for side in [-3.0, 3.0] {
             let point = [at[0] - direction[1] * side, at[1] + direction[0] * side];
             if !clear(point) {
                 continue;
@@ -396,7 +416,7 @@ fn walls_are_drawn_where_they_project_and_one_pixel_wide() {
     let share = f64::from(plain_beside) / f64::from(beside);
     assert!(
         share >= 0.85,
-        "{:.0}% of points 2 px beside a wall are the plain frame; at least 85%",
+        "{:.0}% of points 3 px beside a wall are the plain frame; at least 85%",
         share * 100.0
     );
 }
@@ -405,6 +425,9 @@ fn walls_are_drawn_where_they_project_and_one_pixel_wide() {
 fn drawn_colours() -> Vec<Rgb<u8>> {
     [
         ExtrusionKind::Wall,
+        ExtrusionKind::SparseInfill,
+        ExtrusionKind::SolidInfill,
+        ExtrusionKind::TopSolidInfill,
         ExtrusionKind::Support,
         ExtrusionKind::Bridge,
         ExtrusionKind::Overhang,
@@ -427,18 +450,24 @@ fn drawn_pixels(panel: &RgbImage) -> usize {
         .count()
 }
 
-/// The composite is 1024x1848: three panels under three label bands that
-/// each carry text, panels 2 and 3 carrying no drawn colour; panel 2 is the
+/// The composite is 1024x1556: panels 1 and 2 under label bands that each
+/// carry text, panel 1 straight under its band, and panel 3 at 576x324 with
+/// its label beside it; panels 2 and 3 carry no drawn colour; panel 2 is the
 /// frame cropped to the reported rectangle and not the whole frame; panel 3
 /// is the previous frame scaled whole, or on a first check the placeholder.
 #[test]
 fn the_composite_is_three_labelled_panels() {
     let (image, _) = compose(PETG, PETG_WALLS, Some(PETG_BEFORE), None);
-    assert_eq!((image.width, image.height), (1024, 1848));
+    assert_eq!((image.width, image.height), (1024, 1556));
+    assert_eq!(
+        panel_top(0),
+        BAND_HEIGHT,
+        "no text block stands above panel 1"
+    );
     let composite = decode(&image);
     assert_eq!(composite.dimensions(), (PANEL_WIDTH, IMAGE_HEIGHT));
-    for n in 0..3 {
-        let top = n * (BAND_HEIGHT + PANEL_HEIGHT);
+    for n in 0..2 {
+        let top = band_top(n);
         let text = (top..top + BAND_HEIGHT)
             .flat_map(|y| (0..PANEL_WIDTH).map(move |x| (x, y)))
             .filter(|(x, y)| composite.get_pixel(*x, *y).0[0] > 150)
@@ -449,16 +478,23 @@ fn the_composite_is_three_labelled_panels() {
             n + 1
         );
     }
+    let label = panel_three_label(&composite)
+        .pixels()
+        .filter(|pixel| pixel.0[0] > 150)
+        .count();
+    assert!(
+        label > 200,
+        "panel 3's label carries text ({label} bright pixels)"
+    );
     let current = decoded(PETG, PETG_WALLS);
     let first = panel(&composite, 0);
     let second = panel(&composite, 1);
     let third = panel(&composite, 2);
-    let total = (PANEL_WIDTH * PANEL_HEIGHT) as usize;
     assert!(drawn_pixels(&first) > 1000, "panel 1 is drawn on");
     for (name, panel) in [("2", &second), ("3", &third)] {
         let drawn = drawn_pixels(panel);
         assert!(
-            drawn * 2000 < total,
+            drawn * 2000 < panel.pixels().len(),
             "panel {name} carries {drawn} pixels of a drawn colour"
         );
     }
@@ -474,7 +510,12 @@ fn the_composite_is_three_labelled_panels() {
         to_whole > 10.0,
         "panel 2 is not the whole frame ({to_whole:.2})"
     );
-    let previous = scaled(&decoded(PETG, PETG_BEFORE), None);
+    let previous = image::imageops::resize(
+        &decoded(PETG, PETG_BEFORE),
+        PREVIOUS_WIDTH,
+        PREVIOUS_HEIGHT,
+        FilterType::Triangle,
+    );
     let to_previous = mean_difference(&third, &previous);
     assert!(
         to_previous < 4.0,
@@ -492,7 +533,7 @@ fn the_composite_is_three_labelled_panels() {
         .filter(|pixel| pixel.0[0] > 150)
         .count();
     assert!(
-        grey * 10 > total * 9,
+        grey * 10 > placeholder.pixels().len() * 9,
         "the first check's panel 3 is the placeholder"
     );
     assert!(
@@ -612,33 +653,36 @@ fn the_close_up_is_the_active_objects_not_every_objects() {
     );
 }
 
-/// Panel 1's band carries the colour key, a square of each kind's colour;
-/// and panel 3's label carries the previous frame's capture time, so frames
-/// captured at different times are labelled apart and one time alike.
+/// Panel 1's band carries no colour key — what each colour means is told in
+/// the turn's text, not drawn — so no pixel above panel 1 is a kind's
+/// colour; and panel 3's label carries the previous frame's capture time, so
+/// frames captured at different times are labelled apart and one time alike.
 #[test]
-fn the_bands_carry_the_colour_key_and_the_previous_checks_time() {
+fn the_image_carries_no_colour_key_and_the_label_the_previous_checks_time() {
     let (image, _) = compose(PETG, PETG_WALLS, None, None);
     let composite = decode(&image);
     for kind in [
         ExtrusionKind::Wall,
+        ExtrusionKind::SparseInfill,
+        ExtrusionKind::SolidInfill,
+        ExtrusionKind::TopSolidInfill,
         ExtrusionKind::Support,
         ExtrusionKind::Bridge,
         ExtrusionKind::Overhang,
     ] {
         let colour = colour_of(kind);
-        let square = (0..BAND_HEIGHT)
+        let keyed = (0..panel_top(0))
             .flat_map(|y| (0..PANEL_WIDTH).map(move |x| (x, y)))
             .filter(|(x, y)| colour_distance(*composite.get_pixel(*x, *y), colour) <= 40)
             .count();
-        assert!(
-            square >= 60,
-            "band 1 keys {kind:?} ({square} pixels of its colour)"
+        assert_eq!(
+            keyed, 0,
+            "nothing above panel 1 keys {kind:?} ({keyed} pixels of its colour)"
         );
     }
     let band = |image: &CheckImage| {
         let composite = decode(image);
-        let top = 2 * (BAND_HEIGHT + PANEL_HEIGHT);
-        image::imageops::crop_imm(&composite, 0, top, PANEL_WIDTH, BAND_HEIGHT).to_image()
+        panel_three_label(&composite)
     };
     let at = |seconds_ago: i64| {
         Timestamp::now()
@@ -673,4 +717,45 @@ fn pixels_apart(a: &RgbImage, b: &RgbImage) -> usize {
         .zip(b.pixels())
         .filter(|(x, y)| colour_distance(**x, **y) > 96)
         .count()
+}
+
+/// The check image the renderer drew before panel 1 drew the layer's whole
+/// plan (`main` at 53890e6d),
+/// for [`PETG`]'s [`PETG_WALLS`] frame with no previous check: the inputs
+/// [`compose`] hands it here.
+const BEFORE_PANEL_ONE_PLAN: &str =
+    "tests/fixtures/golden/before-panel-one-plan-jar-top-petg-125703.jpg";
+/// Where that renderer put panel 2: under two bands and panel 1, where it
+/// stands now.
+const BEFORE_PANEL_TWO_TOP: u32 = 2 * BAND_HEIGHT + PANEL_HEIGHT;
+
+/// Panel 2 is byte for byte the close-up the renderer drew before panel 1
+/// drew the whole plan: the same inputs decode to the same pixels in it, at
+/// the same place in the image.
+#[test]
+fn panel_two_is_the_close_up_the_renderer_drew_before() {
+    let before = image::load_from_memory(
+        &std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(BEFORE_PANEL_ONE_PLAN),
+        )
+        .expect("the earlier renderer's image is committed"),
+    )
+    .expect("it decodes")
+    .to_rgb8();
+    let (image, _) = compose(PETG, PETG_WALLS, None, None);
+    let now = decode(&image);
+    assert_eq!(panel_top(1), BEFORE_PANEL_TWO_TOP);
+    let earlier =
+        image::imageops::crop_imm(&before, 0, BEFORE_PANEL_TWO_TOP, PANEL_WIDTH, PANEL_HEIGHT)
+            .to_image();
+    let differing = panel(&now, 1)
+        .pixels()
+        .zip(earlier.pixels())
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(
+        differing, 0,
+        "{differing} pixels of panel 2 differ from before"
+    );
+    assert_eq!(panel(&now, 1).into_raw(), earlier.into_raw());
 }

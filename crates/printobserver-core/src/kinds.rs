@@ -30,7 +30,7 @@ use crate::records::{
     RecoveryAction, RecoveryRejection, SpoolCommand, SpoolId, SpoolRecord, UnverifiedReason,
 };
 use printobserver_printer_api::{Adjustable, JobSnapshot, PrinterSnapshot, PrinterState};
-use printobserver_supervisor_api::AgentAssessment;
+use printobserver_supervisor_api::{AgentAssessment, ImageFallback, ImageKind};
 use printobserver_types::contract::Sample;
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
@@ -198,6 +198,15 @@ pub struct AgentAssessmentPayload {
     pub session_name: String,
     /// What the agent answered with.
     pub assessment: AgentAssessment,
+    /// The image the turn was handed, and the event it was the check of;
+    /// absent when the turn was handed none.
+    ///
+    /// Every check image is a file of its own, never written over by a
+    /// later check, so this names the exact bytes this turn judged however
+    /// many turns ran after it. A turn reads it nowhere: its own
+    /// conversation holds the image it was handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_image: Option<TurnCheckImage>,
 }
 
 impl EventPayload for AgentAssessmentPayload {
@@ -209,6 +218,72 @@ impl Sample for AgentAssessmentPayload {
         Self {
             session_name: "print-0191f0a0".to_owned(),
             assessment: AgentAssessment::sample_full(),
+            check_image: Some(TurnCheckImage::sample_full()),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            session_name: "print-0191f0a0".to_owned(),
+            assessment: AgentAssessment::sample_full(),
+            check_image: None,
+        }
+    }
+}
+
+/// The image one supervision turn was handed: where it is, which event it was
+/// the check of, and what the turn was told about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct TurnCheckImage {
+    /// The event the turn was about — the observation or alert whose check
+    /// this image is.
+    pub event_id: EventId,
+    /// Where the image's bytes are, absolute on the supervisor's own host.
+    pub path: std::path::PathBuf,
+    /// The line the turn was told what the image is in; absent when what
+    /// made it said nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Which image it is; absent when what made it did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ImageKind>,
+    /// Why it is the whole frame; absent for the three-panel image, or when
+    /// what made it gave no reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<ImageFallback>,
+    /// When the frame it shows was captured, when the turn was told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_captured_at: Option<Timestamp>,
+}
+
+impl Sample for TurnCheckImage {
+    fn sample_full() -> Self {
+        Self {
+            event_id: EventId::sample_full(),
+            path: std::path::PathBuf::from(
+                "/var/lib/printobserver/check-images/frame-composite-after-first.jpg",
+            ),
+            note: Some(
+                "the whole camera frame, scaled to fit 1280x720 and uncropped: the printer \
+                 reports the print paused"
+                    .to_owned(),
+            ),
+            kind: Some(ImageKind::WholeFrame),
+            fallback: Some(ImageFallback::sample_minimal()),
+            frame_captured_at: Some(Timestamp::sample_full()),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            event_id: EventId::sample_full(),
+            path: std::path::PathBuf::from("/var/lib/printobserver/images/frame.jpg"),
+            note: None,
+            kind: None,
+            fallback: None,
+            frame_captured_at: None,
         }
     }
 }

@@ -1,14 +1,20 @@
-//! The check image: three 1024x576 panels stacked, each under a 40 px label
-//! band, as one JPEG.
+//! The check image, as one JPEG: panels 1 and 2 at 1024x576, each under a
+//! 40 px label band; and under them panel 3 at
+//! [`PREVIOUS_WIDTH`]x[`PREVIOUS_HEIGHT`], its label in the column beside it.
+//! Panel 3 is nine sixteenths of a full panel's width, the least that still
+//! shows a part's place beside panel 1, so that the image costs a turn fewer
+//! image tokens than the three full panels it replaced. The image carries no
+//! text of the layer's: what panel 1's drawing means is told in the turn's
+//! own text, from [`CheckImage::text`].
 //!
-//! 1. The current frame scaled whole, the current layer's planned toolpath
-//!    drawn over it 1 px wide in each segment's kind's colour — and, when that
-//!    layer lays supports alone, the nearest object layer below it in grey
-//!    beneath, so the part still shows. Lines are 1 px because 2 px merged
-//!    wall and infill at this size. Infill is not drawn ([`is_drawn`]): its
-//!    dense hatch over the part's interior read as material being laid, and
-//!    hid whether that interior holds the part or bare sheet, which is what
-//!    tells a part off its place.
+//! 1. The current frame scaled whole, the current layer's whole plan drawn
+//!    over it ([`crate::panel_one`]): what the job has sent bold in each
+//!    kind's colour, what it has still to send thin and grey, thin dashes
+//!    where the head or gantry may stand, and — when that layer lays supports
+//!    alone — the nearest object layer below it in grey beneath, so the part
+//!    still shows. The turn's text says the layer, its colour, the planned
+//!    change nearest it, how far through it the job is, what is hidden, and
+//!    what each colour drawn means.
 //! 2. The current frame cropped to the active object's outline projected at
 //!    the bed and at the current height, with a [`MARGIN_PX`] margin, widened
 //!    to 16:9, never narrower than [`MIN_CROP_WIDTH_PX`] (so upscaled at most
@@ -17,15 +23,17 @@
 //!    placeholder on the print's first check.
 
 use image::{Rgb, RgbImage, imageops::FilterType};
-use imageproc::drawing::{draw_filled_rect_mut, draw_line_segment_mut};
+use imageproc::drawing::draw_filled_rect_mut;
 use imageproc::rect::Rect;
-use printobserver_core::{ExtrusionKind, LayerToolpath, ObjectOutline};
+use printobserver_core::{LayerFacts, LayerToolpath, ObjectOutline};
 use printobserver_types::Timestamp;
 
 use crate::calibration::CameraCalibration;
 use crate::drift::{check_drift, check_frame};
 use crate::error::ComposeError;
 use crate::geometry::project_toolpath;
+use crate::occlusion::Occluders;
+use crate::panel_one;
 use crate::text::draw_text;
 use crate::view::ViewCorrection;
 
@@ -35,8 +43,13 @@ pub const PANEL_WIDTH: u32 = 1024;
 pub const PANEL_HEIGHT: u32 = 576;
 /// The label band above each panel.
 pub const BAND_HEIGHT: u32 = 40;
-/// The whole image's height: three bands and three panels.
-pub const IMAGE_HEIGHT: u32 = 3 * (BAND_HEIGHT + PANEL_HEIGHT);
+/// Panel 3's width: the previous check's frame, scaled whole.
+pub const PREVIOUS_WIDTH: u32 = 576;
+/// Panel 3's height.
+pub const PREVIOUS_HEIGHT: u32 = 324;
+/// The whole image's height: panels 1 and 2 under their bands, and panel 3,
+/// whose label stands beside it.
+pub const IMAGE_HEIGHT: u32 = 2 * (BAND_HEIGHT + PANEL_HEIGHT) + PREVIOUS_HEIGHT;
 /// The close-up's margin around the active object, in source pixels.
 pub const MARGIN_PX: f64 = 48.0;
 /// The close-up's least width, in source pixels.
@@ -53,32 +66,7 @@ const BAND: Rgb<u8> = Rgb([24, 24, 24]);
 /// The label text.
 const TEXT: Rgb<u8> = Rgb([235, 235, 235]);
 
-/// The colour a segment of each kind is drawn in.
-#[must_use]
-pub const fn colour_of(kind: ExtrusionKind) -> Rgb<u8> {
-    match kind {
-        ExtrusionKind::Wall => Rgb([255, 40, 40]),
-        ExtrusionKind::Infill => Rgb([255, 220, 0]),
-        ExtrusionKind::Support => Rgb([0, 200, 255]),
-        ExtrusionKind::Bridge => Rgb([255, 0, 255]),
-        ExtrusionKind::Overhang => Rgb([0, 230, 0]),
-        ExtrusionKind::Other => Rgb([255, 255, 255]),
-    }
-}
-
-/// Whether panel 1 draws a segment of this kind: every kind but infill.
-#[must_use]
-pub const fn is_drawn(kind: ExtrusionKind) -> bool {
-    !matches!(kind, ExtrusionKind::Infill)
-}
-
-/// The colour key panel 1's band carries, in its order: each kind it draws.
-const KEY: [(&str, ExtrusionKind); 4] = [
-    ("wall", ExtrusionKind::Wall),
-    ("support", ExtrusionKind::Support),
-    ("bridge", ExtrusionKind::Bridge),
-    ("overhang", ExtrusionKind::Overhang),
-];
+pub use crate::panel_one::colour_of;
 
 /// What the check image is composed from.
 #[derive(Debug, Clone, Copy)]
@@ -112,6 +100,19 @@ pub struct CheckImageInputs<'a> {
     /// against its reference, and the composer judges no drift of its own;
     /// with none, the composer refuses a frame the drift check refuses.
     pub correction: Option<&'a ViewCorrection>,
+    /// The job's file position, counted in the print's own spooled copy of
+    /// its file: what splits the layer into sent and still to send. With
+    /// none, the whole layer is drawn as sent.
+    pub file_position_bytes: Option<u64>,
+    /// What the turn's text says of the layer, when the index answers it.
+    pub facts: Option<&'a LayerFacts>,
+    /// Where the plan has had the nozzle over the moves the printer may still
+    /// hold queued, in bed millimetres: where the head and gantry may stand.
+    /// Empty when that is not known.
+    pub head_trail_mm: &'a [[f64; 2]],
+    /// Where the printer reported the head, in bed millimetres: the only
+    /// place a head mark is drawn at.
+    pub reported_head_mm: Option<[f64; 2]>,
 }
 
 /// The composed check image.
@@ -125,6 +126,9 @@ pub struct CheckImage {
     pub height: u32,
     /// Panel 2's source, `[x, y, w, h]` in current-frame pixels.
     pub close_up_source_rect: [u32; 4],
+    /// What panel 1's drawing shows, in lines a check's turn is told: the
+    /// layer's facts, what is hidden, and what each colour drawn means.
+    pub text: Vec<String>,
 }
 
 /// Decode a JPEG frame.
@@ -182,51 +186,47 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
     let scale = f64::from(PANEL_WIDTH) / f64::from(size[0]);
     let scale_y = f64::from(PANEL_HEIGHT) / f64::from(size[1]);
 
-    let mut whole = scaled(&current, None);
-    for piece in below.iter().filter(|piece| is_drawn(piece.kind)) {
-        line(&mut whole, piece.from, piece.to, scale, scale_y, BELOW_GREY);
-    }
-    for piece in drawn.iter().filter(|piece| is_drawn(piece.kind)) {
-        line(
-            &mut whole,
-            piece.from,
-            piece.to,
-            scale,
-            scale_y,
-            colour_of(piece.kind),
-        );
-    }
+    let (whole, text) = first_panel(inputs, &current, &drawn, &below, [scale, scale_y]);
     paste(&mut image, &whole, 0);
-    band(&mut image, 0, "1 NOW: planned toolpath of this layer", true);
+    band(
+        &mut image,
+        0,
+        "1 NOW: this layer's plan, sent bold, to print grey",
+    );
 
     paste(&mut image, &scaled(&current, Some(rect)), 1);
-    band(&mut image, 1, "2 NOW: close-up, nothing drawn", false);
+    band(&mut image, 1, "2 NOW: close-up, nothing drawn");
 
-    let third = band_top(2) + BAND_HEIGHT;
+    let third = panel_top(2);
     if let Some((frame, at)) = &previous {
-        paste(&mut image, &scaled(frame, None), 2);
+        let whole =
+            image::imageops::resize(frame, PREVIOUS_WIDTH, PREVIOUS_HEIGHT, FilterType::Triangle);
+        image::imageops::replace(&mut image, &whole, 0, i64::from(third));
         let local = at.as_utc().with_timezone(&chrono::Local).format("%H:%M:%S");
-        band(
+        beside_panel_three(
             &mut image,
-            2,
-            &format!("3 PREVIOUS CHECK {local}: whole view, nothing drawn"),
-            false,
+            &[
+                "3 PREVIOUS CHECK",
+                &local.to_string(),
+                "whole view,",
+                "nothing drawn",
+            ],
         );
     } else {
         draw_filled_rect_mut(
             &mut image,
-            Rect::at(0, signed(third)).of_size(PANEL_WIDTH, PANEL_HEIGHT),
+            Rect::at(0, signed(third)).of_size(PREVIOUS_WIDTH, PREVIOUS_HEIGHT),
             Rgb([48, 48, 48]),
         );
         draw_text(
             &mut image,
             TEXT,
             40,
-            signed(third + PANEL_HEIGHT / 2 - 16),
+            signed(third + PREVIOUS_HEIGHT / 2 - 16),
             32.0,
             NO_EARLIER_CHECK,
         );
-        band(&mut image, 2, "3 PREVIOUS CHECK: none", false);
+        beside_panel_three(&mut image, &["3 PREVIOUS CHECK:", "none"]);
     }
 
     let mut jpeg = Vec::new();
@@ -240,7 +240,47 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
         width: PANEL_WIDTH,
         height: IMAGE_HEIGHT,
         close_up_source_rect: rect,
+        text,
     })
+}
+
+/// Panel 1: the current frame scaled whole with the layer's plan drawn over
+/// it, and the lines its turn is told of it.
+fn first_panel(
+    inputs: &CheckImageInputs<'_>,
+    current: &RgbImage,
+    drawn: &[crate::geometry::Projected],
+    below: &[crate::geometry::Projected],
+    [scale, scale_y]: [f64; 2],
+) -> (RgbImage, Vec<String>) {
+    let mut whole = scaled(current, None);
+    let occluders = Occluders::along(inputs.calibration, inputs.head_trail_mm);
+    let projector = inputs.calibration.projector();
+    let project = |[x, y]: [f64; 2]| {
+        projector
+            .pixel([x, y, 0.0])
+            .map(|pixel| inputs.correction.map_or(pixel, |c| c.apply(pixel)))
+    };
+    let reported_head_px = inputs.reported_head_mm.and_then(project);
+    let painted = panel_one::draw(
+        &mut whole,
+        &panel_one::Plan {
+            drawn,
+            below,
+            file_position_bytes: inputs.file_position_bytes,
+            occluders: occluders.as_ref(),
+            reported_head_px,
+            scale: [scale, scale_y],
+            project: &project,
+        },
+    );
+    let text = panel_one::lines(
+        inputs.facts,
+        occluders.as_ref().map(Occluders::span_mm),
+        painted,
+        reported_head_px.is_some(),
+    );
+    (whole, text)
 }
 
 /// The current layer's toolpath and, when it lays supports alone, the object
@@ -278,14 +318,31 @@ fn signed(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
-/// Where panel `n`'s band starts.
-const fn band_top(panel: u32) -> u32 {
-    panel * (BAND_HEIGHT + PANEL_HEIGHT)
+/// Where panel `n`'s label starts: panel 1's band at the top, panel 2's below
+/// panel 1, and panel 3's in the column beside panel 3, level with its top.
+#[must_use]
+pub const fn band_top(panel: u32) -> u32 {
+    match panel {
+        0 => 0,
+        1 => BAND_HEIGHT + PANEL_HEIGHT,
+        _ => panel_top(2),
+    }
+}
+
+/// Where panel `n` itself starts: panels 1 and 2 under their bands, and
+/// panel 3 straight under panel 2.
+#[must_use]
+pub const fn panel_top(panel: u32) -> u32 {
+    match panel {
+        0 => BAND_HEIGHT,
+        1 => band_top(1) + BAND_HEIGHT,
+        _ => panel_top(1) + PANEL_HEIGHT,
+    }
 }
 
 /// Copy a panel under its band.
 fn paste(image: &mut RgbImage, panel: &RgbImage, n: u32) {
-    image::imageops::replace(image, panel, 0, i64::from(band_top(n) + BAND_HEIGHT));
+    image::imageops::replace(image, panel, 0, i64::from(panel_top(n)));
 }
 
 /// A frame, or a rectangle of it, scaled to one panel.
@@ -297,32 +354,17 @@ fn scaled(frame: &RgbImage, rect: Option<[u32; 4]>) -> RgbImage {
     image::imageops::resize(&source, PANEL_WIDTH, PANEL_HEIGHT, FilterType::Triangle)
 }
 
-/// Draw one projected piece, 1 px wide, scaled into a panel.
-fn line(panel: &mut RgbImage, from: [f64; 2], to: [f64; 2], sx: f64, sy: f64, colour: Rgb<u8>) {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a projected pixel is a few thousand at most; one far off the panel is clipped by the drawing call"
-    )]
-    let at = |[x, y]: [f64; 2]| ((x * sx) as f32, (y * sy) as f32);
-    draw_line_segment_mut(panel, at(from), at(to), colour);
+/// One label band's text.
+fn band(image: &mut RgbImage, n: u32, text: &str) {
+    draw_text(image, TEXT, 8, signed(band_top(n)) + 9, 20.0, text);
 }
 
-/// One label band: its text, and for panel 1 the colour key.
-fn band(image: &mut RgbImage, n: u32, text: &str, key: bool) {
-    let top = signed(band_top(n));
-    draw_text(image, TEXT, 8, top + 9, 20.0, text);
-    if !key {
-        return;
-    }
-    let mut x = 520;
-    for (name, kind) in KEY {
-        draw_filled_rect_mut(
-            image,
-            Rect::at(x, top + 14).of_size(12, 12),
-            colour_of(kind),
-        );
-        draw_text(image, TEXT, x + 16, top + 11, 16.0, name);
-        x += 16 + 10 * i32::try_from(name.len()).unwrap_or(0) + 18;
+/// Panel 3's label, one line under another in the column beside it.
+fn beside_panel_three(image: &mut RgbImage, lines: &[&str]) {
+    let mut y = signed(panel_top(2)) + 9;
+    for line in lines {
+        draw_text(image, TEXT, signed(PREVIOUS_WIDTH) + 10, y, 20.0, line);
+        y += 28;
     }
 }
 

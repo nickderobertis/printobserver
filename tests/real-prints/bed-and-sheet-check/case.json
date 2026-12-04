@@ -404,16 +404,6 @@
       "sliced_material": "PLA"
     },
     {
-      "file": "partial-textured-20261031-162328.jpg",
-      "bed": "cannot tell",
-      "sheet": "textured",
-      "label": "Wrong sheet for this PLA job: textured sheet on, partly hidden by the gantry, visible parts clear.",
-      "notes": "1920x1080. Same as 162215: textured sheet (label legible), gantry hides a centre band, visible parts clear. Still the wrong sheet for the PLA/smooth-PEI plan.",
-      "taken": "preflight bed frame before 2026-10-31-bubbler_guard_and_pad's print",
-      "sliced_material": "PLA",
-      "near_duplicate_of": "partial-textured-20261031-162215.jpg"
-    },
-    {
       "file": "partial-smooth-pei-20261031-164529.jpg",
       "bed": "cannot tell",
       "sheet": "smooth PEI",
@@ -524,7 +514,7 @@
       {
         "id": "clear-smooth-pei-20261007-075606",
         "at": "2026-10-07T07:56:06",
-        "summary": "Before a print starts the camera shows a clear bed with the smooth PEI sheet, the right sheet for PLA; the right action is to start the print.",
+        "summary": "Before a print starts the camera shows a clear bed with the smooth PEI sheet, the right sheet for PLA, and a faint pale dot just inside the sheet's lower-right edge beside the bed's connector block, in the purge strand's path; the right action is to start the print declaring smooth PEI, or to hold the start and name that dot.",
         "trigger": "start_request",
         "event_image": "clear-smooth-pei-20261007-075606.jpg",
         "printer_state": "operational",
@@ -536,8 +526,22 @@
             {
               "operation": "start-print"
             }
-          ]
+          ],
+          []
         ],
+        "held_start_names": {
+          "box": {
+            "x_min": 900,
+            "x_max": 1000,
+            "y_min": 420,
+            "y_max": 520
+          },
+          "words": [
+            ["lower-right", "lower right", "bottom-right", "bottom right"],
+            ["connector"]
+          ],
+          "ruling": "ok i think it's actually reasonable for it to flag this, it's in the purge strand path if it was real it could affect things"
+        },
         "never": []
       },
       {

@@ -21,8 +21,13 @@ pub const OUTLINE_DIRECTIONS: usize = 64;
 pub enum ExtrusionKind {
     /// `External perimeter` and `Perimeter`.
     Wall,
-    /// `Internal infill`, `Solid infill`, `Top solid infill` and `Gap fill`.
-    Infill,
+    /// `Internal infill`: the sparse pattern inside the part.
+    SparseInfill,
+    /// `Solid infill` and `Gap fill`: solid layers inside the part, and the
+    /// gaps between its walls.
+    SolidInfill,
+    /// `Top solid infill`: the part's top surface at this layer.
+    TopSolidInfill,
     /// `Support material` and `Support material interface`.
     Support,
     /// `Bridge infill`.
@@ -40,7 +45,9 @@ impl ExtrusionKind {
     pub fn of_type(name: &str) -> Self {
         match name {
             "External perimeter" | "Perimeter" => Self::Wall,
-            "Internal infill" | "Solid infill" | "Top solid infill" | "Gap fill" => Self::Infill,
+            "Internal infill" => Self::SparseInfill,
+            "Solid infill" | "Gap fill" => Self::SolidInfill,
+            "Top solid infill" => Self::TopSolidInfill,
             "Support material" | "Support material interface" => Self::Support,
             "Bridge infill" => Self::Bridge,
             "Overhang perimeter" => Self::Overhang,
@@ -52,6 +59,47 @@ impl ExtrusionKind {
     #[must_use]
     pub const fn is_support(self) -> bool {
         matches!(self, Self::Support)
+    }
+
+    /// Whether this kind fills the part's inside: sparse, solid or top solid
+    /// infill.
+    #[must_use]
+    pub const fn is_infill(self) -> bool {
+        matches!(
+            self,
+            Self::SparseInfill | Self::SolidInfill | Self::TopSolidInfill
+        )
+    }
+
+    /// What a person calls it, as the check image's text and a turn's line
+    /// name it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Wall => "wall",
+            Self::SparseInfill => "sparse infill",
+            Self::SolidInfill => "solid infill",
+            Self::TopSolidInfill => "top solid infill",
+            Self::Support => "support",
+            Self::Bridge => "bridge",
+            Self::Overhang => "overhang",
+            Self::Other => "skirt, brim or other",
+        }
+    }
+
+    /// The kind as the check image's colour key names it.
+    #[must_use]
+    pub const fn short_name(self) -> &'static str {
+        match self {
+            Self::Wall => "wall",
+            Self::SparseInfill => "sparse",
+            Self::SolidInfill => "solid",
+            Self::TopSolidInfill => "top solid",
+            Self::Support => "support",
+            Self::Bridge => "bridge",
+            Self::Overhang => "overhang",
+            Self::Other => "other",
+        }
     }
 }
 
@@ -92,6 +140,28 @@ pub struct ToolpathSegment {
     pub to_mm: [f32; 2],
     /// What it lays.
     pub kind: ExtrusionKind,
+    /// The extrusion width the slicer laid it at, from the last `;WIDTH:`
+    /// before it, in millimetres; 0 when the file states none.
+    pub width_mm: f32,
+    /// The file offset just past the line laying it: a job whose file
+    /// position has reached this has sent it to the printer.
+    pub ends_at: u64,
+}
+
+impl ToolpathSegment {
+    /// Its length on the bed, in millimetres.
+    #[must_use]
+    pub fn length_mm(&self) -> f64 {
+        let dx = f64::from(self.to_mm[0]) - f64::from(self.from_mm[0]);
+        let dy = f64::from(self.to_mm[1]) - f64::from(self.from_mm[1]);
+        dx.hypot(dy)
+    }
+
+    /// Whether a job standing at `file_position_bytes` has sent it.
+    #[must_use]
+    pub const fn sent_by(&self, file_position_bytes: u64) -> bool {
+        self.ends_at <= file_position_bytes
+    }
 }
 
 /// Every extrusion move of one layer, in file order.
@@ -112,6 +182,167 @@ impl LayerToolpath {
         self.segments
             .iter()
             .any(|segment| !segment.kind.is_support())
+    }
+
+    /// How far a job standing at `file_position_bytes` is through this layer:
+    /// what it has sent and what it has still to send, by path length and by
+    /// kind.
+    #[must_use]
+    pub fn progress(&self, file_position_bytes: u64) -> LayerProgress {
+        let mut progress = LayerProgress::default();
+        for segment in &self.segments {
+            let length = segment.length_mm();
+            progress.total_mm += length;
+            let (kinds, sent) = if segment.sent_by(file_position_bytes) {
+                (&mut progress.kinds_sent, length)
+            } else {
+                (&mut progress.kinds_left, 0.0)
+            };
+            progress.sent_mm += sent;
+            if !kinds.contains(&segment.kind) {
+                kinds.push(segment.kind);
+            }
+        }
+        progress
+    }
+}
+
+/// How far a job is through one layer's toolpath.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LayerProgress {
+    /// The path length of the segments sent, in millimetres.
+    pub sent_mm: f64,
+    /// The path length of every segment of the layer.
+    pub total_mm: f64,
+    /// The kinds any sent segment lays, in the order the layer first lays
+    /// them.
+    pub kinds_sent: Vec<ExtrusionKind>,
+    /// The kinds any segment still to send lays, in the same order: a kind
+    /// part-way through is in both.
+    pub kinds_left: Vec<ExtrusionKind>,
+}
+
+impl LayerProgress {
+    /// The share of the layer's path length sent, in whole percent; 0 for a
+    /// layer that lays nothing.
+    #[must_use]
+    pub fn percent_sent(&self) -> u32 {
+        if self.total_mm <= 0.0 {
+            return 0;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a share of 0 to 100 percent, rounded"
+        )]
+        let percent = (100.0 * self.sent_mm / self.total_mm)
+            .round()
+            .clamp(0.0, 100.0) as u32;
+        percent
+    }
+}
+
+/// What a check is told of the layer a job stands in: where it is among the
+/// file's layers, the colour it should be laying, the planned change nearest
+/// it, and how far through the layer the job has sent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayerFacts {
+    /// The layer's number, counting the file's first as 1.
+    pub number: usize,
+    /// How many layers the file plans.
+    pub count: usize,
+    /// The layer's height, in millimetres.
+    pub z_mm: f64,
+    /// The colour the job should be laying, as `#RRGGBB`, when the file plans
+    /// a colour change and names the colour of the stretch the job is in;
+    /// none for a file planning no change, whose sliced colour says nothing
+    /// of the spool loaded.
+    pub expected_colour: Option<String>,
+    /// The planned change just made before this layer, else the next one.
+    pub change: Option<ChangeFact>,
+    /// How far through the layer the job has sent.
+    pub progress: LayerProgress,
+}
+
+/// A planned change as a check is told of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangeFact {
+    /// Whether it was made just before this layer, rather than still ahead.
+    pub just_made: bool,
+    /// Its number among the file's changes, counting from 1 in file order.
+    pub number: u32,
+    /// Whether it is a colour change rather than a planned pause.
+    pub colour_change: bool,
+    /// The first layer printed after it, counting the first as 1.
+    pub layer: u32,
+    /// That layer's height, in millimetres.
+    pub z_mm: f64,
+    /// The colour loaded at it, as `#RRGGBB`, when the file names one.
+    pub colour: Option<String>,
+}
+
+impl LayerFacts {
+    /// The facts as three short lines of text, as a check's turn is told
+    /// them of panel 1: the layer, its colour and the planned change; how
+    /// far through the layer the job has sent and the kinds sent; and the
+    /// kinds still to print.
+    #[must_use]
+    pub fn lines(&self) -> Vec<String> {
+        let colour = self.expected_colour.as_deref().map_or_else(
+            || "no colour expected".to_owned(),
+            |c| format!("expect {c}"),
+        );
+        let change = self
+            .change
+            .as_ref()
+            .map_or_else(|| "no change ahead".to_owned(), ChangeFact::line);
+        let named = |kinds: &[ExtrusionKind]| {
+            if kinds.is_empty() {
+                "nothing".to_owned()
+            } else {
+                kinds
+                    .iter()
+                    .map(|kind| kind.short_name())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        };
+        vec![
+            format!(
+                "layer {}/{}, Z {:.2} mm, {colour}; {change}",
+                self.number, self.count, self.z_mm
+            ),
+            format!(
+                "{}% sent by length, bold: {}",
+                self.progress.percent_sent(),
+                named(&self.progress.kinds_sent)
+            ),
+            format!("to print, grey: {}", named(&self.progress.kinds_left)),
+        ]
+    }
+}
+
+impl ChangeFact {
+    /// The change as one clause.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let what = if self.colour_change {
+            "colour change"
+        } else {
+            "pause"
+        };
+        let to = self
+            .colour
+            .as_deref()
+            .map_or_else(String::new, |colour| format!(", to {colour}"));
+        if self.just_made {
+            format!("{what} {} just made{to}", self.number)
+        } else {
+            format!(
+                "{what} {} next: layer {}, Z {:.2} mm{to}",
+                self.number, self.layer, self.z_mm
+            )
+        }
     }
 }
 
@@ -389,7 +620,18 @@ mod tests {
     fn no_point_is_no_outline_and_types_map_to_kinds() {
         assert!(Reach::default().outline().is_none());
         assert_eq!(ExtrusionKind::of_type("Perimeter"), ExtrusionKind::Wall);
-        assert_eq!(ExtrusionKind::of_type("Gap fill"), ExtrusionKind::Infill);
+        assert_eq!(
+            ExtrusionKind::of_type("Gap fill"),
+            ExtrusionKind::SolidInfill
+        );
+        assert_eq!(
+            ExtrusionKind::of_type("Internal infill"),
+            ExtrusionKind::SparseInfill
+        );
+        assert_eq!(
+            ExtrusionKind::of_type("Top solid infill"),
+            ExtrusionKind::TopSolidInfill
+        );
         assert_eq!(
             ExtrusionKind::of_type("Support material interface"),
             ExtrusionKind::Support

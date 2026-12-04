@@ -57,7 +57,7 @@ use crate::error::CoreError;
 use crate::inbox::{AlertCameraFrame, Arrival};
 use crate::kinds::{
     AgentAssessmentPayload, AgentStopUnactedPayload, PortFailurePayload, PortFailureSite,
-    system_source,
+    TurnCheckImage, system_source,
 };
 use crate::listing::{self, ObservedJob, reached_reason};
 use crate::look::Frame;
@@ -513,7 +513,7 @@ impl Supervisor {
         let shown = self
             .check_image_for(print, arrival, context.job.as_ref(), paused)
             .await;
-        let image_path = shown.path;
+        let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
         let facts = crate::context::turn_facts(&context.for_agent(None), event.id);
         let situation = TurnSituation {
             printer_state,
@@ -574,7 +574,7 @@ impl Supervisor {
                             outcome.assessment.summary.clone(),
                         )
                     });
-                self.record_answered(print.id, event.id, outcome, acknowledged_by_command)
+                self.record_answered(print.id, event.id, outcome, handed, acknowledged_by_command)
                     .await?;
                 if let Some(said) = stop_unacted {
                     self.record_unacted_stop(print.id, event.id, said).await?;
@@ -599,13 +599,14 @@ impl Supervisor {
     }
 
     /// Write down what an answered turn said — the session it opened, its
-    /// assessment — and acknowledge its event from the answer when the turn
-    /// acknowledged nothing by command.
+    /// assessment, the image it was handed — and acknowledge its event from
+    /// the answer when the turn acknowledged nothing by command.
     async fn record_answered(
         &self,
         print_id: PrintId,
         event_id: EventId,
         outcome: printobserver_supervisor_api::TurnOutcome,
+        check_image: Option<TurnCheckImage>,
         acknowledged_by_command: bool,
     ) -> Result<(), CoreError> {
         if outcome.phase == SessionPhase::Created {
@@ -626,6 +627,7 @@ impl Supervisor {
             EventBody::of(&AgentAssessmentPayload {
                 session_name: session_name.clone(),
                 assessment: assessment.clone(),
+                check_image,
             })?,
         )
         .await?;
@@ -1277,4 +1279,20 @@ struct CheckShown {
     fallback: Option<printobserver_supervisor_api::ImageFallback>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
+}
+
+impl CheckShown {
+    /// What a turn shown this as its check of `event_id` is recorded as
+    /// having been handed, with its answer, so the operator can open the very
+    /// image each turn judged: nothing when it was handed no image.
+    fn as_recorded(&self, event_id: EventId) -> Option<TurnCheckImage> {
+        self.path.clone().map(|path| TurnCheckImage {
+            event_id,
+            path,
+            note: self.note.clone(),
+            kind: self.kind,
+            fallback: self.fallback.clone(),
+            frame_captured_at: self.captured_at,
+        })
+    }
 }

@@ -323,6 +323,15 @@ impl CameraCalibration {
         }
     }
 
+    /// Where the camera's centre is, in bed millimetres with the nozzle's
+    /// plane at height 0: `-Rᵀ t`.
+    #[must_use]
+    pub fn camera_centre_mm(&self) -> [f64; 3] {
+        let projector = self.projector();
+        let centre = -(projector.rotation.inverse() * projector.translation);
+        [centre.x, centre.y, centre.z]
+    }
+
     /// A copy whose bed pose is another: what a test moves a projection with.
     #[must_use]
     pub fn with_bed_pose(&self, bed_pose: BedPose) -> Self {

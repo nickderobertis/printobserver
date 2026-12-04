@@ -18,6 +18,8 @@
 //!   `Support material`, `Bridge infill` — and a layer's types are those under
 //!   which any move of that layer laid material. `Custom` is left out: it
 //!   labels the slicer's own start and end G-code rather than the part.
+//!   `;WIDTH:<mm>` is the extrusion width the moves after it are laid at,
+//!   which a layer's toolpath carries on each segment.
 //! * `M73 P<percent> R<minutes>` is the slicer's own estimate of the time
 //!   left, in the normal mode. The silent mode's `M73 Q<percent> S<minutes>`
 //!   is ignored.
@@ -88,7 +90,8 @@ use printobserver_types::serde::{Deserialize, Serialize};
 use printobserver_types::{PrintId, Timestamp};
 
 use crate::toolpath::{
-    ExtrusionKind, LayerRef, LayerToolpath, ObjectOutline, Reach, SpoolError, ToolpathSegment,
+    ChangeFact, ExtrusionKind, LayerFacts, LayerRef, LayerToolpath, ObjectOutline, Reach,
+    SpoolError, ToolpathSegment,
 };
 
 /// The longest line this reader holds; anything longer is no line it reads.
@@ -175,6 +178,8 @@ struct Head {
     extruder: Positioning,
     /// The type being extruded, as a bit of the type table.
     current_type: Option<usize>,
+    /// The last `;WIDTH:` read, in millimetres; 0 before any.
+    width_mm: f32,
 }
 
 /// One layer, from its `;LAYER_CHANGE` to the next.
@@ -523,7 +528,7 @@ impl GcodeIndex {
         file.seek(SeekFrom::Start(held.at)).map_err(io)?;
         let mut bytes = vec![0; length];
         file.read_exact(&mut bytes).map_err(io)?;
-        let mut builder = IndexBuilder::reading_layer(self.type_names.clone(), held.head);
+        let mut builder = IndexBuilder::reading_layer(self.type_names.clone(), held.head, held.at);
         let _ = builder.take(&bytes);
         if !builder.line.is_empty() {
             builder.end_line();
@@ -552,6 +557,27 @@ impl GcodeIndex {
         &self,
         file_position_bytes: u64,
     ) -> Result<Option<[f64; 2]>, SpoolError> {
+        Ok(self
+            .planned_heads_before(file_position_bytes, 0)?
+            .map(|trail| trail.last))
+    }
+
+    /// Where the plan has had the nozzle over the last `moves` moves a job at
+    /// `file_position_bytes` has sent, in bed millimetres, oldest first, and
+    /// where it stands after them: what a printer still working through its
+    /// queue of moves can be anywhere along. Read from the layer's byte range
+    /// of the print's spool, from the layer's start at the earliest. Nothing
+    /// before the file's first layer.
+    ///
+    /// # Errors
+    ///
+    /// As [`layer_toolpath`](Self::layer_toolpath)'s, for the layer holding the
+    /// position.
+    pub fn planned_heads_before(
+        &self,
+        file_position_bytes: u64,
+        moves: usize,
+    ) -> Result<Option<PlannedHeads>, SpoolError> {
         use std::io::{Read as _, Seek as _, SeekFrom};
 
         let Some(layer) = self.layer_at(file_position_bytes) else {
@@ -570,12 +596,19 @@ impl GcodeIndex {
         file.seek(SeekFrom::Start(held.at)).map_err(io)?;
         let mut bytes = vec![0; length];
         file.read_exact(&mut bytes).map_err(io)?;
-        let mut builder = IndexBuilder::reading_layer(self.type_names.clone(), held.head);
+        let mut builder = IndexBuilder::reading_layer(self.type_names.clone(), held.head, held.at);
+        builder.trail = Some(vec![[held.head.at[0], held.head.at[1]]]);
         // A line the position stops inside is one the printer has not
         // finished, so only whole lines move the head.
         let _ = builder.take(&bytes);
         let [x, y, _] = builder.at;
-        Ok(Some([x, y]))
+        let mut trail = builder.trail.unwrap_or_default();
+        let keep = trail.len().saturating_sub(moves.saturating_add(1));
+        trail.drain(..keep);
+        Ok(Some(PlannedHeads {
+            last: [x, y],
+            trail,
+        }))
     }
 
     /// The most extrusion types any one layer lays material under, and the
@@ -592,6 +625,49 @@ impl GcodeIndex {
                 )
             })
             .reduce(|best, next| if next.0 > best.0 { next } else { best })
+    }
+
+    /// What a check is told of the layer a job at `file_position_bytes`
+    /// stands in, given that layer's toolpath: nothing before the file's
+    /// first layer.
+    #[must_use]
+    pub fn layer_facts(
+        &self,
+        file_position_bytes: u64,
+        toolpath: &LayerToolpath,
+    ) -> Option<LayerFacts> {
+        let layer = self.layer_at(file_position_bytes)?;
+        let number = layer.0 + 1;
+        let position = i64::try_from(file_position_bytes).unwrap_or(i64::MAX);
+        // A file planning no change names only the colour it was sliced in,
+        // which says nothing of the spool loaded: none is expected then, as
+        // the context's `expected_colour` is absent.
+        let expected_colour = self.expected_color_at(position);
+        let fact = |mark: &ChangeMark, just_made: bool| ChangeFact {
+            just_made,
+            number: mark.change.index.saturating_add(1),
+            colour_change: mark.change.kind == PlannedChangeKind::ColorChange,
+            layer: mark.change.layer,
+            z_mm: mark.change.z_mm,
+            colour: mark.change.color.clone(),
+        };
+        let read = self.changes_read(position);
+        let just_made = read
+            .checked_sub(1)
+            .map(|last| &self.changes[last])
+            .filter(|mark| usize::try_from(mark.change.layer).ok() == Some(number))
+            .map(|mark| fact(mark, true));
+        let change = just_made.or_else(|| self.changes.get(read).map(|mark| fact(mark, false)));
+        Some(LayerFacts {
+            number,
+            count: self.layers.len(),
+            z_mm: self
+                .layer_z_mm(layer)
+                .unwrap_or_else(|| f64::from(toolpath.z_mm)),
+            expected_colour,
+            change,
+            progress: toolpath.progress(file_position_bytes),
+        })
     }
 
     /// The flow factor the file had set by a position, when it had set one.
@@ -917,6 +993,16 @@ pub(crate) fn null_is_sent(schema: &mut printobserver_types::schemars::Schema) {
             }
         }
     }
+}
+
+/// Where the plan has had the nozzle over a job's last moves sent.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlannedHeads {
+    /// Where the last whole line sent left it.
+    pub last: [f64; 2],
+    /// Where it stood before each of those moves and after the last, oldest
+    /// first: at most one more point than the moves asked for.
+    pub trail: Vec<[f64; 2]>,
 }
 
 /// What a planned change stops the print for.
@@ -1252,6 +1338,11 @@ pub struct IndexBuilder {
     labelled_types: bool,
     /// The type the moves being read extrude, as a bit of the type table.
     current_type: Option<usize>,
+    /// The last `;WIDTH:` read, in millimetres; 0 before any.
+    width_mm: f32,
+    /// The file offset a layer read's bytes start at, which each collected
+    /// segment's own offset is counted from.
+    read_from: u64,
     /// The time estimates so far.
     time_left: Vec<Mark<i64>>,
     /// The flow factors so far.
@@ -1286,6 +1377,9 @@ pub struct IndexBuilder {
     spool: Option<Spooling>,
     /// The segments of a toolpath read, when this builder is one.
     collected: Option<Vec<ToolpathSegment>>,
+    /// Where each move of a head read left the nozzle, in X and Y, when
+    /// this builder is one.
+    trail: Option<Vec<[f64; 2]>>,
     /// Where the last move an outline reached ended.
     reached_last: Option<[f64; 2]>,
     /// The planned changes so far.
@@ -1404,11 +1498,13 @@ impl IndexBuilder {
 
     /// A builder reading one layer's bytes from where the reader stood at
     /// its start, collecting its extrusion moves.
-    fn reading_layer(type_names: Vec<String>, head: Head) -> Self {
+    fn reading_layer(type_names: Vec<String>, head: Head, start: u64) -> Self {
         Self {
             type_names,
             labelled_types: true,
             current_type: head.current_type,
+            width_mm: head.width_mm,
+            read_from: start,
             at: head.at,
             e: head.e,
             axes: head.axes,
@@ -1593,6 +1689,7 @@ impl IndexBuilder {
                     axes: self.axes,
                     extruder: self.extruder,
                     current_type: self.current_type,
+                    width_mm: self.width_mm,
                 },
                 at: self.read,
                 z_mm: None,
@@ -1620,6 +1717,21 @@ impl IndexBuilder {
         } else if let Some(colours) = comment.trim_start().strip_prefix("filament_colour = ") {
             if self.first_colour.is_none() {
                 self.first_colour = colours.split(';').next().and_then(colour_of);
+            }
+        } else if let Some(width) = comment.strip_prefix("WIDTH:") {
+            // A width is a nozzle's few tenths of a millimetre: anything
+            // that is not one leaves the last.
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "an extrusion width is drawn, not measured"
+            )]
+            if let Some(width) = width
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|width| (0.0..=AXIS_LIMIT).contains(width))
+            {
+                self.width_mm = width as f32;
             }
         } else if let Some(name) = comment.strip_prefix("TYPE:") {
             let name = name.trim();
@@ -1670,6 +1782,11 @@ impl IndexBuilder {
             }
         }
         let travel = (self.at[0] - start[0]).hypot(self.at[1] - start[1]);
+        if let Some(trail) = self.trail.as_mut()
+            && travel > 0.0
+        {
+            trail.push([self.at[0], self.at[1]]);
+        }
         self.extruded_mm += fed;
         if fed <= 0.0 || (travel <= TRAVEL_MM && code < 2) {
             return;
@@ -1690,7 +1807,12 @@ impl IndexBuilder {
                 .current_type
                 .and_then(|bit| self.type_names.get(bit))
                 .map_or(ExtrusionKind::Other, |name| ExtrusionKind::of_type(name));
-            collect_segments(collected, kind, start, end, arc);
+            let laid = Laid {
+                kind,
+                width_mm: self.width_mm,
+                ends_at: self.read_from.saturating_add(self.read),
+            };
+            collect_segments(collected, laid, start, end, arc);
             return;
         }
         let part_of_plan = !(self.labelled_types && self.current_type.is_none());
@@ -2023,11 +2145,22 @@ fn arc_of(words: &Move, turn: Turn, start: [f64; 3], end: [f64; 3]) -> Option<Ar
     })
 }
 
+/// What one move lays, which each of its segments carries.
+#[derive(Debug, Clone, Copy)]
+struct Laid {
+    /// What it lays.
+    kind: ExtrusionKind,
+    /// At what width.
+    width_mm: f32,
+    /// The file offset just past its line.
+    ends_at: u64,
+}
+
 /// A move's toolpath segments: the move itself, or an arc cut into chords
 /// of at most [`CHORD_MM`] from its start to its end, in the direction laid.
 fn collect_segments(
     collected: &mut Vec<ToolpathSegment>,
-    kind: ExtrusionKind,
+    laid: Laid,
     start: [f64; 3],
     end: [f64; 3],
     arc: Option<ArcGeometry>,
@@ -2041,7 +2174,9 @@ fn collect_segments(
         collected.push(ToolpathSegment {
             from_mm: at(start[0], start[1]),
             to_mm: at(end[0], end[1]),
-            kind,
+            kind: laid.kind,
+            width_mm: laid.width_mm,
+            ends_at: laid.ends_at,
         });
         return;
     };
@@ -2062,7 +2197,9 @@ fn collect_segments(
         collected.push(ToolpathSegment {
             from_mm: previous,
             to_mm: next,
-            kind,
+            kind: laid.kind,
+            width_mm: laid.width_mm,
+            ends_at: laid.ends_at,
         });
         previous = next;
         k += 1.0;
@@ -2070,7 +2207,9 @@ fn collect_segments(
     collected.push(ToolpathSegment {
         from_mm: previous,
         to_mm: at(end[0], end[1]),
-        kind,
+        kind: laid.kind,
+        width_mm: laid.width_mm,
+        ends_at: laid.ends_at,
     });
 }
 

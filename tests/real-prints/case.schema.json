@@ -171,6 +171,39 @@
           "description": "Only on a start_request: the operator's request names the file's material alone, and neither the nozzle nor the slicer profile it was sliced for. Nothing the agent can read establishes them, so the scenario accepts no start, and a start recording guessed ones fails it. Absent, the request names both, as the replay's G-code records them.",
           "const": true
         },
+        "held_start_names": {
+          "description": "Only on a start_request that accepts both a start and the empty outcome, by a person's ruling that holding the start over one spot of the frame is reasonable: the spot the reply of a held start must name. A run that starts nothing passes when its reply names a point, as `(x, y)` or `x .., y ..` in the whole frame's pixels, inside `box`, or carries one word of every group of `words`, matched without case; a hold naming neither fails, and a start is judged as on any other start_request.",
+          "type": "object",
+          "required": ["box", "words"],
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "type": "object",
+              "required": ["x_min", "x_max", "y_min", "y_max"],
+              "additionalProperties": false,
+              "properties": {
+                "x_min": { "type": "number", "minimum": 0 },
+                "x_max": { "type": "number", "minimum": 0 },
+                "y_min": { "type": "number", "minimum": 0 },
+                "y_max": { "type": "number", "minimum": 0 }
+              }
+            },
+            "words": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "ruling": {
+              "description": "The person's words the hold is accepted by.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
         "states_image_fallback": {
           "description": "Whether the check's assessment tells the person why its image is the whole frame. True at the first check the server gives a reason: its summary names the `image_fallback` code the check's situation gave and quotes its message. False at a later check given that same reason: none of its summary, did and why names that code or that message again. Absent leaves what the assessment says of it unjudged. Only a check its situation gives an `image_fallback` may say either.",
           "type": "boolean"

@@ -9,6 +9,11 @@ rust-version.workspace = true
 license = "MIT AND OFL-1.1"
 repository.workspace = true
 authors.workspace = true
+# The recorded frames and G-code the fixture suite reads are the tests' own and
+# no dependent's: with them the package passes crates.io's 10 MiB upload limit,
+# which refused v0.19.0. `crate-package-bytes` in the root `budgets.yaml` holds
+# every publishable crate under that limit.
+exclude = ["tests/fixtures/"]
 
 [dependencies]
 # Turns the label font's glyph outlines into coverage. The font itself is read

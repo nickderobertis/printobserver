@@ -31,6 +31,13 @@ gate test reads.
   `tests/real-prints/cameras/core-one-2026-11-28-two-colour-box/two-colour-box.gcode`,
   whole: the 2026-11-28 reslice of the same box, as `OctoPrint` printed it,
   some lines with CRLF endings, kept byte for byte for the same reason.
+- `two-colour-box-2026-11-28.local-slice.gcode` — the same reslice as
+  `PrusaSlicer` 2.9.6 wrote it on the print PC, the slicer's local copy
+  (114,511 bytes, LF endings), from that print's capture
+  (`camera-recovery-proof/2026-11-28-two-colour-box/run/two-colour-box.gcode`
+  on the print PC): its blank lines and missing `M117`s put every offset past
+  its head somewhere other than the copy `OctoPrint` printed, whose offsets
+  the job reports.
 
 The panels crate's recorded-frame tests and `tools/camera-calibration`'s tests
 read these too, beside the bubbler plate's slice the server's tests carry.

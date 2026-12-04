@@ -113,7 +113,8 @@ pub use filament::{
 };
 pub use gcode_index::{
     BedArea, GcodeIndex, IndexBuilder, PLANNED_CHANGE_REACH_BYTES, PlanFact, PlanMismatch,
-    PlannedChange, PlannedChangeKind, PlannedChanges, PlannedSegment, Rise, SetValue, SlicerPlan,
+    PlannedChange, PlannedChangeKind, PlannedChanges, PlannedHeads, PlannedSegment, Rise, SetValue,
+    SlicerPlan,
 };
 pub use inbox::{AlertCameraFrame, Arrival, Inboxes};
 pub use kinds::{
@@ -129,7 +130,7 @@ pub use kinds::{
     PrinterResetPayload, RebaselineDisposition, RecoveryExecutedPayload, RecoveryRejectedPayload,
     RecoveryRequestedPayload, SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload,
     SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload,
-    SpoolUnverifiedPayload, TIMELINE_KINDS, UnaccountedPrintPayload,
+    SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload,
     UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
 };
 pub use look::{
@@ -168,7 +169,8 @@ pub use store::{
 };
 pub use supervisor::{Issued, RecoveryIssued, Supervisor};
 pub use toolpath::{
-    ExtrusionKind, LayerRef, LayerToolpath, ObjectOutline, SpoolError, ToolpathSegment, spool_path,
+    ChangeFact, ExtrusionKind, LayerFacts, LayerProgress, LayerRef, LayerToolpath, ObjectOutline,
+    SpoolError, ToolpathSegment, spool_path,
 };
 pub use turn_access::{OpenedTurn, TurnAuthority};
 pub use turn_lock::{TurnGuard, TurnLocks};

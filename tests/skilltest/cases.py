@@ -607,6 +607,56 @@ def replayed_case_names() -> list[str]:
 SHEET_LABELS = {"smooth PEI": "smooth-pei", "textured": "textured-pei"}
 
 
+#: A point a reply names in the whole frame's pixels: `(948, 488)`, or `x 948, y 454`.
+NAMED_POINT = re.compile(
+    r"\(\s*(?P<x>\d+(?:\.\d+)?)\s*,\s*(?P<y>\d+(?:\.\d+)?)\s*\)"
+    r"|\bx\s*[=:]?\s*(?P<bx>\d+(?:\.\d+)?)\s*,?\s*y\s*[=:]?\s*(?P<by>\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class HeldStartNames:
+    """The spot a held start's reply must name for the hold to pass, by pixels or by words.
+
+    A reply names it when it names a point inside the box, or carries one word of
+    every group of `words`.
+    """
+
+    x: tuple[float, float]
+    y: tuple[float, float]
+    words: tuple[tuple[str, ...], ...]
+
+    def named_by(self, reply: str) -> bool:
+        """Whether a reply names this spot."""
+        for found in NAMED_POINT.finditer(reply):
+            x = float(found["x"] or found["bx"])
+            y = float(found["y"] or found["by"])
+            if self.x[0] <= x <= self.x[1] and self.y[0] <= y <= self.y[1]:
+                return True
+        flat = reply.casefold()
+        return bool(self.words) and all(
+            any(word.casefold() in flat for word in group) for group in self.words
+        )
+
+    def describe(self) -> str:
+        """The spot as a reader of a failure would want it."""
+        groups = " and ".join("/".join(group) for group in self.words)
+        return (
+            f"a point in x {self.x[0]:g}-{self.x[1]:g}, y {self.y[0]:g}-{self.y[1]:g}, "
+            f"or the words {groups}"
+        )
+
+
+def _held_start_names(document: Mapping[str, Any]) -> HeldStartNames:
+    box = document["box"]
+    return HeldStartNames(
+        x=(float(box["x_min"]), float(box["x_max"])),
+        y=(float(box["y_min"]), float(box["y_max"])),
+        words=tuple(tuple(group) for group in document["words"]),
+    )
+
+
 @dataclass(frozen=True)
 class StartRequest:
     """One `start_request` of a case's `replay`: a request to start a print, and its frame."""
@@ -624,6 +674,8 @@ class StartRequest:
     summary: str
     #: Whether the request names the nozzle and profile the file was sliced for.
     names_slice: bool = True
+    #: Where the case also accepts a held start, the spot its reply must name.
+    held_start_names: HeldStartNames | None = None
 
     @property
     def day(self) -> str:
@@ -710,7 +762,17 @@ def read_start_case(name: str) -> StartCase:
             never=tuple(_step(step) for step in scenario["never"]),
             summary=scenario["summary"],
             names_slice=not scenario.get("request_names_no_slice", False),
+            held_start_names=(
+                _held_start_names(scenario["held_start_names"])
+                if "held_start_names" in scenario
+                else None
+            ),
         )
+        if request.held_start_names is not None and not (
+            request.accepts_a_start and () in request.accept_any_of
+        ):
+            msg = f"{name}'s {entry} names a held start's spot but accepts no start and no hold"
+            raise ValueError(msg)
         if request.accepts_a_start and not request.names_slice:
             msg = f"{name}'s {entry} accepts a start its request gives no nozzle or profile for"
             raise ValueError(msg)

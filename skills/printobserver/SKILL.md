@@ -19,7 +19,7 @@ Commands: [the command surface](reference/command-surface.md),
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
 4. **Decide.** By the order below.
-5. **To act, ask for the change, then answer.** Give a brief reason, and a duration if temporary.
+5. **To act, ask for the change, then answer.** Give a brief reason, a duration if temporary.
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
@@ -42,11 +42,11 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 A resume settles what a person resumed over, never a part off its walls: judge what is
 new or worse. No person moves a part: one off its place or moved since 3 moved itself: pause.
 
-- **Panels:** 1 the frame with this layer's planned toolpath (grey: the part under a support-only
-  layer); 2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last
-  check. Panel 1's lines are plan, not plastic. A part off its drawn walls, bare sheet inside them,
-  or moved since 3 came loose. An outline or new layers under the head or gantry, or too small or
-  thin to see, are hidden: judged next check, not paused. A whole frame is no defect.
+- **Panels:** 1 the frame with this layer's plan, keyed in the note with layer, colour and what
+  is hidden; dim grey: part under support; 2 a close-up, nothing drawn: every colour in it, red
+  included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, bare sheet inside them, or moved since
+  3 came loose. What head or gantry covers, or too thin, is hidden: judged next check, not paused.
+  A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below too: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
   Rough, porous or strung material is a defect even where planned: judge it in the close-up.
@@ -64,7 +64,7 @@ new or worse. No person moves a part: one off its place or moved since 3 moved i
 
 ## A planned colour change
 
-Each check, compare new layers' colour in panel 2 to the plan's: panel 1 draws walls red. A planned
+Compare new layers' colour in panel 2 to any panel 1 expects. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 from its layer up. Its few new layers are too hidden to judge, however they look: watch,
 pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;

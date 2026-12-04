@@ -28,8 +28,8 @@ use printobserver_types::{PrintId, Timestamp};
 
 use crate::camera_host::{Scripted, ScriptedHost};
 use crate::composite_checks::{
-    Camera, FILE, Journey, block_under, calibration_at, expected_composite, frame, index_of,
-    sha256, slice,
+    Camera, FILE, Journey, block_under, calibration_at, expected_check, expected_composite, frame,
+    index_of, sha256, slice,
 };
 use crate::lean_checks::handed;
 use crate::world::{OPERATOR, presenting};
@@ -73,9 +73,22 @@ fn calibration_named(name: &str) -> Value {
     .expect("JSON")
 }
 
-/// The print's slice with its colour changes made comments.
+/// The print's slice, as `OctoPrint` held and printed it, with its colour
+/// changes made comments.
 fn box_slice() -> Vec<u8> {
-    slice("two-colour-box-2026-11-28.gcode")
+    uninterrupted(&slice("two-colour-box-2026-11-28.gcode"))
+}
+
+/// The same slice as the slicer wrote it on the print PC, its local copy,
+/// with its colour changes made comments the same way: every offset past its
+/// head is somewhere other than `OctoPrint`'s copy's.
+fn local_box_slice() -> Vec<u8> {
+    uninterrupted(&slice("two-colour-box-2026-11-28.local-slice.gcode"))
+}
+
+/// A slice with each `M600` line made a comment of the same length.
+fn uninterrupted(slice: &[u8]) -> Vec<u8> {
+    slice
         .split(|byte| *byte == b'\n')
         .map(|line| {
             if line == b"M600" || line == b"M600\r" {
@@ -312,6 +325,59 @@ async fn checked_and_started(
     (checks, print_id)
 }
 
+/// What a check of the 2026-11-28 print is drawn from: the index of the copy
+/// `OctoPrint` printed, which the server spools, and the index of the
+/// slicer's local copy, which it never sees.
+struct Drawn<'a> {
+    spool: &'a printobserver_core::GcodeIndex,
+    local: &'a printobserver_core::GcodeIndex,
+    url: &'a str,
+    calibration: &'a printobserver_panels::CameraCalibration,
+    correction: Option<[f64; 2]>,
+}
+
+impl Drawn<'_> {
+    /// That the check handed `image` of `frame` at `position` is drawn through
+    /// the camera check's correction and split where the job stands in
+    /// `OctoPrint`'s copy; answers whether the slicer's local copy would have
+    /// put the job somewhere else in the layer, which the image then is not.
+    fn holds(
+        &self,
+        file: &str,
+        position: u64,
+        image: &[u8],
+        frame: &[u8],
+        earlier: Option<(&[u8], Timestamp)>,
+    ) -> bool {
+        let of = |index| {
+            expected_check(
+                index,
+                position,
+                frame,
+                earlier,
+                self.url,
+                self.calibration,
+                self.correction,
+            )
+        };
+        let drawn = of(self.spool);
+        assert_eq!(
+            image, drawn.jpeg,
+            "{file} is drawn through the camera check's correction, split where the job \
+             stands in OctoPrint's copy"
+        );
+        let misplaced = of(self.local);
+        if misplaced.text == drawn.text {
+            return false;
+        }
+        assert_ne!(
+            image, misplaced.jpeg,
+            "{file}: the split is not where the slicer's local copy stands"
+        );
+        true
+    }
+}
+
 /// A print started naming an aligned check of its sheet is shown the
 /// three-panel image through that check's correction at each of the checks
 /// v0.17.0 showed the plain frame at, the first-layer judgements that found the
@@ -340,28 +406,30 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
 
     let spool = tempfile::TempDir::new().expect("a spool directory");
     let index = index_of(&slice, &spool.path().join("index.gcode"));
+    let local = index_of(&local_box_slice(), &spool.path().join("local.gcode"));
     let calibrated = calibration_at(&calibration(), &url);
     let mut previous: Option<(Vec<u8>, Timestamp)> = None;
+    let mut told_apart = 0;
     for (at, (file, position)) in JUDGED.iter().enumerate() {
         let seen = checks.next(*position).await;
         let shown = situation(&seen);
         assert_eq!(shown["image_kind"], "three_panel", "{file}: {shown:#}");
         let (_, image) = handed(&seen);
-        assert_eq!(
-            image,
-            expected_composite(
-                &index,
-                *position,
-                &frames[at],
-                previous.as_ref().map(|(bytes, at)| (bytes.as_slice(), *at)),
-                &url,
-                &calibrated,
-                Some(shift_of(&check)),
-            ),
-            "{file} is drawn through the camera check's correction"
-        );
+        let earlier = previous.as_ref().map(|(bytes, at)| (bytes.as_slice(), *at));
+        let drawn = Drawn {
+            spool: &index,
+            local: &local,
+            url: &url,
+            calibration: &calibrated,
+            correction: Some(shift_of(&check)),
+        };
+        told_apart += usize::from(drawn.holds(file, *position, &image, &frames[at], earlier));
         previous = Some((frames[at].clone(), captured_at(&seen)));
     }
+    assert!(
+        told_apart > 0,
+        "at least one check stands somewhere else in the slicer's local copy"
+    );
     let events = history(&server, print_id).await;
     let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")
         .iter()

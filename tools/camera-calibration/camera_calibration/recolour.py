@@ -3,7 +3,8 @@ r"""Recolour the layers a camera frame shows between two heights, as a colour ch
     uv run --project tools/camera-calibration python -m camera_calibration.recolour \\
         --frame FRAME.jpg --calibration CALIBRATION.json --gcode SLICE.gcode \\
         --from-z 50 --to-z 58.8 --color '#FF0000' \\
-        --leave '1005,60 1100,60 1100,188 1008,190' --out recolour-FRAME.jpg
+        --leave '1005,60 1100,60 1100,188 1008,190' --out recolour-FRAME.jpg \\
+        [--filament light] [--every-extrusion]
 
 A real-print case's frames show one filament throughout. A case about a colour
 change is derived from one: every outer wall the slice lays from `--from-z` up to
@@ -16,6 +17,16 @@ The projection knows nothing of the toolhead standing over the top layer, so eac
 `--leave` names a polygon of the frame's pixels, `x,y` corners separated by
 spaces, that is left as it was: the toolhead's own silhouette where it hides the
 walls behind it.
+
+`--filament` says what the recoloured walls were printed in: `dark`, the default,
+for black or dark filament, whose dim shading is lifted into the new colour; or
+`light`, for white or light filament, whose bright shading is read down into it,
+so a lit white wall takes the new colour at full strength rather than washing out
+to a pale tint.
+
+`--every-extrusion` recolours everything the slice lays in that range, infill and
+inner walls included, rather than its outer walls alone: what a whole spool of
+the wrong colour lays, where its walls alone are what a part shows from outside.
 
 The output is a pure function of the inputs: the same frame, calibration, slice
 and arguments give the same JPEG bytes, which is what lets a test reproduce a
@@ -89,20 +100,27 @@ def camera(path: Path) -> tuple[Camera, tuple[int, int]]:
 
 
 def wall_mask(
-    layers: list[Layer], lens: Camera, shape: tuple[int, int], from_z: float, to_z: float
+    layers: list[Layer],
+    lens: Camera,
+    shape: tuple[int, int],
+    from_z: float,
+    to_z: float,
+    *,
+    every: bool = False,
 ) -> np.ndarray:
     """Where the outer walls laid from `from_z` to `to_z` fall on a frame taken at `to_z`.
 
     Each wall is projected with the bed dropped by `to_z`, drawn at fixed point so
     the same projection always draws the same pixels, and the bands between
-    successive layers closed.
+    successive layers closed. `every` draws every extrusion of those layers instead.
     """
     mask = np.zeros(shape, np.uint8)
     scale = 1 << SUBPIXEL_BITS
     for layer in layers:
-        if not (from_z - 1e-6 <= layer.z <= to_z + 1e-6) or not layer.outer:
+        laid = layer.segments if every else layer.outer
+        if not (from_z - 1e-6 <= layer.z <= to_z + 1e-6) or not laid:
             continue
-        walls = np.asarray(layer.outer, dtype=float)
+        walls = np.asarray(laid, dtype=float)
         ends = np.concatenate([walls[:, :2], walls[:, 2:]])
         world = np.hstack([ends, np.full((len(ends), 1), layer.z - to_z)])
         pixels = lens.project(world)
@@ -123,12 +141,15 @@ def wall_mask(
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((CLOSE_PX, CLOSE_PX), np.uint8))
 
 
-def recoloured(frame: np.ndarray, mask: np.ndarray, color: str) -> tuple[np.ndarray, int]:
+def recoloured(
+    frame: np.ndarray, mask: np.ndarray, color: str, *, light: bool = False
+) -> tuple[np.ndarray, int]:
     """The frame with what lies under `mask` in `color`, and how many pixels changed.
 
     A pixel keeps its own brightness as the new filament's shade: a shadow stays
     dark and a highlight light, so the part reads as one moulded in that colour.
-    Integer arithmetic throughout, so no platform's rounding moves a pixel.
+    `light` reads that brightness off a light filament's walls instead of a dark
+    one's. Integer arithmetic throughout, so no platform's rounding moves a pixel.
     """
     blue, green, red = (int(color[index : index + 2], 16) for index in (5, 3, 1))
     target = np.array([blue, green, red], np.int32)
@@ -137,9 +158,15 @@ def recoloured(frame: np.ndarray, mask: np.ndarray, color: str) -> tuple[np.ndar
     luma = (pixels[..., 2] * 299 + pixels[..., 1] * 587 + pixels[..., 0] * 114) // 1000
     # The shade, in thousandths of the colour: a tenth of it in black, rising by
     # 1.6 times the luma, with white mixed in above three quarters of full luma.
-    shade = 100 + luma * 1600 // 255
+    if light:
+        # A quarter of the colour in black, the whole of it at full luma, and
+        # only a glint's white mixed in at the very top.
+        shade = 250 + luma * 750 // 255
+        white = np.maximum(luma - 247, 0)[..., None] * 6
+    else:
+        shade = 100 + luma * 1600 // 255
+        white = np.maximum(luma - 191, 0)[..., None] * 4
     shaded = target[None, None, :] * shade[..., None] // 1000
-    white = np.maximum(luma - 191, 0)[..., None] * 4
     painted = np.clip(shaded + white, 0, 255).astype(np.uint8)
     chosen = mask > 0
     out = frame.copy()
@@ -192,6 +219,17 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="a polygon of pixels left as they were, 'x,y x,y x,y ...'; repeatable",
     )
+    parser.add_argument(
+        "--filament",
+        choices=("dark", "light"),
+        default="dark",
+        help="what the recoloured walls were printed in: dark (the default) or light",
+    )
+    parser.add_argument(
+        "--every-extrusion",
+        action="store_true",
+        help="recolour every extrusion of those layers, infill included, not the outer walls alone",
+    )
     parser.add_argument("--out", type=Path, required=True, help="where the JPEG is written")
     args = parser.parse_args(argv)
     if args.from_z > args.to_z:
@@ -215,13 +253,21 @@ def main(argv: list[str] | None = None) -> int:
                 f"was fitted to {size[0]}x{size[1]} frames"
             )
             raise RecolourError(msg)
-        mask = wall_mask(parse(args.gcode), lens, frame.shape[:2], args.from_z, args.to_z)
+        mask = wall_mask(
+            parse(args.gcode),
+            lens,
+            frame.shape[:2],
+            args.from_z,
+            args.to_z,
+            every=args.every_extrusion,
+        )
         for left in args.leave:
             cv2.fillPoly(mask, [left], 0)
-        out, changed = recoloured(frame, mask, args.color)
+        out, changed = recoloured(frame, mask, args.color, light=args.filament == "light")
         if changed == 0:
             msg = (
-                f"no outer wall from Z {args.from_z} to {args.to_z} mm falls on {args.frame} "
+                f"no {'extrusion' if args.every_extrusion else 'outer wall'} from Z {args.from_z} "
+                f"to {args.to_z} mm falls on {args.frame} "
                 "outside the polygons left as they were: nothing would change"
             )
             raise RecolourError(msg)

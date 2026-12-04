@@ -434,6 +434,16 @@ pub fn compose_at(
             .transpose()
             .map_err(unread)?
     };
+    let facts = index.layer_facts(position, &toolpath);
+    // Where the plan has had the nozzle over the moves the printer may still
+    // hold: a spool that cannot be read for it leaves the head unplaced, which
+    // the text says, rather than the check without its image.
+    let head_trail_mm = index
+        .planned_heads_before(position, printobserver_panels::occlusion::QUEUED_MOVES)
+        .ok()
+        .flatten()
+        .map(|heads| heads.trail)
+        .unwrap_or_default();
     compose_check_image(&CheckImageInputs {
         current_jpeg: current.0,
         current_at: current.1,
@@ -446,8 +456,25 @@ pub fn compose_at(
         print_z_mm,
         calibration,
         correction,
+        file_position_bytes: Some(position),
+        facts: facts.as_ref(),
+        head_trail_mm: &head_trail_mm,
+        // The printer reports no head position while it prints: the watch's
+        // own reads are of an idle printer, and the firmware answers a
+        // position query with where its queue ends, not where the head is.
+        reported_head_mm: None,
     })
     .map_err(WholeFrameReason::Refused)
+}
+
+/// What a check's line adds of panel 1: the lines the turn is told of its
+/// drawing, which the image itself carries no text of.
+#[must_use]
+pub fn panel_one_clause(text: &[String]) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
+    format!("; panel 1: {}", text.join("; "))
 }
 
 /// Why a judged frame of a print whose plan places it may not be drawn on.
@@ -811,6 +838,7 @@ impl PanelImages {
             shown.captured_at,
             earlier.as_ref().map(|(_, at)| *at),
         );
+        note.push_str(&panel_one_clause(&composed.text));
         if shown.made_for == ImageUse::Check
             && let Some(clause) = self.growth_clause(print_id, plan, &current, url, calibration)
         {

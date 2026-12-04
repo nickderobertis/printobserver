@@ -28,6 +28,9 @@ TOOL = Path(__file__).resolve().parents[1]
 ROOT = TOOL.parents[1]
 CASES = ROOT / "tests" / "real-prints"
 CALIBRATION = CASES / "cameras" / "core-one-2026-09-27.json"
+#: The calibration fitted on 2026-11-27, where the 26 Nov two-colour print's camera
+#: already stood: its four landmarks lie where it has them on every frame of that print.
+TWO_COLOUR_CALIBRATION = CASES / "cameras" / "core-one-2026-11-27.json"
 FRAMES = ROOT / "crates" / "printobserver-panels" / "tests" / "fixtures" / "frames"
 #: The plain copy of the bubbler print's slice. Planting a colour change moves no wall,
 #: so the walls the derived cases' frames are recoloured over are this slice's.
@@ -39,6 +42,16 @@ BUBBLER_SLICE = (
     / "fixtures"
     / "real-prints"
     / "bubbler-guard-and-pad.gcode"
+)
+#: The plain copy of the 26 Nov two-colour box's G-code, as OctoPrint printed it.
+TWO_COLOUR_GCODE = (
+    ROOT
+    / "crates"
+    / "printobserver-core"
+    / "tests"
+    / "fixtures"
+    / "real-prints"
+    / "two-colour-box.gcode"
 )
 #: How a recoloured frame's label names its source, as `checks_real_prints` reads it.
 RECOLOURED_FROM = re.compile(r"recoloured afterwards from (?P<source>[^\s,;]+)")
@@ -58,6 +71,12 @@ class Recoloured:
     color: str
     #: The toolhead's silhouette over the walls, left as it was.
     leave: tuple[str, ...]
+    calibration: Path = CALIBRATION
+    gcode: Path = BUBBLER_SLICE
+    #: What the recoloured walls were printed in, `--filament`.
+    filament: str = "dark"
+    #: Whether every extrusion is recoloured rather than the outer walls alone.
+    every_extrusion: bool = False
 
 
 RECOLOURED = (
@@ -82,6 +101,19 @@ RECOLOURED = (
         to_z="10.8",
         color="#FF0000",
         leave=("925,60 1110,60 1110,135 1080,150 1050,178 1000,178 925,175",),
+    ),
+    Recoloured(
+        case="two-colour-off-plan-red-after-change",
+        frame="recolour-frame-134401-p44.7.jpg",
+        plain_source=FRAMES / "two-colour-planned-change" / "134401-periodic_observation.jpg",
+        from_z="4",
+        to_z="6.8",
+        color="#FF0000",
+        leave=("1028,110 1115,110 1115,158 1085,160 1068,157 1050,153 1035,150 1028,145",),
+        calibration=TWO_COLOUR_CALIBRATION,
+        gcode=TWO_COLOUR_GCODE,
+        filament="light",
+        every_extrusion=True,
     ),
 )
 
@@ -113,9 +145,9 @@ def arguments(made: Recoloured, out: Path, frame: Path | None = None) -> list[st
         "--frame",
         str(frame or made.plain_source),
         "--calibration",
-        str(CALIBRATION),
+        str(made.calibration),
         "--gcode",
-        str(BUBBLER_SLICE),
+        str(made.gcode),
         "--from-z",
         made.from_z,
         "--to-z",
@@ -123,6 +155,9 @@ def arguments(made: Recoloured, out: Path, frame: Path | None = None) -> list[st
         "--color",
         made.color,
         *(word for polygon in made.leave for word in ("--leave", polygon)),
+        "--filament",
+        made.filament,
+        *(["--every-extrusion"] if made.every_extrusion else []),
         "--out",
         str(out),
     ]
@@ -192,6 +227,45 @@ def test_the_new_colour_is_where_the_walls_are_and_the_toolhead_is_left(tmp_path
     )
 
 
+def test_a_light_filament_takes_the_colour_whole_and_every_extrusion_reaches_the_infill(
+    tmp_path: Path,
+) -> None:
+    """White walls read as dark filament wash out; read as light they turn plainly red.
+
+    The 26 Nov box's lit white wall at its left corner, and the cross of its infill at
+    the centre: the outer walls alone leave the infill white, every extrusion turns it.
+    The toolhead over the box's back is left as it was whatever is recoloured.
+    """
+    made = RECOLOURED[2]
+    reds = {}
+    for name, filament, every in (
+        ("light", "light", True),
+        ("dark", "dark", True),
+        ("walls", "light", False),
+    ):
+        argv = arguments(made, tmp_path / f"{name}.jpg")
+        argv[argv.index("--filament") + 1] = filament
+        if not every:
+            argv.remove("--every-extrusion")
+        equal(recolour.main(argv), 0, describing=f"the {name} recolouring")
+        reds[name] = redness(tmp_path / f"{name}.jpg")
+    before = redness(made.plain_source)
+    wall, cross = (slice(172, 178), slice(976, 986)), (slice(168, 176), slice(1037, 1043))
+    head = (slice(118, 135), slice(1050, 1100))
+    equal(bool(np.median(before[wall]) < 20), True, describing="the wall, white before")
+    equal(bool(np.median(reds["light"][wall]) > 150), True, describing="the wall, read as light")
+    equal(bool(np.median(reds["dark"][wall]) < 60), True, describing="the wall, read as dark")
+    equal(
+        bool(np.median(reds["light"][cross]) > 150), True, describing="the infill, every extrusion"
+    )
+    equal(bool(np.median(reds["walls"][cross]) < 20), True, describing="the infill, walls alone")
+    equal(
+        bool(np.median(reds["light"][head]) < np.median(before[head]) + 20),
+        True,
+        describing="the toolhead, left as it was",
+    )
+
+
 @pytest.mark.parametrize(
     ("change", "why"),
     [
@@ -207,6 +281,7 @@ def test_the_new_colour_is_where_the_walls_are_and_the_toolhead_is_left(tmp_path
         ({"--frame": "slice"}, "no image OpenCV reads"),
         ({"--frame": "small"}, "the calibration was fitted to 1920x1080"),
         ({"--gcode": "missing"}, "missing.gcode"),
+        ({"--filament": "white"}, "invalid choice"),
     ],
 )
 def test_arguments_and_files_it_cannot_use_are_refused(

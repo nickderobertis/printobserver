@@ -15,6 +15,7 @@ from typing import NamedTuple, Protocol
 from repo_checks import (
     ci_budgets,
     commands,
+    crate_packages,
     gate_tier,
     gh_release,
     git_lfs_release,
@@ -73,6 +74,8 @@ COMMANDS = (
     "ci_check_time_budget",
     "ci_job_count_budget",
     "ci_budgets",
+    "crate_package_bytes_budget",
+    "crate_package_budget",
     "telemetry_budget",
 )
 
@@ -206,6 +209,10 @@ def main(argv: list[str] | None = None) -> int:
             return ci_budgets.measure_job_count()
         case "ci_budgets":
             return ci_budgets.check_budgets(repo)
+        case "crate_package_bytes_budget":
+            return crate_packages.measure()
+        case "crate_package_budget":
+            return crate_packages.check_budget(repo)
         case "telemetry_budget":
             return telemetry_budget.measure(parsed.argument, parsed.figure)
         case "lint-windows-target":

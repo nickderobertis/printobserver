@@ -129,6 +129,11 @@ mod skilled;
 mod spooling;
 #[path = "journeys/surface.rs"]
 mod surface;
+// The responder binary this journey runs is built only under the feature this
+// crate's own test target is run with.
+#[cfg(feature = "test-responder")]
+#[path = "journeys/turn_images.rs"]
+mod turn_images;
 #[path = "journeys/turn_launcher.rs"]
 mod turn_launcher;
 #[path = "journeys/watching.rs"]

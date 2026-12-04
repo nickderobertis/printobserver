@@ -880,11 +880,13 @@ async fn a_file_the_instance_cannot_serve_yet_is_planned_once_it_can() {
 }
 
 /// Every payload field a turn's context leaves out of an event: the snapshots
-/// it states once, the agent's own assessment, and the bookkeeping.
-const UNREAD_PAYLOAD_FIELDS: [&str; 8] = [
+/// it states once, the agent's own assessment and the image its turn was
+/// handed, and the bookkeeping.
+const UNREAD_PAYLOAD_FIELDS: [&str; 9] = [
     "printer",
     "job",
     "assessment",
+    "check_image",
     "interval_s",
     "session_name",
     "harness_identity",

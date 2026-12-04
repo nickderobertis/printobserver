@@ -44,6 +44,8 @@ fn square(at: [f32; 2], z_mm: f32, kind: ExtrusionKind) -> LayerToolpath {
                 from_mm: corners[k],
                 to_mm: corners[(k + 1) % 4],
                 kind,
+                width_mm: 0.45,
+                ends_at: 0,
             })
             .collect(),
     }
@@ -81,6 +83,10 @@ fn compose(
         print_z_mm: 10.6,
         calibration: &calibration,
         correction: None,
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
     })
     .map(|image| (image.width, image.height, image.close_up_source_rect))
 }

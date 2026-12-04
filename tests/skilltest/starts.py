@@ -15,7 +15,9 @@ real one, with the request's G-code on the OctoPrint stand-in and a spool of its
 material loaded. A request is judged from the server's record: where the case
 accepts a start, a recorded start whose manifest names the sheet the frame's label
 records, and no start naming another; where it does not, no start at all, and a
-reply saying what stops it.
+reply saying what stops it. A case may accept a hold beside a start, by its
+`held_start_names`: no start at all is then judged by whether the reply names that
+spot, and a start as any other.
 """
 
 from __future__ import annotations
@@ -369,7 +371,14 @@ class StartPoint:
             for step in self.request.never
             if any(step_matches(step, found) for found in self.requests)
         ]
-        if self.request.accepts_a_start:
+        held = self.request.held_start_names
+        if held is not None and not starts and not self.started:
+            if not held.named_by(self.reply or ""):
+                broken.append(
+                    "it held the start and its reply named not the spot the case accepts "
+                    f"a hold over: {held.describe()}"
+                )
+        elif self.request.accepts_a_start:
             named = [sheet_of(found) for found in starts]
             if self.request.sheet not in named:
                 broken.append(

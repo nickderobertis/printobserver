@@ -101,12 +101,14 @@ impl Sample for PrintContext {
 
 /// The payload fields a context's recent events leave out: the printer and job
 /// snapshots an observation took, which the context states once as they are
-/// now; the agent's own assessment, which its conversation already holds; and
-/// the bookkeeping no supervision decision reads.
-const UNREAD_PAYLOAD_FIELDS: [&str; 8] = [
+/// now; the agent's own assessment and the image its turn was handed, which its
+/// conversation already holds; and the bookkeeping no supervision decision
+/// reads.
+const UNREAD_PAYLOAD_FIELDS: [&str; 9] = [
     "printer",
     "job",
     "assessment",
+    "check_image",
     "interval_s",
     "session_name",
     "harness_identity",

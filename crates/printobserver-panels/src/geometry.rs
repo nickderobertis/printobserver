@@ -23,6 +23,17 @@ pub(crate) struct Projected {
     pub(crate) to: [f64; 2],
     /// What it lays.
     pub(crate) kind: ExtrusionKind,
+    /// The extrusion width its segment is laid at, in millimetres; 0 when the
+    /// file states none.
+    pub(crate) width_mm: f32,
+    /// The file offset just past its segment's line.
+    pub(crate) ends_at: u64,
+    /// Its middle on the bed, in millimetres.
+    pub(crate) middle_mm: [f64; 2],
+    /// Its unit direction on the bed.
+    pub(crate) direction_mm: [f64; 2],
+    /// Its length on the bed, in millimetres.
+    pub(crate) length_mm: f64,
 }
 
 /// Every segment of a layer, projected with the print at `print_z_mm`, each
@@ -39,12 +50,13 @@ pub(crate) fn project_toolpath(
     for segment in &toolpath.segments {
         let from = segment.from_mm.map(f64::from);
         let to = segment.to_mm.map(f64::from);
-        let length = (to[0] - from[0]).hypot(to[1] - from[1]);
-        let pieces = (length / PIECE_MM).ceil().clamp(1.0, 1024.0);
+        let length_mm = (to[0] - from[0]).hypot(to[1] - from[1]);
+        let pieces = (length_mm / PIECE_MM).ceil().clamp(1.0, 1024.0);
         let mut previous = projector.pixel([from[0], from[1], z]);
         let mut k = 1.0;
         while k <= pieces {
             let t = k / pieces;
+            let half = (k - 0.5) / pieces;
             let next = projector.pixel([
                 from[0] + t * (to[0] - from[0]),
                 from[1] + t * (to[1] - from[1]),
@@ -57,6 +69,18 @@ pub(crate) fn project_toolpath(
                         from: a,
                         to: b,
                         kind: segment.kind,
+                        width_mm: segment.width_mm,
+                        ends_at: segment.ends_at,
+                        middle_mm: [
+                            from[0] + half * (to[0] - from[0]),
+                            from[1] + half * (to[1] - from[1]),
+                        ],
+                        length_mm: length_mm / pieces,
+                        direction_mm: if length_mm > 0.0 {
+                            [(to[0] - from[0]) / length_mm, (to[1] - from[1]) / length_mm]
+                        } else {
+                            [1.0, 0.0]
+                        },
                     });
                 }
             }
@@ -210,6 +234,8 @@ mod tests {
                 from_mm: [120.0, 100.0],
                 to_mm: [122.0, 100.0],
                 kind: ExtrusionKind::Wall,
+                width_mm: 0.45,
+                ends_at: 0,
             }],
         };
         let read = |value: &Value| {

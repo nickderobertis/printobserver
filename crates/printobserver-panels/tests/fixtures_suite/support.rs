@@ -124,6 +124,8 @@ fn gcode_of(case: &str) -> PathBuf {
         ),
         "petg-spool-jam-air-print" => core.join("air-print-plate-three-layers.gcode"),
         "two-colour-planned-change" => core.join("two-colour-box.gcode"),
+        "panel-one-kinds" => fixtures().join("gcode/panel-one-kinds.gcode"),
+        "calibration-plate" => fixtures().join("gcode/calibration-plate-250x220.gcode"),
         other => panic!("no slice for {other}"),
     }
 }
@@ -148,6 +150,13 @@ pub fn index(case: &str) -> Arc<GcodeIndex> {
     let index = Arc::new(builder.finish());
     held.insert(case.to_owned(), Arc::clone(&index));
     index
+}
+
+/// A case's spool copy, the file the server's byte offsets are measured
+/// against, as its index wrote it.
+pub fn spooled(case: &str) -> Vec<u8> {
+    let _ = index(case);
+    std::fs::read(spool_dir().join(format!("{case}.gcode"))).expect("the spool is there")
 }
 
 /// This process's spool directory.

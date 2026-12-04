@@ -252,6 +252,10 @@ fn compose_through(
         print_z_mm: print_z,
         calibration,
         correction: Some(correction),
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
     })
 }
 
