@@ -504,25 +504,56 @@ fn panel_two_is_untouched_by_what_panel_one_draws() {
     );
 }
 
-/// The jar top, its frame with the print head over the part.
-const JAR: &str = "jar-top-petg-healthy";
+/// A recorded frame with the print head standing over the part, rendered at
+/// the file position its fixture records.
+struct HeadOver {
+    /// The case the frame is from.
+    case: &'static str,
+    /// The frame's file among that case's fixtures.
+    file: &'static str,
+    /// The head's hot end and duct in that frame, in source pixels `[x0, y0,
+    /// x1, y1]`, marked by eye inside the head's own outline.
+    body_px: [u32; 4],
+    /// Whether the frame is composed through the correction of no shift the
+    /// server recovers a shifted camera's view with, rather than checked
+    /// against the calibration's landmarks.
+    recovered: bool,
+}
 
-/// `agent-027-obs-124858-p38.9.jpg`: the head stands over the jar's top
-/// surface. It is rendered at file position 2198070, the position the case
-/// recorded for that frame (`tests/fixtures/frames.json`, from
-/// `tests/real-prints/jar-top-petg-healthy/case.json`).
-const HEAD_OVER: &str = "agent-027-obs-124858-p38.9.jpg";
+/// `jar-top-petg-healthy`'s `agent-027-obs-124858-p38.9.jpg`: the head stands
+/// over the jar's top surface. It is rendered at file position 2198070, the
+/// position the case recorded for that frame (`tests/fixtures/frames.json`,
+/// from `tests/real-prints/jar-top-petg-healthy/case.json`).
+const JAR_TOP: HeadOver = HeadOver {
+    case: "jar-top-petg-healthy",
+    file: "agent-027-obs-124858-p38.9.jpg",
+    body_px: [880, 40, 990, 130],
+    recovered: false,
+};
 
-/// The head's hot end and duct in that frame, in source pixels `[x0, y0, x1,
-/// y1]`, marked by eye inside the head's own outline.
-const HEAD_BODY_PX: [u32; 4] = [880, 40, 990, 130];
+/// `two-colour-planned-change`'s `131408-periodic_observation.jpg`, the
+/// 26 Nov 2026 two-colour box at layer 10 with the head standing over it and
+/// hiding it, the frame the agent once paused on as a missing part. It is
+/// rendered at file position 24738, the position the case recorded for that
+/// frame from its job snapshot (`tests/fixtures/frames.json`, from
+/// `tests/real-prints/two-colour-planned-change/case.json`'s
+/// `carry-on-with-the-head-over-the-part`). The camera had shifted since its
+/// calibration, and the server recovers a frame this far above its first
+/// layer with a correction of no shift (`recovery.rs`), so it is composed
+/// through that.
+const BOX_UNDER_HEAD: HeadOver = HeadOver {
+    case: "two-colour-planned-change",
+    file: "131408-periodic_observation.jpg",
+    body_px: [960, 110, 1100, 200],
+    recovered: true,
+};
 
-/// Compose the head-over frame with the layer at its recorded position, and
+/// Compose a head-over frame with the layer at its recorded position, and
 /// the plan's queued moves as the head's trail, or none.
-fn compose_head_over(trail: bool) -> CheckImage {
+fn compose_head_over(over: &HeadOver, trail: bool) -> CheckImage {
     let calibration = calibration();
-    let index = index(JAR);
-    let position = recorded_position(JAR, HEAD_OVER);
+    let index = index(over.case);
+    let position = recorded_position(over.case, over.file);
     let layer = index.layer_at(position).expect("a layer");
     let path = index.layer_toolpath(layer).expect("the layer");
     let print_z = index.layer_z_mm(layer).expect("a height");
@@ -532,8 +563,9 @@ fn compose_head_over(trail: bool) -> CheckImage {
         .expect("the spool reads")
         .expect("a layer")
         .trail;
-    let current = frame(JAR, HEAD_OVER);
+    let current = frame(over.case, over.file);
     let url = snapshot_url();
+    let unshifted = ViewCorrection::translation([0.0, 0.0], Vec::new());
     compose_check_image(&CheckImageInputs {
         current_jpeg: &current,
         current_at: Timestamp::now(),
@@ -545,7 +577,7 @@ fn compose_head_over(trail: bool) -> CheckImage {
         object_layer_below: None,
         print_z_mm: print_z,
         calibration: &calibration,
-        correction: None,
+        correction: over.recovered.then_some(&unshifted),
         file_position_bytes: Some(position),
         facts: facts.as_ref(),
         head_trail_mm: if trail { &heads } else { &[] },
@@ -556,39 +588,27 @@ fn compose_head_over(trail: bool) -> CheckImage {
 
 /// How many pixels of the head's body in panel 1 the drawing changed from
 /// the plain scaled frame.
-fn drawn_over_head(image: &CheckImage) -> usize {
+fn drawn_over_head(over: &HeadOver, image: &CheckImage) -> usize {
     let first = first_panel(&decode(image));
     let plain = image::imageops::resize(
-        &decoded(JAR, HEAD_OVER),
+        &decoded(over.case, over.file),
         PANEL_WIDTH,
         PANEL_HEIGHT,
         FilterType::Triangle,
     );
-    let [x0, y0, x1, y1] = HEAD_BODY_PX.map(|value| value * PANEL_WIDTH / 1920);
+    let [x0, y0, x1, y1] = over.body_px.map(|value| value * PANEL_WIDTH / 1920);
     (x0..x1)
         .flat_map(|x| (y0..y1).map(move |y| (x, y)))
         .filter(|(x, y)| distance(*first.get_pixel(*x, *y), *plain.get_pixel(*x, *y)) > 60)
         .count()
 }
 
-/// With the print head over the part, no path is drawn over the head: the
-/// layer's plan under it, drawn there when where the head stands is not
-/// known, is left undrawn once the plan's queued moves place it, and the text
-/// says how much of the layer is hidden and that it is not visible.
-#[test]
-fn nothing_is_drawn_over_the_print_head_and_the_text_says_it_is_hidden() {
-    let unplaced = compose_head_over(false);
-    let placed = compose_head_over(true);
-    let over_unplaced = drawn_over_head(&unplaced);
-    assert!(
-        over_unplaced >= 200,
-        "unplaced, the plan is drawn over the head ({over_unplaced} pixels)"
-    );
-    let over_placed = drawn_over_head(&placed);
-    assert!(
-        over_placed <= 20,
-        "placed, nothing is drawn over the head ({over_placed} pixels)"
-    );
+/// The frame drawn unplaced and placed, and how many pixels each draws over
+/// the head, after checking the placed text says what is hidden and the
+/// unplaced text that where the head stands is unknown.
+fn head_over_drawn(over: &HeadOver) -> (usize, usize) {
+    let unplaced = compose_head_over(over, false);
+    let placed = compose_head_over(over, true);
     let hidden = placed
         .text
         .iter()
@@ -599,6 +619,53 @@ fn nothing_is_drawn_over_the_print_head_and_the_text_says_it_is_hidden() {
         unplaced
             .text
             .iter()
-            .any(|line| line.contains("where the head and gantry stand is unknown"))
+            .any(|line| line.contains("where the head and gantry stand is unknown")),
+        "{:?}",
+        unplaced.text
+    );
+    (
+        drawn_over_head(over, &unplaced),
+        drawn_over_head(over, &placed),
+    )
+}
+
+/// With the print head over the jar's top, no path is drawn over the head:
+/// the layer's plan under it, drawn there when where the head stands is not
+/// known, is left undrawn once the plan's queued moves place it, and the text
+/// says how much of the layer is hidden and that it is not visible.
+#[test]
+fn nothing_is_drawn_over_the_print_head_and_the_text_says_it_is_hidden() {
+    let (unplaced, placed) = head_over_drawn(&JAR_TOP);
+    assert!(
+        unplaced >= 200,
+        "unplaced, the plan is drawn over the head ({unplaced} pixels)"
+    );
+    assert!(
+        placed <= 20,
+        "placed, nothing is drawn over the head ({placed} pixels)"
+    );
+}
+
+/// With the print head standing over the 26 Nov two-colour box at layer 10,
+/// the box's walls are drawn across the head's hot end while where the head
+/// stands is unknown, and the whole layer is left undrawn and named hidden
+/// once the plan's queued moves place it.
+#[test]
+fn the_two_colour_box_under_the_head_is_left_undrawn_and_named_hidden() {
+    let (unplaced, placed) = head_over_drawn(&BOX_UNDER_HEAD);
+    assert!(
+        unplaced >= 200,
+        "unplaced, the box's walls are drawn over the head ({unplaced} pixels)"
+    );
+    assert!(
+        placed <= 20,
+        "placed, nothing is drawn over the head ({placed} pixels)"
+    );
+    let text = compose_head_over(&BOX_UNDER_HEAD, true).text;
+    assert!(
+        text.iter()
+            .any(|line| line
+                .starts_with("hidden by head or gantry (dotted edge): 100% of this layer")),
+        "the whole layer is under the head: {text:?}"
     );
 }
