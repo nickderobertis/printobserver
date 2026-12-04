@@ -732,7 +732,7 @@ fn a_file_planning_no_colour_change_expects_no_colour() {
     assert!(facts.change.is_none());
     let lines = facts.lines();
     assert!(
-        lines[0].ends_with("no colour expected: the file plans no colour change here"),
+        lines[0].contains("no colour expected; no change ahead"),
         "{lines:?}"
     );
     assert!(

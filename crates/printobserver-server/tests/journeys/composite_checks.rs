@@ -705,14 +705,14 @@ fn told_panel_one(plan: &Plan<'_>, said: &str, installer: &str) {
     // A file planning no colour change expects no colour: its sliced colour
     // says nothing of the spool loaded.
     let colour = facts.expected_colour.as_deref().map_or_else(
-        || "no colour expected: the file plans no colour change here".to_owned(),
+        || "no colour expected".to_owned(),
         |colour| format!("expect {colour}"),
     );
     assert!(
         said.starts_with(&format!(
-            "; panel 1's text reads: layer {} of {}, Z {:.2} mm, {colour}",
+            "; panel 1: layer {}/{}, Z {:.2} mm, {colour}; ",
             facts.number, facts.count, facts.z_mm
-        )) && said.contains("% of this layer sent, by path length"),
+        )) && said.contains("% sent by length, bold: "),
         "{installer}: the turn is told panel 1's layer and how far through it the job is: {said}"
     );
 }

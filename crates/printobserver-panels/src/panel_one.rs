@@ -426,8 +426,9 @@ fn mark_head(panel: &mut RgbImage, [x, y]: [f32; 2]) {
     draw_hollow_circle_mut(panel, centre, 12, HEAD_MARK);
 }
 
-/// The text block's lines: the layer's facts, what is hidden, and whether the
-/// head is marked; the same lines a check's turn is told.
+/// The text block's lines: the layer's facts, then one line of what is
+/// hidden and whether the head is marked; the same lines a check's turn is
+/// told.
 #[must_use]
 pub(crate) fn lines(
     facts: Option<&LayerFacts>,
@@ -436,28 +437,25 @@ pub(crate) fn lines(
     head_marked: bool,
 ) -> Vec<String> {
     let mut lines = facts.map(LayerFacts::lines).unwrap_or_default();
-    lines.push(hidden_line(occluded, drawn));
-    lines.push(if head_marked {
-        "white ring: the head where the printer reported it".to_owned()
+    let head = if head_marked {
+        "white ring: head as reported"
     } else {
-        "no head mark: the printer reports no head position".to_owned()
-    });
+        "no head mark: no position reported"
+    };
+    lines.push(format!("{}; {head}", hidden_line(occluded, drawn)));
     lines
 }
 
 /// What the text says of the head and gantry.
 fn hidden_line(occluded: bool, drawn: Drawn) -> String {
     if !occluded {
-        return "where the head and gantry stand is unknown: any of this layer may be hidden by them"
-            .to_owned();
+        return "head/gantry place unknown: any of the layer may be hidden".to_owned();
     }
     if drawn.hidden_mm <= 0.0 || drawn.total_mm <= 0.0 {
-        return "the head and gantry hide none of this layer's path".to_owned();
+        return "head/gantry hide none of the layer".to_owned();
     }
     let share = (100.0 * drawn.hidden_mm / drawn.total_mm)
         .round()
         .clamp(1.0, 100.0);
-    format!(
-        "hidden by head or gantry (dotted edge): {share:.0}% of this layer, not drawn, not visible"
-    )
+    format!("hidden by head/gantry (dotted edge): {share:.0}%, not drawn, not visible")
 }

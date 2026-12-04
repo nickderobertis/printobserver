@@ -385,10 +385,10 @@ fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
     );
     let text = image.text.join("\n");
     for said in [
-        "layer 1 of 3, Z 0.20 mm, expect #000000",
-        "next: colour change 1 at layer 2, Z 0.40 mm, to #FFFFFF",
-        "sent (bold, in colour): wall, sparse infill, solid infill, top solid infill, bridge, support, overhang",
-        "still to print (thin grey): sparse infill",
+        "layer 1/3, Z 0.20 mm, expect #000000",
+        "colour change 1 next: layer 2, Z 0.40 mm, to #FFFFFF",
+        "bold: wall, sparse, solid, top solid, bridge, support, overhang",
+        "to print, grey: sparse",
         "no head mark",
     ] {
         assert!(text.contains(said), "{said:?} is in {text:?}");
@@ -400,7 +400,7 @@ fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
         .progress
         .percent_sent();
     assert!((1..100).contains(&share));
-    assert!(text.contains(&format!("{share}% of this layer sent, by path length")));
+    assert!(text.contains(&format!("{share}% sent by length, bold: ")));
 
     let second = index
         .layer_toolpath(LayerRef::of_index(1))
@@ -415,10 +415,10 @@ fn the_text_block_says_the_layer_its_colour_its_change_and_its_progress() {
     );
     let text = image.text.join("\n");
     for said in [
-        "layer 2 of 3, Z 0.40 mm, expect #FFFFFF",
-        "colour change 1 made just before this layer, to #FFFFFF",
-        "100% of this layer sent",
-        "still to print (thin grey): nothing",
+        "layer 2/3, Z 0.40 mm, expect #FFFFFF",
+        "colour change 1 just made, to #FFFFFF",
+        "100% sent by length",
+        "to print, grey: nothing",
     ] {
         assert!(text.contains(said), "{said:?} is in {text:?}");
     }
@@ -461,13 +461,13 @@ fn no_head_mark_is_drawn_without_a_reported_position() {
         unmarked
             .text
             .iter()
-            .any(|line| line.starts_with("no head mark"))
+            .any(|line| line.ends_with("; no head mark: no position reported"))
     );
     assert!(
         marked
             .text
             .iter()
-            .any(|line| line.starts_with("white ring"))
+            .any(|line| line.ends_with("; white ring: head as reported"))
     );
 }
 
@@ -612,14 +612,15 @@ fn head_over_drawn(over: &HeadOver) -> (usize, usize) {
     let hidden = placed
         .text
         .iter()
-        .find(|line| line.starts_with("hidden by head or gantry"))
+        .find(|line| line.starts_with("hidden by head/gantry (dotted edge): "))
         .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
-    assert!(hidden.ends_with("not drawn, not visible"), "{hidden}");
+    assert!(hidden.contains("%, not drawn, not visible; "), "{hidden}");
     assert!(
         unplaced
             .text
             .iter()
-            .any(|line| line.contains("where the head and gantry stand is unknown")),
+            .any(|line| line
+                .starts_with("head/gantry place unknown: any of the layer may be hidden")),
         "{:?}",
         unplaced.text
     );
@@ -664,8 +665,7 @@ fn the_two_colour_box_under_the_head_is_left_undrawn_and_named_hidden() {
     let text = compose_head_over(&BOX_UNDER_HEAD, true).text;
     assert!(
         text.iter()
-            .any(|line| line
-                .starts_with("hidden by head or gantry (dotted edge): 100% of this layer")),
+            .any(|line| line.starts_with("hidden by head/gantry (dotted edge): 100%, not drawn")),
         "the whole layer is under the head: {text:?}"
     );
 }

@@ -474,7 +474,7 @@ pub fn panel_one_clause(text: &[String]) -> String {
     if text.is_empty() {
         return String::new();
     }
-    format!("; panel 1's text reads: {}", text.join("; "))
+    format!("; panel 1: {}", text.join("; "))
 }
 
 /// Why a judged frame of a print whose plan places it may not be drawn on.

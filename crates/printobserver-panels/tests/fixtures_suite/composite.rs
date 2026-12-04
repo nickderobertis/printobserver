@@ -5,7 +5,7 @@ use image::{Rgb, RgbImage, imageops::FilterType};
 use printobserver_core::{ExtrusionKind, LayerRef, LayerToolpath, ObjectOutline};
 use printobserver_panels::compose::{
     BAND_HEIGHT, IMAGE_HEIGHT, MARGIN_PX, MIN_CROP_WIDTH_PX, PANEL_HEIGHT, PANEL_WIDTH,
-    TEXT_BLOCK_HEIGHT, band_top, panel_top,
+    PREVIOUS_HEIGHT, PREVIOUS_WIDTH, TEXT_BLOCK_HEIGHT, band_top, panel_top,
 };
 use printobserver_panels::{CameraCalibration, CheckImage, CheckImageInputs, compose_check_image};
 use printobserver_types::Timestamp;
@@ -99,9 +99,27 @@ fn decode(image: &CheckImage) -> RgbImage {
         .to_rgb8()
 }
 
-/// One panel of a decoded composite.
+/// One panel of a decoded composite: panels 1 and 2 full size, panel 3 at
+/// its smaller size.
 fn panel(composite: &RgbImage, n: u32) -> RgbImage {
-    image::imageops::crop_imm(composite, 0, panel_top(n), PANEL_WIDTH, PANEL_HEIGHT).to_image()
+    let (width, height) = if n < 2 {
+        (PANEL_WIDTH, PANEL_HEIGHT)
+    } else {
+        (PREVIOUS_WIDTH, PREVIOUS_HEIGHT)
+    };
+    image::imageops::crop_imm(composite, 0, panel_top(n), width, height).to_image()
+}
+
+/// Panel 3's label: the column beside it, level with its top.
+fn panel_three_label(composite: &RgbImage) -> RgbImage {
+    image::imageops::crop_imm(
+        composite,
+        PREVIOUS_WIDTH,
+        panel_top(2),
+        PANEL_WIDTH - PREVIOUS_WIDTH,
+        4 * 28,
+    )
+    .to_image()
 }
 
 /// A frame, or a rectangle of it, scaled to a panel as the composite scales
@@ -432,20 +450,18 @@ fn drawn_pixels(panel: &RgbImage) -> usize {
         .count()
 }
 
-/// The composite is 1024x2024: three panels under three label bands that
-/// each carry text, panel 1 under its text block too, panels 2 and 3 carrying no drawn colour; panel 2 is the
+/// The composite is 1024x1776: panels 1 and 2 under label bands that each
+/// carry text, panel 1 under its text block too, and panel 3 at 768x432 with
+/// its label beside it; panels 2 and 3 carry no drawn colour; panel 2 is the
 /// frame cropped to the reported rectangle and not the whole frame; panel 3
 /// is the previous frame scaled whole, or on a first check the placeholder.
 #[test]
 fn the_composite_is_three_labelled_panels() {
     let (image, _) = compose(PETG, PETG_WALLS, Some(PETG_BEFORE), None);
-    assert_eq!(
-        (image.width, image.height),
-        (1024, 1848 + TEXT_BLOCK_HEIGHT)
-    );
+    assert_eq!((image.width, image.height), (1024, 1776));
     let composite = decode(&image);
     assert_eq!(composite.dimensions(), (PANEL_WIDTH, IMAGE_HEIGHT));
-    for n in 0..3 {
+    for n in 0..2 {
         let top = band_top(n);
         let text = (top..top + BAND_HEIGHT)
             .flat_map(|y| (0..PANEL_WIDTH).map(move |x| (x, y)))
@@ -457,16 +473,23 @@ fn the_composite_is_three_labelled_panels() {
             n + 1
         );
     }
+    let label = panel_three_label(&composite)
+        .pixels()
+        .filter(|pixel| pixel.0[0] > 150)
+        .count();
+    assert!(
+        label > 200,
+        "panel 3's label carries text ({label} bright pixels)"
+    );
     let current = decoded(PETG, PETG_WALLS);
     let first = panel(&composite, 0);
     let second = panel(&composite, 1);
     let third = panel(&composite, 2);
-    let total = (PANEL_WIDTH * PANEL_HEIGHT) as usize;
     assert!(drawn_pixels(&first) > 1000, "panel 1 is drawn on");
     for (name, panel) in [("2", &second), ("3", &third)] {
         let drawn = drawn_pixels(panel);
         assert!(
-            drawn * 2000 < total,
+            drawn * 2000 < panel.pixels().len(),
             "panel {name} carries {drawn} pixels of a drawn colour"
         );
     }
@@ -482,7 +505,12 @@ fn the_composite_is_three_labelled_panels() {
         to_whole > 10.0,
         "panel 2 is not the whole frame ({to_whole:.2})"
     );
-    let previous = scaled(&decoded(PETG, PETG_BEFORE), None);
+    let previous = image::imageops::resize(
+        &decoded(PETG, PETG_BEFORE),
+        PREVIOUS_WIDTH,
+        PREVIOUS_HEIGHT,
+        FilterType::Triangle,
+    );
     let to_previous = mean_difference(&third, &previous);
     assert!(
         to_previous < 4.0,
@@ -500,7 +528,7 @@ fn the_composite_is_three_labelled_panels() {
         .filter(|pixel| pixel.0[0] > 150)
         .count();
     assert!(
-        grey * 10 > total * 9,
+        grey * 10 > placeholder.pixels().len() * 9,
         "the first check's panel 3 is the placeholder"
     );
     assert!(
@@ -648,7 +676,7 @@ fn the_bands_carry_the_colour_key_and_the_previous_checks_time() {
     }
     let band = |image: &CheckImage| {
         let composite = decode(image);
-        image::imageops::crop_imm(&composite, 0, band_top(2), PANEL_WIDTH, BAND_HEIGHT).to_image()
+        panel_three_label(&composite)
     };
     let at = |seconds_ago: i64| {
         Timestamp::now()

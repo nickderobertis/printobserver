@@ -86,6 +86,21 @@ impl ExtrusionKind {
             Self::Other => "skirt, brim or other",
         }
     }
+
+    /// The kind as the check image's colour key names it.
+    #[must_use]
+    pub const fn short_name(self) -> &'static str {
+        match self {
+            Self::Wall => "wall",
+            Self::SparseInfill => "sparse",
+            Self::SolidInfill => "solid",
+            Self::TopSolidInfill => "top solid",
+            Self::Support => "support",
+            Self::Bridge => "bridge",
+            Self::Overhang => "overhang",
+            Self::Other => "other",
+        }
+    }
 }
 
 /// One object's footprint: an outward bound of the convex hull of every
@@ -267,69 +282,64 @@ pub struct ChangeFact {
 }
 
 impl LayerFacts {
-    /// The facts as lines of text, each short enough for the check image's
-    /// text block: the layer and its colour, the planned change, and how far
-    /// through the layer the job has sent.
+    /// The facts as three lines of text, each short enough for the check
+    /// image's text block: the layer, its colour and the planned change; how
+    /// far through the layer the job has sent and the kinds sent; and the
+    /// kinds still to print.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
         let colour = self.expected_colour.as_deref().map_or_else(
-            || "no colour expected: the file plans no colour change here".to_owned(),
+            || "no colour expected".to_owned(),
             |c| format!("expect {c}"),
         );
-        let mut lines = vec![format!(
-            "layer {} of {}, Z {:.2} mm, {colour}",
-            self.number, self.count, self.z_mm
-        )];
-        lines.push(
-            self.change
-                .as_ref()
-                .map_or_else(|| "no planned change ahead".to_owned(), ChangeFact::line),
-        );
-        lines.push(format!(
-            "{}% of this layer sent, by path length",
-            self.progress.percent_sent()
-        ));
+        let change = self
+            .change
+            .as_ref()
+            .map_or_else(|| "no change ahead".to_owned(), ChangeFact::line);
         let named = |kinds: &[ExtrusionKind]| {
             if kinds.is_empty() {
                 "nothing".to_owned()
             } else {
                 kinds
                     .iter()
-                    .map(|kind| kind.name())
+                    .map(|kind| kind.short_name())
                     .collect::<Vec<_>>()
                     .join(", ")
             }
         };
-        lines.push(format!(
-            "sent (bold, in colour): {}",
-            named(&self.progress.kinds_sent)
-        ));
-        lines.push(format!(
-            "still to print (thin grey): {}",
-            named(&self.progress.kinds_left)
-        ));
-        lines
+        vec![
+            format!(
+                "layer {}/{}, Z {:.2} mm, {colour}; {change}",
+                self.number, self.count, self.z_mm
+            ),
+            format!(
+                "{}% sent by length, bold: {}",
+                self.progress.percent_sent(),
+                named(&self.progress.kinds_sent)
+            ),
+            format!("to print, grey: {}", named(&self.progress.kinds_left)),
+        ]
     }
 }
 
 impl ChangeFact {
-    /// The change as one line.
+    /// The change as one clause.
     #[must_use]
     pub fn line(&self) -> String {
         let what = if self.colour_change {
             "colour change"
         } else {
-            "planned pause"
+            "pause"
         };
         let to = self
             .colour
             .as_deref()
             .map_or_else(String::new, |colour| format!(", to {colour}"));
         if self.just_made {
-            format!("{what} {} made just before this layer{to}", self.number)
+            format!("{what} {} just made{to}", self.number)
         } else {
             format!(
-                "next: {what} {} at layer {}, Z {:.2} mm{to}",
+                "{what} {} next: layer {}, Z {:.2} mm{to}",
                 self.number, self.layer, self.z_mm
             )
         }

@@ -1,8 +1,11 @@
-//! The check image: three 1024x576 panels stacked, each under a 40 px label
-//! band, and panel 1's band followed by a [`TEXT_BLOCK_HEIGHT`] text block,
-//! as one JPEG. The text block's height is a whole number of the JPEG's 16 px
-//! blocks, so panels 2 and 3 are encoded from the same pixels, block for
-//! block, as they were before panel 1 carried it.
+//! The check image, as one JPEG: panels 1 and 2 at 1024x576, each under a
+//! 40 px label band, panel 1's band followed by a [`TEXT_BLOCK_HEIGHT`] text
+//! block; and under them panel 3 at [`PREVIOUS_WIDTH`]x[`PREVIOUS_HEIGHT`],
+//! its label in the column beside it. Panel 2 starts on a whole number of the
+//! JPEG's 16 px blocks, so it is encoded from the same pixels, block for
+//! block, as before panel 1 carried its text. Panel 3 is three quarters of a
+//! full panel's size so that the image, text block and all, costs a turn no
+//! more image tokens than the three full panels it replaced.
 //!
 //! 1. The current frame scaled whole, the current layer's whole plan drawn
 //!    over it ([`crate::panel_one`]): what the job has sent bold in each
@@ -40,11 +43,17 @@ pub const PANEL_WIDTH: u32 = 1024;
 pub const PANEL_HEIGHT: u32 = 576;
 /// The label band above each panel.
 pub const BAND_HEIGHT: u32 = 40;
-/// The text block between panel 1's band and panel 1: eight lines.
-pub const TEXT_BLOCK_HEIGHT: u32 = 176;
-/// The whole image's height: three bands, panel 1's text block and three
-/// panels.
-pub const IMAGE_HEIGHT: u32 = 3 * (BAND_HEIGHT + PANEL_HEIGHT) + TEXT_BLOCK_HEIGHT;
+/// The text block between panel 1's band and panel 1: four lines of facts
+/// and the colour key.
+pub const TEXT_BLOCK_HEIGHT: u32 = 112;
+/// Panel 3's width: the previous check's frame, scaled whole.
+pub const PREVIOUS_WIDTH: u32 = 768;
+/// Panel 3's height.
+pub const PREVIOUS_HEIGHT: u32 = 432;
+/// The whole image's height: panels 1 and 2 under their bands, panel 1's
+/// text block, and panel 3, whose label stands beside it.
+pub const IMAGE_HEIGHT: u32 =
+    2 * (BAND_HEIGHT + PANEL_HEIGHT) + TEXT_BLOCK_HEIGHT + PREVIOUS_HEIGHT;
 /// The close-up's margin around the active object, in source pixels.
 pub const MARGIN_PX: f64 = 48.0;
 /// The close-up's least width, in source pixels.
@@ -192,30 +201,36 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
     paste(&mut image, &scaled(&current, Some(rect)), 1);
     band(&mut image, 1, "2 NOW: close-up, nothing drawn");
 
-    let third = band_top(2) + BAND_HEIGHT;
+    let third = panel_top(2);
     if let Some((frame, at)) = &previous {
-        paste(&mut image, &scaled(frame, None), 2);
+        let whole =
+            image::imageops::resize(frame, PREVIOUS_WIDTH, PREVIOUS_HEIGHT, FilterType::Triangle);
+        image::imageops::replace(&mut image, &whole, 0, i64::from(third));
         let local = at.as_utc().with_timezone(&chrono::Local).format("%H:%M:%S");
-        band(
+        beside_panel_three(
             &mut image,
-            2,
-            &format!("3 PREVIOUS CHECK {local}: whole view, nothing drawn"),
+            &[
+                "3 PREVIOUS CHECK",
+                &local.to_string(),
+                "whole view,",
+                "nothing drawn",
+            ],
         );
     } else {
         draw_filled_rect_mut(
             &mut image,
-            Rect::at(0, signed(third)).of_size(PANEL_WIDTH, PANEL_HEIGHT),
+            Rect::at(0, signed(third)).of_size(PREVIOUS_WIDTH, PREVIOUS_HEIGHT),
             Rgb([48, 48, 48]),
         );
         draw_text(
             &mut image,
             TEXT,
             40,
-            signed(third + PANEL_HEIGHT / 2 - 16),
+            signed(third + PREVIOUS_HEIGHT / 2 - 16),
             32.0,
             NO_EARLIER_CHECK,
         );
-        band(&mut image, 2, "3 PREVIOUS CHECK: none");
+        beside_panel_three(&mut image, &["3 PREVIOUS CHECK:", "none"]);
     }
 
     let mut jpeg = Vec::new();
@@ -307,25 +322,25 @@ fn signed(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
-/// Where panel `n`'s band starts: panel 1's at the top, and every later one
-/// below panel 1's text block.
+/// Where panel `n`'s label starts: panel 1's band at the top, panel 2's below
+/// panel 1, and panel 3's in the column beside panel 3, level with its top.
 #[must_use]
 pub const fn band_top(panel: u32) -> u32 {
-    if panel == 0 {
-        0
-    } else {
-        panel * (BAND_HEIGHT + PANEL_HEIGHT) + TEXT_BLOCK_HEIGHT
+    match panel {
+        0 => 0,
+        1 => BAND_HEIGHT + TEXT_BLOCK_HEIGHT + PANEL_HEIGHT,
+        _ => panel_top(2),
     }
 }
 
-/// Where panel `n` itself starts: under its band, and panel 1 under its text
-/// block too.
+/// Where panel `n` itself starts: panels 1 and 2 under their bands, panel 1
+/// under its text block too, and panel 3 straight under panel 2.
 #[must_use]
 pub const fn panel_top(panel: u32) -> u32 {
-    if panel == 0 {
-        BAND_HEIGHT + TEXT_BLOCK_HEIGHT
-    } else {
-        band_top(panel) + BAND_HEIGHT
+    match panel {
+        0 => BAND_HEIGHT + TEXT_BLOCK_HEIGHT,
+        1 => band_top(1) + BAND_HEIGHT,
+        _ => panel_top(1) + PANEL_HEIGHT,
     }
 }
 
@@ -348,13 +363,22 @@ fn band(image: &mut RgbImage, n: u32, text: &str) {
     draw_text(image, TEXT, 8, signed(band_top(n)) + 9, 20.0, text);
 }
 
+/// Panel 3's label, one line under another in the column beside it.
+fn beside_panel_three(image: &mut RgbImage, lines: &[&str]) {
+    let mut y = signed(panel_top(2)) + 9;
+    for line in lines {
+        draw_text(image, TEXT, signed(PREVIOUS_WIDTH) + 10, y, 20.0, line);
+        y += 28;
+    }
+}
+
 /// Panel 1's text block: its lines, then the colour key.
 fn text_block(image: &mut RgbImage, lines: &[String]) {
     /// Each line's height.
     const LINE: i32 = 20;
     let top = signed(BAND_HEIGHT) + 2;
     let mut y = top;
-    for line in lines.iter().take(7) {
+    for line in lines.iter().take(4) {
         draw_text(image, TEXT, 8, y, 16.0, line);
         y += LINE;
     }
