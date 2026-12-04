@@ -1,6 +1,11 @@
 {
   "case": "two-colour-planned-white-after-change",
   "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "no_first_layer_frame": {
+    "why": "the replay starts no print and names no check, and the case's first frame is at layer 14 (Z 2.8) with the head over the small box, so the server's recheck as the job passes its first layer finds the part covered and leaves the alignment pending; without this record every check, the one at layer 34 included, is handed the whole frame rather than the three-panel image this case is judged on",
+    "projection_proven_by": "printobserver-panels' verify_first_layer_alignment, the server's own first-layer check, run on this case's own camera frames through ../cameras/core-one-2026-11-27.json with the box's first layer: frame-134401-p44.7.jpg, the box in view beside the head, passed, clearly found, offset 17.2 px (shift 14, -10 px, contrast 55.7); frame-133618-p25.2.jpg passed at 24.7 px; both within the calibration's alignment_max_offset_px of 30",
+    "offset_px": 17.2
+  },
   "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
   "printed_on": "2026-11-26, 13:07 to 15:29, as two-colour-planned-change; derived 2026-12-03",
   "times": "local, UTC-6",
