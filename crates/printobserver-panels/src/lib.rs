@@ -7,7 +7,7 @@
 //! the projection lands on the printed first layer ([`alignment`]), and the
 //! check image's three panels and their drawing ([`compose`]), panel 1's
 //! plan of the current layer, its colours and its text ([`panel_one`]), what
-//! the head and gantry may hide of it ([`occlusion`]), whether the view still matches the print's correction
+//! the head and gantry hide of it wherever they stand ([`occlusion`]), whether the view still matches the print's correction
 //! ([`view`]), the measurement of whether the parts grew since an earlier
 //! frame ([`growth`]), the camera's alignment judged on the empty build
 //! sheet before a print ([`sheet`]), the whole camera frame scaled to a check's bound

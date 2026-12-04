@@ -276,7 +276,7 @@ fn first_panel(
     );
     let text = panel_one::lines(
         inputs.facts,
-        occluders.is_some(),
+        occluders.as_ref().map(Occluders::span_mm),
         painted,
         reported_head_px.is_some(),
     );

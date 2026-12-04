@@ -12,16 +12,15 @@
 //! line laying it, counted in the print's own spooled copy of its file, which
 //! is the copy the printer's position counts.
 //!
-//! What the head or the gantry may stand over ([`Occluders`]) is drawn thin
-//! and dashed, in its kind's colour once sent and grey before, rather than
-//! bold, and the text says how much of the layer lies there and that it may
-//! not be visible. It is drawn rather than left out because the queued moves
-//! bound where the head is only loosely — on a small part they reach the
-//! whole layer — and a layer drawn nowhere leaves nothing to hold a part
-//! against: a part off its walls, or bare sheet inside them, then reads as a
-//! head in the way. No mark is drawn for the head unless the printer reported
-//! where it is: the last move sent can be far from it while the printer
-//! works through its queue.
+//! What the head or the gantry stands over wherever along the queued moves
+//! the head is ([`Occluders`]) is drawn thin and dashed, in its kind's colour
+//! once sent and grey before, rather than bold, and the text says how much of
+//! the layer lies there and that it is not visible, and where the queued
+//! moves reach. It is drawn rather than left out because a layer drawn
+//! nowhere leaves nothing to hold a part against: a part off its walls, or
+//! bare sheet inside them, then reads as a head in the way. No mark is drawn
+//! for the head unless the printer reported where it is: the last move sent
+//! can be far from it while the printer works through its queue.
 
 use image::{GrayImage, Luma, Rgb, RgbImage};
 use imageproc::drawing::{draw_hollow_circle_mut, draw_line_segment_mut, draw_polygon_mut};
@@ -34,7 +33,7 @@ use crate::occlusion::Occluders;
 /// The colour a segment the job has still to send is drawn in.
 pub const TO_PRINT_GREY: Rgb<u8> = Rgb([215, 215, 215]);
 
-/// How long each dash of a path the head or gantry may hide is, and each
+/// How long each dash of a path the head or gantry hides is, and each
 /// gap after it, in panel pixels.
 pub const HIDDEN_DASH_PX: [f32; 2] = [4.0, 4.0];
 
@@ -125,8 +124,8 @@ pub(crate) struct Plan<'a> {
     /// The job's file position, when known: with none, every segment is
     /// drawn as sent.
     pub(crate) file_position_bytes: Option<u64>,
-    /// What may hide the nozzle's plane, when where the nozzle is can be
-    /// bounded.
+    /// What hides the nozzle's plane wherever the nozzle is, when where it is
+    /// can be bounded.
     pub(crate) occluders: Option<&'a Occluders>,
     /// The head's reported position, in source pixels.
     pub(crate) reported_head_px: Option<[f64; 2]>,
@@ -146,7 +145,7 @@ const fn sent(piece: &Projected, position: Option<u64>) -> bool {
 }
 
 /// What drawing panel 1 found: the share of the layer's path the head or
-/// gantry may hide.
+/// gantry hides.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Drawn {
     /// The path length under the head or gantry, in millimetres.
@@ -413,7 +412,7 @@ fn mark_head(panel: &mut RgbImage, [x, y]: [f32; 2]) {
 #[must_use]
 pub(crate) fn lines(
     facts: Option<&LayerFacts>,
-    occluded: bool,
+    queued_span_mm: Option<[[f64; 2]; 2]>,
     drawn: Drawn,
     head_marked: bool,
 ) -> Vec<String> {
@@ -423,7 +422,7 @@ pub(crate) fn lines(
     } else {
         "no head mark: no position reported"
     };
-    lines.push(format!("{}; {head}", hidden_line(occluded, drawn)));
+    lines.push(format!("{}; {head}", hidden_line(queued_span_mm, drawn)));
     lines.push(key_line());
     lines
 }
@@ -435,19 +434,25 @@ fn key_line() -> String {
         .map(|(name, _, colour)| format!("{colour} {name}"))
         .collect::<Vec<_>>()
         .join(", ");
-    format!("colours, sent: {kinds}; thin grey: to print; dashed: maybe hidden")
+    format!("colours, sent: {kinds}; thin grey: to print; dashed: hidden")
 }
 
-/// What the text says of the head and gantry.
-fn hidden_line(occluded: bool, drawn: Drawn) -> String {
-    if !occluded {
+/// What the text says of the head and gantry: how much of the layer they
+/// hide wherever along the queued moves the head is, and where those moves
+/// reach.
+fn hidden_line(queued_span_mm: Option<[[f64; 2]; 2]>, drawn: Drawn) -> String {
+    let Some([[x0, x1], [y0, y1]]) = queued_span_mm else {
         return "head/gantry place unknown: any of the layer may be hidden".to_owned();
-    }
+    };
+    let reach = format!(
+        "head somewhere along queued moves X {x0:.0} to {x1:.0}, Y {y0:.0} to {y1:.0} mm: \
+         what it covers is not visible; judge plastic in view, the head seen is the head"
+    );
     if drawn.hidden_mm <= 0.0 || drawn.total_mm <= 0.0 {
-        return "head/gantry hide none of the layer".to_owned();
+        return format!("head/gantry hide none of the layer wherever it is; {reach}");
     }
     let share = (100.0 * drawn.hidden_mm / drawn.total_mm)
         .round()
         .clamp(1.0, 100.0);
-    format!("dashed, maybe under head/gantry: {share:.0}%, not visible where covered")
+    format!("dashed, under head/gantry wherever it is: {share:.0}%, not visible; {reach}")
 }

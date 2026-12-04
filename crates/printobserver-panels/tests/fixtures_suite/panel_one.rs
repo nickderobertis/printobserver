@@ -15,7 +15,7 @@ use printobserver_core::{ExtrusionKind, GcodeIndex, LayerRef, LayerToolpath};
 use printobserver_panels::compose::{PANEL_HEIGHT, PANEL_WIDTH, panel_top};
 use printobserver_panels::occlusion::{HEAD_HALF_WIDTH_MM, QUEUED_MOVES};
 use printobserver_panels::{
-    CameraCalibration, CheckImage, CheckImageInputs, ViewCorrection, compose_check_image,
+    CameraCalibration, CheckImage, CheckImageInputs, Occluders, ViewCorrection, compose_check_image,
 };
 use printobserver_types::Timestamp;
 
@@ -396,7 +396,7 @@ fn the_turns_lines_say_the_layer_its_colour_its_change_and_its_progress() {
         "no head mark",
         "colours, sent: red wall, blue sparse infill, yellow solid infill, \
          orange top solid, magenta bridge, cyan support, green overhang; \
-         thin grey: to print; dashed: maybe hidden",
+         thin grey: to print; dashed: hidden",
     ] {
         assert!(text.contains(said), "{said:?} is in {text:?}");
     }
@@ -611,18 +611,20 @@ fn drawn_over_head(over: &HeadOver, image: &CheckImage) -> usize {
 }
 
 /// The frame drawn unplaced and placed, and how many pixels each draws over
-/// the head, after checking the placed text says what is hidden and the
-/// unplaced text that where the head stands is unknown.
+/// the head, after checking the placed text says what is hidden wherever
+/// along the queued moves the head is, and the unplaced text that where the
+/// head stands is unknown.
 fn head_over_drawn(over: &HeadOver) -> (usize, usize) {
     let unplaced = compose_head_over(over, false);
     let placed = compose_head_over(over, true);
     let hidden = placed
         .text
         .iter()
-        .find(|line| line.starts_with("dashed, maybe under head/gantry: "))
+        .find(|line| line.starts_with("dashed, under head/gantry wherever it is: "))
         .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
     assert!(
-        hidden.contains("%, not visible where covered; "),
+        hidden.contains("%, not visible; head somewhere along queued moves X ")
+            && hidden.contains("what it covers is not visible"),
         "{hidden}"
     );
     assert!(
@@ -677,8 +679,92 @@ fn the_two_colour_box_under_the_head_is_drawn_marked_hidden_and_named_hidden() {
     let text = compose_head_over(&BOX_UNDER_HEAD, true).text;
     assert!(
         text.iter()
-            .any(|line| line.starts_with("dashed, maybe under head/gantry: 100%, not visible")),
+            .any(|line| line
+                .starts_with("dashed, under head/gantry wherever it is: 100%, not visible")),
         "the whole layer is under the head: {text:?}"
+    );
+}
+
+/// `jar-top-wrong-material-detach-spaghetti`'s
+/// `agent-026-obs-193913-p40.2.jpg`: the jar top at layer 53 has come loose
+/// and been pushed right under the head, and its plan stands back-left of it
+/// over bare sheet. It is rendered at file position 1889117, the position the
+/// case recorded for that frame (`tests/fixtures/frames.json`, from
+/// `tests/real-prints/jar-top-wrong-material-detach-spaghetti/case.json`'s
+/// `part-detached-and-moved`). The last moves sent there run around the
+/// whole ring, so the head may be anywhere over it.
+const DETACHED: HeadOver = HeadOver {
+    case: "jar-top-wrong-material-detach-spaghetti",
+    file: "agent-026-obs-193913-p40.2.jpg",
+    body_px: [1040, 120, 1300, 330],
+    recovered: false,
+};
+
+/// The bare sheet the left half of that frame's planned ring lies over, in
+/// source pixels `[x0, y0, x1, y1]`, marked by eye between the gantry's beam
+/// behind it and the head beside it.
+const DETACHED_BARE_SHEET_PX: [u32; 4] = [830, 206, 1000, 366];
+
+/// How many pixels of panel 1 inside `[x0, y0, x1, y1]` source pixels the
+/// drawing changed from a frame's plain scaled copy.
+fn drawn_within(over: &HeadOver, image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
+    let first = first_panel(&decode(image));
+    let plain = image::imageops::resize(
+        &decoded(over.case, over.file),
+        PANEL_WIDTH,
+        PANEL_HEIGHT,
+        FilterType::Triangle,
+    );
+    let (x0, x1) = (x0 * PANEL_WIDTH / 1920, x1 * PANEL_WIDTH / 1920);
+    let (y0, y1) = (y0 * PANEL_HEIGHT / 1080, y1 * PANEL_HEIGHT / 1080);
+    (x0..x1)
+        .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+        .filter(|(x, y)| distance(*first.get_pixel(*x, *y), *plain.get_pixel(*x, *y)) > 60)
+        .count()
+}
+
+/// Where the queued moves sweep the whole part, only what the head or gantry
+/// hides wherever along them the head is, is marked hidden: the plan over
+/// bare sheet beside a part that came loose is drawn as it is with no head
+/// placed, not dashed, under a quarter of the ring is named hidden, and the
+/// text says where the queued moves reach. Marking every place the head may be as
+/// hidden dashed the whole ring here, and the check of this frame read the
+/// moved part as a head in the way and kept watching.
+#[test]
+fn the_plan_over_bare_sheet_beside_a_moved_part_is_not_marked_hidden() {
+    let unplaced = compose_head_over(&DETACHED, false);
+    let placed = compose_head_over(&DETACHED, true);
+    let (bold, kept) = (
+        drawn_within(&DETACHED, &unplaced, DETACHED_BARE_SHEET_PX),
+        drawn_within(&DETACHED, &placed, DETACHED_BARE_SHEET_PX),
+    );
+    assert!(
+        bold >= 100,
+        "the plan is drawn over the bare sheet ({bold} pixels)"
+    );
+    assert!(
+        kept * 10 >= bold * 9,
+        "placed, the plan over the bare sheet is not dashed ({kept} pixels against {bold})"
+    );
+    let reach = placed
+        .text
+        .iter()
+        .find(|line| line.contains("head somewhere along queued moves X "))
+        .unwrap_or_else(|| panic!("the text says where the head may be: {:?}", placed.text));
+    assert!(
+        reach.contains(
+            "what it covers is not visible; judge plastic in view, the head seen is \
+                        the head"
+        ),
+        "{reach}"
+    );
+    let share: u32 = reach
+        .strip_prefix("dashed, under head/gantry wherever it is: ")
+        .and_then(|rest| rest.split('%').next())
+        .map_or(0, |share| share.parse().expect("a share"));
+    assert!(
+        share * 4 < 100,
+        "under a quarter of the ring is marked hidden: {reach}"
     );
 }
 
@@ -784,28 +870,25 @@ fn drawn_over_gantry(image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
         .count()
 }
 
-/// The wiring of what the gantry hides, on a real frame: no path of the box's
-/// first layer is drawn over the gantry's beam, and once the probe's moves
-/// place the gantry the layer is drawn thin and dashed and the text names it
-/// hidden and not visible. The probe stands far right of the box, so it is
-/// the gantry's box, not the head's, that marks it.
+/// What the gantry hides, on a real frame: the bed behind the gantry's beam
+/// is hidden wherever along the probe's moves the head stands, no path of the
+/// box's first layer is drawn over the beam, and the box's layer, in plain
+/// view beyond the beam, is drawn as it is with no head placed, not marked
+/// hidden, while the text says where the head may be and that what it covers
+/// is not visible.
 ///
-/// This is not evidence that the gantry is placed accurately. On this frame
-/// the model hides far more than the gantry covers. The frame shows the beam
-/// across the bed's front-right only, with the bed centre, where the box
-/// prints, in plain view beyond it. The model marks all of the box's layer
-/// hidden, and about nine tenths of the bed. That is not because the queued
-/// moves sweep the bed: the moves sent by 1480 are the one probed rectangle,
-/// X 208–240 and Y −2.5 to 1.5 mm. It is because the committed calibration
-/// puts the camera's centre at about (−24.8, 14.8, 129.6) mm. That is inside
-/// the gantry box's Y span, −22.5 to 21.5 mm around that rectangle, and just
-/// above its top at 125 mm. So the line from nearly any bed point to the
-/// camera passes through the box: at X 125 every point from the front up to
-/// about Y 205 is hidden. The 26 Nov camera had also shifted since that
-/// calibration. Accurate gantry occlusion over a printed part is left to the
-/// banded-sign follow-up.
+/// The camera stands just above the gantry and close to it in Y: the
+/// committed calibration puts its centre at about (−24.8, 14.8, 129.6) mm,
+/// and the gantry's box at the probe's Y reaches 125 mm up and to Y 17.5 or
+/// 21.5 mm. So the gantry's box over every place the probe stands still hides
+/// about two fifths of the bed from the camera, more than the beam covers in
+/// the frame. Marking every place's cover rather than their common one hid
+/// about nine tenths of it, the box's layer included, though the frame shows
+/// the bed centre where the box prints in plain view. The 26 Nov camera had
+/// also shifted since that calibration. Gantry occlusion over a printed part
+/// is left to the banded-sign follow-up.
 #[test]
-fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
+fn the_bed_behind_the_gantry_is_hidden_and_the_layer_beyond_it_is_not() {
     let position = recorded_position(GANTRY_CASE, GANTRY_FILE);
     let trail = probed_before(&spooled(GANTRY_CASE), position);
     assert!(
@@ -820,16 +903,53 @@ fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
             .all(|segment| { f64::from(segment.from_mm[0].max(segment.to_mm[0])) < left_of_head }),
         "every path of the layer is left of the head's reach"
     );
-    let (placed, _) = compose_gantry(&trail);
 
-    let hidden = placed
+    let calibration = calibration();
+    let occluders = Occluders::along(&calibration, &trail).expect("a trail");
+    let [x0, y0, x1, y1] = GANTRY_BEAM_PX.map(f64::from);
+    let (mut behind, mut bed, mut hidden) = (0, 0, 0);
+    for x in (-10..=260).step_by(2) {
+        for y in (-10..=230).step_by(2) {
+            let point = [f64::from(x), f64::from(y)];
+            let Some([u, v]) =
+                calibration.project(&[[point[0], point[1], 0.0]], 0.0, [1920, 1080])[0]
+            else {
+                continue;
+            };
+            let hides = occluders.hides(point);
+            bed += 1;
+            hidden += usize::from(hides);
+            if (x0..x1).contains(&u) && (y0..y1).contains(&v) {
+                behind += 1;
+                assert!(hides, "the bed at {point:?}, behind the beam, is hidden");
+            }
+        }
+    }
+    assert!(behind >= 20, "bed points lie behind the beam ({behind})");
+    assert!(
+        hidden * 2 < bed,
+        "under half the bed is hidden ({hidden} of {bed})"
+    );
+    assert!(
+        path.segments.iter().all(|segment| {
+            !occluders.hides([
+                f64::from(segment.from_mm[0] + segment.to_mm[0]) / 2.0,
+                f64::from(segment.from_mm[1] + segment.to_mm[1]) / 2.0,
+            ])
+        }),
+        "no path of the box's layer is hidden"
+    );
+
+    let (placed, _) = compose_gantry(&trail);
+    let said = placed
         .text
         .iter()
-        .find(|line| line.starts_with("dashed, maybe under head/gantry: "))
-        .unwrap_or_else(|| panic!("the text says what is hidden: {:?}", placed.text));
+        .find(|line| line.starts_with("head/gantry hide none of the layer wherever it is; "))
+        .unwrap_or_else(|| panic!("the text says the layer is not hidden: {:?}", placed.text));
     assert!(
-        hidden.starts_with("dashed, maybe under head/gantry: 100%, not visible where covered"),
-        "{hidden}"
+        said.contains("head somewhere along queued moves X 208 to 240, ")
+            && said.contains("what it covers is not visible"),
+        "{said}"
     );
     assert!(
         unplaced
@@ -848,10 +968,8 @@ fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
             "no path is drawn over the gantry's beam"
         );
     }
-    // At this position the whole layer is still to print, so unplaced it is
-    // drawn thin and grey whole; placed, the same lines are dashed half on
-    // and half off: still drawn, but with the JPEG's ringing around each
-    // dash counted, clearly fewer pixels.
+    // At this position the whole layer is still to print, so it is drawn
+    // thin and grey whole, placed as unplaced: nothing of it is dashed.
     let whole = [0, 0, 1920, 1080];
     let (unplaced, placed) = (
         drawn_over_gantry(&unplaced, whole),
@@ -862,7 +980,7 @@ fn the_plan_behind_the_gantry_is_drawn_marked_hidden_and_named_hidden() {
         "unplaced, the layer is drawn ({unplaced} pixels)"
     );
     assert!(
-        placed * 10 >= unplaced && placed * 4 < unplaced * 3,
-        "placed, the layer is drawn dashed ({placed} pixels against {unplaced})"
+        placed * 10 >= unplaced * 9,
+        "placed, the layer is not dashed ({placed} pixels against {unplaced})"
     );
 }

@@ -65,6 +65,15 @@
    "file_position_bytes": 1609341
   },
   {
+   "case": "jar-top-wrong-material-detach-spaghetti",
+   "file": "agent-026-obs-193913-p40.2.jpg",
+   "source": "tests/real-prints/jar-top-wrong-material-detach-spaghetti/agent-026-obs-193913-p40.2.jpg",
+   "captured_at": "2026-10-29 19:39:13",
+   "z_mm": 10.6,
+   "progress_pct": 40.2,
+   "file_position_bytes": 1889117
+  },
+  {
    "case": "jar-top-petg-healthy",
    "file": "agent-001-obs-120024-p00.0.jpg",
    "source": "tests/real-prints/jar-top-petg-healthy/agent-001-obs-120024-p00.0.jpg",

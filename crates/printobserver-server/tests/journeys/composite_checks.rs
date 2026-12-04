@@ -691,7 +691,7 @@ const fn correction_of(verdict: &PrintAlignment) -> Option<[f64; 2]> {
 
 /// That a check's note tells the turn panel 1's layer, its height and how
 /// far through it the job is, as the plan has them at the check's position;
-/// what is still to print; how much the head or gantry may hide; and what
+/// what is still to print; how much the head or gantry hides wherever it is; and what
 /// each colour drawn means, which the image itself does not say.
 fn told_panel_one(plan: &Plan<'_>, said: &str, installer: &str) {
     let facts = plan
@@ -720,7 +720,7 @@ fn told_panel_one(plan: &Plan<'_>, said: &str, installer: &str) {
             && said.contains(
                 "; colours, sent: red wall, blue sparse infill, yellow solid infill, orange top \
                  solid, magenta bridge, cyan support, green overhang; thin grey: to print; \
-                 dashed: maybe hidden"
+                 dashed: hidden"
             ),
         "{installer}: the turn is told panel 1's layer, how far through it the job is, what \
          is hidden and what each colour means: {said}"

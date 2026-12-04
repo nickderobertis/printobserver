@@ -4,14 +4,22 @@
 //! The printer reports no place for either while it prints. What a job's file
 //! position does say is which moves were sent, and a printer works through a
 //! queue of them, so the nozzle is somewhere along the last
-//! [`QUEUED_MOVES`] moves sent and the gantry at one of their heights in Y.
-//! Each of those places stands a box for the head around the nozzle and one
-//! box for the gantry over every Y they reach, in bed millimetres with the
-//! nozzle's plane at height 0. A point on that plane is hidden when the
-//! straight line from it to the camera's centre passes through a box: that is
-//! what the camera cannot see past, and it needs none of the lens's
-//! distortion, which bends where a point lands but not which points a ray
-//! meets.
+//! [`QUEUED_MOVES`] moves sent. Each of those places stands a box for the head
+//! around the nozzle and a box for the gantry at the nozzle's Y, in bed
+//! millimetres with the nozzle's plane at height 0. A point on that plane is
+//! hidden when, wherever along those places the nozzle is, the straight line
+//! from it to the camera's centre passes through that place's head or
+//! gantry: what the camera cannot see past at every place the head may be.
+//! It needs none of the lens's distortion, which bends where a point lands
+//! but not which points a ray meets.
+//!
+//! It is the places' common cover rather than their union because the queue
+//! on a small part sweeps the whole layer, and a union then marks visible
+//! plastic, and bare sheet beside a part that came loose, as hidden: the
+//! check of 29 Oct 2026 read a part moved off its walls as a head in the way.
+//! Where the queue sweeps the part nothing is marked, and the turn is told
+//! the queued moves' span ([`Occluders::span_mm`]), so it judges the plastic
+//! it sees and takes the head it sees as the head.
 //!
 //! The boxes are the CORE One's, measured against the committed frames: the
 //! head stands [`HEAD_HALF_WIDTH_MM`] either side of the nozzle in X, from
@@ -19,9 +27,9 @@
 //! [`HEAD_HEIGHT_MM`] above it; the gantry spans the bed in X,
 //! [`GANTRY_HALF_DEPTH_MM`] either side of the nozzle's Y, between
 //! [`GANTRY_BOTTOM_MM`] and [`GANTRY_TOP_MM`] above it. Where the boxes are
-//! a little larger than the machine they mark a little more as maybe hidden
-//! than need be. Panel 1 still draws what they hide, thin and dashed, because
-//! the queued moves spread the head over much of a small part's layer.
+//! a little larger than the machine they mark a little more as hidden than
+//! need be. Panel 1 still draws what they hide, thin and dashed, so a part
+//! can be held against its walls there.
 
 use crate::calibration::CameraCalibration;
 
@@ -55,54 +63,66 @@ type Cuboid = [[f64; 3]; 2];
 pub struct Occluders {
     /// The camera's centre, in bed millimetres with the nozzle's plane at 0.
     camera: [f64; 3],
-    /// The boxes.
-    boxes: Vec<Cuboid>,
+    /// The head's box and the gantry's at each place the nozzle may be.
+    places: Vec<[Cuboid; 2]>,
+    /// The places' least and greatest X and Y, `[[x0, x1], [y0, y1]]`.
+    span: [[f64; 2]; 2],
 }
 
 impl Occluders {
-    /// The head over every place in `trail` — where the plan has had the
-    /// nozzle over the moves still queued — and the gantry over every Y they
-    /// reach; nothing when the trail is empty.
+    /// The head and the gantry at every place in `trail` — where the plan has
+    /// had the nozzle over the moves still queued; nothing when the trail is
+    /// empty.
     #[must_use]
     pub fn along(calibration: &CameraCalibration, trail: &[[f64; 2]]) -> Option<Self> {
         let first = trail.first()?;
-        let mut boxes: Vec<Cuboid> = trail
+        let places = trail
             .iter()
             .map(|[x, y]| {
                 [
-                    [x - HEAD_HALF_WIDTH_MM, y - HEAD_FRONT_MM, 0.0],
-                    [x + HEAD_HALF_WIDTH_MM, y + HEAD_BACK_MM, HEAD_HEIGHT_MM],
+                    [
+                        [x - HEAD_HALF_WIDTH_MM, y - HEAD_FRONT_MM, 0.0],
+                        [x + HEAD_HALF_WIDTH_MM, y + HEAD_BACK_MM, HEAD_HEIGHT_MM],
+                    ],
+                    [
+                        [
+                            GANTRY_SPAN_MM[0],
+                            y - GANTRY_HALF_DEPTH_MM,
+                            GANTRY_BOTTOM_MM,
+                        ],
+                        [GANTRY_SPAN_MM[1], y + GANTRY_HALF_DEPTH_MM, GANTRY_TOP_MM],
+                    ],
                 ]
             })
             .collect();
-        let (least, most) = trail.iter().fold((first[1], first[1]), |(lo, hi), [_, y]| {
-            (lo.min(*y), hi.max(*y))
-        });
-        boxes.push([
-            [
-                GANTRY_SPAN_MM[0],
-                least - GANTRY_HALF_DEPTH_MM,
-                GANTRY_BOTTOM_MM,
-            ],
-            [
-                GANTRY_SPAN_MM[1],
-                most + GANTRY_HALF_DEPTH_MM,
-                GANTRY_TOP_MM,
-            ],
-        ]);
+        let span = trail.iter().fold(
+            [[first[0], first[0]], [first[1], first[1]]],
+            |[[x0, x1], [y0, y1]], [x, y]| [[x0.min(*x), x1.max(*x)], [y0.min(*y), y1.max(*y)]],
+        );
         Some(Self {
             camera: calibration.camera_centre_mm(),
-            boxes,
+            places,
+            span,
         })
     }
 
     /// Whether the camera's view of the point `[x, y]` on the nozzle's plane
-    /// passes through the head or the gantry.
+    /// passes through the head or the gantry wherever along the trail the
+    /// nozzle is.
     #[must_use]
     pub fn hides(&self, [x, y]: [f64; 2]) -> bool {
         let from = [x, y, 0.0];
         let along = [self.camera[0] - x, self.camera[1] - y, self.camera[2]];
-        self.boxes.iter().any(|cuboid| meets(from, along, cuboid))
+        self.places
+            .iter()
+            .all(|place| place.iter().any(|cuboid| meets(from, along, cuboid)))
+    }
+
+    /// The least and greatest X and Y of the places the nozzle may be,
+    /// `[[x0, x1], [y0, y1]]` in bed millimetres.
+    #[must_use]
+    pub const fn span_mm(&self) -> [[f64; 2]; 2] {
+        self.span
     }
 }
 
