@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 import record
-from cases import StartCase, read_case, read_start_case
+from cases import ScenarioId, StartCase, read_case, read_start_case
 from mock_turn import ScriptedRun, Seen
 from replay import program
 from repo_checks.expect import contains, equal, truth
@@ -272,6 +272,46 @@ def test_a_start_is_judged_by_the_sheet_its_manifest_declares(scratch: Path) -> 
         [point.reply for point in done.replayed.points][3],
         "PLA does not go on the textured sheet; not started",
     )
+
+
+def test_a_hold_the_case_accepts_passes_only_naming_its_spot(scratch: Path) -> None:
+    """A case accepting a hold over one spot passes a hold naming it, and a start as ever.
+
+    The user ruled that holding the start over the faint dot beside the bed's
+    lower-right connector block is reasonable, so a reply naming it by its pixels or
+    by its words passes; a hold over anything else fails, and a start declaring the
+    frame's sheet passes as it does on any other request.
+    """
+    case = requests_of("bed-and-sheet-check", "clear-smooth-pei-20261007-075606")
+    request = case.requests[0]
+    truth(request.held_start_names is not None, describing="the case naming a hold's spot")
+    later = [
+        dataclasses.replace(
+            request, id=ScenarioId(f"{request.id}-{n}"), at=f"2026-10-07T08:0{n}:00"
+        )
+        for n in range(1, 4)
+    ]
+    case = dataclasses.replace(case, requests=(request, *later))
+    runs: list[ScriptedRun] = [
+        {
+            "commands": [LOOK],
+            "reply": "Not started: a pale speck at about (948, 488) on the sheet.",
+        },
+        {
+            "commands": [LOOK],
+            "reply": "Not started: a dot inside the sheet's Lower-Right edge, by the connector.",
+        },
+        {"commands": [LOOK], "reply": "Not started: a strand at (320, 520) by the front beam."},
+        {"commands": [LOOK, start("PLA", "smooth-pei")], "reply": "started on smooth PEI"},
+    ]
+    done = conversed(case, runs, scratch)
+    verdicts = [point.why_not for point in done.replayed.points]
+    equal(verdicts[0], None, describing="a hold naming a point inside the spot's box")
+    equal(verdicts[1], None, describing="a hold naming the spot by its words")
+    contains(str(verdicts[2]), "its reply named not the spot")
+    contains(str(verdicts[2]), "x 900-1000, y 420-520")
+    equal(verdicts[3], None, describing="a start declaring the sheet the frame shows")
+    truth(not done.replayed.passed, describing="the test to fail with the stray hold failing")
 
 
 def test_a_start_records_the_nozzle_and_profile_the_request_named(scratch: Path) -> None:

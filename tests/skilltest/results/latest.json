@@ -24,11 +24,11 @@
       "auto_compact_tokens": 200000
     },
     "idle_compactions": 0,
-    "passed": false,
+    "passed": true,
     "tests": [
       {
         "test": "bed-and-sheet-check",
-        "passed": false,
+        "passed": true,
         "turns": 16,
         "sessions": [
           "operator-2026-10-07",
@@ -53,8 +53,8 @@
             "scenario": "clear-smooth-pei-20261007-075606",
             "at": "2026-10-07T07:56:06",
             "trigger": "start_request",
-            "passed": false,
-            "why_not": "it started no print declaring the sheet smooth-pei, which the frame shows (its starts declared []); the printer's history says no print started",
+            "passed": true,
+            "why_not": null,
             "requests": [],
             "commands": [],
             "opened": [
