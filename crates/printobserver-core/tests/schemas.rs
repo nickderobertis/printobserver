@@ -36,8 +36,9 @@ use printobserver_core::{
     PrinterResetPayload, RebaselineDisposition, RecoveryExecutedPayload, RecoveryRejectedPayload,
     RecoveryRequestedPayload, ScoringVerdict, SignalPosition, SpoolAdjustedPayload,
     SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload,
-    SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS, UnaccountedPrintPayload,
-    UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
+    SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage,
+    UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source, operator_source,
+    system_source,
 };
 use printobserver_core::{
     AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
@@ -176,6 +177,10 @@ fn generated() -> Vec<(String, Value)> {
     ));
     entries.push(("FrameCause.json".to_owned(), schema_of::<FrameCause>()));
     entries.push(("HeatedTool.json".to_owned(), schema_of::<HeatedTool>()));
+    entries.push((
+        "TurnCheckImage.json".to_owned(),
+        schema_of::<TurnCheckImage>(),
+    ));
     entries.push((
         "DetectorStatus.json".to_owned(),
         schema_of::<DetectorStatus>(),

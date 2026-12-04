@@ -83,6 +83,202 @@
           "type": "string"
         }
       ]
+    },
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    },
+    "ImageFallback": {
+      "additionalProperties": false,
+      "description": "Why a check or a look was shown the whole frame.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/WholeFrameReasonCode",
+          "description": "The reason, as a code."
+        },
+        "message": {
+          "description": "The reason, in the sentence the image's note gives it in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ImageKind": {
+      "description": "Which image a check or a look was shown.",
+      "oneOf": [
+        {
+          "const": "three_panel",
+          "description": "The three panels: the frame with this layer's plan drawn on it, a\nclose-up of the part, and the previous check's frame.",
+          "type": "string"
+        },
+        {
+          "const": "whole_frame",
+          "description": "The camera's frame, scaled whole and uncropped, nothing drawn.",
+          "type": "string"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "TurnCheckImage": {
+      "additionalProperties": false,
+      "description": "The image one supervision turn was handed: where it is, which event it was\nthe check of, and what the turn was told about it.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the turn was about — the observation or alert whose check\nthis image is."
+        },
+        "fallback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageFallback"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it is the whole frame; absent for the three-panel image, or when\nwhat made it gave no reason."
+        },
+        "frame_captured_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the frame it shows was captured, when the turn was told."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which image it is; absent when what made it did not say."
+        },
+        "note": {
+          "description": "The line the turn was told what the image is in; absent when what\nmade it said nothing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Where the image's bytes are, absolute on the supervisor's own host.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "WholeFrameReasonCode": {
+      "description": "Why a check or a look was shown the whole frame: one code per reason the\nserver gives one.",
+      "oneOf": [
+        {
+          "const": "no_print",
+          "description": "No print is named: a look at the printer.",
+          "type": "string"
+        },
+        {
+          "const": "no_calibration",
+          "description": "No camera calibration is configured.",
+          "type": "string"
+        },
+        {
+          "const": "no_stream",
+          "description": "No camera snapshot address is configured.",
+          "type": "string"
+        },
+        {
+          "const": "no_position",
+          "description": "The print's G-code index gives no file position for the check.",
+          "type": "string"
+        },
+        {
+          "const": "no_object",
+          "description": "The G-code names no extruded object laid at that point.",
+          "type": "string"
+        },
+        {
+          "const": "no_layer",
+          "description": "It names no layer there.",
+          "type": "string"
+        },
+        {
+          "const": "toolpath_unread",
+          "description": "The layer's planned toolpath could not be read back.",
+          "type": "string"
+        },
+        {
+          "const": "alignment_pending",
+          "description": "The print's first layer is not down, or no frame of it has been judged\nyet.",
+          "type": "string"
+        },
+        {
+          "const": "alignment_inconclusive",
+          "description": "The last frame judged could not tell where the first layer lies: the\ntoolhead covered the part, or the layer was not clearly found. A later\ncheck's frame is judged again. No evidence of a defect.",
+          "type": "string"
+        },
+        {
+          "const": "alignment_unavailable",
+          "description": "The print's G-code lays no object to align.",
+          "type": "string"
+        },
+        {
+          "const": "alignment_failed",
+          "description": "The camera's frames cannot be judged against the calibration.",
+          "type": "string"
+        },
+        {
+          "const": "landmarks_not_found",
+          "description": "Fewer than two landmarks are found, so whether the camera shifted is\nunknown.",
+          "type": "string"
+        },
+        {
+          "const": "view_refit_rejected",
+          "description": "The camera moved since the drawing's correction was taken.",
+          "type": "string"
+        },
+        {
+          "const": "calibration_stale",
+          "description": "The landmarks show the camera has moved since its calibration, so the\nplan cannot be drawn reliably on its frames: the camera wants\nrecalibrating.",
+          "type": "string"
+        },
+        {
+          "const": "frame_mismatch",
+          "description": "The frame is not the calibration's size or stream.",
+          "type": "string"
+        },
+        {
+          "const": "paused",
+          "description": "The printer reports the print paused, its bed moved off the plan's\nheight.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The composer refused the frame for another reason.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -92,6 +288,17 @@
     "assessment": {
       "$ref": "#/$defs/AgentAssessment",
       "description": "What the agent answered with."
+    },
+    "check_image": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TurnCheckImage"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The image the turn was handed, and the event it was the check of;\nabsent when the turn was handed none.\n\nEvery check image is a file of its own, never written over by a\nlater check, so this names the exact bytes this turn judged however\nmany turns ran after it. A turn reads it nowhere: its own\nconversation holds the image it was handed."
     },
     "session_name": {
       "description": "The session the turn ran in.",

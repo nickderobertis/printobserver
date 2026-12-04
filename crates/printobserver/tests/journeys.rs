@@ -118,6 +118,9 @@ mod supervising_outside;
 mod tainting;
 #[path = "journeys/tier.rs"]
 mod tier;
+#[cfg(unix)]
+#[path = "journeys/turn_images.rs"]
+mod turn_images;
 #[path = "support/unreachable.rs"]
 mod unreachable;
 #[path = "journeys/upgrading.rs"]

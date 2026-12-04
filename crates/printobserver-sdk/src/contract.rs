@@ -367,6 +367,15 @@ pub struct AgentAssessment {
 pub struct AgentAssessmentPayload {
     /// What the agent answered with.
     pub assessment: AgentAssessment,
+    /// The image the turn was handed, and the event it was the check of;
+    /// absent when the turn was handed none.
+    ///
+    /// Every check image is a file of its own, never written over by a
+    /// later check, so this names the exact bytes this turn judged however
+    /// many turns ran after it. A turn reads it nowhere: its own
+    /// conversation holds the image it was handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_image: Option<TurnCheckImage>,
     /// The session the turn ran in.
     pub session_name: String,
 }
@@ -4389,6 +4398,31 @@ pub struct ToolTemperature {
     pub target_c: Option<f64>,
     /// The tool, in the printer's own numbering.
     pub tool: i64,
+}
+
+/// The image one supervision turn was handed: where it is, which event it was
+/// the check of, and what the turn was told about it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TurnCheckImage {
+    /// The event the turn was about — the observation or alert whose check
+    /// this image is.
+    pub event_id: EventId,
+    /// Why it is the whole frame; absent for the three-panel image, or when
+    /// what made it gave no reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<ImageFallback>,
+    /// When the frame it shows was captured, when the turn was told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_captured_at: Option<Timestamp>,
+    /// Which image it is; absent when what made it did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ImageKind>,
+    /// The line the turn was told what the image is in; absent when what
+    /// made it said nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Where the image's bytes are, absolute on the supervisor's own host.
+    pub path: String,
 }
 
 /// A print this system never saw was found in the printer's own tally.

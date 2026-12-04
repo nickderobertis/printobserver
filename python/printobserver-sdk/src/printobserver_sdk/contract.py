@@ -320,6 +320,14 @@ class AgentAssessmentPayload(TypedDict):
 
     # What the agent answered with.
     assessment: AgentAssessment
+    # The image the turn was handed, and the event it was the check of;
+    # absent when the turn was handed none.
+    #
+    # Every check image is a file of its own, never written over by a
+    # later check, so this names the exact bytes this turn judged however
+    # many turns ran after it. A turn reads it nowhere: its own
+    # conversation holds the image it was handed.
+    check_image: NotRequired[TurnCheckImage | None]
     # The session the turn ran in.
     session_name: str
 
@@ -4988,6 +4996,31 @@ class ToolTemperature(TypedDict):
     tool: int
 
 
+class TurnCheckImage(TypedDict):
+    """`TurnCheckImage`, as the contracts declare it.
+
+    The image one supervision turn was handed: where it is, which event it
+    was
+    the check of, and what the turn was told about it.
+    """
+
+    # The event the turn was about — the observation or alert whose check
+    # this image is.
+    event_id: EventId
+    # Why it is the whole frame; absent for the three-panel image, or when
+    # what made it gave no reason.
+    fallback: NotRequired[ImageFallback | None]
+    # When the frame it shows was captured, when the turn was told.
+    frame_captured_at: NotRequired[Timestamp | None]
+    # Which image it is; absent when what made it did not say.
+    kind: NotRequired[ImageKind | None]
+    # The line the turn was told what the image is in; absent when what
+    # made it said nothing.
+    note: NotRequired[str | None]
+    # Where the image's bytes are, absolute on the supervisor's own host.
+    path: str
+
+
 class UnaccountedPrintPayload(TypedDict):
     """`UnaccountedPrintPayload`, as the contracts declare it.
 
@@ -5966,6 +5999,15 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "ref": "AgentAssessment"
+     }
+    },
+    "check_image": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "TurnCheckImage"
+      }
      }
     },
     "session_name": {
@@ -13746,6 +13788,64 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "scalar": "integer"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "TurnCheckImage": {
+  "struct": {
+   "fields": {
+    "event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "fallback": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ImageFallback"
+      }
+     }
+    },
+    "frame_captured_at": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Timestamp"
+      }
+     }
+    },
+    "kind": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ImageKind"
+      }
+     }
+    },
+    "note": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "path": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
      }
     }
    },
