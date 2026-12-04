@@ -77,6 +77,10 @@ class Recoloured:
     filament: str = "dark"
     #: Whether every extrusion is recoloured rather than the outer walls alone.
     every_extrusion: bool = False
+    #: The output's JPEG quality, `--quality`.
+    quality: str = "75"
+    #: Whether the output is a progressive JPEG, `--progressive`.
+    progressive: bool = False
 
 
 RECOLOURED = (
@@ -114,6 +118,8 @@ RECOLOURED = (
         gcode=TWO_COLOUR_GCODE,
         filament="light",
         every_extrusion=True,
+        quality="25",
+        progressive=True,
     ),
 )
 
@@ -158,6 +164,9 @@ def arguments(made: Recoloured, out: Path, frame: Path | None = None) -> list[st
         "--filament",
         made.filament,
         *(["--every-extrusion"] if made.every_extrusion else []),
+        "--quality",
+        made.quality,
+        *(["--progressive"] if made.progressive else []),
         "--out",
         str(out),
     ]
@@ -282,6 +291,8 @@ def test_a_light_filament_takes_the_colour_whole_and_every_extrusion_reaches_the
         ({"--frame": "small"}, "the calibration was fitted to 1920x1080"),
         ({"--gcode": "missing"}, "missing.gcode"),
         ({"--filament": "white"}, "invalid choice"),
+        ({"--quality": "0"}, "no JPEG quality from 1 to 100"),
+        ({"--quality": "high"}, "no JPEG quality from 1 to 100"),
     ],
 )
 def test_arguments_and_files_it_cannot_use_are_refused(
