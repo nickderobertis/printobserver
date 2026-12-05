@@ -44,10 +44,10 @@ new or worse. No person moves a part: one off its place moved itself: pause.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note with layer, colour and what
   is hidden; dim grey: part under support; 2 a close-up, nothing drawn: every colour in it, red
-  included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, bare sheet inside them, or moved since
+  included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
   3 came loose. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
-- **The plan** sets shape and place, not quality; the frame shows layers below too: a support,
+- **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
   Rough, porous or strung material is a defect even where planned: judge it in the close-up.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
