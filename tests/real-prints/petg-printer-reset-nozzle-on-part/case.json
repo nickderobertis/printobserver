@@ -21,7 +21,7 @@
   },
   "detector": "Obico warned once (10:39) and never paused",
   "agent_turn": "the agent took three looks over about 3 minutes, saw the patch not grow and acknowledged with watch. No turn ran for the reset: that build observed only on detector alerts",
-  "frame_sampling": "the operator's print tool saved a frame every 20 s (1784 frames); this case keeps one every 30 minutes, every 60 s from 10:35 to 10:45 and the frame at 15:55:14 and the last frame before the reset at 16:10:23; the 22 healthy frames taken every 40 s from 15:56:03 to 16:10:03, at Z 45.4 to 46.6, were dropped to make room in the LFS set. The after-* frames are from the printobserver#183 evidence folder",
+  "frame_sampling": "the operator's print tool saved a frame every 20 s (1784 frames); this case keeps one every 30 minutes, but for five healthy ones from mid-print (11:31:58, 12:32:20, 13:32:31, 14:02:43 and 14:32:43) dropped to make room in the LFS set, every 60 s from 10:35 to 10:45 and the frame at 15:55:14 and the last frame before the reset at 16:10:23; the 22 healthy frames taken every 40 s from 15:56:03 to 16:10:03, at Z 45.4 to 46.6, were dropped to make room in the LFS set. The after-* frames are from the printobserver#183 evidence folder",
   "frames": [
     {
       "file": "frame-062955-p00.0.jpg",
@@ -295,17 +295,6 @@
       "label": "The gantry hides most of the left bin; the former patch is a ribbed solid floor with compartment walls rising from it, and a new lumpy solid patch is closing a pocket floor at the front of the middle bin; healthy."
     },
     {
-      "file": "frame-113158-p36.5.jpg",
-      "time": "2026-10-10 11:31:58",
-      "progress_pct": 36.5,
-      "z_mm": 24.8,
-      "gcode_type": "External perimeter",
-      "kind": "operator_frame",
-      "health": "healthy",
-      "in_view": "grid infill, round pockets, left bin scoop and rear compartment walls",
-      "label": "The bins are about 25 mm tall; the left bin shows the scoop plus a narrow walled compartment behind it, and the middle bin has round pockets; grid infill is regular; healthy."
-    },
-    {
       "file": "frame-120208-p41.9.jpg",
       "time": "2026-10-10 12:02:08",
       "progress_pct": 41.9,
@@ -317,17 +306,6 @@
       "label": "Walls are straight and the compartments are clean on all three bins; the middle bin's walls show light PETG wisps; healthy."
     },
     {
-      "file": "frame-123220-p47.6.jpg",
-      "time": "2026-10-10 12:32:20",
-      "progress_pct": 47.6,
-      "z_mm": 29.6,
-      "gcode_type": "Internal infill",
-      "kind": "operator_frame",
-      "health": "healthy",
-      "in_view": "middle bin grid infill and lettering feature, left bin walls",
-      "label": "The toolhead covers the left bin; the middle bin shows debossed lettering ribs in its infill and regular grid; light stringing between bins; healthy."
-    },
-    {
       "file": "frame-130222-p53.2.jpg",
       "time": "2026-10-10 13:02:22",
       "progress_pct": 53.2,
@@ -337,39 +315,6 @@
       "health": "healthy",
       "in_view": "left bin scoop and rear compartment; grid infill; lettering on the middle and right bins",
       "label": "At about 32 mm the left bin has its scoop and a walled compartment behind it (where the 10:39 patch was the floor), and lettering ribs show in the middle and right bins; healthy."
-    },
-    {
-      "file": "frame-133231-p58.7.jpg",
-      "time": "2026-10-10 13:32:31",
-      "progress_pct": 58.7,
-      "z_mm": 34.0,
-      "gcode_type": "Internal infill",
-      "kind": "operator_frame",
-      "health": "healthy",
-      "in_view": "perimeter walls with embossed text, grid infill, compartments",
-      "label": "Embossed text on the left bin's back wall is visible, the grid infill is regular, and a few fine PETG strings hang between bins; healthy."
-    },
-    {
-      "file": "frame-140243-p63.5.jpg",
-      "time": "2026-10-10 14:02:43",
-      "progress_pct": 63.5,
-      "z_mm": 36.6,
-      "gcode_type": "External perimeter",
-      "kind": "operator_frame",
-      "health": "healthy",
-      "in_view": "outer perimeter walls of the left and middle bins; grid infill of the middle and right bins",
-      "label": "The toolhead is close to the camera over the left bin; the bins' textured outer walls look uniform; healthy."
-    },
-    {
-      "file": "frame-143243-p67.9.jpg",
-      "time": "2026-10-10 14:32:43",
-      "progress_pct": 67.9,
-      "z_mm": 39.0,
-      "gcode_type": "Internal infill",
-      "kind": "operator_frame",
-      "health": "healthy",
-      "in_view": "grid infill, pockets, embossed text on the left bin wall",
-      "label": "At about 39 mm all three bins are intact with regular grid infill, round and hex pockets and embossed side text; minor stringing; healthy."
     },
     {
       "file": "frame-150255-p72.3.jpg",
