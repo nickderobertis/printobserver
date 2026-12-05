@@ -60,9 +60,9 @@ oneharness = { workspace = true, optional = true }
 clap = { version = "4.5", default-features = false, optional = true }
 
 [dev-dependencies]
-# The journeys' own camera frame, drawn and encoded, and every check image
-# decoded where a journey reads it.
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# The journeys' own camera frame, drawn and encoded, a lossless PNG of a
+# recorded one, and every check image decoded where a journey reads it.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # The run request a journey's supervisor port is watched building.
 oneharness-core.workspace = true
 # `display` is a test-only need: the journeys build a configuration document as

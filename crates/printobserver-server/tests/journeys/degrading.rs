@@ -21,7 +21,7 @@ use tokio::net::TcpListener;
 use crate::agent::StandInAgent;
 use crate::held_events::HeldEvents;
 use crate::http_host::image_host;
-use crate::ingress::{post, snapshot_bytes};
+use crate::ingress::{post, snapshot_bytes, snapshot_png};
 use crate::printer::RecordingPrinter;
 use crate::world::{SECRET, World, failure_alert, set};
 
@@ -202,6 +202,24 @@ async fn a_camera_giving_only_blank_frames_degrades_the_look_after_three_fetches
 #[tokio::test(flavor = "multi_thread")]
 async fn a_camera_giving_only_cut_frames_degrades_the_look_as_undecodable() {
     let camera = Camera::serving(vec![truncated()]).await;
+    let world = with_camera(&camera, StandInAgent::new(), None).await;
+    let print_id = world.open_print().await;
+
+    let answered = look(&world, print_id).await;
+
+    assert_eq!(camera.fetches(), 3);
+    assert_eq!(answered["event"]["kind"], "camera_degraded");
+    assert_eq!(answered["event"]["payload"]["cause"], "undecodable");
+    assert!(answered.get("image_path").is_none(), "{answered}");
+}
+
+/// A PNG cut part-way is refused as a JPEG cut part-way is: a camera giving
+/// only those degrades the look as undecodable, rather than handing over a
+/// frame whose missing rows the decoder made up.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_camera_giving_only_cut_pngs_degrades_the_look_as_undecodable() {
+    let whole = snapshot_png();
+    let camera = Camera::serving(vec![whole[..whole.len() / 2].to_vec()]).await;
     let world = with_camera(&camera, StandInAgent::new(), None).await;
     let print_id = world.open_print().await;
 

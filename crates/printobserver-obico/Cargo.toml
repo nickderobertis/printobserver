@@ -22,6 +22,9 @@ tokio = { version = "1", features = ["rt"] }
 # refused rather than padded grey, which is what tells an undecodable frame
 # from a dim one.
 zune-jpeg = "0.5"
+# The strict PNG decoder a lossless frame is judged by, the one `image`
+# already decodes PNG with elsewhere in this workspace.
+png = "0.18"
 
 [dev-dependencies]
 jsonschema.workspace = true

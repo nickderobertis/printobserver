@@ -15,7 +15,7 @@ use printobserver_types::serde_json::Value;
 
 use crate::agent::StandInAgent;
 use crate::http_host::{Host, image_host};
-use crate::ingress::{post, snapshot_bytes};
+use crate::ingress::{post, snapshot_bytes, snapshot_png};
 use crate::printer::RecordingPrinter;
 use crate::world::{SECRET, World, failure_alert, set};
 
@@ -319,6 +319,32 @@ async fn a_look_at_the_printer_is_kept_as_the_printers_own() {
 
     let (status, refused) = world.get(&world.url("/look?wait_s=91")).await;
     assert_eq!(status, reqwest::StatusCode::BAD_REQUEST, "{refused}");
+    world.server.stop().await;
+}
+
+/// A camera frame kept losslessly, as a PNG, is a picture as a JPEG one is:
+/// judged whole, kept as the bytes the camera served, and drawn on — the
+/// printer's image of it is the frame over its sheet's edges, as for the JPEG
+/// it was decoded from.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lossless_png_frame_is_kept_and_drawn_on_as_a_jpeg_one_is() {
+    use sha2::Digest as _;
+    let png = snapshot_png();
+    let host = Host::serving("image/png", png.clone()).await;
+    let world = with_camera(StandInAgent::new(), host.url()).await;
+
+    let (status, look) = world.get(&world.url("/look?wait_s=0")).await;
+
+    assert_eq!(status, reqwest::StatusCode::OK, "{look}");
+    assert_eq!(look["event"]["kind"], "camera_look", "{look}");
+    assert_eq!(
+        look["frame"]["sha256"].as_str(),
+        Some(format!("{:x}", sha2::Sha256::digest(&png)).as_str()),
+        "the frame kept is not the PNG the camera served: {look}"
+    );
+    assert_eq!(look["image_kind"], "whole_frame", "{look}");
+    let path = look["image_path"].as_str().expect("the image's path");
+    is_the_frame_over_its_sheets_edges(&std::fs::read(path).expect("the image is on disk"), &png);
     world.server.stop().await;
 }
 
