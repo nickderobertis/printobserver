@@ -37,6 +37,17 @@ pub fn snapshot_bytes() -> Vec<u8> {
     std::fs::read(&frame).expect("the recorded frame reads")
 }
 
+/// The recorded frame kept losslessly: its decoded pixels, written as a PNG,
+/// as a frame derived from a camera's is kept.
+pub fn snapshot_png() -> Vec<u8> {
+    let pixels = image::load_from_memory(&snapshot_bytes()).expect("the recorded frame decodes");
+    let mut png = std::io::Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut png, image::ImageFormat::Png)
+        .expect("the frame encodes as a PNG");
+    png.into_inner()
+}
+
 /// Post one body to the real ingress, with the token given.
 pub async fn post(world: &World, body: &str, token: Option<&str>) -> reqwest::StatusCode {
     let url = match token {

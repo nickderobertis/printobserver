@@ -1,0 +1,214 @@
+{
+  "events": [
+    {
+      "id": "01a22821-7382-7593-8aa1-54e25de26002",
+      "image": {
+        "id": "01a22821-7382-7593-8aa1-54dbf987ab8c",
+        "sha256": "bb41e696aa6a96e1570ce0c389bf3ee38db9b78d82b4879724646c07f619cda1"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T16:26:50.621317Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.5014809278635886
+          },
+          "estimated_print_time_s": 12155,
+          "filament": [
+            {
+              "length_mm": 51539.252080010585,
+              "tool": 0,
+              "volume_cm3": 123.9664288999627
+            }
+          ],
+          "file_name": "duplex-sign.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1159456,
+          "print_time_left_s": 8988,
+          "print_time_s": 8899,
+          "size_bytes": 2312064,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 60.09
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T16:26:49.925002700Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.81
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22799-a340-7bc3-9a86-2b39b64abc35",
+      "received_at": "2026-11-29T16:26:50.621378400Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2281f-9b97-7722-8f3b-60e8f3616ff6",
+      "image": {
+        "id": "01a2281f-9b97-7722-8f3b-60d9e82d1962",
+        "sha256": "37f221e1aefe1f5f9195af726f23f1a4e9b03a6072818cb725abdee4136e5b6b"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T16:24:49.811428100Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.4820260165808559
+          },
+          "estimated_print_time_s": 12155,
+          "filament": [
+            {
+              "length_mm": 51539.252080010585,
+              "tool": 0,
+              "volume_cm3": 123.9664288999627
+            }
+          ],
+          "file_name": "duplex-sign.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1114475,
+          "print_time_left_s": 9575,
+          "print_time_s": 8778,
+          "size_bytes": 2312064,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 59.97
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T16:24:49.154826100Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 219.87
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22799-a340-7bc3-9a86-2b39b64abc35",
+      "received_at": "2026-11-29T16:24:49.811483Z",
+      "source": "system"
+    },
+    {
+      "id": "01a2281d-c3e0-71b2-a510-086384534b08",
+      "image": {
+        "id": "01a2281d-c3e0-71b2-a510-085f3dfc63dd",
+        "sha256": "69fe3898b7acabac2a66fa663b372bfca8d3efa92f92facdf919c24ba741407b"
+      },
+      "kind": "periodic_observation",
+      "payload": {
+        "frame_captured_at": "2026-11-29T16:22:49.052632900Z",
+        "interval_s": 120,
+        "job": {
+          "completion": {
+            "out_of_range": false,
+            "value": 0.45602587125615895
+          },
+          "estimated_print_time_s": 12155,
+          "filament": [
+            {
+              "length_mm": 51539.252080010585,
+              "tool": 0,
+              "volume_cm3": 123.9664288999627
+            }
+          ],
+          "file_name": "duplex-sign.gcode",
+          "file_origin": "local",
+          "file_position_bytes": 1054361,
+          "print_time_left_s": 10469,
+          "print_time_s": 8657,
+          "size_bytes": 2312064,
+          "state": "printing"
+        },
+        "printer": {
+          "bed": {
+            "actual_c": {
+              "out_of_range": false,
+              "value": 59.94
+            },
+            "offset_c": {
+              "out_of_range": false,
+              "value": 0.0
+            },
+            "target_c": {
+              "out_of_range": false,
+              "value": 60.0
+            }
+          },
+          "connection": "printing",
+          "observed_at": "2026-11-29T16:22:48.225835800Z",
+          "tools": [
+            {
+              "actual_c": {
+                "out_of_range": false,
+                "value": 220.28
+              },
+              "offset_c": {
+                "out_of_range": false,
+                "value": 0.0
+              },
+              "target_c": {
+                "out_of_range": false,
+                "value": 220.0
+              }
+            }
+          ]
+        }
+      },
+      "print_id": "01a22799-a340-7bc3-9a86-2b39b64abc35",
+      "received_at": "2026-11-29T16:22:49.052702200Z",
+      "source": "system"
+    }
+  ]
+}

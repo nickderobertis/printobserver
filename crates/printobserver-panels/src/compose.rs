@@ -131,9 +131,15 @@ pub struct CheckImage {
     pub text: Vec<String>,
 }
 
-/// Decode a JPEG frame.
-pub(crate) fn decode(jpeg: &[u8]) -> Result<RgbImage, ComposeError> {
-    image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+/// Decode a frame: a JPEG, as a camera serves one, or a PNG, as a lossless
+/// frame derived from one is kept. Anything else is undecodable.
+pub(crate) fn decode(frame: &[u8]) -> Result<RgbImage, ComposeError> {
+    let format = if frame.starts_with(b"\x89PNG\r\n\x1a\n") {
+        image::ImageFormat::Png
+    } else {
+        image::ImageFormat::Jpeg
+    };
+    image::load_from_memory_with_format(frame, format)
         .map(|frame| frame.to_rgb8())
         .map_err(|error| ComposeError::Undecodable {
             detail: error.to_string(),

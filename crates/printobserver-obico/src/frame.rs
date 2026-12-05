@@ -2,12 +2,16 @@
 //!
 //! Two faults hand an agent nothing while looking like a picture: a frame that
 //! is not whole, and a frame of nothing. The first is caught by decoding the
-//! JPEG **strictly** — a frame cut part-way is refused rather than padded out,
+//! frame **strictly** — a frame cut part-way is refused rather than padded out,
 //! because a padded frame's missing rows are grey and its spread overlaps a
-//! healthy one's. The second is caught by the spread of the decoded frame's
+//! healthy one's. A frame is a JPEG, as a camera serves one, or a PNG, as a
+//! lossless frame derived from one is kept; a PNG is read through its end,
+//! its every chunk's CRC and its data's Adler-32 checked. The second is caught by the spread of the decoded frame's
 //! grey levels: a camera showing nothing is near-uniform, and a frame of a
 //! print is not. The bound between them is
 //! [`DEFAULT_BLANK_FRAME_MAX_STDDEV`] unless one is configured.
+
+use std::io::Cursor;
 
 use printobserver_vision_api::{FetchedImage, FrameFault};
 use zune_jpeg::JpegDecoder;
@@ -75,13 +79,12 @@ impl Default for BlankFrameBound {
 /// [`FrameFault::Blank`] for one whose spread is at or below the bound.
 pub fn judge(image: FetchedImage, bound: BlankFrameBound) -> Result<FetchedImage, FrameFault> {
     let max_stddev = bound.value();
-    let options = DecoderOptions::new_cmd()
-        .set_strict_mode(true)
-        .jpeg_set_out_colorspace(ColorSpace::Luma);
-    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(image.bytes.as_slice()), options);
-    let pixels = decoder.decode().map_err(|error| FrameFault::Undecodable {
-        detail: format!("a strict JPEG decode refused it: {error:?}"),
-    })?;
+    let bytes = image.bytes.as_slice();
+    let pixels = if bytes.starts_with(PNG_SIGNATURE) {
+        png_grey(bytes)
+    } else {
+        jpeg_grey(bytes)
+    }?;
     let spread = stddev(&pixels).ok_or_else(|| FrameFault::Undecodable {
         detail: "it decoded to no pixels".to_owned(),
     })?;
@@ -94,6 +97,56 @@ pub fn judge(image: FetchedImage, bound: BlankFrameBound) -> Result<FetchedImage
         });
     }
     Ok(image)
+}
+
+/// The eight bytes every PNG starts with.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// A JPEG's grey levels, by a strict decode.
+fn jpeg_grey(bytes: &[u8]) -> Result<Vec<u8>, FrameFault> {
+    let options = DecoderOptions::new_cmd()
+        .set_strict_mode(true)
+        .jpeg_set_out_colorspace(ColorSpace::Luma);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
+    decoder.decode().map_err(|error| FrameFault::Undecodable {
+        detail: format!("a strict JPEG decode refused it: {error:?}"),
+    })
+}
+
+/// A PNG's grey levels, by a strict decode: its image whole, read to its end,
+/// with every checksum it carries checked.
+///
+/// Each pixel's grey level is its Rec. 601 luma, the weighting a JPEG's own
+/// luma channel carries, so a frame's spread does not depend on which of the
+/// two it was kept as.
+fn png_grey(bytes: &[u8]) -> Result<Vec<u8>, FrameFault> {
+    let refused = |error: png::DecodingError| FrameFault::Undecodable {
+        detail: format!("a strict PNG decode refused it: {error}"),
+    };
+    let mut options = png::DecodeOptions::default();
+    options.set_ignore_checksums(false);
+    let mut decoder = png::Decoder::new_with_options(Cursor::new(bytes), options);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().map_err(refused)?;
+    let mut buffer = vec![0; reader.output_buffer_size().unwrap_or_default()];
+    let frame = reader.next_frame(&mut buffer).map_err(refused)?;
+    reader.finish().map_err(refused)?;
+    buffer.truncate(frame.buffer_size());
+    let channels = frame.color_type.samples();
+    Ok(buffer
+        .chunks_exact(channels)
+        .map(|pixel| match pixel {
+            [red, green, blue, ..] => {
+                let luma =
+                    (u32::from(*red) * 299 + u32::from(*green) * 587 + u32::from(*blue) * 114)
+                        / 1000;
+                // At most 255: the weights sum to 1000.
+                u8::try_from(luma).unwrap_or(u8::MAX)
+            }
+            [grey, ..] => *grey,
+            [] => 0,
+        })
+        .collect())
 }
 
 /// The standard deviation of grey levels, over every pixel; nothing for none.
