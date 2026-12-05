@@ -7,7 +7,9 @@ use printobserver_panels::compose::{
     BAND_HEIGHT, IMAGE_HEIGHT, MARGIN_PX, MIN_CROP_WIDTH_PX, PANEL_HEIGHT, PANEL_WIDTH,
     PREVIOUS_HEIGHT, PREVIOUS_WIDTH, band_top, panel_top,
 };
-use printobserver_panels::{CameraCalibration, CheckImage, CheckImageInputs, compose_check_image};
+use printobserver_panels::{
+    CameraCalibration, CheckImage, CheckImageInputs, ComposeError, compose_check_image,
+};
 use printobserver_types::Timestamp;
 
 use crate::support::{
@@ -758,4 +760,62 @@ fn panel_two_is_the_close_up_the_renderer_drew_before() {
         "{differing} pixels of panel 2 differ from before"
     );
     assert_eq!(panel(&now, 1).into_raw(), earlier.into_raw());
+}
+
+/// One recorded frame's bytes composed at its recorded layer, captured at a
+/// fixed time so that two compositions differ only by the frame's bytes.
+fn compose_bytes(current: &[u8]) -> Result<CheckImage, ComposeError> {
+    let calibration = calibration();
+    let index = index(PETG);
+    let print_z = recorded_z(PETG, PETG_WALLS);
+    let path = toolpath(PETG, layer_at_z(&index, print_z));
+    let url = snapshot_url();
+    let at = Timestamp::from_unix_seconds(1_800_000_000).expect("a time");
+    compose_check_image(&CheckImageInputs {
+        current_jpeg: current,
+        current_at: at,
+        camera_snapshot_url: &url,
+        previous: None,
+        outlines: index.object_outlines(),
+        active_object: 0,
+        toolpath: &path,
+        object_layer_below: None,
+        print_z_mm: print_z,
+        calibration: &calibration,
+        correction: None,
+        file_position_bytes: None,
+        facts: None,
+        head_trail_mm: &[],
+        reported_head_mm: None,
+    })
+}
+
+/// A lossless PNG of a frame's pixels composes into the very check image its
+/// JPEG does, byte for byte, as a recoloured frame kept as a PNG is composed;
+/// a PNG cut short is refused as undecodable rather than drawn on.
+#[test]
+fn a_png_frame_composes_as_a_jpeg_of_the_same_pixels_does() {
+    let jpeg = frame(PETG, PETG_WALLS);
+    let mut png = Vec::new();
+    decoded(PETG, PETG_WALLS)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the pixels encode as a PNG");
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "a PNG");
+    let (from_jpeg, from_png) = (
+        compose_bytes(&jpeg).expect("the JPEG composes"),
+        compose_bytes(&png).expect("the PNG composes"),
+    );
+    assert_eq!(from_png.text, from_jpeg.text, "the same lines");
+    assert!(
+        from_png.jpeg == from_jpeg.jpeg,
+        "the same check image, byte for byte"
+    );
+    let cut = &png[..png.len() / 2];
+    match compose_bytes(cut) {
+        Err(ComposeError::Undecodable { .. }) => {}
+        other => panic!(
+            "a cut PNG is undecodable: {:?}",
+            other.map(|image| image.text)
+        ),
+    }
 }
