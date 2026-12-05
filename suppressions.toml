@@ -462,6 +462,12 @@ file = "tests/skilltest-wiring/test_replay_wiring.py"
 site = "llmlint: ignore[async_typed_clients_at_boundaries]"
 reason = "A test's two sequential requests to the Obico double it started in the same process on the loopback address, proving what that double refuses. There is nothing to overlap and no typed client for a double's image route, which answers bytes; an event loop inside one synchronous test would prove nothing more. The boundary this rule is about is the product's, and the double is none of it."
 
+[[suppression]]
+rule = "async_typed_clients_at_boundaries"
+file = "tests/skilltest-wiring/test_replay_wiring.py"
+site = "llmlint: ignore[async_typed_clients_at_boundaries]"
+reason = "A test's two sequential fetches from the camera double it started in the same process on the loopback address, proving the bytes and content type that double answers for a PNG frame. There is nothing to overlap and no typed client for a camera's frame route, which answers bytes; an event loop inside one synchronous test would prove nothing more. The boundary this rule is about is the product's, and the double is none of it."
+
 # --- the scheduled Obico tier's suite: two URL-opening sites ----------------
 
 [[suppression]]

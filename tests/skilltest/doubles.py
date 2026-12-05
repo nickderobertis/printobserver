@@ -24,6 +24,7 @@ import json
 import re
 import threading
 import traceback
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -74,10 +75,28 @@ class Heaters:
         return commands[before - 1].target_c if before else 0.0
 
 
-def numbered(jpeg: bytes, number: int) -> bytes:
-    """A JPEG with one comment segment more, right after its start marker."""
+#: The eight bytes every PNG starts with: a case keeps a frame it derived losslessly as one.
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def numbered(picture: bytes, number: int) -> bytes:
+    """A frame with its fetch's number in it, its pixels untouched.
+
+    A JPEG gains one comment segment, right after its start marker; a PNG one text
+    chunk, right after its header chunk, its CRC its own, as a camera's metadata is.
+    """
     comment = f"frame {number}".encode()
-    return jpeg[:2] + b"\xff\xfe" + (len(comment) + 2).to_bytes(2, "big") + comment + jpeg[2:]
+    if picture.startswith(PNG_SIGNATURE):
+        header_end = len(PNG_SIGNATURE) + 12 + int.from_bytes(picture[8:12], "big")
+        body = b"tEXt" + b"Comment\0" + comment
+        chunk = (len(body) - 4).to_bytes(4, "big") + body + zlib.crc32(body).to_bytes(4, "big")
+        return picture[:header_end] + chunk + picture[header_end:]
+    return picture[:2] + b"\xff\xfe" + (len(comment) + 2).to_bytes(2, "big") + comment + picture[2:]
+
+
+def content_type(picture: bytes) -> str:
+    """What a camera serves a frame as: a PNG as one, every other frame as the JPEG it is."""
+    return "image/png" if picture.startswith(PNG_SIGNATURE) else "image/jpeg"
 
 
 #: The request the Obico adapter makes of Obico's API when a detection was handled.
@@ -898,7 +917,7 @@ def camera(timeline: Scene) -> ThreadingHTTPServer:
                 timeline.stopped.wait(HELD_FETCH_S)
                 self.answer(503)
                 return
-            self.answer(200, answered[0], "image/jpeg", answered[1])
+            self.answer(200, answered[0], content_type(answered[0]), answered[1])
 
     return _serving(Handler)
 
@@ -917,7 +936,8 @@ def obico(timeline: Timeline) -> ThreadingHTTPServer:
                 if name not in {moment.event_image for moment in timeline.case.moments}:
                     self.answer_json(404, {"error": "no such image"})
                     return
-                self.answer(200, timeline.picture(name), "image/jpeg", timeline.now())
+                picture = timeline.picture(name)
+                self.answer(200, picture, content_type(picture), timeline.now())
                 return
             self.answer_json(200, {"status": "ok"})
 
