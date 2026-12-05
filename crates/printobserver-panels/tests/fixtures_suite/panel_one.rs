@@ -1067,15 +1067,23 @@ fn drawn_over_sign(image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
 /// moves the head is, where those moves reach, and that what they cover is
 /// not visible, so the turn judges the plastic it sees.
 ///
-/// This records a gap rather than a goal. Layer 13 is long lattice lines, so
-/// the last [`QUEUED_MOVES`] sent reach X 11 to 239 and Y 23 to 197 mm, and
-/// the places' common cover is empty: the model hides none of the layer's
-/// plan, where the frame shows about 43% of it by path length (and about 39%
-/// of the bed) behind the beam and the head. A place at the front of that
-/// reach alone would hide over nine tenths of it. Which of those places the
-/// head stood at is what the queue cannot say; how to mark the beam over a
-/// part the queue sweeps is left to a change of `occlusion.rs` of its own,
-/// against this frame.
+/// The head and gantry standing over part of the plate is normal operation:
+/// the turn judges what it can see and, when what it needs is under them,
+/// watches for a later frame that shows it. Layer 13 is long lattice lines,
+/// so the last [`QUEUED_MOVES`] sent reach X 11 to 239 and Y 23 to 197 mm, and
+/// the places' common cover is empty. Measured on this frame at 184250, the
+/// share marked hidden against the share the frame shows behind the gantry's
+/// beam and the head: of the layer's plan by path length (14,749 mm, sampled
+/// every 0.5 mm; 8.6% projects off the frame), 0.0% marked against 43.2%
+/// shown; of the bed, a 2 mm grid over X -10 to 260 and Y -10 to 230 mm
+/// (14,561 points on the frame), 0.0% marked against 38.6% shown. The beam
+/// was marked by eye as the source-pixel polygon (1147,0) (1440,0) (1400,95)
+/// (1200,205) (1000,325) (700,545) (450,690) (300,760) (300,380) (387,320),
+/// and the head as (1440,0) (1760,0) (1740,130) (1660,200) (1620,245)
+/// (1580,220) (1530,180) (1480,110). A place at the front of the queue's
+/// reach alone would hide 91 to 97% of the plan, one at its back about 3%:
+/// which of them the head stood at is what the queue cannot say, and the text
+/// hands that to the turn rather than marking a guess.
 #[test]
 fn the_gantry_across_the_sign_hides_none_the_queue_sweeps_and_the_text_says_so() {
     let position = recorded_position(SIGN_CASE, SIGN_GANTRY_FILE);
