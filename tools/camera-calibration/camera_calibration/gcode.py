@@ -47,6 +47,8 @@ class Layer:
     z: float
     segments: list[tuple[float, float, float, float]] = field(default_factory=list)
     outer: list[tuple[float, float, float, float]] = field(default_factory=list)
+    #: The `;TYPE:` label each of `segments` was laid under, in the same order.
+    kinds: list[str] = field(default_factory=list)
 
 
 class GcodeError(ValueError):
@@ -183,6 +185,7 @@ def parse(path: Path) -> list[Layer]:
                 for point in points:
                     segment = (previous[0], previous[1], point[0], point[1])
                     layers[-1].segments.append(segment)
+                    layers[-1].kinds.append(kind)
                     if kind in OUTER_WALLS:
                         layers[-1].outer.append(segment)
                     previous = point

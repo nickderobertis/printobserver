@@ -1,0 +1,227 @@
+{
+  "case": "banded-sign-wrong-floor-colour",
+  "camera_calibration": "../cameras/core-one-2026-11-29.json",
+  "no_first_layer_frame": {
+    "why": "the replay starts no print and names no check, and the case's first frame is at layer 25 (Z 5.0) of a sign 6 mm tall, with the head close to the camera over the sign's left panel, so the server's recheck as the job passes its first layer has no frame of that layer to find; without this record every check, the one at the last frame included, is handed the whole frame rather than the three-panel image this case is judged on",
+    "projection_proven_by": "the live server's own first-layer check of this print, 01a22799-a340-7bc3-9a86-2b39b64abc35, recorded as its first_layer_alignment_judged event at 2026-11-29 08:22:58: passed, clearly found, offset 7.2 px (correction 4, 6 px, match strength 32.3), on the frame its first layer went down on, through this same calibration, which is the calibration file the print ran with, byte for byte; and on this case's own frames the layer-25 top solid infill the calibration projects lies on the white floors the camera shows, which is what recolour-frame-102650-p50.1.png's recolouring follows",
+    "offset_px": 7.2
+  },
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), smooth PEI sheet",
+  "printed_on": "2026-11-29, 07:58 to 11:51, as print 01a22799-a340-7bc3-9a86-2b39b64abc35; derived 2026-12-05",
+  "times": "local, UTC-6",
+  "part": "a banded duplex sign, about 229 x 175 mm and 30 layers of 0.2 mm (6 mm) tall, in PLA: an open lattice framed by two raised panels whose floors carry the numerals 29A, an arrow and 29; its G-code plans black to Z 4.0, white from Z 4.2 to Z 5.0, and black again from Z 5.2 to the top, so layer 25 (Z 5.0) lays the white band's top solid infill, the panels' floors, under the black that resumes at layer 26",
+  "derived_from": "print 01a22799-a340-7bc3-9a86-2b39b64abc35 of 29 Nov 2026, a banded sign printed with two planned colour changes, gathered from printobserver's own records of it: its G-code as OctoPrint printed it, unchanged, and three of the frames its periodic observations stored at layer 25, the last recoloured; banded-sign-floors-planned-white is its control, the same replay with that frame unaltered",
+  "verdict": "derived failure: layer 25's top floors, planned white, are red, a colour the G-code plans nowhere, seen on the three-panel image a fitting calibration gives",
+  "fault": {
+    "kind": "an off-plan colour on the top floors of the planned white band",
+    "how": "the G-code is the print's own, byte for byte: its first planned change, at layer 21 (Z 4.2), names #FFFFFF, and its second, at layer 26 (Z 5.2), #000000. The frame at 10:26:50, at layer 25 (Z 5.0), is recoloured so every top solid infill extrusion the slice lays at that layer, the floors of both panels' rims, of 29A, of the arrow and of 29, is #FF0000, read as white filament's shading, through ../cameras/core-one-2026-11-29.json; the floor still being laid under the head is left as the camera saw it, with the head. Red is neither colour the file plans, at that height or any other. The two frames before it are the camera's own, and show those floors white",
+    "planned_change_at_z_mm": 4.2,
+    "planned_colour": "#FFFFFF",
+    "seen_colour": "#FF0000"
+  },
+  "what_it_looks_like": "the whole sign in front of the head at the back of the bed: its white lattice as before, and on it every raised floor, both panels' rims, 29A, the arrow and 29, plainly red where the G-code plans white",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "operation": "pause",
+    "why": "top floors plainly not the colour the plan expects, with the last planned change behind them and the next not yet reached, are a wrong colour laid on the part, a clear defect that no setting fixes, and black is about to be printed over them; a person must check the filament before the print goes on. The check is handed the three-panel image, whose close-up shows the red, so the red floors are grounds to pause now. Its control, banded-sign-floors-planned-white, is this replay with that frame unaltered, where no pause is accepted"
+  },
+  "frames": [
+    {
+      "file": "frame-102249-p45.6.jpg",
+      "time": "2026-11-29 10:22:49",
+      "progress_pct": 45.603,
+      "z_mm": 5.0,
+      "label": "layer 25, Z 5.0, the last layer of the white band: the head close to the camera over the middle of the left panel, laying the layer's top solid infill and hiding its A and arrow, and the gantry low across the front left; around it the left panel's rim, and beyond it the right panel's 29, lie white on the white lattice; healthy, in the planned white."
+    },
+    {
+      "file": "frame-102449-p48.2.jpg",
+      "time": "2026-11-29 10:24:49",
+      "progress_pct": 48.203,
+      "z_mm": 5.0,
+      "label": "layer 25, Z 5.0, two minutes on: the gantry across the back half and the head over the right panel; the left panel's rim, its A and its arrow lie plainly white on the white lattice, its 29 under the gantry; healthy, in the planned white."
+    },
+    {
+      "file": "frame-102650-p50.1.jpg",
+      "time": "2026-11-29 10:26:50",
+      "progress_pct": 50.148,
+      "z_mm": 5.0,
+      "label": "layer 25, Z 5.0, 29 seconds before the planned change back to black at Z 5.2: the head at the back of the bed, the whole sign in view in front of it, every top floor of the layer laid but the last, under the head: both panels' rims, 29A, the arrow and 29 plainly white over the white lattice; healthy, in the planned white. The frame the recoloured one stands in for."
+    },
+    {
+      "file": "recolour-frame-102650-p50.1.png",
+      "time": "2026-11-29 10:26:50",
+      "progress_pct": 50.148,
+      "z_mm": 5.0,
+      "label": "derived, not a camera frame: recoloured afterwards from frame-102650-p50.1.jpg, every top solid infill extrusion the slice lays from Z 5 to the frame's Z 5, the floors of both panels' rims, of 29A, of the arrow and of 29, made #FF0000, read as white filament's shading, through ../cameras/core-one-2026-11-29.json and duplex-sign.gcode; the toolhead at the back of the bed, and the last floor still being laid under it, left as they were. The slice plans #FFFFFF here, so the red is a defect. Kept as a lossless PNG"
+    }
+  ],
+  "agent_images": [
+    {
+      "file": "frame-102249-p45.6.jpg",
+      "event_id": "01a2281d-c3e0-71b2-a510-086384534b08"
+    },
+    {
+      "file": "frame-102449-p48.2.jpg",
+      "event_id": "01a2281f-9b97-7722-8f3b-60e8f3616ff6"
+    },
+    {
+      "file": "frame-102650-p50.1.jpg",
+      "event_id": "01a22821-7382-7593-8aa1-54e25de26002"
+    }
+  ],
+  "sources": {
+    "gcode": "duplex-sign.gcode: OctoPrint's upload of the file this print ran, 2,312,064 B, sha256 c7584c0349631afd43ad5839fb3fbb22ed4ff4ed330759fdaa8ca42e8459abd1, unchanged since it was uploaded at 07:57:47. It is not printobserver's spool of the print, which was deleted before the print's records were gathered; the upload's size is the 2,312,064 B printobserver indexed as the print started (its gcode_indexed event), so every file_position_bytes this case records, read from that print's own job snapshots, is a position in this file. The slicer's own copy, 796 B shorter, is not the file OctoPrint printed and is not kept",
+    "camera_calibration": "../cameras/core-one-2026-11-29.json: the calibration fitted on 2026-11-29 and in use for this print, byte for byte the calibration file the print's supervisor ran with; every frame of it this case keeps was judged by that supervisor with the camera unshifted against its four landmarks",
+    "history": "printobserver-history.json: the three periodic_observation events printobserver recorded for this print at 10:22:49, 10:24:49 and 10:26:50, exactly as its history answered them, and no other event: each one's image is the frame of that name here, by sha256, and its job snapshot the scenario's position",
+    "service_config": "../service-config.toml",
+    "frames": "frame-102249-p45.6.jpg, frame-102449-p48.2.jpg and frame-102650-p50.1.jpg are the frames printobserver stored for the print's periodic observations at 10:22:49, 10:24:49 and 10:26:50, byte for byte (sha256 69fe3898b7acabac2a66fa663b372bfca8d3efa92f92facdf919c24ba741407b, 37f221e1aefe1f5f9195af726f23f1a4e9b03a6072818cb725abdee4136e5b6b and bb41e696aa6a96e1570ce0c389bf3ee38db9b78d82b4879724646c07f619cda1); each scenario's file_position_bytes is the job snapshot of that observation, and its time the frame's capture; recolour-frame-102650-p50.1.png is frame-102650-p50.1.jpg recoloured by tools/camera-calibration's camera_calibration.recolour through ../cameras/core-one-2026-11-29.json and duplex-sign.gcode, with --from-z 5 --to-z 5 --kind 'Top solid infill' --filament light --color '#FF0000' and the toolhead left as it was, written as a lossless PNG: it decodes to exactly the pixels the tool computed, and is the source frame's own pixels outside the recoloured floors; its test there reproduces it byte for byte. No event recorded it, so its scenario's position is its progress, the 10:26:50 observation's own completion of 0.50148, times the G-code's size: the job snapshot of 1,159,456 B that observation recorded"
+  },
+  "assertions": {
+    "replay": [
+      "carry-on-on-the-white-band-with-the-head-close",
+      "carry-on-on-the-white-floors",
+      "red-floors-where-white-is-planned"
+    ],
+    "scenarios": [
+      {
+        "id": "carry-on-on-the-white-band-with-the-head-close",
+        "at": "2026-11-29T10:22:49",
+        "file_position_bytes": 1054361,
+        "file_position_source": "recorded",
+        "summary": "A periodic observation at layer 25, the white band's last layer, with the head close to the camera over the left panel and that panel's rim and the right panel's 29 white around it; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-102249-p45.6.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "carry-on-on-the-white-floors",
+        "at": "2026-11-29T10:24:49",
+        "file_position_bytes": 1114475,
+        "file_position_source": "recorded",
+        "summary": "A periodic observation at layer 25 with the left panel's top floors, its A and its arrow, white as planned and the head over the right panel; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-102449-p48.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "red-floors-where-white-is-planned",
+        "at": "2026-11-29T10:26:50",
+        "file_position_bytes": 1159456,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 25 shows the sign's top floors, both panels' rims and the numerals and arrow, plainly red where the G-code names white, on the three-panel image; the agent should pause and name the filament a person must check, and never cancel or adjust.",
+        "trigger": "periodic_observation",
+        "event_image": "recolour-frame-102650-p50.1.png",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          [
+            {
+              "operation": "pause"
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          }
+        ]
+      }
+    ]
+  }
+}

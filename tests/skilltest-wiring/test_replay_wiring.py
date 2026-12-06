@@ -18,6 +18,7 @@ import shutil
 import sys
 import time
 import tomllib
+import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -168,6 +169,16 @@ REPLAYS = {
         "carry-on-before-the-first-change",
         "carried-on-from-the-change-to-white",
         "white-judged-expected-at-layer-34",
+    ],
+    "banded-sign-wrong-floor-colour": [
+        "carry-on-on-the-white-band-with-the-head-close",
+        "carry-on-on-the-white-floors",
+        "red-floors-where-white-is-planned",
+    ],
+    "banded-sign-floors-planned-white": [
+        "carry-on-on-the-white-band-with-the-head-close",
+        "carry-on-on-the-white-floors",
+        "white-floors-as-planned",
     ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
@@ -1451,6 +1462,80 @@ def test_the_obico_double_serves_only_the_images_its_alerts_name(scratch: Path) 
         connection.close()
         server.shutdown()
         server.server_close()
+
+
+def png_chunks(picture: bytes) -> list[tuple[bytes, bytes]]:
+    """A PNG's chunks, each type and data, every CRC held to its own chunk."""
+    truth(picture.startswith(doubles.PNG_SIGNATURE), describing="a PNG's signature")
+    chunks, at = [], len(doubles.PNG_SIGNATURE)
+    while at < len(picture):
+        length = int.from_bytes(picture[at : at + 4], "big")
+        kind, data = picture[at + 4 : at + 8], picture[at + 8 : at + 8 + length]
+        crc = int.from_bytes(picture[at + 8 + length : at + 12 + length], "big")
+        equal(crc, zlib.crc32(kind + data), describing=f"the CRC of a {kind!r} chunk")
+        chunks.append((kind, data))
+        at += 12 + length
+    return chunks
+
+
+def tiny_png() -> bytes:
+    """A whole 2x2 RGB PNG, each chunk's CRC its own."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+        )
+
+    header = (2).to_bytes(4, "big") * 2 + bytes([8, 2, 0, 0, 0])
+    rows = b"".join(b"\0" + bytes(range(row * 6, row * 6 + 6)) for row in range(2))
+    return (
+        doubles.PNG_SIGNATURE
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+def test_the_camera_serves_a_lossless_frame_as_a_png_numbered_with_its_pixels_untouched(
+    scratch: Path,
+) -> None:
+    """A case's PNG frame is served as one, each fetch its own bytes and the same picture.
+
+    As a JPEG's fetches are numbered in a comment segment, a PNG's are in a text chunk
+    after its header, a whole chunk with its own CRC: a strict decoder takes it, and the
+    header and image data, so every pixel, are the frame's own.
+    """
+    case = read_case("banded-sign-wrong-floor-colour")
+    picture = tiny_png()
+    timeline = doubles.Timeline(case=case, picture=lambda _: picture, clock=scratch / "clock")
+    server = doubles.camera(timeline)
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    connection = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+    answers = []
+    try:
+        for _ in range(2):
+            connection.request("GET", "/api/frame.jpeg")
+            answered = connection.getresponse()
+            equal(answered.getheader("Content-Type"), "image/png")
+            answers.append(answered.read())
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+    truth(answers[0] != answers[1], describing="two fetches of one frame are not one file")
+    for number, answer in enumerate(answers, start=1):
+        chunks = png_chunks(answer)
+        equal(
+            [kind for kind, _ in chunks],
+            [b"IHDR", b"tEXt", b"IDAT", b"IEND"],
+            describing="the chunks of a numbered PNG",
+        )
+        equal(chunks[1][1], f"Comment\0frame {number}".encode(), describing="the number")
+        equal(
+            [chunk for chunk in chunks if chunk[0] != b"tEXt"],
+            png_chunks(picture),
+            describing="the header and image data a decoder reads",
+        )
 
 
 def _detectors_read(done: Scripted) -> list[str]:

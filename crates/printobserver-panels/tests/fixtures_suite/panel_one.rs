@@ -20,7 +20,7 @@ use printobserver_panels::{
 use printobserver_types::Timestamp;
 
 use crate::support::{
-    calibration, decoded, frame, index, recorded_position, snapshot_url, spooled,
+    calibration, calibration_of, decoded, frame, index, recorded_position, snapshot_url, spooled,
 };
 
 /// The fixture slice's case name.
@@ -983,4 +983,171 @@ fn the_bed_behind_the_gantry_is_hidden_and_the_layer_beyond_it_is_not() {
         placed * 10 >= unplaced * 9,
         "placed, the layer is not dashed ({placed} pixels against {unplaced})"
     );
+}
+
+/// The banded duplex sign of 29 Nov 2026, printed in black, white and black.
+const SIGN_CASE: &str = "banded-sign-2026-11-29";
+/// `091703-camera_look.jpg`: the gantry lowered across the sign's front half
+/// at layer 13 (Z 2.6), the head at the back right. The camera look that
+/// stored it is linked to no event that records a file position, so it is
+/// rendered at 184250, interpolated by time between the two nearest events
+/// that do (`tests/fixtures/frames.json`): a layer 13 position whichever
+/// pair of events is taken.
+const SIGN_GANTRY_FILE: &str = "091703-camera_look.jpg";
+/// Rectangles inside the gantry's beam where it crosses the sign's plan in
+/// that frame, in source pixels `[x0, y0, x1, y1]`, marked by eye between the
+/// beam's belts and its upper edge.
+const SIGN_BEAM_PX: [[u32; 4]; 3] = [
+    [700, 430, 760, 490],
+    [900, 330, 960, 385],
+    [1100, 230, 1160, 270],
+];
+
+/// The sign's gantry frame composed at its derived position through the
+/// calibration it was printed under, with the plan's queued moves as the
+/// head's trail, or none; and that trail.
+fn compose_sign_gantry(placed: bool) -> (CheckImage, Vec<[f64; 2]>) {
+    let calibration = calibration_of(SIGN_CASE);
+    let index = index(SIGN_CASE);
+    let position = recorded_position(SIGN_CASE, SIGN_GANTRY_FILE);
+    let layer = index.layer_at(position).expect("a layer");
+    let path = index.layer_toolpath(layer).expect("the layer");
+    let print_z = index.layer_z_mm(layer).expect("a height");
+    let facts = index.layer_facts(position, &path);
+    let heads = index
+        .planned_heads_before(position, QUEUED_MOVES)
+        .expect("the spool reads")
+        .expect("a layer")
+        .trail;
+    let current = frame(SIGN_CASE, SIGN_GANTRY_FILE);
+    let url = snapshot_url();
+    let image = compose_check_image(&CheckImageInputs {
+        current_jpeg: &current,
+        current_at: Timestamp::now(),
+        camera_snapshot_url: &url,
+        previous: None,
+        outlines: index.object_outlines(),
+        active_object: 0,
+        toolpath: &path,
+        object_layer_below: None,
+        print_z_mm: print_z,
+        calibration: &calibration,
+        correction: None,
+        file_position_bytes: Some(position),
+        facts: facts.as_ref(),
+        head_trail_mm: if placed { &heads } else { &[] },
+        reported_head_mm: None,
+    })
+    .expect("the frame composes");
+    (image, heads)
+}
+
+/// How many pixels of panel 1 inside `[x0, y0, x1, y1]` source pixels the
+/// drawing changed from the plain scaled sign frame.
+fn drawn_over_sign(image: &CheckImage, [x0, y0, x1, y1]: [u32; 4]) -> usize {
+    let first = first_panel(&decode(image));
+    let plain = image::imageops::resize(
+        &decoded(SIGN_CASE, SIGN_GANTRY_FILE),
+        PANEL_WIDTH,
+        PANEL_HEIGHT,
+        FilterType::Triangle,
+    );
+    let (x0, x1) = (x0 * PANEL_WIDTH / 1920, x1 * PANEL_WIDTH / 1920);
+    let (y0, y1) = (y0 * PANEL_HEIGHT / 1080, y1 * PANEL_HEIGHT / 1080);
+    (x0..x1)
+        .flat_map(|x| (y0..y1).map(move |y| (x, y)))
+        .filter(|(x, y)| distance(*first.get_pixel(*x, *y), *plain.get_pixel(*x, *y)) > 60)
+        .count()
+}
+
+/// The gantry across a printed part, on the real banded sign: where the
+/// queued moves sweep the whole part, nothing is marked hidden, so the plan
+/// crossing the beam is drawn as it is with no head placed, and the text says
+/// that the head and gantry hide none of the layer wherever along the queued
+/// moves the head is, where those moves reach, and that what they cover is
+/// not visible, so the turn judges the plastic it sees.
+///
+/// The head and gantry standing over part of the plate is normal operation:
+/// the turn judges what it can see and, when what it needs is under them,
+/// watches for a later frame that shows it. Layer 13 is long lattice lines,
+/// so the last [`QUEUED_MOVES`] sent reach X 11 to 239 and Y 23 to 197 mm, and
+/// the places' common cover is empty. Measured on this frame at 184250, the
+/// share marked hidden against the share the frame shows behind the gantry's
+/// beam and the head: of the layer's plan by path length (14,749 mm, sampled
+/// every 0.5 mm; 8.6% projects off the frame), 0.0% marked against 43.2%
+/// shown; of the bed, a 2 mm grid over X -10 to 260 and Y -10 to 230 mm
+/// (14,561 points on the frame), 0.0% marked against 38.6% shown. The beam
+/// was marked by eye as the source-pixel polygon (1147,0) (1440,0) (1400,95)
+/// (1200,205) (1000,325) (700,545) (450,690) (300,760) (300,380) (387,320),
+/// and the head as (1440,0) (1760,0) (1740,130) (1660,200) (1620,245)
+/// (1580,220) (1530,180) (1480,110). A place at the front of the queue's
+/// reach alone would hide 91 to 97% of the plan, one at its back about 3%:
+/// which of them the head stood at is what the queue cannot say, and the text
+/// hands that to the turn rather than marking a guess.
+#[test]
+fn the_gantry_across_the_sign_hides_none_the_queue_sweeps_and_the_text_says_so() {
+    let position = recorded_position(SIGN_CASE, SIGN_GANTRY_FILE);
+    let sign = index(SIGN_CASE);
+    let layer = sign.layer_at(position).expect("a layer");
+    assert_eq!(
+        (layer, sign.layer_z_mm(layer)),
+        (LayerRef::of_index(12), Some(2.6)),
+        "layer 13, Z 2.6"
+    );
+    let (unplaced, trail) = compose_sign_gantry(false);
+    let (placed, _) = compose_sign_gantry(true);
+    let occluders = Occluders::along(&calibration_of(SIGN_CASE), &trail).expect("a trail");
+    let [[x0, x1], [y0, y1]] = occluders.span_mm();
+    assert!(
+        x0 < 20.0 && x1 > 230.0 && y0 < 30.0 && y1 > 190.0,
+        "the queued moves sweep the whole sign: {:?}",
+        occluders.span_mm()
+    );
+    let path = sign.layer_toolpath(layer).expect("the layer");
+    assert!(
+        path.segments.iter().all(|segment| {
+            !occluders.hides([
+                f64::from(segment.from_mm[0] + segment.to_mm[0]) / 2.0,
+                f64::from(segment.from_mm[1] + segment.to_mm[1]) / 2.0,
+            ])
+        }),
+        "no path of the layer is hidden at every place"
+    );
+
+    let said = placed
+        .text
+        .iter()
+        .find(|line| line.starts_with("head/gantry hide none of the layer wherever it is; "))
+        .unwrap_or_else(|| panic!("the text says none is hidden: {:?}", placed.text));
+    assert!(
+        said.contains("head somewhere along queued moves X 11 to 239, Y 23 to 197 mm: ")
+            && said.contains(
+                "what it covers is not visible; judge plastic in view, the head seen is the head"
+            ),
+        "{said}"
+    );
+    assert!(
+        unplaced
+            .text
+            .iter()
+            .any(|line| line
+                .starts_with("head/gantry place unknown: any of the layer may be hidden")),
+        "{:?}",
+        unplaced.text
+    );
+
+    for beam in SIGN_BEAM_PX {
+        let (bold, kept) = (
+            drawn_over_sign(&unplaced, beam),
+            drawn_over_sign(&placed, beam),
+        );
+        assert!(
+            bold >= 50,
+            "the plan crosses the beam at {beam:?} ({bold} pixels)"
+        );
+        assert_eq!(
+            kept, bold,
+            "placed, the plan over the beam at {beam:?} is drawn as unplaced, not dashed"
+        );
+    }
 }

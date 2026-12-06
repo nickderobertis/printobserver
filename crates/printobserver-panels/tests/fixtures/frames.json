@@ -774,6 +774,24 @@
    "z_mm": 1.22,
    "progress_pct": null,
    "file_position_bytes": null
+  },
+  {
+   "case": "banded-sign-2026-11-29",
+   "file": "091703-camera_look.jpg",
+   "source": "print 01a22799-a340-7bc3-9a86-2b39b64abc35 of 2026-11-29, the banded duplex sign: the frame printobserver stored for a camera_look at 09:17:03, linked to no event that records a file position. Its position is derived: interpolated by time between the two nearest events recording one, the action_executed at 09:15:38.162 (179897 bytes) and the periodic_observation job snapshot observed at 09:17:11.442 (184630 bytes), with the frame captured at 09:17:03.952, giving 184250; the next pair out, the periodic_observation at 09:15:10.563 (179229) and the action_executed at 09:17:40.416 (185266), gives 183797, and all four fall in layer 13 (Z 2.6, bytes 178379 to 185912) of the G-code as OctoPrint printed it (gcode/duplex-sign.gcode, the upload, not the spool, which was deleted)",
+   "captured_at": "2026-11-29 09:17:03",
+   "z_mm": 2.6,
+   "progress_pct": null,
+   "file_position_bytes": 184250
+  },
+  {
+   "case": "banded-sign-2026-11-29",
+   "file": "102650-periodic_observation.jpg",
+   "source": "tests/real-prints/banded-sign-floors-planned-white/frame-102650-p50.1.jpg",
+   "captured_at": "2026-11-29 10:26:50",
+   "z_mm": 5.0,
+   "progress_pct": 50.148,
+   "file_position_bytes": 1159456
   }
  ]
 }
