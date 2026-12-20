@@ -52,6 +52,11 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     steps:
+      # First, so it records every later step's requests through `gh`: the
+      # arming below spends the quota of the account RELEASE_PLZ_TOKEN belongs
+      # to. The other jobs holding that token reach GitHub without `gh`, which
+      # this action cannot record, so they do not carry it.
+      - uses: nickderobertis/onevcs/actions/github-usage@v0.76.1
       - uses: actions/checkout@v5
         with:
           lfs: false
