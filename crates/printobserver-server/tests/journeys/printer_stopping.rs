@@ -187,7 +187,6 @@ impl Bench {
         bench
     }
 
-    /// The server.
     fn server(&self) -> &Running {
         self.server.as_ref().expect("the server is running")
     }
@@ -621,7 +620,6 @@ async fn boot(
     (running, held)
 }
 
-/// Put every field of `fields` into `body`.
 fn merge(body: &mut Value, fields: Value) {
     if let Value::Object(fields) = fields {
         for (key, value) in fields {

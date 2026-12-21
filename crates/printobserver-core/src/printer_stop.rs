@@ -271,7 +271,6 @@ fn steps(cause: PrinterStopCause, heater_off: bool) -> String {
     }
 }
 
-/// A sentence with its first letter in upper case.
 fn capitalised(text: &str) -> String {
     let mut letters = text.chars();
     letters.next().map_or_else(String::new, |first| {
@@ -279,7 +278,8 @@ fn capitalised(text: &str) -> String {
     })
 }
 
-/// What a message says of the nozzle heater: that it is off, when it is.
+/// Only that the heater is off, never why: no serial line announces the
+/// printer's heater timeout, and a person can switch the heater off too.
 const fn heater_note(heater_off: bool) -> &'static str {
     if heater_off {
         "The nozzle heater is off. "
