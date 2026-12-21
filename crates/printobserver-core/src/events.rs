@@ -725,10 +725,18 @@ impl Supervisor {
             .event
             .body
             .is::<crate::kinds::FilamentChangePlannedResumedPayload>();
-        if let (Some(kind), Some(plan)) = (shown.kind, plan.as_ref())
-            && let Some(clause) = crate::check_image::colour_clause(plan, kind, at_change)
-        {
-            shown.note = Some(format!("{}{clause}", shown.note.take().unwrap_or_default()));
+        if let (Some(kind), Some(plan)) = (shown.kind, plan.as_ref()) {
+            let mut said = shown.note.take().unwrap_or_default();
+            if let Some(clause) = crate::check_image::colour_clause(plan, kind, at_change) {
+                said.push_str(&clause);
+            }
+            if let Some(clause) = self
+                .change_waste_clause(print.id, plan, kind, shown.earlier_captured_at, at_change)
+                .await
+            {
+                said.push_str(clause);
+            }
+            shown.note = (!said.is_empty()).then_some(said);
         }
         shown
     }
@@ -775,6 +783,7 @@ impl Supervisor {
                     path: Some(shown.path),
                     note,
                     fallback: shown.fallback,
+                    earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
                 };
             }
@@ -808,6 +817,7 @@ impl Supervisor {
                 note,
                 kind,
                 fallback: shown.fallback,
+                earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
             }
         })
@@ -1320,6 +1330,8 @@ struct CheckShown {
     kind: Option<printobserver_supervisor_api::ImageKind>,
     /// Why it is the whole frame.
     fallback: Option<printobserver_supervisor_api::ImageFallback>,
+    /// When the earlier check's frame panel 3 shows was captured.
+    earlier_captured_at: Option<Timestamp>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
 }

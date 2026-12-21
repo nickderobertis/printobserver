@@ -451,16 +451,28 @@ impl Supervisor {
             None => None,
         };
         let image_kind = shown.as_ref().map(crate::check_image::ShownImage::kind);
+        let earlier_captured_at = shown.as_ref().and_then(|shown| shown.earlier_captured_at);
         let (image_path, mut image_note, image_fallback) = shown
             .map_or((None, None, None), |shown| {
                 (Some(shown.path), shown.note, shown.fallback)
             });
         // A look after a planned colour change is told, as a check is,
-        // whether colour is judged on it; a look is never the change's own.
-        if let (Some(kind), Some(plan)) = (image_kind, colour_plan.as_ref())
-            && let Some(clause) = crate::check_image::colour_clause(plan, kind, false)
+        // whether colour is judged on it and what its panel 3 says of the
+        // change's waste; a look is never the change's own check.
+        if let (Some(kind), Some(plan), Some(print_id)) =
+            (image_kind, colour_plan.as_ref(), event.print_id)
         {
-            image_note = Some(format!("{}{clause}", image_note.unwrap_or_default()));
+            let mut said = image_note.take().unwrap_or_default();
+            if let Some(clause) = crate::check_image::colour_clause(plan, kind, false) {
+                said.push_str(&clause);
+            }
+            if let Some(clause) = self
+                .change_waste_clause(print_id, plan, kind, earlier_captured_at, false)
+                .await
+            {
+                said.push_str(clause);
+            }
+            image_note = (!said.is_empty()).then_some(said);
         }
         Look {
             event,

@@ -956,6 +956,7 @@ impl PanelImages {
         }
         Ok(Ok(ShownImage {
             composite: true,
+            earlier_captured_at: earlier.as_ref().map(|(_, at)| *at),
             ..ShownImage::plain(destination, Some(note))
         }))
     }

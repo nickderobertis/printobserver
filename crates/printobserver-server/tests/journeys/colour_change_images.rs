@@ -22,6 +22,8 @@ use std::path::PathBuf;
 use printobserver_types::PrintId;
 use printobserver_types::serde_json::{Value, json};
 
+use printobserver_core::CHANGE_WASTE_CLAUSE;
+
 use crate::camera_checked::{CASE, checked_and_started, history, payloads, serving, situation};
 use crate::camera_host::{Scripted, ScriptedHost};
 use crate::composite_checks::{Camera, Journey, adopted, frame, slice};
@@ -195,6 +197,14 @@ fn told_nothing_of_colour(line: &str) {
     }
 }
 
+/// That a check is told nothing of the change's waste.
+fn told_nothing_of_waste(line: &str) {
+    assert!(
+        !line.contains("left by the change"),
+        "nothing said of the change's waste: {line}"
+    );
+}
+
 /// A check's image line, and which image it was shown.
 fn image_line(seen: &Value) -> (String, Value) {
     let shown = situation(seen);
@@ -231,6 +241,7 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     let (line, kind) = image_line(&before);
     assert_eq!(kind, "three_panel", "{line}");
     told_nothing_of_colour(&line);
+    told_nothing_of_waste(&line);
 
     let own = checks.carried_on(&server, print_id, TO_BLACK, 62_800).await;
     assert_eq!(event_kind(&own), "filament_change_planned_resumed");
@@ -238,10 +249,10 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     assert_eq!(kind, "three_panel", "{line}");
     assert!(
         line.ends_with(&format!(
-            "{}{WATCHED_AT_CHANGE}",
+            "{}{WATCHED_AT_CHANGE}{CHANGE_WASTE_CLAUSE}",
             printed_since(40, "1.0", 5, "#000000")
         )),
-        "the change's own check: {line}"
+        "the change's own check, panel 3 from before the change: {line}"
     );
 
     let later = checks.next(66_000).await;
@@ -250,12 +261,26 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     assert_eq!(kind, "three_panel", "{line}");
     assert!(
         line.ends_with(&format!(
-            "{}{}",
+            "{}{}{CHANGE_WASTE_CLAUSE}",
             printed_since(40, "1.6", 8, "#000000"),
             judged("#000000")
         )),
-        "a later three-panel check: {line}"
+        "a later three-panel check, panel 3 the change's own check: {line}"
     );
+
+    let newer = checks.next(70_500).await;
+    assert_eq!(event_kind(&newer), "periodic_observation");
+    let (line, kind) = image_line(&newer);
+    assert_eq!(kind, "three_panel", "{line}");
+    assert!(
+        line.ends_with(&format!(
+            "{}{}",
+            printed_since(40, "2.4", 12, "#000000"),
+            judged("#000000")
+        )),
+        "a three-panel check whose panel 3 is later than the change's own: {line}"
+    );
+    told_nothing_of_waste(&line);
     checks.release();
     server.stop().await;
 }
@@ -311,6 +336,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
         )),
         "a whole frame within 5 mm: {line}"
     );
+    told_nothing_of_waste(&line);
 
     let past = checks.next(70_000).await;
     let (line, kind) = image_line(&past);
@@ -323,6 +349,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
         )),
         "a whole frame past 5 mm: {line}"
     );
+    told_nothing_of_waste(&line);
     checks.release();
     server.stop().await;
 }
