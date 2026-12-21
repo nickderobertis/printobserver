@@ -698,6 +698,24 @@ async fn a_stall_is_reported_once_at_its_own_layer_with_what_to_do() {
     assert_eq!(context["context"]["printer_stop"], stop, "{context}");
 }
 
+/// A stall while the printer's state cannot be read is still one stop at its
+/// own layer: only the nozzle target, which that read would have given, is
+/// left out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stall_is_reported_while_the_printer_cannot_be_read() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.octoprint.fails_printer_reads(true);
+    let reached = bench.stalls_at(stall_position(&bench)).await;
+    let payload = &reached["payload"];
+    assert_eq!(payload["cause"], json!("extruder_stall"), "{reached}");
+    assert_eq!(payload["layer"], json!(STALL_LAYER), "{reached}");
+    assert!(
+        payload.get("nozzle_target_c").is_none_or(Value::is_null),
+        "{reached}"
+    );
+    assert_eq!(payload["message"], json!(STALL_MESSAGE), "{reached}");
+}
+
 /// (2) One reminder at 10 minutes and one at 25, and none after; both say to
 /// clear the strings, and the second names the nozzle heater and no other. A
 /// nozzle target at 0 C during the stop makes the reminder and the end say
@@ -806,8 +824,14 @@ async fn lines_sent_ahead_of_the_stall_do_not_end_it() {
     bench.until("printer_stop_waiting", 2).await;
     assert_eq!(bench.stop_counts().await, [1, 2, 0]);
 
+    bench.at_minute(60).await;
     bench.at(at + 230 + 300);
-    bench.until("printer_stop_ended", 1).await;
+    let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    assert_eq!(
+        ended["payload"]["message"],
+        json!("The print is moving again after the printer waited 1 hour."),
+        "{ended}"
+    );
     bench.at(at + 230 + 600);
     bench.polled(5).await;
     assert_eq!(bench.stop_counts().await, [1, 2, 1]);
@@ -816,14 +840,17 @@ async fn lines_sent_ahead_of_the_stall_do_not_end_it() {
 
 /// A print that ends while the printer is stopped — cancelled at its own
 /// screen, here — closes its stop once, saying the print ended while stopped
-/// and how long it waited, and no reminder follows the end.
+/// and how long it waited, in hours and minutes, and no reminder follows the
+/// end.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_print_that_ends_while_stopped_ends_its_stop() {
     let bench = Bench::printing(UNREACHED).await;
     let reached = bench.stalls_at(stall_position(&bench)).await;
     bench.at_minute(10).await;
     bench.until("printer_stop_waiting", 1).await;
-    bench.at_minute(12).await;
+    bench.at_minute(25).await;
+    bench.until("printer_stop_waiting", 2).await;
+    bench.at_minute(72).await;
 
     bench.octoprint.reports("Operational", JobScript::idle());
     bench.printer_events("print_ended", 1).await;
@@ -832,16 +859,18 @@ async fn a_print_that_ends_while_stopped_ends_its_stop() {
     assert_eq!(payload["stop_event_id"], reached["id"], "{ended}");
     assert_eq!(payload["nozzle_heater_off"], json!(false), "{ended}");
     let waited_s = payload["waited_s"].as_i64().expect("the wait is stated");
-    assert!((12 * 60..13 * 60).contains(&waited_s), "{ended}");
+    assert!((72 * 60..73 * 60).contains(&waited_s), "{ended}");
     assert_eq!(
         payload["message"],
-        json!("The print ended while the printer was stopped, after it had waited 12 minutes."),
+        json!(
+            "The print ended while the printer was stopped, after it had waited 1 hour 12 \
+             minutes."
+        ),
         "{ended}"
     );
 
-    bench.at_minute(25).await;
-    bench.at_minute(40).await;
-    assert_eq!(bench.stop_counts().await, [1, 1, 1]);
+    bench.at_minute(100).await;
+    assert_eq!(bench.stop_counts().await, [1, 2, 1]);
 }
 
 /// (4) While a stop waits, an agent's pause, an operator's pause and an
@@ -942,6 +971,20 @@ async fn a_pause_the_firmware_asks_for_is_a_printer_stop() {
         "{reached}"
     );
 
+    bench.octoprint.targets(0.0, BED_C);
+    bench.polled(2).await;
+    let resumed = bench.operator("resume", approved()).await;
+    let refused = refusal(&resumed, "continue_at_printer");
+    let message = refused["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains(
+            "At the printer: clear the heater message on the printer's screen and let the \
+             nozzle warm up, then do what its screen asks, purge"
+        ),
+        "{resumed}"
+    );
+    bench.octoprint.targets(NOZZLE_C, BED_C);
+
     bench.state("Paused");
     bench
         .octoprint
@@ -1020,6 +1063,18 @@ async fn an_operators_pause_is_no_printer_stop() {
     assert_eq!(bench.stop_counts().await, [0, 0, 0]);
     assert_eq!(bench.until("action_executed", 1).await.len(), 1);
     assert_eq!(bench.pauses_and_resumes(), vec!["pause".to_owned()]);
+
+    // Resumed from elsewhere — at the printer, or in OctoPrint's own page —
+    // the operator's pause is over, so the firmware's next pause is its own.
+    bench.state("Printing");
+    bench.polled(3).await;
+    bench.octoprint.pushes_logs(&[HOST_PAUSE]);
+    let reached = bench.until("printer_stop_reached", 1).await.remove(0);
+    assert_eq!(
+        reached["payload"]["cause"],
+        json!("printer_request"),
+        "{reached}"
+    );
 }
 
 /// (7) A filament change the file does not plan is the ledger's unplanned
@@ -1045,6 +1100,18 @@ async fn an_unplanned_filament_change_is_a_filament_request() {
     bench.filament_change().await;
     bench.polled(3).await;
     assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+
+    bench.octoprint.targets(0.0, BED_C);
+    bench.at_minute(10).await;
+    let reminder = bench.until("printer_stop_waiting", 1).await.remove(0);
+    let message = reminder["payload"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains(
+            "Clear the heater message on the printer's screen and let the nozzle warm up, then \
+             load the filament it asks for and purge"
+        ),
+        "{reminder}"
+    );
 }
 
 /// (8) The whole recovery at the printer's screen, against the stand-in

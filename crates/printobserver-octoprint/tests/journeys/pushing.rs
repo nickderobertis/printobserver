@@ -137,6 +137,10 @@ fn terminal_lines_are_pushed_with_the_facts_they_state() {
             "Recv: // action:resume",
             Some(TerminalFact::ResumeRequested),
         ),
+        (
+            "Recv: // action:resumed",
+            Some(TerminalFact::ResumeRequested),
+        ),
         ("Recv: echo:busy: processing", Some(TerminalFact::Busy)),
         ("Recv: echo:busy: paused for user", Some(TerminalFact::Busy)),
         (

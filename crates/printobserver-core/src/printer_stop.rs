@@ -159,9 +159,15 @@ impl OpenStop {
     }
 }
 
-/// A pause asked here and taken: whether a read has found the job pausing or
-/// paused since.
-pub(crate) type PauseAsked = bool;
+/// A pause asked here and taken, by how far a read has followed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PauseAsked {
+    /// Sent, and no read has found the job pausing or paused since.
+    Sent,
+    /// A read has found the job pausing or paused, so a read finding it
+    /// printing again is the pause over.
+    Holding,
+}
 
 /// The cause, in the words a message names it by.
 #[must_use]
@@ -466,7 +472,7 @@ impl Supervisor {
     /// Note a pause asked here that went through: a pause the firmware asks
     /// for after it is that pause, not one of its own.
     pub(crate) fn note_pause_asked(&self, print_id: PrintId) {
-        self.pauses_asked().insert(print_id, false);
+        self.pauses_asked().insert(print_id, PauseAsked::Sent);
     }
 
     /// Note a resume or a cancel that went through: no pause asked here is
@@ -486,8 +492,11 @@ impl Supervisor {
         let pausing = job.state == PrinterState::Paused
             || job.pause_transition == Some(PauseTransition::Pausing);
         if pausing {
-            *held = true;
-        } else if *held && job.state == PrinterState::Printing && job.pause_transition.is_none() {
+            *held = PauseAsked::Holding;
+        } else if *held == PauseAsked::Holding
+            && job.state == PrinterState::Printing
+            && job.pause_transition.is_none()
+        {
             asked.remove(&print_id);
         }
     }
@@ -649,6 +658,9 @@ impl Supervisor {
                 .await;
         };
         let written = self.end_printer_stop(print.id, &stop, true).await;
+        // Put back what a failed write took, so the next read retries it. No
+        // journey drives this: the server tier's failing store fails every
+        // read too, so no print or stop exists for it to put back.
         if written.is_err() {
             self.printer_stops().entry(print.id).or_insert(stop);
         }
@@ -689,6 +701,9 @@ impl Supervisor {
         let written = self
             .append_system_event(print_id, EventBody::of(&payload)?)
             .await;
+        // Put back what a failed write took, so the next read retries it. No
+        // journey drives this: the server tier's failing store fails every
+        // read too, so no print or stop exists for it to put back.
         if written.is_err()
             && let Some(held) = self.printer_stops().get_mut(&print_id)
         {
@@ -728,6 +743,9 @@ impl Supervisor {
             return Ok(());
         };
         let written = self.end_printer_stop(print_id, &stop, false).await;
+        // Put back what a failed write took, so the next read retries it. No
+        // journey drives this: the server tier's failing store fails every
+        // read too, so no print or stop exists for it to put back.
         if written.is_err() {
             self.printer_stops().entry(print_id).or_insert(stop);
         }
