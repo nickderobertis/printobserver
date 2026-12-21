@@ -22,8 +22,8 @@ Outside, each frame is `printobserver look`, naming no print:
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
-   Your summary quotes a whole frame's code and message verbatim at its code's first check;
-   later answers name neither.
+   Your summary quotes verbatim a whole frame's code and message where the situation gives
+   them, naming neither where it does not.
 
 Name no configuration. Give an actor only where a command's usage asks who.
 
@@ -38,10 +38,11 @@ measured `it has moved`, no other fact saying so: pause now, whatever was resume
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
    the bed, unstuck, in spaghetti or not risen as planned: pause.
-3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
+3. Unsure, growth aside: watch, never pause, unless clearly worsening; a clear defect is never
+   watched to see it grow.
 4. Nothing there: carry on.
 
-A resume means a person looked at what `resumed_over` names: that again, strands or surface
+A resume means a person looked at the reason it was over: that again, strands or surface
 included, with nothing new or worse seen, is no pause; a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
@@ -53,7 +54,8 @@ included, with nothing new or worse seen, is no pause; a position not yet advanc
   Rough, porous or strung plastic is a defect, planned or not, in close-up; an unlaid or
   just-laid bridge or overhang isn't judged yet.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
-- **Strands** are a defect only inside the part's outline and new or growing, or out of place.
+- **Strands** are a defect only inside the part, its open middle and top included, and new or
+  growing, or out of place.
 - **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
   height: a part has risen only where its top edge plainly sits higher against the sheet's
   marks than then. Lines are drawn at this layer's
