@@ -95,6 +95,7 @@ use crate::kinds::{
     PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
     PrinterStopReachedPayload, PrinterStopWaitingPayload,
 };
+use crate::planned::position_of;
 use crate::records::RejectionReason;
 use crate::records::{ActionKind, ActorClass, PolicyDecision, PrintAction, PrintRecord};
 use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT};
@@ -394,16 +395,6 @@ fn changing_message(state: PauseTransition) -> String {
              carrying on, and nothing was sent."
             .to_owned(),
     }
-}
-
-/// The file position a job read reports for a print, when the job is that
-/// print's file, printing or paused, and reports one.
-fn position_of(print: &PrintRecord, job: &JobSnapshot) -> Option<u64> {
-    let running = matches!(job.state, PrinterState::Printing | PrinterState::Paused);
-    let same_file = print.file_name.is_none() || job.file_name == print.file_name;
-    job.file_position_bytes
-        .filter(|_| running && same_file)
-        .and_then(|bytes| u64::try_from(bytes).ok())
 }
 
 /// Tool 0's target, as a printer read reports it.

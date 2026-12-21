@@ -1079,6 +1079,54 @@ async fn a_stall_while_the_job_cannot_be_read_is_a_stop_at_no_layer() {
     bench.until("printer_stop_ended", 1).await;
 }
 
+/// A job read far past where the printer stopped — beyond what `OctoPrint`
+/// sends ahead — is the print moving on at once, with no settled position
+/// first; the same jump while `OctoPrint` says `Paused` is not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_past_the_lines_sent_ahead_ends_the_stop_unless_paused() {
+    let bench = Bench::printing(UNREACHED).await;
+    let at = stall_position(&bench);
+    bench.stalls_at(at).await;
+    let far = at + 8_192;
+    assert!(
+        far < bench.gcode.size(),
+        "the file is too short for the jump"
+    );
+
+    bench.reports("Paused", far);
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+    assert_eq!(bench.status_stop().await["held_by"], json!("octoprint"));
+
+    bench.reports("Printing", far + 8_192);
+    let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    assert!(
+        ended["payload"]["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with("The print is moving again")),
+        "{ended}"
+    );
+}
+
+/// While `OctoPrint` cannot answer for its job, a stop still refuses a pause,
+/// and an approved resume is told to continue at the printer: with no job to
+/// read, nothing says `OctoPrint` holds the print. Nothing is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_refuses_while_the_job_cannot_be_read() {
+    let bench = Bench::printing(UNREACHED).await;
+    let reached = bench.stalls_at(stall_position(&bench)).await;
+    bench.octoprint.fails_job_reads(true);
+    let paused = bench.operator("pause", json!({})).await;
+    assert_eq!(decided(&paused), "printer_stop_waiting", "{paused}");
+    let resumed = bench.operator("resume", approved()).await;
+    let refused = refusal(&resumed, "continue_at_printer");
+    assert_eq!(refused["stop_event_id"], reached["id"], "{resumed}");
+    assert!(
+        bench.pauses_and_resumes().is_empty(),
+        "a pause or resume was sent"
+    );
+}
+
 /// (4) While a stop waits, an agent's pause, an operator's pause and an
 /// adjustment are each refused `printer_stop_waiting`, no scheduled check
 /// starts, and `OctoPrint` is sent no pause; a cancel goes through.
