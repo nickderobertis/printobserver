@@ -341,12 +341,13 @@ async fn a_detector_outage_is_recorded_once_each_way_and_read_with_its_start() {
 }
 
 /// With no detector address configured nothing checks it, and with no
-/// `Obico` printer known its record of the print is not read either: the
-/// status read answers it unchecked, saying why the record is not read, and
-/// no change is ever recorded.
+/// `Obico` printer known and none to find — this `Obico` lists none — its
+/// record of the print is not read either: the status read answers it
+/// unchecked, saying why the record is not read, and no change is ever
+/// recorded.
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_detector_address_the_detector_reads_unchecked() {
-    let web = Host::serving("application/json", br#"{"version":"1.0.0"}"#.to_vec()).await;
+    let web = Host::serving("application/json", b"[]".to_vec()).await;
     let (world, print_id) = watching(None, &web.url()).await;
     tokio::time::sleep(Duration::from_secs(3)).await;
 
@@ -356,7 +357,8 @@ async fn with_no_detector_address_the_detector_reads_unchecked() {
     assert!(
         health["scoring_unread"]
             .as_str()
-            .is_some_and(|why| why.contains("no Obico printer is known yet")),
+            .is_some_and(|why| why.contains("no Obico printer is known")
+                && why.contains("Obico lists 0 printers")),
         "{health}"
     );
     assert!(changes(&world).await.is_empty());
