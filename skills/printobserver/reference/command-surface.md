@@ -396,7 +396,7 @@ Reached at `POST /v1/prints/{print_id}/actions/start_print`.
 
 The manifest must carry `file_name`, `material`, `nozzle_diameter_mm`, `slicer_profile`, `allowed` and `metadata`, and a start needs `sheet` too: `slicer_profile` is the slicer profile the request gave, `allowed` may be `{}` and `metadata` may be `{}`. A manifest leaving one out is refused naming it. One whole start:
 
-```console
+```text
 $ printobserver start-print --actor operator --file-name FILE --manifest '{"file_name":"FILE","material":"PLA","nozzle_diameter_mm":0.4,"slicer_profile":"PROFILE","sheet":"smooth-pei","allowed":{},"metadata":{}}' --reason "the camera's frame shows a clear bed and the smooth PEI sheet, which suits the loaded PLA"
 ```
 

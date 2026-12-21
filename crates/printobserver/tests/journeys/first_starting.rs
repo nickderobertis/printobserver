@@ -128,3 +128,62 @@ pub fn a_start_missing_a_manifest_field_names_it(world: &World) {
         "a refused start left a print open: {listed:#}"
     );
 }
+
+/// A start while a print is open is refused as a start against that print is,
+/// whether it names that print, names none or names a print no record holds:
+/// the answer is recorded against the open print and says what refused it,
+/// rather than a store failure over a print that does not exist.
+pub fn a_start_while_a_print_is_open_is_refused_against_it(world: &World) {
+    world.wants(Reports::Operational);
+    let first = start(world, None);
+    assert_eq!(
+        first.code,
+        Some(0),
+        "the first start did not start: {}",
+        first.said()
+    );
+    world.wants(Reports::Printing);
+    let open = running::read(world, &["prints"])["active"]
+        .as_str()
+        .unwrap_or_else(|| panic!("the started print is not listed open"))
+        .to_owned();
+
+    let answer_of = |ran: &crate::traced::Ran| -> Value {
+        printobserver_types::serde_json::from_str(&ran.out).unwrap_or_else(|error| {
+            panic!("the start answered no document ({error}): {}", ran.said())
+        })
+    };
+    let against_open = start(world, Some(&open));
+    assert_ne!(against_open.code, Some(0), "a second start went ahead");
+    let refused_as = answer_of(&against_open)["record"]["decision"].clone();
+    assert!(
+        !refused_as.is_null(),
+        "the start naming the open print was refused with no decision: {}",
+        against_open.said()
+    );
+
+    let unrecorded = PrintId::new().to_string();
+    for (named, ran) in [
+        ("no print", start(world, None)),
+        ("a print no record holds", start(world, Some(&unrecorded))),
+    ] {
+        let said = ran.said();
+        assert_eq!(
+            ran.code, against_open.code,
+            "a start naming {named} exited otherwise than one naming the open print: {said}"
+        );
+        assert!(
+            !said.contains("store failed"),
+            "a start naming {named} reached the store over a print that does not exist: {said}"
+        );
+        let answer = answer_of(&ran);
+        assert_eq!(
+            answer["record"]["print_id"], open,
+            "a start naming {named} was recorded against another print than the open one: {answer:#}"
+        );
+        assert_eq!(
+            answer["record"]["decision"], refused_as,
+            "a start naming {named} was refused in other words than one naming the open print: {answer:#}"
+        );
+    }
+}

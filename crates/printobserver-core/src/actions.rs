@@ -427,9 +427,12 @@ impl Supervisor {
     /// other read does ([`crate::listing`]), and when no print is open after it
     /// one is opened for the file the start names — with no provider
     /// identifier, and no sighting of a job until a read finds it running. A
-    /// print still open after the read is the one asked for, as it always was:
-    /// a printer running or holding a job refuses a start whichever print it
-    /// is recorded against.
+    /// print still open after the read leaves a start made against the print
+    /// asked for, as it always was: a printer running or holding a job refuses
+    /// a start whichever print it is recorded against. A start naming no print
+    /// — under an identifier minted for it — or one no record holds is made
+    /// against the open print instead, so its refusal is recorded against a
+    /// print that exists and reads as a start naming that print's does.
     async fn print_to_start(
         &self,
         asked: PrintId,
@@ -438,8 +441,9 @@ impl Supervisor {
         if let Some(observed) = self.observe_job().await {
             self.settle_open_prints(&observed).await?;
         }
-        if !self.stores().prints.open_prints().await?.is_empty() {
-            return Ok(asked);
+        if let Some(open) = self.stores().prints.open_prints().await?.first() {
+            let recorded = self.stores().prints.print(asked).await?.is_some();
+            return Ok(if recorded { asked } else { open.id });
         }
         let opened = self
             .stores()

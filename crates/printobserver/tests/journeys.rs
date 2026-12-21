@@ -310,6 +310,17 @@ fn a_first_start_names_no_print_and_a_wrong_one_is_refused_saying_what_to_pass()
     first_starting::a_first_start_names_no_print(&world);
 }
 
+/// A start while a print is open is refused against that print, whether it
+/// names it, names none or names a print no record holds.
+///
+/// A world of its own, so the print it starts is the only one open.
+#[test]
+fn a_start_while_a_print_is_open_is_refused_against_that_print() {
+    let world = World::open(world::STOOD_IN);
+
+    first_starting::a_start_while_a_print_is_open_is_refused_against_it(&world);
+}
+
 /// A start whose manifest leaves out a required field is refused naming it.
 ///
 /// A world of its own, so the print no start opened is the only one there is.
