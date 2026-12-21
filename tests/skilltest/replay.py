@@ -2357,76 +2357,15 @@ class Replay:
                 ),
                 None,
             )
-            point = self._point(moment, triggers[number], events, runs, report, until)
+            point = decision_point(
+                moment,
+                triggers[number],
+                Window(events, runs, until, frozenset(trigger["id"] for trigger in triggers)),
+                report,
+            )
             point.planned_layers = planned_change_layers(self.gcode)
             points.append(point)
         return points
-
-    @staticmethod
-    def _point(
-        moment: Moment,
-        trigger: HistoryEvent,
-        events: list[HistoryEvent],
-        runs: list[Run],
-        report: RunReport,
-        until: datetime | None,
-    ) -> DecisionPoint:
-        begun, ended = runs[0].started_at, runs[-1].ended_at or runs[-1].started_at
-        during = [event for event in events if begun <= _received(event) <= ended]
-        # A turn that acknowledged nothing by command is acknowledged from its
-        # answer once its harness has exited, before the next turn can start.
-        answered = [
-            event
-            for event in events
-            if begun <= _received(event) and (until is None or _received(event) < until)
-        ]
-        requests = []
-        for event in answered:
-            if event["kind"] not in REQUESTED:
-                continue
-            action = event["payload"].get("action", {})
-            if "agent" not in (action.get("actor") or {}):
-                continue
-            requests.append(Request(str(action.get("action", "")).replace("_", "-"), dict(action)))
-        failures = [
-            event["payload"].get("detail", "")
-            for event in events
-            if event["kind"] == FAILED
-            and event["payload"].get("site") == FAILED_SITE
-            and event["payload"].get("event_id") == trigger["id"]
-        ]
-        image = trigger.get("image") or {}
-        return DecisionPoint(
-            moment=moment,
-            requests=requests,
-            commands=report.commands,
-            opened=report.opened,
-            assessment=next(
-                (
-                    event["payload"].get("assessment")
-                    for event in events
-                    if event["kind"] == ASSESSED
-                    and _received(event) >= ended
-                    and (until is None or _received(event) < until)
-                ),
-                None,
-            ),
-            usage=report.usage,
-            models=report.models,
-            compacted=report.compacted,
-            failure=f"{failures[0]}; the harness answered: {_harness_said(runs)}"
-            if failures
-            else None,
-            event_kind=trigger["kind"],
-            image_sha256=image.get("sha256"),
-            looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
-            facts_bytes=report.facts_bytes,
-            image_note=report.image_note,
-            image_fallback_code=report.image_fallback_code,
-            image_fallback_message=report.image_fallback_message,
-            stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),
-            arrived_at=trigger["received_at"],
-        )
 
     def stop(self) -> None:
         """Stop the server, the outside supervisor and every double."""
@@ -2452,6 +2391,104 @@ class Replay:
     def clean_up(self) -> None:
         """Remove the install, once what a test reads from it has been read."""
         shutil.rmtree(self.root, ignore_errors=True)
+
+
+@dataclass(frozen=True)
+class Window:
+    """What one turn's decision point is read from: the history, its runs, and the turns'."""
+
+    events: list[HistoryEvent]
+    runs: list[Run]
+    #: When the next turn's first run started; `None` for the last turn.
+    until: datetime | None
+    #: The events every turn of the replay was about.
+    triggers: frozenset[str]
+
+
+def named_event(event: HistoryEvent) -> str | None:
+    """The event a record says it answers, where it names one.
+
+    An acknowledgement names the event it acknowledges, an unacted stop and a
+    turn's failure the event its turn was about, and an assessment the event
+    its check image was taken for.
+    """
+    payload = event["payload"]
+    named: object = None
+    if event["kind"] in REQUESTED:
+        named = (payload.get("action") or {}).get("event_id")
+    elif event["kind"] in {STOP_UNACTED, FAILED}:
+        named = payload.get("event_id")
+    elif event["kind"] == ASSESSED:
+        named = (payload.get("check_image") or {}).get("event_id")
+    return named if isinstance(named, str) else None
+
+
+def decision_point(
+    moment: Moment, trigger: HistoryEvent, window: Window, report: RunReport
+) -> DecisionPoint:
+    """One turn's decision point: what it was about, and what the record says it did.
+
+    A record naming one of the replay's turns' events belongs to that turn alone,
+    wherever its time falls: the replay's clock is set back to each recorded
+    moment, so a late answer to one turn can be kept inside another's window.
+    Only a record naming no such event is placed by when it was kept.
+    """
+    events, runs, until = window.events, window.runs, window.until
+    begun, ended = runs[0].started_at, runs[-1].ended_at or runs[-1].started_at
+
+    def ours(event: HistoryEvent, after: datetime) -> bool:
+        named = named_event(event)
+        if named in window.triggers:
+            return named == trigger["id"]
+        return after <= _received(event) and (until is None or _received(event) < until)
+
+    during = [event for event in events if begun <= _received(event) <= ended]
+    # A turn that acknowledged nothing by command is acknowledged from its
+    # answer once its harness has exited, before the next turn can start.
+    answered = [event for event in events if ours(event, begun)]
+    requests = []
+    for event in answered:
+        if event["kind"] not in REQUESTED:
+            continue
+        action = event["payload"].get("action", {})
+        if "agent" not in (action.get("actor") or {}):
+            continue
+        requests.append(Request(str(action.get("action", "")).replace("_", "-"), dict(action)))
+    failures = [
+        event["payload"].get("detail", "")
+        for event in events
+        if event["kind"] == FAILED
+        and event["payload"].get("site") == FAILED_SITE
+        and event["payload"].get("event_id") == trigger["id"]
+    ]
+    image = trigger.get("image") or {}
+    return DecisionPoint(
+        moment=moment,
+        requests=requests,
+        commands=report.commands,
+        opened=report.opened,
+        assessment=next(
+            (
+                event["payload"].get("assessment")
+                for event in events
+                if event["kind"] == ASSESSED and ours(event, ended)
+            ),
+            None,
+        ),
+        usage=report.usage,
+        models=report.models,
+        compacted=report.compacted,
+        failure=f"{failures[0]}; the harness answered: {_harness_said(runs)}" if failures else None,
+        event_kind=trigger["kind"],
+        image_sha256=image.get("sha256"),
+        looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
+        facts_bytes=report.facts_bytes,
+        image_note=report.image_note,
+        image_fallback_code=report.image_fallback_code,
+        image_fallback_message=report.image_fallback_message,
+        stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),
+        arrived_at=trigger["received_at"],
+    )
 
 
 #: What the probe of the shipped supervisor configuration is prompted with.
