@@ -82,7 +82,7 @@ use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT};
 use crate::supervisor::Supervisor;
 
 /// The actions a print waiting at a planned change refuses, whoever asks.
-pub const REFUSED_WHILE_WAITING: [ActionKind; 7] = [
+pub const REFUSED_WHILE_WAITING: [ActionKind; 9] = [
     ActionKind::Pause,
     ActionKind::Resume,
     ActionKind::SetFeedrateFactor,
@@ -90,6 +90,8 @@ pub const REFUSED_WHILE_WAITING: [ActionKind; 7] = [
     ActionKind::SetToolTargetC,
     ActionKind::SetBedTargetC,
     ActionKind::SetFanPercent,
+    ActionKind::RestoreChamber,
+    ActionKind::SetChamberFan,
 ];
 
 /// The change a print is waiting at, as its `reached` recorded it.

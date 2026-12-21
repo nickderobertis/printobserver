@@ -42,8 +42,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::records::{
-    Actor, Intervention, InterventionId, InterventionOutcome, MaterialObjection, PolicyDecision,
-    PrintAction, RejectionReason, SheetId, SheetObjection,
+    ActionKind, Actor, ActorClass, Intervention, InterventionId, InterventionOutcome,
+    MaterialObjection, PolicyDecision, PrintAction, RejectionReason, SheetId, SheetObjection,
 };
 use crate::records::{CameraCheckId, CameraCheckObjection};
 use printobserver_printer_api::Adjustable;
@@ -116,7 +116,10 @@ const RESTORE_REASON: &str = "the bounded intervention expired";
 
 /// The request that puts one adjustable back to the value the print started at.
 ///
-/// It carries no duration: a restoration opens no intervention of its own.
+/// It carries no duration: a restoration opens no intervention of its own. A
+/// chamber fan speed's prior value is a speed; fans that ran on their own
+/// before it have none, and are handed back to the firmware rather than
+/// restored by a request ([`Supervisor::expire_intervention`]).
 #[must_use]
 pub fn restoring_action(adjustable: Adjustable, prior_value: f64) -> PrintAction {
     match adjustable {
@@ -146,6 +149,12 @@ pub fn restoring_action(adjustable: Adjustable, prior_value: f64) -> PrintAction
             actor: Actor::System,
         },
         Adjustable::Fan => PrintAction::SetFanPercent {
+            percent: prior_value,
+            duration_s: None,
+            reason: RESTORE_REASON.to_owned(),
+            actor: Actor::System,
+        },
+        Adjustable::ChamberFan => PrintAction::SetChamberFan {
             percent: prior_value,
             duration_s: None,
             reason: RESTORE_REASON.to_owned(),
@@ -506,6 +515,12 @@ impl Supervisor {
                 .await;
         }
         let Some(prior_value) = intervention.prior_value else {
+            // Chamber fans with no prior speed ran on their own before it, and
+            // are handed back to the firmware.
+            if intervention.adjustable == Adjustable::ChamberFan {
+                let outcome = self.hand_chamber_fans_back().await?;
+                return self.settle(intervention, outcome).await;
+            }
             return self
                 .settle(intervention, InterventionOutcome::RestoreUnavailable)
                 .await;
@@ -555,6 +570,50 @@ impl Supervisor {
             });
         }
         Ok(InterventionOutcome::Restored)
+    }
+
+    /// Hand the chamber's fans back to the firmware, which a bounded fan speed
+    /// that expired over fans running on their own puts back: refused when
+    /// the envelope grants the system no chamber fan speed, as a restoring
+    /// request would be.
+    async fn hand_chamber_fans_back(&self) -> Result<InterventionOutcome, CoreError> {
+        let granted = self
+            .config()
+            .envelope
+            .actions
+            .get(&ActorClass::System)
+            .is_some_and(|kinds| kinds.contains(&ActionKind::SetChamberFan));
+        if !granted {
+            return Ok(InterventionOutcome::RestoreFailed {
+                reason: rejection_detail(&RejectionReason::ActorMayNotRequest {
+                    actor_class: ActorClass::System,
+                    action: ActionKind::SetChamberFan,
+                }),
+            });
+        }
+        Ok(
+            match self
+                .issue_decided_action(crate::supervisor::Decided::ChamberFansBack)
+                .await?
+            {
+                crate::supervisor::IssuedAs::ChamberFansBack(Ok(())) => {
+                    InterventionOutcome::Restored
+                }
+                crate::supervisor::IssuedAs::ChamberFansBack(Err(error)) => {
+                    InterventionOutcome::RestoreFailed {
+                        reason: error.to_string(),
+                    }
+                }
+                // The chokepoint answers each request in its own kind.
+                crate::supervisor::IssuedAs::Action(_)
+                | crate::supervisor::IssuedAs::Recovery(_) => {
+                    return Err(CoreError::Unrepresentable {
+                        detail: "the chamber fans' return was answered as another request"
+                            .to_owned(),
+                    });
+                }
+            },
+        )
     }
 
     /// Settle one intervention, answering the outcome that won.

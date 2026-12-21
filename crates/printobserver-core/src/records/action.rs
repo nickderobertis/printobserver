@@ -122,6 +122,10 @@ pub enum ActionKind {
     SetBedTargetC,
     /// Set the fan percentage.
     SetFanPercent,
+    /// Send the chamber's standing target and fan mode again.
+    RestoreChamber,
+    /// Hold the chamber's fans at a percentage.
+    SetChamberFan,
     /// Acknowledge a failure event.
     AcknowledgeFailure,
     /// Close a print record printobserver left open.
@@ -270,6 +274,30 @@ pub enum PrintAction {
         /// Who is asking.
         actor: Actor,
     },
+    /// Send the chamber's standing target and fan mode to the printer again:
+    /// a person's own target and fan speed where one of theirs went through
+    /// `OctoPrint` after the file's, and otherwise the file's own target with
+    /// the fans handed back to the firmware. It takes no value: nothing it
+    /// sends is one the asker chose.
+    RestoreChamber {
+        /// Why the actor is asking for this.
+        reason: String,
+        /// Who is asking.
+        actor: Actor,
+    },
+    /// Hold the chamber's fans at a percentage. Bounded, it puts back the fan
+    /// mode that stood before it when it expires.
+    SetChamberFan {
+        /// The percentage asked for.
+        percent: f64,
+        /// How long the change stands for, in whole seconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_s: Option<i64>,
+        /// Why the actor is asking for this.
+        reason: String,
+        /// Who is asking.
+        actor: Actor,
+    },
     /// Acknowledge a failure event, with a disposition.
     AcknowledgeFailure {
         /// The event being acknowledged.
@@ -308,6 +336,8 @@ impl PrintAction {
             Self::SetToolTargetC { .. } => ActionKind::SetToolTargetC,
             Self::SetBedTargetC { .. } => ActionKind::SetBedTargetC,
             Self::SetFanPercent { .. } => ActionKind::SetFanPercent,
+            Self::RestoreChamber { .. } => ActionKind::RestoreChamber,
+            Self::SetChamberFan { .. } => ActionKind::SetChamberFan,
             Self::AcknowledgeFailure { .. } => ActionKind::AcknowledgeFailure,
             Self::ClosePrint { .. } => ActionKind::ClosePrint,
         }
@@ -326,6 +356,8 @@ impl PrintAction {
             | Self::SetToolTargetC { reason, .. }
             | Self::SetBedTargetC { reason, .. }
             | Self::SetFanPercent { reason, .. }
+            | Self::RestoreChamber { reason, .. }
+            | Self::SetChamberFan { reason, .. }
             | Self::AcknowledgeFailure { reason, .. }
             | Self::ClosePrint { reason, .. } => reason,
         }
@@ -344,6 +376,8 @@ impl PrintAction {
             | Self::SetToolTargetC { actor, .. }
             | Self::SetBedTargetC { actor, .. }
             | Self::SetFanPercent { actor, .. }
+            | Self::RestoreChamber { actor, .. }
+            | Self::SetChamberFan { actor, .. }
             | Self::AcknowledgeFailure { actor, .. }
             | Self::ClosePrint { actor, .. } => actor,
         }

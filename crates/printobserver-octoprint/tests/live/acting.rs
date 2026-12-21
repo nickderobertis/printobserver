@@ -20,7 +20,7 @@
 use std::time::Duration;
 
 use printobserver_octoprint::{COMMAND_SET, FAN_PWM_PARAMETER};
-use printobserver_printer_api::{Adjustable, PrinterState};
+use printobserver_printer_api::{Adjustable, ChamberFanMode, PrinterState};
 use printobserver_printer_api::{PrinterError, PrinterPort};
 use printobserver_types::FileName;
 
@@ -149,6 +149,8 @@ pub fn walk(instance: &Scripted) {
     confirm_the_tool_target(instance, &printer);
     confirm_the_bed_target(instance, &printer);
     pin_the_fan(&proxy, &printer);
+    pin_the_chamber_fans(&proxy, &printer);
+    refuse_the_chamber_target_without_a_heated_chamber(&proxy, &printer);
     pin_the_position_report(&proxy, &printer);
     refuse_the_fan_where_there_is_none(instance);
 
@@ -363,6 +365,45 @@ fn pin_the_fan(proxy: &Proxy, printer: &impl PrinterPort) {
         without_digits(&sent[0]),
         without_digits(&sent[1]),
         "the two fan requests differ in something other than their number"
+    );
+}
+
+/// The chamber's fans, held at a speed and handed back to the firmware, each
+/// as a command from this crate's own set, which the instance takes.
+fn pin_the_chamber_fans(proxy: &Proxy, printer: &impl PrinterPort) {
+    for (mode, parameters) in [
+        (
+            ChamberFanMode::Percent { percent: 50.0 },
+            serde_json::json!({ FAN_PWM_PARAMETER: 128 }),
+        ),
+        (ChamberFanMode::Automatic, serde_json::Value::Null),
+    ] {
+        proxy.forget();
+        block_on(printer.set_chamber_fan(mode)).expect("the chamber fans are accepted");
+        let request = only(proxy, "the chamber fans");
+        assert_eq!(request.path, "/api/printer/command");
+        let body = request.json();
+        let command = body["command"].as_str().expect("a command");
+        assert!(
+            COMMAND_SET.contains(&command),
+            "{command:?} is not one of the commands this crate declares: {COMMAND_SET:?}"
+        );
+        assert_eq!(body["parameters"], parameters, "{mode:?}");
+    }
+}
+
+/// The chamber's target, asked of an instance whose printer profile says the
+/// printer has no heated chamber — `OctoPrint`'s own default — is refused by
+/// its chamber endpoint with a conflict, which is an answer rather than a
+/// command dropped in silence.
+fn refuse_the_chamber_target_without_a_heated_chamber(proxy: &Proxy, printer: &impl PrinterPort) {
+    proxy.forget();
+    let error = block_on(printer.set_chamber_target_c(35.0)).expect_err("a refusal");
+    let request = only(proxy, "the chamber target");
+    assert_eq!(request.path, "/api/printer/chamber");
+    assert!(
+        matches!(&error, PrinterError::StateConflict { .. }),
+        "the chamber endpoint answered {error:?}"
     );
 }
 

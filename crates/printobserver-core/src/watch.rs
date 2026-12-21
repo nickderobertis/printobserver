@@ -1094,6 +1094,16 @@ impl Supervisor {
         self.claim_after_end(print_id, ended).await
     }
 
+    /// Claim one print's agent a turn on one event, or hand the event to the
+    /// turn already running for it: the next watch round runs the turn.
+    pub(crate) async fn claim_turn_on(
+        &self,
+        print_id: PrintId,
+        event: EventRecord,
+    ) -> Result<(), CoreError> {
+        self.claim_after_end(print_id, event).await
+    }
+
     /// Claim one ended print's agent a turn on one event about its end, or
     /// hand the event to the turn already running for it.
     async fn claim_after_end(

@@ -15,6 +15,7 @@
 //! this domain's to collect: a domain that adds a fact a turn should see edits
 //! this crate and regenerates the clients, and nothing central.
 
+use crate::chamber::{ChamberFacts, ChamberHeatCause, HeatbreakFacts};
 use crate::gcode_index::{
     BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
 };
@@ -70,6 +71,19 @@ pub struct PrintContext {
     /// its screen; absent when none waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_stop: Option<PrinterStop>,
+    /// The chamber: what it reads, its standing target, whether the printer
+    /// received that target, and how its fans run. Absent only while the
+    /// printer has reported no chamber and no target stands for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber: Option<ChamberFacts>,
+    /// The heatbreak: what it reads and its target. Absent only while the
+    /// printer has reported none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak: Option<HeatbreakFacts>,
+    /// The cause of every chamber or heatbreak warning standing now; empty
+    /// while none stands.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heat_warnings: Vec<ChamberHeatCause>,
 }
 
 impl Sample for PrintContext {
@@ -86,6 +100,12 @@ impl Sample for PrintContext {
             detector: DetectorHealth::sample_full(),
             slicer: Some(SlicerPlan::sample_full()),
             printer_stop: Some(PrinterStop::sample_full()),
+            chamber: Some(ChamberFacts::sample_full()),
+            heatbreak: Some(HeatbreakFacts::sample_full()),
+            heat_warnings: vec![
+                ChamberHeatCause::TargetNotSent,
+                ChamberHeatCause::ChamberHot,
+            ],
         }
     }
 
@@ -102,6 +122,9 @@ impl Sample for PrintContext {
             detector: DetectorHealth::sample_minimal(),
             slicer: None,
             printer_stop: None,
+            chamber: None,
+            heatbreak: None,
+            heat_warnings: Vec::new(),
         }
     }
 }
@@ -145,7 +168,8 @@ pub const UNREAD_EVENT_KINDS: [&str; 5] = [
 /// Left out of it, each because no step of the skill, no check and no recorded
 /// case decides anything by it: the print's file, provider and times; the
 /// printer's and the job's own states (the print states it once); every heater's
-/// offset, the chamber and the time they were read; the printer's reported
+/// offset and the time they were read (the chamber and the heatbreak are
+/// stated once, beside them, as `chamber` and `heatbreak`); the printer's reported
 /// feedrate, flowrate and fan (the slicer's plan states the flow and fan in
 /// force, and no step reads the feedrate); the job's file, size, progress, time
 /// and position (the plan states where the print is); the manifest (its limits
@@ -195,6 +219,20 @@ pub struct AgentContext {
     /// the print is given no scheduled check. Absent when none waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_stop: Option<PrinterStop>,
+    /// The chamber: its reading (`null` when it reported none in the last
+    /// minute), its standing target (`null` when nobody set one), whether the
+    /// printer received that target, and how its fans run. Absent only while
+    /// the printer has reported no chamber and no target stands for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber: Option<ChamberFacts>,
+    /// The heatbreak: its reading (`null` when it reported none in the last
+    /// minute) and its target. Absent only while the printer has reported
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak: Option<HeatbreakFacts>,
+    /// The cause of every chamber or heatbreak warning standing now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heat_warnings: Vec<ChamberHeatCause>,
 }
 
 /// One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]
@@ -451,6 +489,9 @@ impl PrintContext {
             newest_event,
             slicer: self.slicer.as_ref().map(AgentSlicerPlan::from),
             printer_stop: self.printer_stop.clone(),
+            chamber: self.chamber.clone(),
+            heatbreak: self.heatbreak.clone(),
+            heat_warnings: self.heat_warnings.clone(),
         }
     }
 }

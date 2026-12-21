@@ -128,6 +128,7 @@ impl RecordingPrinter {
                         offset_c: None,
                     }),
                     chamber: None,
+                    heatbreak: None,
                     feedrate_factor: Some(feedrate(1.0)),
                     flowrate_factor: Some(Reported::new(
                         1.0,
@@ -451,6 +452,7 @@ impl RecordingPrinter {
             Adjustable::Feedrate => snapshot.feedrate_factor,
             Adjustable::Flowrate => snapshot.flowrate_factor,
             Adjustable::Fan => snapshot.fan_percent,
+            Adjustable::ChamberFan => None,
             Adjustable::BedTarget => snapshot.bed.as_ref().and_then(|heater| heater.target_c),
             Adjustable::ToolTarget { tool } => usize::try_from(tool)
                 .ok()

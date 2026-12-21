@@ -210,6 +210,17 @@ struct Script {
     job_reads_held: Vec<u64>,
     /// The number the next hold on a read of the job is given.
     next_job_read_hold: u64,
+    /// Whether the printer profile says the printer has a heated chamber,
+    /// which is what `OctoPrint` sends a chamber target on.
+    heated_chamber: bool,
+    /// The chamber target `OctoPrint` last sent, which it then reports.
+    chamber_target: Option<f64>,
+    /// Commands it drops rather than send, each by the text it begins with,
+    /// with the reason its terminal gives.
+    drops: Vec<(String, String)>,
+    /// Every line it sent the printer, in the order it sent them: what the
+    /// printer received.
+    sent: Vec<String>,
 }
 
 /// When a read of the job [`ScriptedOctoPrint::holds_next_job_read`] holds is
@@ -336,6 +347,10 @@ impl ScriptedOctoPrint {
             job_read_armed: None,
             job_reads_held: Vec::new(),
             next_job_read_hold: 0,
+            heated_chamber: false,
+            chamber_target: None,
+            drops: Vec::new(),
+            sent: Vec::new(),
         }));
         let sockets = Arc::new(Mutex::new(Vec::new()));
         let stopped = Arc::new(AtomicBool::new(false));
@@ -533,6 +548,42 @@ impl ScriptedOctoPrint {
             .iter()
             .filter(|request| request.starts_with(&asked))
             .count()
+    }
+
+    /// Have the printer profile say the printer has a heated chamber, or that
+    /// it has none — `OctoPrint`'s own default — from now on.
+    ///
+    /// With none, `OctoPrint` 1.11.8 sends no `M141` or `M191`, whoever asked:
+    /// its terminal says `Not sending "M141 S35", printer profile has no
+    /// heated chamber`, and its chamber endpoint answers `409`.
+    pub fn has_heated_chamber(&self, heated: bool) {
+        self.held().heated_chamber = heated;
+    }
+
+    /// Drop every command beginning with `prefix` from now on, rather than
+    /// send it, saying `why` on the terminal as `OctoPrint` says it of a
+    /// command it will not send. Its endpoint still answers a success.
+    pub fn drops_commands(&self, prefix: &str, why: &str) {
+        self.held().drops.push((prefix.to_owned(), why.to_owned()));
+    }
+
+    /// Send the printer these lines of the file it is printing, as
+    /// `OctoPrint` sends a file's lines: each is sent, or dropped by the same
+    /// rules its command endpoint applies, and the terminal shows which.
+    pub fn sends_from_file(&self, lines: &[&str]) {
+        let mut held = self.held();
+        let shown: Vec<String> = lines.iter().map(|line| queued(&mut held, line)).collect();
+        drop(held);
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        broadcast_to(&self.sockets, &current_with(&shown));
+    }
+
+    /// Every line sent to the printer, in the order it was sent: what the
+    /// printer received, through the command endpoint, the chamber endpoint
+    /// or the file. A line `OctoPrint` dropped is not one of them.
+    #[must_use]
+    pub fn printer_received(&self) -> Vec<String> {
+        self.held().sent.clone()
     }
 
     /// Report these heater targets from now on: `tool_c` for every tool.
@@ -1025,6 +1076,7 @@ fn answer(
             (409, r#"{"error":"Printer is not operational"}"#.to_owned())
         }
         ("POST", "/api/printer/command") => commanded(held, sockets, &body),
+        ("POST", "/api/printer/chamber") => chamber_targeted(held, sockets, &body),
         // A move or a home, which a printing job refuses, as `OctoPrint`
         // does.
         ("POST", "/api/printer/printhead") if body["command"] == "feedrate" => {
@@ -1040,17 +1092,7 @@ fn answer(
             r#"{"error":"Printer is currently printing"}"#.to_owned(),
         ),
         ("POST", "/api/printer/printhead") => moved(&mut held, body),
-        ("POST", "/api/printer/tool") => {
-            // A tool the printer does not report is taken and changes
-            // nothing, as `OctoPrint` takes it.
-            let targets = held.tool_targets.len();
-            for (tool, slot) in (0..targets).zip(held.tool_targets.iter_mut()) {
-                if let Some(target) = body["targets"][format!("tool{tool}")].as_f64() {
-                    *slot = target;
-                }
-            }
-            (204, String::new())
-        }
+        ("POST", "/api/printer/tool") => tool_targeted(&mut held, &body),
         ("POST", "/api/printer/bed") if held.bed_refusal == Some(501) => {
             (501, r#"{"error":"Not implemented"}"#.to_owned())
         }
@@ -1242,7 +1284,7 @@ fn commanded(
     // `OctoPrint` flags a job still pausing as pausing and not printing, and
     // one still resuming as resuming and printing.
     let printing = held.job.state == "Printing" || held.job.state == "Resuming";
-    let lines: Vec<String> = body["commands"]
+    let mut lines: Vec<String> = body["commands"]
         .as_array()
         .map(|lines| {
             lines
@@ -1252,20 +1294,112 @@ fn commanded(
                 .collect()
         })
         .unwrap_or_default();
+    // One command with its parameters substituted, as `OctoPrint` substitutes
+    // them by name.
+    if let Some(command) = body["command"].as_str() {
+        let mut line = command.to_owned();
+        if let Some(parameters) = body["parameters"].as_object() {
+            for (name, value) in parameters {
+                let value = value
+                    .as_str()
+                    .map_or_else(|| value.to_string(), str::to_owned);
+                line = line.replace(&format!("%({name})s"), &value);
+            }
+        }
+        lines.push(line);
+    }
     let answer = lines.iter().any(|line| line == "M114") && held.answers_position;
     let [x, y, z] = held.position;
     let reply = held
         .position_reply
         .clone()
         .unwrap_or_else(|| format!("Recv: X:{x:.2} Y:{y:.2} Z:{z:.2} E:0.00 Count X:0 Y:0 Z:0"));
+    let mut shown = Vec::new();
     for line in lines {
-        held.commands.push((line, printing));
+        held.commands.push((line.clone(), printing));
+        if line == "M114" {
+            held.sent.push(line);
+        } else {
+            shown.push(queued(&mut held, &line));
+        }
     }
     drop(held);
+    if !shown.is_empty() {
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        broadcast_to(sockets, &current_with(&shown));
+    }
     if answer {
         broadcast_to(sockets, &current_with(&["Send: M114", &reply]));
     }
     (204, String::new())
+}
+
+/// The tools' targets: a tool the printer does not report is taken and changes
+/// nothing, as `OctoPrint` takes it.
+fn tool_targeted(held: &mut Script, body: &Value) -> (u16, String) {
+    let targets = held.tool_targets.len();
+    for (tool, slot) in (0..targets).zip(held.tool_targets.iter_mut()) {
+        if let Some(target) = body["targets"][format!("tool{tool}")].as_f64() {
+            *slot = target;
+        }
+    }
+    (204, String::new())
+}
+
+/// A chamber target: refused outright while the printer profile says there is
+/// no heated chamber, as `OctoPrint` 1.11.8 refuses one, and otherwise sent as
+/// `M141`.
+fn chamber_targeted(
+    mut held: MutexGuard<'_, Script>,
+    sockets: &Mutex<Vec<TcpStream>>,
+    body: &Value,
+) -> (u16, String) {
+    if !held.heated_chamber {
+        return (
+            409,
+            r#"{"error":"Printer does not have a heated chamber"}"#.to_owned(),
+        );
+    }
+    let Some(target) = body["target"].as_f64() else {
+        return (400, r#"{"error":"Malformed request"}"#.to_owned());
+    };
+    let shown = queued(&mut held, &format!("M141 S{}", whole(target)));
+    drop(held);
+    broadcast_to(sockets, &current_with(&[&shown]));
+    (204, String::new())
+}
+
+/// What `OctoPrint` does with one line it was given to send, as its terminal
+/// shows it: a chamber command while the printer profile says there is no
+/// heated chamber is dropped, as is a line a journey said to drop; every other
+/// line is sent, and a chamber target sent is the target it reports.
+fn queued(held: &mut Script, line: &str) -> String {
+    let chamber = ["M141", "M191"]
+        .iter()
+        .any(|code| line.split_whitespace().next() == Some(code));
+    if chamber && !held.heated_chamber {
+        return format!("Warn: Not sending \"{line}\", printer profile has no heated chamber");
+    }
+    if let Some((_, why)) = held
+        .drops
+        .iter()
+        .find(|(prefix, _)| line.starts_with(prefix.as_str()))
+    {
+        return format!("Warn: Not sending \"{line}\", {why}");
+    }
+    if chamber {
+        held.chamber_target = line
+            .split_whitespace()
+            .find_map(|word| word.strip_prefix('S').or_else(|| word.strip_prefix('R')))
+            .and_then(|value| value.parse().ok());
+    }
+    held.sent.push(line.to_owned());
+    format!("Send: {line}")
+}
+
+/// A target as `OctoPrint` writes it into a command: whole degrees.
+fn whole(target: f64) -> String {
+    format!("{:.0}", target.round())
 }
 
 /// One move or home of the print head: a jog moves Z from where it is and X
@@ -1340,6 +1474,17 @@ fn temperature_body(held: &Script) -> Value {
         "bed".to_owned(),
         json!({ "actual": 25.0, "target": held.bed_target, "offset": 0 }),
     );
+    // With a heated chamber, the target it sent and no reading: this
+    // printer's firmware reports the chamber in a form `OctoPrint` does not
+    // parse.
+    if held.heated_chamber
+        && let Some(target) = held.chamber_target
+    {
+        heaters.insert(
+            "chamber".to_owned(),
+            json!({ "actual": null, "target": target, "offset": 0 }),
+        );
+    }
     Value::Object(heaters)
 }
 

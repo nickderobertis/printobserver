@@ -95,6 +95,10 @@ fn drive_every_method(printer: &OctoPrintPrinter) {
     drop(block_on(printer.set_tool_target_c(0, 210.0)));
     drop(block_on(printer.set_bed_target_c(60.0)));
     drop(block_on(printer.set_fan_percent(75.0)));
+    drop(block_on(printer.set_chamber_target_c(35.0)));
+    drop(block_on(printer.set_chamber_fan(
+        printobserver_printer_api::ChamberFanMode::Automatic,
+    )));
     drop(block_on(printer.file_facts(
         FileName::new("hold.gcode").expect("a file name"),
     )));

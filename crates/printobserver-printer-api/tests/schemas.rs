@@ -136,6 +136,7 @@ const DECLARED_FIELDS: &[(&str, &[StatedField])] = &[
             ("fan_percent", "Reported", false),
             ("feedrate_factor", "Reported", false),
             ("flowrate_factor", "Reported", false),
+            ("heatbreak", "HeaterSnapshot", false),
             ("observed_at", "Timestamp", true),
             ("tools", "array:HeaterSnapshot", true),
         ],
@@ -223,8 +224,8 @@ fn an_absent_optional_is_absent_from_the_serialized_object() {
         }
     }
     assert_eq!(
-        checked, 23,
-        "the twenty-three optional fields were not all checked"
+        checked, 24,
+        "the twenty-four optional fields were not all checked"
     );
 }
 

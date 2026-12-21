@@ -92,6 +92,10 @@ pub enum Call {
     SetBedTargetC(f64),
     /// The fan percentage was set.
     SetFanPercent(f64),
+    /// The chamber's target was set.
+    SetChamberTargetC(f64),
+    /// The chamber's fans were set to a mode.
+    SetChamberFan(printobserver_printer_api::ChamberFanMode),
     /// What the printer knows of one file was read.
     FileFacts(String),
     /// The material one file was sliced for was read.
@@ -165,6 +169,8 @@ impl Call {
             | Self::SetToolTargetC(_, _)
             | Self::SetBedTargetC(_)
             | Self::SetFanPercent(_)
+            | Self::SetChamberTargetC(_)
+            | Self::SetChamberFan(_)
             | Self::FileFacts(_)
             | Self::FilamentTypes(_)
             | Self::PrintedFiles

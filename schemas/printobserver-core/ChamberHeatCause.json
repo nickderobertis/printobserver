@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why the chamber or the heatbreak is warned about.",
+  "oneOf": [
+    {
+      "const": "target_not_sent",
+      "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+      "type": "string"
+    },
+    {
+      "const": "chamber_hot",
+      "description": "The chamber has read 4 °C or more over its standing target for five\nminutes.",
+      "type": "string"
+    },
+    {
+      "const": "heatbreak_hot",
+      "description": "The heatbreak has read 8 °C or more over its own target for five\nminutes.",
+      "type": "string"
+    }
+  ],
+  "title": "ChamberHeatCause"
+}

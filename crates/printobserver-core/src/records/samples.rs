@@ -276,6 +276,16 @@ impl Sample for PrintAction {
                 reason: reason(),
                 actor: Actor::sample_full(),
             },
+            Self::RestoreChamber {
+                reason: reason(),
+                actor: Actor::sample_full(),
+            },
+            Self::SetChamberFan {
+                percent: 40.0,
+                duration_s: Some(600),
+                reason: reason(),
+                actor: Actor::sample_full(),
+            },
             Self::AcknowledgeFailure {
                 event_id: EventId::sample_full(),
                 disposition: AcknowledgementDisposition::Watch,

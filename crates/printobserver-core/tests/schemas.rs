@@ -25,11 +25,12 @@ use printobserver_core::store::{EventDraft, HistoryQuery};
 use printobserver_core::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,
     AgentStopUnactedPayload, BedClearActor, BedClearAssertedPayload, CameraDegradedPayload,
-    CameraLookPayload, CameraRetryPayload, ChargePendedPayload, DetectorHealth,
+    CameraLookPayload, CameraRetryPayload, ChamberFacts, ChamberHeatCause,
+    ChamberHeatClearedPayload, ChamberHeatWarningPayload, ChargePendedPayload, DetectorHealth,
     DetectorHealthChangedPayload, DetectorHealthStatus, DetectorStatus,
     FilamentChangePlannedReachedPayload, FilamentChangePlannedResumedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, FileTallyRebaselinedPayload,
-    FrameCause, GcodeIndexedPayload, HeatedTool, InterventionExpiredPayload, Look,
+    FrameCause, GcodeIndexedPayload, HeatbreakFacts, HeatedTool, InterventionExpiredPayload, Look,
     OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
     PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload, PrintContext,
     PrintEndedPayload, PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
@@ -130,6 +131,8 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<PrinterStopReachedPayload>("PrinterStopReachedPayload"),
         kind_of::<PrinterStopWaitingPayload>("PrinterStopWaitingPayload"),
         kind_of::<PrinterStopEndedPayload>("PrinterStopEndedPayload"),
+        kind_of::<ChamberHeatWarningPayload>("ChamberHeatWarningPayload"),
+        kind_of::<ChamberHeatClearedPayload>("ChamberHeatClearedPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
         kind_of::<FilamentConsumedPayload>("FilamentConsumedPayload"),
@@ -172,6 +175,22 @@ fn printer_stop_schemas() -> [(String, Value); 3] {
     ]
 }
 
+/// The schemas of what the chamber and the heatbreak read as, beside their two
+/// event kinds.
+fn chamber_schemas() -> [(String, Value); 3] {
+    [
+        ("ChamberFacts.json".to_owned(), schema_of::<ChamberFacts>()),
+        (
+            "HeatbreakFacts.json".to_owned(),
+            schema_of::<HeatbreakFacts>(),
+        ),
+        (
+            "ChamberHeatCause.json".to_owned(),
+            schema_of::<ChamberHeatCause>(),
+        ),
+    ]
+}
+
 /// The schemas this crate declares, by the file name each is written under.
 fn generated() -> Vec<(String, Value)> {
     let mut entries: Vec<(String, Value)> = declared_kinds()
@@ -182,6 +201,7 @@ fn generated() -> Vec<(String, Value)> {
         "PortFailureSite.json".to_owned(),
         schema_of::<PortFailureSite>(),
     ));
+
     entries.push((
         "RebaselineDisposition.json".to_owned(),
         schema_of::<RebaselineDisposition>(),
@@ -255,6 +275,7 @@ fn generated() -> Vec<(String, Value)> {
     entries.push(("PlanMismatch.json".to_owned(), schema_of::<PlanMismatch>()));
     entries.push(("PlanFact.json".to_owned(), schema_of::<PlanFact>()));
     entries.extend(printer_stop_schemas());
+    entries.extend(chamber_schemas());
     let context = print_context();
     entries.push((format!("{}.json", context.name), context.schema()));
     let look = look();
@@ -315,6 +336,8 @@ fn each_kind_is_written_under_its_own_name() {
             ("PrinterStopReachedPayload", "printer_stop_reached"),
             ("PrinterStopWaitingPayload", "printer_stop_waiting"),
             ("PrinterStopEndedPayload", "printer_stop_ended"),
+            ("ChamberHeatWarningPayload", "chamber_heat_warning"),
+            ("ChamberHeatClearedPayload", "chamber_heat_cleared"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),
             ("FilamentConsumedPayload", "filament_consumed"),
@@ -475,7 +498,10 @@ fn the_print_context_carries_exactly_the_stated_fields() {
         wire_fields(&context.schema()),
         vec![
             field("bounds", "EffectiveBounds", true),
+            field("chamber", "ChamberFacts", false),
             field("detector", "DetectorHealth", false),
+            field("heat_warnings", "array:ChamberHeatCause", false),
+            field("heatbreak", "HeatbreakFacts", false),
             field("interventions", "array:Intervention", true),
             field("job", "JobSnapshot", false),
             field("latest_image", "ImageRef", false),

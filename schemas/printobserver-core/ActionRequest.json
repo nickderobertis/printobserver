@@ -90,7 +90,7 @@
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -449,6 +449,68 @@
           "properties": {
             "action": {
               "const": "set_fan_percent",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "duration_s": {
+              "description": "How long the change stands for, in whole seconds.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "The percentage asked for.",
+              "format": "double",
+              "type": "number"
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "percent",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+          "properties": {
+            "action": {
+              "const": "restore_chamber",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+          "properties": {
+            "action": {
+              "const": "set_chamber_fan",
               "type": "string"
             },
             "actor": {

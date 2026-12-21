@@ -57,14 +57,30 @@ pub const FAN_SET_COMMAND: &str = "M106 S%(fan_pwm)s";
 /// The parameter [`FAN_SET_COMMAND`] carries its number in.
 pub const FAN_PWM_PARAMETER: &str = "fan_pwm";
 
+/// The parameterized command that holds the chamber's fans — fan 3 of a
+/// Prusa firmware — at a duty, carried in [`FAN_PWM_PARAMETER`] as the
+/// part-cooling fan's is.
+pub const CHAMBER_FAN_SET_COMMAND: &str = "M106 P3 S%(fan_pwm)s";
+
+/// The command that hands the chamber's fans back to the firmware, which then
+/// drives them towards the chamber's target on its own.
+pub const CHAMBER_FAN_AUTOMATIC_COMMAND: &str = "M106 P3 R";
+
 /// The whole set of commands this adapter will ever send a printer.
 ///
 /// It is fixed and it is closed: no method of the printer port takes text, and
 /// nothing in this crate composes a command from anything a caller supplied.
-/// The set has one member today because one parameterized command spells the
-/// whole of the fan's range; a second adjustable that needed G-code would join
-/// this array rather than build a string somewhere else.
-pub const COMMAND_SET: [&str; 1] = [FAN_SET_COMMAND];
+/// One parameterized command spells the whole of the part-cooling fan's range
+/// and one the chamber fans' range, and the chamber fans' return to the
+/// firmware's own control carries nothing at all; a further adjustable that
+/// needed G-code would join this array rather than build a string somewhere
+/// else. The chamber's target needs none: `OctoPrint`'s own chamber endpoint
+/// takes it.
+pub const COMMAND_SET: [&str; 3] = [
+    FAN_SET_COMMAND,
+    CHAMBER_FAN_SET_COMMAND,
+    CHAMBER_FAN_AUTOMATIC_COMMAND,
+];
 
 /// The fraction `OctoPrint`'s own percentage denotes.
 #[must_use]

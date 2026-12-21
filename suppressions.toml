@@ -5000,3 +5000,9 @@ rule = "N801"
 file = "tools/camera-calibration/tests/test_plate_refit.py"
 site = "class expect:"
 reason = "As in `test_calibrate.py`: a namespace of assertions read as `expect.equal(...)`, matching the vocabulary of this repository's own suites (`repo_checks.expect`), which this suite does not import so that changes to `repo-checks` do not select it."
+
+[[suppression]]
+rule = "clippy::too_many_lines"
+file = "crates/printobserver-core/src/supervisor.rs"
+site = "pub(crate) async fn issue_decided_action("
+reason = "The chokepoint is one function by design: `crates/printobserver-core/tests/journeys/chokepoint.rs` refuses an action method of the printer port named anywhere else in this crate, so every arm that reaches the printer — each action, each recovery call, the chamber commands and the chamber fans' return at an expiry — has to sit in it. Splitting it to meet the line count would be exactly the second call site that check exists to refuse."

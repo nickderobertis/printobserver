@@ -108,13 +108,15 @@ pub const REMINDERS: [Duration; 2] = [Duration::from_secs(10 * 60), Duration::fr
 
 /// The actions a printer stop refuses, whoever asks: a pause and every
 /// adjustment. A resume has rules of its own, and a cancel is never refused.
-pub const REFUSED_WHILE_STOPPED: [ActionKind; 6] = [
+pub const REFUSED_WHILE_STOPPED: [ActionKind; 8] = [
     ActionKind::Pause,
     ActionKind::SetFeedrateFactor,
     ActionKind::SetFlowrateFactor,
     ActionKind::SetToolTargetC,
     ActionKind::SetBedTargetC,
     ActionKind::SetFanPercent,
+    ActionKind::RestoreChamber,
+    ActionKind::SetChamberFan,
 ];
 
 /// One print's open stop, as this supervisor holds it.
@@ -536,8 +538,10 @@ impl Supervisor {
 
     /// What one terminal fact the printer pushed means for the print running
     /// now: an extruder stall is a stop, and so is a pause the firmware asks
-    /// for that nobody here asked for. Every other fact — a resume it asks
-    /// for, a busy line, a position — changes nothing a stop holds.
+    /// for that nobody here asked for. A temperature report and a chamber
+    /// command are the chamber's ([`crate::chamber`]). Every other fact — a
+    /// resume it asks for, a busy line, a position — changes nothing a stop
+    /// holds.
     ///
     /// # Errors
     ///
@@ -547,6 +551,10 @@ impl Supervisor {
         let cause = match fact {
             TerminalFact::ExtruderStall => PrinterStopCause::ExtruderStall,
             TerminalFact::PauseRequested => PrinterStopCause::PrinterRequest,
+            TerminalFact::Temperatures(report) => return self.note_temperatures(report).await,
+            TerminalFact::Chamber { command, sent } => {
+                return self.note_chamber_command(command, sent).await;
+            }
             TerminalFact::ResumeRequested | TerminalFact::Busy | TerminalFact::Position(_) => {
                 return Ok(());
             }
