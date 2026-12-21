@@ -1570,17 +1570,19 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
 }
 
 /// A look at the printer of a recorded frame of a sheet partly behind the
-/// gantry finds the sheet but not its whole outline: panel 1 is the frame with
+/// gantry — its lit band's edge along the gantry showing no step, or the
+/// gantry's lit belt taken in with it — finds the sheet but not its whole
+/// outline: panel 1 is the frame with
 /// nothing dimmed, so the sheet the gantry leaves in view on its far side is
 /// shown as brightly as the rest, and the note says why.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_look_at_a_sheet_partly_behind_the_gantry_dims_nothing_and_says_so() {
-    looks_at_the_printer(
-        "bed-and-sheet-check",
+    for file in [
         "partial-smooth-pei-20261031-164529.jpg",
-        false,
-    )
-    .await;
+        "partial-textured-20261031-162215.jpg",
+    ] {
+        looks_at_the_printer("bed-and-sheet-check", file, false).await;
+    }
 }
 
 /// Take a look at the printer whose camera serves one recorded frame, through

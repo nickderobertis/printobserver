@@ -810,6 +810,15 @@
    "z_mm": null,
    "progress_pct": null,
    "file_position_bytes": null
+  },
+  {
+   "case": "bed-and-sheet-check",
+   "file": "partial-textured-20261031-162215.jpg",
+   "source": "tests/real-prints/bed-and-sheet-check/partial-textured-20261031-162215.jpg",
+   "captured_at": null,
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
   }
  ]
 }

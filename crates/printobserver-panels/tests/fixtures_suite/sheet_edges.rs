@@ -204,19 +204,26 @@ fn is_the_frame_as_found(what: &str, edges: &SheetEdges, source: &RgbImage) {
     }
 }
 
-/// A sheet partly hidden by the gantry is located by its lit part alone, whose
-/// edge along the gantry shows no step to the sheet: its whole outline is not
-/// found, and panel 1 is the frame with nothing dimmed, so the part of the
-/// sheet the gantry leaves in view beyond it is shown as brightly as the rest.
+/// A sheet partly hidden by the gantry is located by its lit part alone: its
+/// whole outline is not found, and panel 1 is the frame with nothing dimmed, so
+/// the part of the sheet the gantry leaves in view beyond it is shown as
+/// brightly as the rest. On the first frame the lit part's edge along the
+/// gantry shows no step to the sheet; on the second the gantry's lit belt is
+/// taken in with the band of sheet before it, every edge then showing a step,
+/// and the outline is a band three times as long as it is wide.
 #[test]
 fn a_sheet_partly_behind_the_gantry_is_shown_with_nothing_dimmed() {
-    let file = "partial-smooth-pei-20261031-164529.jpg";
-    let edges = made("bed-and-sheet-check", file, None);
-    assert!(
-        !edges.outline_whole,
-        "{file}: its outline is taken as whole"
-    );
-    is_the_frame_as_found(file, &edges, &decoded("bed-and-sheet-check", file));
+    for file in [
+        "partial-smooth-pei-20261031-164529.jpg",
+        "partial-textured-20261031-162215.jpg",
+    ] {
+        let edges = made("bed-and-sheet-check", file, None);
+        assert!(
+            !edges.outline_whole,
+            "{file}: its outline is taken as whole"
+        );
+        is_the_frame_as_found(file, &edges, &decoded("bed-and-sheet-check", file));
+    }
 }
 
 /// A strand on the frame's side panel beside a clear sheet lies beyond the
