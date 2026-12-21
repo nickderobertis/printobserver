@@ -468,8 +468,14 @@ fn actions(world: &World) -> Vec<Entry> {
         acting(
             "set-fan-percent",
             Reports::Printing,
-            vec![("percent".to_owned(), "43".to_owned()), bounded],
+            vec![("percent".to_owned(), "43".to_owned()), bounded.clone()],
         ),
+        acting(
+            "set-chamber-fan",
+            Reports::Printing,
+            vec![("percent".to_owned(), "37".to_owned()), bounded],
+        ),
+        acting("restore-chamber", Reports::Printing, vec![]),
         acting(
             "acknowledge-failure",
             Reports::Printing,

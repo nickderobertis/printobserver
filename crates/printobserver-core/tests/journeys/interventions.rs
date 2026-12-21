@@ -361,3 +361,69 @@ fn an_intervention_several_expiries_reach_at_once_is_put_back_once() {
     );
     world.journal.assert_no_violations();
 }
+
+/// A bounded chamber fan speed over fans that ran on their own expires on the
+/// clock alone and hands them back to the firmware; one over a speed held
+/// before it puts that speed back.
+#[test]
+fn a_chamber_fan_speed_expires_back_to_the_mode_that_stood_before_it() {
+    use printobserver_printer_api::ChamberFanMode;
+    let world = World::new();
+    let print = world.open_print(7);
+    world.printer.reports_state(PrinterState::Printing);
+    let ask = |percent: f64, duration_s: Option<i64>| {
+        world
+            .request(
+                print.id,
+                PrintAction::SetChamberFan {
+                    percent,
+                    duration_s,
+                    reason: "the chamber runs hot".to_owned(),
+                    actor: Actor::Operator,
+                },
+            )
+            .expect("the request is recorded")
+            .intervention
+    };
+    let automatic = ask(60.0, Some(DURATION_S)).expect("a bounded speed opened one");
+    assert_eq!(automatic.prior_value, None);
+    world.journal.clear();
+    world.clock.advance(DURATION_S + 1);
+    world.wait_until("the speed over automatic fans settles", || {
+        world
+            .store
+            .intervention(automatic.id)
+            .is_some_and(|held| held.outcome != InterventionOutcome::StillActive)
+    });
+    assert_eq!(
+        world
+            .store
+            .intervention(automatic.id)
+            .map(|held| held.outcome),
+        Some(InterventionOutcome::Restored)
+    );
+    assert_eq!(
+        world.journal.printer_actions(),
+        vec![Call::SetChamberFan(ChamberFanMode::Automatic)],
+        "the fans were not handed back to the firmware"
+    );
+
+    assert!(ask(30.0, None).is_none(), "an unbounded speed opened one");
+    let over_a_speed = ask(70.0, Some(DURATION_S)).expect("a bounded speed opened one");
+    assert_eq!(over_a_speed.prior_value, Some(30.0));
+    world.journal.clear();
+    world.clock.advance(DURATION_S + 1);
+    world.wait_until("the speed over a held speed settles", || {
+        world
+            .store
+            .intervention(over_a_speed.id)
+            .is_some_and(|held| held.outcome != InterventionOutcome::StillActive)
+    });
+    assert_eq!(
+        world.journal.printer_actions(),
+        vec![Call::SetChamberFan(ChamberFanMode::Percent {
+            percent: 30.0
+        })],
+        "the speed held before was not put back"
+    );
+}

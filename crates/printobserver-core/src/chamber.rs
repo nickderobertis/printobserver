@@ -73,7 +73,7 @@ use printobserver_types::serde::{Deserialize, Serialize};
 use printobserver_types::{EventBody, EventPayload, PrintId, Reported};
 
 use crate::error::CoreError;
-use crate::records::{ActorClass, PrintRecord};
+use crate::records::ActorClass;
 use crate::supervisor::Supervisor;
 
 /// How long a temperature reading is read for: an older one is absent rather
@@ -767,11 +767,42 @@ impl Supervisor {
         ticket
     }
 
-    /// What became of one chamber command printobserver sent: the host's own
-    /// refusal when its endpoint refused it, and otherwise what its terminal
-    /// showed within [`SENT_WAIT`] — going out, dropped with its reason, or
-    /// nothing at all, which is no command sent.
+    /// What became of one chamber command printobserver sent for a print:
+    /// the host's own refusal when its endpoint refused it, and otherwise what
+    /// its terminal showed within [`SENT_WAIT`] — going out, dropped with its
+    /// reason, or nothing at all, which is no command sent. A command that
+    /// went out stands for the print it was sent for, as whose it was.
     pub(crate) async fn chamber_command_sent(
+        &self,
+        ticket: u64,
+        command: &ChamberCommand,
+        answered: Result<(), PrinterError>,
+        print_id: PrintId,
+    ) -> Result<(), PrinterError> {
+        let origin = self
+            .chamber_watch()
+            .awaited
+            .iter()
+            .find(|awaited| awaited.ticket == ticket)
+            .map(|awaited| awaited.origin);
+        let sent = self.terminal_answer(ticket, command, answered).await;
+        if sent.is_ok()
+            && let Some(origin) = origin
+        {
+            if let ChamberCommand::Target { target_c } = command {
+                self.chamber_watch().sent_target = Some(*target_c);
+            }
+            let changes = self.stand(print_id, *command, &CommandSent::Sent, origin);
+            // A warning that could not be written down is written by the next
+            // command or reading that owes it: its mark was put back.
+            let _ = self.write_changes(print_id, changes).await;
+        }
+        sent
+    }
+
+    /// What the host said of one chamber command printobserver sent: its
+    /// endpoint's refusal, or what its terminal showed within the wait.
+    async fn terminal_answer(
         &self,
         ticket: u64,
         command: &ChamberCommand,
@@ -852,7 +883,7 @@ impl Supervisor {
             return Ok(());
         };
         let changes = self.judge_heat(print.id, now);
-        self.write_changes(&print, changes).await
+        self.write_changes(print.id, changes).await
     }
 
     /// Take one chamber command the host sent or dropped: settle a command
@@ -881,15 +912,17 @@ impl Supervisor {
                 awaited.origin
             })
         };
+        // A command printobserver sent stands for the print it was sent for,
+        // once its action has read this answer.
+        if own.is_some() {
+            return Ok(());
+        }
         let Some(print) = self.running_print().await? else {
             return Ok(());
         };
-        let origin = match own {
-            Some(origin) => origin,
-            None => self.origin_of(print.id, &command).await,
-        };
-        let changes = self.stand(&print, command, &sent, origin, own.is_some());
-        self.write_changes(&print, changes).await
+        let origin = self.origin_of(print.id, &command).await;
+        let changes = self.stand(print.id, command, &sent, origin);
+        self.write_changes(print.id, changes).await
     }
 
     /// Whose one chamber command the printer was sent is, when printobserver
@@ -926,19 +959,15 @@ impl Supervisor {
     /// its warnings.
     fn stand(
         &self,
-        print: &PrintRecord,
+        print_id: PrintId,
         command: ChamberCommand,
         sent: &CommandSent,
         origin: CommandOrigin,
-        own: bool,
     ) -> Vec<Change> {
         let mut held = self.chamber_watch();
-        let chamber = held.prints.entry(print.id).or_default();
+        let chamber = held.prints.entry(print_id).or_default();
         let went_out = matches!(sent, CommandSent::Sent);
         match command {
-            // A command printobserver sent that the host dropped changes
-            // nothing standing: its action is what records the failure.
-            _ if own && !went_out => return Vec::new(),
             ChamberCommand::Target { target_c } => {
                 chamber.target = Some(Standing {
                     value: target_c,
@@ -986,7 +1015,7 @@ impl Supervisor {
         drop(held);
         match (dropped, warned) {
             (true, false) => vec![Change::Warn(self.warning(
-                print.id,
+                print_id,
                 ChamberHeatCause::TargetNotSent,
                 &measured,
             ))],
@@ -1092,30 +1121,30 @@ impl Supervisor {
     /// once; each is noted as standing or ended only once it is written.
     async fn write_changes(
         &self,
-        print: &PrintRecord,
+        print_id: PrintId,
         changes: Vec<Change>,
     ) -> Result<(), CoreError> {
         for change in changes {
             match change {
                 Change::Warn(payload) => {
                     let cause = payload.cause;
-                    if !self.mark_warned(print.id, cause, true) {
+                    if !self.mark_warned(print_id, cause, true) {
                         continue;
                     }
                     let event = match self
-                        .append_system_event(print.id, EventBody::of(&payload)?)
+                        .append_system_event(print_id, EventBody::of(&payload)?)
                         .await
                     {
                         Ok(event) => event,
                         Err(error) => {
-                            self.mark_warned(print.id, cause, false);
+                            self.mark_warned(print_id, cause, false);
                             return Err(error);
                         }
                     };
-                    self.claim_turn_on(print.id, event).await?;
+                    self.claim_turn_on(print_id, event).await?;
                 }
                 Change::Clear(cause) => {
-                    if !self.mark_warned(print.id, cause, false) {
+                    if !self.mark_warned(print_id, cause, false) {
                         continue;
                     }
                     let payload = ChamberHeatClearedPayload {
@@ -1123,10 +1152,10 @@ impl Supervisor {
                         message: cleared_message(cause),
                     };
                     if let Err(error) = self
-                        .append_system_event(print.id, EventBody::of(&payload)?)
+                        .append_system_event(print_id, EventBody::of(&payload)?)
                         .await
                     {
-                        self.mark_warned(print.id, cause, true);
+                        self.mark_warned(print_id, cause, true);
                         return Err(error);
                     }
                 }

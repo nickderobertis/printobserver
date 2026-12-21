@@ -870,6 +870,8 @@ fn every_action_of_the_vocabulary_has_a_command() {
         ActionKind::SetToolTargetC,
         ActionKind::SetBedTargetC,
         ActionKind::SetFanPercent,
+        ActionKind::RestoreChamber,
+        ActionKind::SetChamberFan,
         ActionKind::AcknowledgeFailure,
         ActionKind::ClosePrint,
     ]

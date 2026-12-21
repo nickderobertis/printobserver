@@ -717,7 +717,7 @@ fn every_action_reads_back_what_it_carries() {
     }
     kinds.sort();
     kinds.dedup();
-    assert_eq!(kinds.len(), 11, "the corpus does not carry every kind");
+    assert_eq!(kinds.len(), 13, "the corpus does not carry every kind");
     assert_eq!(
         PrintAction::sample_full().kind(),
         ActionKind::SetFeedrateFactor

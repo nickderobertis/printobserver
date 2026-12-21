@@ -177,7 +177,10 @@ pub(crate) enum Decided {
     /// firmware, which no percentage spells: the policy the speed passed has
     /// nothing to bound in it, and its intervention records what became of
     /// it.
-    ChamberFansBack,
+    ChamberFansBack {
+        /// The print the speed was held on.
+        print_id: PrintId,
+    },
 }
 
 /// What the chokepoint answers for what reached it.
@@ -839,13 +842,14 @@ impl Supervisor {
                     .await
                     .map(IssuedAs::Recovery);
             }
-            Decided::ChamberFansBack => {
+            Decided::ChamberFansBack { print_id } => {
                 let mode = ChamberFanMode::Automatic;
                 let command = ChamberCommand::Fans { mode };
                 let ticket = self.await_chamber_command(command, ActorClass::System);
                 let answered = self.printer.set_chamber_fan(mode).await;
                 return Ok(IssuedAs::ChamberFansBack(
-                    self.chamber_command_sent(ticket, &command, answered).await,
+                    self.chamber_command_sent(ticket, &command, answered, print_id)
+                        .await,
                 ));
             }
         };
@@ -907,7 +911,9 @@ impl Supervisor {
                         }
                         ChamberCommand::Fans { mode } => self.printer.set_chamber_fan(mode).await,
                     };
-                    executed = self.chamber_command_sent(ticket, &command, answered).await;
+                    executed = self
+                        .chamber_command_sent(ticket, &command, answered, record.print_id)
+                        .await;
                     if executed.is_err() {
                         break;
                     }

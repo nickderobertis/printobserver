@@ -140,7 +140,7 @@ pub fn every_adjustment_is_a_bounded_intervention(world: &World) {
     let adjustments = adjustments(world);
     assert_eq!(
         adjustments.len(),
-        5,
+        6,
         "the vocabulary's adjustments are not the ones this journey drives"
     );
 
@@ -872,6 +872,10 @@ fn the_machine_reports(status: &Value, bounded: &Bounded, expected: Option<&Valu
 /// The expiry says what became of one intervention.
 fn the_expiry_says_what_became_of_it(history: &Value, bounded: &Bounded) {
     let expected = if bounded.reported_at().is_some() {
+        "restored"
+    } else if bounded.adjustable == "chamber_fan" {
+        // The chamber's fans ran on their own before this speed, which no
+        // prior value spells: the expiry hands them back to the firmware.
         "restored"
     } else {
         // The machine reports no value for this adjustable, which the read

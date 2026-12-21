@@ -994,6 +994,7 @@ fn adjustable_of(one: &Driven) -> String {
         "set-feedrate-factor" => "feedrate".to_owned(),
         "set-flowrate-factor" => "flowrate".to_owned(),
         "set-fan-percent" => "fan".to_owned(),
+        "set-chamber-fan" => "chamber_fan".to_owned(),
         "set-bed-target-c" => "bed_target".to_owned(),
         // The tool the caller named, rather than a tool this journey assumes.
         "set-tool-target-c" => format!("tool_target:{}", one.text("tool")),

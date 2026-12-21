@@ -518,7 +518,7 @@ impl Supervisor {
             // Chamber fans with no prior speed ran on their own before it, and
             // are handed back to the firmware.
             if intervention.adjustable == Adjustable::ChamberFan {
-                let outcome = self.hand_chamber_fans_back().await?;
+                let outcome = self.hand_chamber_fans_back(intervention.print_id).await?;
                 return self.settle(intervention, outcome).await;
             }
             return self
@@ -576,7 +576,10 @@ impl Supervisor {
     /// that expired over fans running on their own puts back: refused when
     /// the envelope grants the system no chamber fan speed, as a restoring
     /// request would be.
-    async fn hand_chamber_fans_back(&self) -> Result<InterventionOutcome, CoreError> {
+    async fn hand_chamber_fans_back(
+        &self,
+        print_id: PrintId,
+    ) -> Result<InterventionOutcome, CoreError> {
         let granted = self
             .config()
             .envelope
@@ -593,7 +596,7 @@ impl Supervisor {
         }
         Ok(
             match self
-                .issue_decided_action(crate::supervisor::Decided::ChamberFansBack)
+                .issue_decided_action(crate::supervisor::Decided::ChamberFansBack { print_id })
                 .await?
             {
                 crate::supervisor::IssuedAs::ChamberFansBack(Ok(())) => {
