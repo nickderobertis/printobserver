@@ -966,7 +966,7 @@ def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Pat
     contains(prompt, '"kind":"obico_failure_alert"')
     contains(prompt, '"last_resume":{')
     contains(prompt, '"resumed_by":"operator"')
-    contains(prompt, '"moved":false')
+    contains(prompt, '"file_position_advanced":false')
     contains(prompt, replay_module.OPERATOR_PAUSE_REASON)
     ago = re.search(r'"ago_s":(\d+)', prompt)
     truth(
