@@ -1019,6 +1019,7 @@ impl Supervisor {
         let slicer = self
             .slicer_plan(print, job.as_ref(), &interventions)
             .await?;
+        let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
         Ok(PrintContext {
             print: print.clone(),
             printer,
@@ -1030,6 +1031,7 @@ impl Supervisor {
             latest_image,
             detector: self.detector_health_for(print.id),
             slicer,
+            printer_stop,
         })
     }
 
@@ -1150,6 +1152,7 @@ impl Supervisor {
         self.close_session_of(print_id, reason).await?;
         self.drop_gcode_spool(print_id);
         self.forget_planned_changes(print_id);
+        self.close_printer_stop(print_id).await?;
         self.follow_up_end(print_id).await;
         Ok(true)
     }

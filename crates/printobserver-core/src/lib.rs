@@ -72,6 +72,7 @@ pub mod look;
 pub mod observation;
 pub mod planned;
 pub mod preflight;
+pub mod printer_stop;
 pub mod records;
 pub mod recovery;
 mod resumes;
@@ -127,11 +128,13 @@ pub use kinds::{
     OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
     PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload,
     PrintEndedPayload, PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
-    PrinterResetPayload, RebaselineDisposition, RecoveryExecutedPayload, RecoveryRejectedPayload,
-    RecoveryRequestedPayload, SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload,
-    SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload,
-    SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload,
-    UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
+    PrinterResetPayload, PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
+    PrinterStopReachedPayload, PrinterStopWaitingPayload, RebaselineDisposition,
+    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, SignalPosition,
+    SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload,
+    SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS,
+    TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source,
+    operator_source, system_source,
 };
 pub use look::{
     CameraRetry, CheckLook, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look,

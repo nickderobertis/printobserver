@@ -2306,6 +2306,7 @@ pub fn job_snapshot() -> JobSnapshot {
         error: None,
         file_position_bytes: None,
         filament: Vec::new(),
+        pause_transition: None,
     }
 }
 

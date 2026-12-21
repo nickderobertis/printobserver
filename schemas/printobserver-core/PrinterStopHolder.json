@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What holds a stopped print now, which decides what a resume may do.",
+  "oneOf": [
+    {
+      "const": "printer_screen",
+      "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+      "type": "string"
+    }
+  ],
+  "title": "PrinterStopHolder"
+}

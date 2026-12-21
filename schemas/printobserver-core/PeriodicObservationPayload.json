@@ -137,6 +137,17 @@
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -170,6 +181,21 @@
         "state"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PrinterSnapshot": {
       "additionalProperties": false,

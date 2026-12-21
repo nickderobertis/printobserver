@@ -277,6 +277,7 @@ fn refused_while_waiting(actor: &Actor) -> Vec<PrintAction> {
             actor: actor.clone(),
         },
         PrintAction::Resume {
+            user_approved: false,
             reason: reason(),
             actor: actor.clone(),
         },

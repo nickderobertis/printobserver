@@ -338,6 +338,12 @@ export interface AgentContext {
   /** The printer's heaters now, when they could be read. */
   printer?: AgentPrinter | null;
   /**
+   * The stop the printer made by itself and waits at now, for a person at
+   * its screen: while it waits, nothing pauses or adjusts the print, and
+   * the print is given no scheduled check. Absent when none waits.
+   */
+  printer_stop?: PrinterStop | null;
+  /**
    * This print's events newer than the one asked `since`, or its recent
    * ones when none was named, newest first.
    */
@@ -1508,6 +1514,12 @@ export interface JobSnapshot {
    * reported it.
    */
   file_position_bytes?: number | null;
+  /**
+   * The pause the source is part-way into or out of, when it says it is:
+   * a job still pausing reads `Printing` in `state`, and so does one still
+   * resuming, and this is what tells either apart from a job printing.
+   */
+  pause_transition?: PauseTransition | null;
   /** How long the print has left, in whole seconds. */
   print_time_left_s?: number | null;
   /** How long the print has been running, in whole seconds. */
@@ -1770,6 +1782,12 @@ export interface OperatorAcknowledgementPayload {
   /** What the operator asked for next. */
   disposition: AcknowledgementDisposition;
 }
+
+/**
+ * A pause the source has been asked for and not yet finished taking, or one
+ * it has been asked to leave and not yet left.
+ */
+export type PauseTransition = "pausing" | "resuming";
 
 /**
  * The print paused under the printer, and whether resuming it is still safe.
@@ -2151,7 +2169,7 @@ export type PreflightVerdict =
 /** The whole vocabulary an actor may ask for, and there is no other. */
 export type PrintAction =
   | { action: "pause"; actor: Actor; reason: string }
-  | { action: "resume"; actor: Actor; reason: string }
+  | { action: "resume"; actor: Actor; reason: string; user_approved?: boolean }
   | { action: "cancel"; actor: Actor; reason: string }
   | {
       action: "start_print";
@@ -2407,6 +2425,109 @@ export type PrinterState =
   | "error"
   | "offline"
   | { unknown: string };
+
+/**
+ * A printer stop that is waiting now, as the status read and the supervision
+ * context state it.
+ */
+export interface PrinterStop {
+  /** Why the printer stopped. */
+  cause: PrinterStopCause;
+  /** What holds the print now. */
+  held_by: PrinterStopHolder;
+  /** Whether the printer reports its nozzle target at 0 C now. */
+  nozzle_heater_off: boolean;
+  /** When the stop was recorded. */
+  since: Timestamp;
+}
+
+/**
+ * Why the printer stopped a print by itself, waiting at its own screen for a
+ * person: a stop this program did not ask for and the print's G-code does
+ * not
+ * plan.
+ */
+export type PrinterStopCause = "extruder_stall" | "filament_request" | "printer_request";
+
+/**
+ * A printer stop is over: the print moved on from where it stood, or the
+ * print ended. Recorded once per stop.
+ */
+export interface PrinterStopEndedPayload {
+  /**
+   * That the print is moving again and how long it waited, in one plain
+   * sentence for a person.
+   */
+  message: string;
+  /**
+   * Whether the printer reported its nozzle target at 0 C at any time
+   * during the stop.
+   */
+  nozzle_heater_off: boolean;
+  /** The stop's `printer_stop_reached` event. */
+  stop_event_id: EventId;
+  /** How long the printer waited, in whole seconds. */
+  waited_s: number;
+}
+
+/** What holds a stopped print now, which decides what a resume may do. */
+export type PrinterStopHolder = "printer_screen" | "octoprint";
+
+/**
+ * The printer stopped a print by itself and waits at its own screen for a
+ * person. Recorded once per stop, within seconds of the printer saying so.
+ *
+ * From this event to the stop's `printer_stop_ended`, the print is given no
+ * timed supervision turn, and a pause or an adjustment is refused
+ * `printer_stop_waiting` to every actor.
+ */
+export interface PrinterStopReachedPayload {
+  /** Why it stopped. */
+  cause: PrinterStopCause;
+  /**
+   * The layer it stopped in, counting the first as 1, read from the print's
+   * own G-code at the job's position; absent when the file could not be
+   * read there.
+   */
+  layer?: number | null;
+  /**
+   * Why it stopped and what to do at its screen, in one or two plain
+   * sentences for a person.
+   */
+  message: string;
+  /**
+   * Tool 0's target as it stopped, in degrees Celsius; absent when the
+   * printer reported none.
+   */
+  nozzle_target_c?: number | null;
+  /**
+   * That same layer's height, in millimetres; absent when the file states
+   * none for it.
+   */
+  z_mm?: number | null;
+}
+
+/**
+ * A printer stop is still waiting for a person: a reminder, the first at 10
+ * minutes and the second at 25, before the printer lets its nozzle go cold.
+ */
+export interface PrinterStopWaitingPayload {
+  /** How long it has waited and what to do at its screen, for a person. */
+  message: string;
+  /**
+   * What tool 0's heater reads now, in degrees Celsius; absent when the
+   * printer reported nothing.
+   */
+  nozzle_c?: number | null;
+  /** Whether the printer reports its nozzle target at 0 C now. */
+  nozzle_heater_off: boolean;
+  /** Which reminder this is: 1 at 10 minutes, 2 at 25. */
+  reminder: number;
+  /** The stop's `printer_stop_reached` event. */
+  stop_event_id: EventId;
+  /** How long the printer has waited, in whole seconds. */
+  waited_s: number;
+}
 
 /**
  * What the prints read answers: every print, and the one the printer is
@@ -2711,6 +2832,11 @@ export type RejectionReason =
         z_mm: number;
       };
     }
+  | { printer_stop_waiting: { cause: PrinterStopCause; since: Timestamp; stop_event_id: EventId } }
+  | "pause_already_pending"
+  | { continue_at_printer: { message: string; stop_event_id: EventId } }
+  | { pause_state_changing: { message: string; state: PauseTransition } }
+  | { resume_not_approved: { stop_event_id: EventId } }
   | { spool_refused: { cause: SpoolRefusalCause; message: string } };
 
 /**
@@ -3120,6 +3246,12 @@ export interface StatusAnswer {
   print: PrintRecord;
   /** The printer, when a snapshot could be taken. */
   printer?: PrinterSnapshot | null;
+  /**
+   * The stop the printer made by itself and waits at now, for a person at
+   * its screen: why, since when, what holds it and whether its nozzle
+   * heater is off; absent when none waits.
+   */
+  printer_stop?: PrinterStop | null;
   /** The supervision session watching it, when one is. */
   session?: SupervisionSession | null;
 }
@@ -3409,6 +3541,9 @@ export interface EventPayloads {
   print_untracked: PrintUntrackedPayload;
   printer_connection_changed: PrinterConnectionChangedPayload;
   printer_reset: PrinterResetPayload;
+  printer_stop_ended: PrinterStopEndedPayload;
+  printer_stop_reached: PrinterStopReachedPayload;
+  printer_stop_waiting: PrinterStopWaitingPayload;
   recovery_executed: RecoveryExecutedPayload;
   recovery_rejected: RecoveryRejectedPayload;
   recovery_requested: RecoveryRequestedPayload;
@@ -3463,6 +3598,9 @@ export const EVENT_KINDS = [
   "print_untracked",
   "printer_connection_changed",
   "printer_reset",
+  "printer_stop_ended",
+  "printer_stop_reached",
+  "printer_stop_waiting",
   "recovery_executed",
   "recovery_rejected",
   "recovery_requested",
@@ -3961,6 +4099,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "ref": "AgentPrinter"
+      }
+     }
+    },
+    "printer_stop": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterStop"
       }
      }
     },
@@ -6552,6 +6699,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       }
      }
     },
+    "pause_transition": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PauseTransition"
+      }
+     }
+    },
     "print_time_left_s": {
      "paired_with": "",
      "required": false,
@@ -7235,6 +7391,12 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "tag_field": "",
    "variants": {}
   }
+ },
+ "PauseTransition": {
+  "enum": [
+   "pausing",
+   "resuming"
+  ]
  },
  "PausedPrint": {
   "struct": {
@@ -8226,6 +8388,13 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "shape": {
         "scalar": "string"
        }
+      },
+      "user_approved": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "scalar": "boolean"
+       }
       }
      },
      "payload": null,
@@ -8972,6 +9141,192 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "unit": false
     }
    }
+  }
+ },
+ "PrinterStop": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopCause"
+     }
+    },
+    "held_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopHolder"
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "since": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopCause": {
+  "enum": [
+   "extruder_stall",
+   "filament_request",
+   "printer_request"
+  ]
+ },
+ "PrinterStopEndedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "stop_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "waited_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopHolder": {
+  "enum": [
+   "printer_screen",
+   "octoprint"
+  ]
+ },
+ "PrinterStopReachedPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopCause"
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopWaitingPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reminder": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "stop_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "waited_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
   }
  },
  "PrintsAnswer": {
@@ -9747,6 +10102,26 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": false
     },
+    "continue_at_printer": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "insufficient_filament": {
      "fields": {
       "buffer_g": {
@@ -9904,6 +10279,31 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": false
     },
+    "pause_already_pending": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "pause_state_changing": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "state": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PauseTransition"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "planned_change_waiting": {
      "fields": {
       "change_index": {
@@ -9965,6 +10365,46 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "required": true,
        "shape": {
         "ref": "PrinterState"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "printer_stop_waiting": {
+     "fields": {
+      "cause": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PrinterStopCause"
+       }
+      },
+      "since": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Timestamp"
+       }
+      },
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "resume_not_approved": {
+     "fields": {
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
        }
       }
      },
@@ -11452,6 +11892,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       }
      }
     },
+    "printer_stop": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterStop"
+      }
+     }
+    },
     "session": {
      "paired_with": "",
      "required": false,
@@ -12394,13 +12843,16 @@ export class GeneratedClient extends GeneratedSurface {
    * is made, and the policy's own refusal arrives as `Rejected`, carrying
    * the reason, the value asked for and the range allowed.
    */
-  async resume(printId: string, reason: string): Promise<ActionAnswer> {
+  async resume(printId: string, reason: string, userApproved?: boolean): Promise<ActionAnswer> {
     reasonGiven(reason);
     const target = `/v1/prints/${printId}/actions/resume`;
     const asked: Array<[string, string]> = [];
     const sending: Record<string, unknown> = {};
     sending.actor = this.actor;
     sending.reason = reason;
+    if (userApproved !== undefined) {
+      sending.user_approved = userApproved;
+    }
     return await this.call<ActionAnswer>("POST", target, asked, sending, "ActionAnswer");
   }
 

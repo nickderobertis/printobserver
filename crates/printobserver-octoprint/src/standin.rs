@@ -160,6 +160,10 @@ struct Script {
     commands: Vec<(String, bool)>,
     /// Every job command received.
     job_commands: Vec<String>,
+    /// Every job request received, as its body.
+    job_requests: Vec<Value>,
+    /// What every tool's heater reads now, in degrees Celsius.
+    tool_actual_c: f64,
     /// Every print-head request received, as its body.
     printhead: Vec<Value>,
     /// Every request received, as its method and path.
@@ -294,6 +298,8 @@ impl ScriptedOctoPrint {
             upgrade: Upgrade::Accepted,
             commands: Vec::new(),
             job_commands: Vec::new(),
+            job_requests: Vec::new(),
+            tool_actual_c: 25.0,
             printhead: Vec::new(),
             requests: Vec::new(),
             api_key: minted("octoprint-key"),
@@ -676,6 +682,19 @@ impl ScriptedOctoPrint {
         self.held().job_commands.clone()
     }
 
+    /// Every job request received — each pause, resume and cancel — as its
+    /// body: a pause and a resume are both the `pause` command, told apart by
+    /// their `action`.
+    #[must_use]
+    pub fn job_requests(&self) -> Vec<Value> {
+        self.held().job_requests.clone()
+    }
+
+    /// Report every tool's heater reading this temperature from now on.
+    pub fn tools_read(&self, actual_c: f64) {
+        self.held().tool_actual_c = actual_c;
+    }
+
     /// Every print-head request received — each move and home — as its body.
     #[must_use]
     pub fn printhead_requests(&self) -> Vec<Value> {
@@ -977,6 +996,7 @@ fn answer(
                 "Operational".clone_into(&mut held.connection);
             }
             held.job_commands.push(command);
+            held.job_requests.push(body);
             (204, String::new())
         }
         ("POST", "/api/printer/command") if held.failing.commands => {
@@ -1197,7 +1217,9 @@ fn commanded(
     sockets: &Mutex<Vec<TcpStream>>,
     body: &Value,
 ) -> (u16, String) {
-    let printing = held.job.state == "Printing";
+    // `OctoPrint` flags a job still pausing as pausing and not printing, and
+    // one still resuming as resuming and printing.
+    let printing = held.job.state == "Printing" || held.job.state == "Resuming";
     let lines: Vec<String> = body["commands"]
         .as_array()
         .map(|lines| {
@@ -1270,6 +1292,8 @@ fn printer_body(held: &Script) -> (u16, String) {
                     "operational": !connecting(&held.connection),
                     "printing": printing,
                     "paused": held.job.state == "Paused",
+                    "pausing": held.job.state == "Pausing",
+                    "resuming": held.job.state == "Resuming",
                     "cancelling": held.job.state == "Cancelling",
                     "error": false,
                     "closedOrError": false,
@@ -1287,7 +1311,7 @@ fn temperature_body(held: &Script) -> Value {
     for (tool, target) in held.tool_targets.iter().enumerate() {
         heaters.insert(
             format!("tool{tool}"),
-            json!({ "actual": 25.0, "target": target, "offset": 0 }),
+            json!({ "actual": held.tool_actual_c, "target": target, "offset": 0 }),
         );
     }
     heaters.insert(

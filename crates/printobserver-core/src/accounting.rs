@@ -50,8 +50,8 @@ use crate::filament::grams_for_length;
 use crate::kinds::{
     ActionExecutedPayload, ActionRequestedPayload, ChargePendedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, PositionFreshness, PrintEndedPayload,
-    PrintStartedPayload, PrintUntrackedPayload, SignalPosition, SpoolUnverifiedPayload,
-    system_source,
+    PrintStartedPayload, PrintUntrackedPayload, PrinterStopCause, SignalPosition,
+    SpoolUnverifiedPayload, system_source,
 };
 use crate::records::{
     ActionId, CameraCheckId, ChargeKey, ChargeMethod, ChargedFilament, FilePosition, LoadedSpool,
@@ -1229,9 +1229,14 @@ impl Supervisor {
             return Ok(());
         }
         if !self.charges_changes(print).await? {
-            return Ok(());
+            let job = self.read_job().await.ok();
+            return self
+                .raise_printer_stop(print, PrinterStopCause::FilamentRequest, job.as_ref())
+                .await;
         }
         let (whereabouts, job) = self.position_now(print).await?;
+        self.raise_printer_stop(print, PrinterStopCause::FilamentRequest, job.as_ref())
+            .await?;
         self.charge_filament_change(print, source_kind, whereabouts, job, None)
             .await
     }

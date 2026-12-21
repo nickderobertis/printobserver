@@ -379,6 +379,7 @@ LIVE_VALUES: dict[tuple[str, str], str] = {
     ("start_print", "override_filament_check"): "bool:false",
     ("start_print", "override_material_check"): "bool:false",
     ("start_print", "override_sheet_check"): "bool:false",
+    ("resume", "user_approved"): "bool:false",
     ("preflight", "sheet"): "text:sheet",
     ("check_camera", "sheet"): "text:sheet",
     # Not a whole number: Rust and JavaScript render a whole float without its

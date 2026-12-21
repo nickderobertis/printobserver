@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A printer stop is over: the print moved on from where it stood, or the\nprint ended. Recorded once per stop.",
+  "properties": {
+    "message": {
+      "description": "That the print is moving again and how long it waited, in one plain\nsentence for a person.",
+      "type": "string"
+    },
+    "nozzle_heater_off": {
+      "description": "Whether the printer reported its nozzle target at 0 C at any time\nduring the stop.",
+      "type": "boolean"
+    },
+    "stop_event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The stop's `printer_stop_reached` event."
+    },
+    "waited_s": {
+      "description": "How long the printer waited, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "stop_event_id",
+    "waited_s",
+    "nozzle_heater_off",
+    "message"
+  ],
+  "title": "PrinterStopEndedPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_ended"
+}

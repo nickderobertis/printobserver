@@ -93,45 +93,48 @@ def test_status_sends_what_it_declares_and_answers_what_was_sent() -> None:
         ': 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3"'
         ': 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"'
         ', "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fi'
-        'le_position_bytes": 7, "print_time_left_s": 7, "print_time_s'
-        '": 7, "size_bytes": 7, "state": "operational"}, "last_check_'
-        'image": {"at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fall'
-        'back": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8'
-        'f90-123456789abc"}, "kind": "three_panel"}, "planned_changes'
-        '": {"changes": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789'
-        'abc", "index": 7, "kind": "color_change", "layer": 7, "offse'
-        't_bytes": 7, "z_mm": 1.5}], "expected_color": "0198f0a1-2b3c'
-        '-7d4e-8f90-123456789abc", "segments": [{"color": "0198f0a1-2'
-        'b3c-7d4e-8f90-123456789abc", "filament_mm": 1.5, "segment": '
-        '7}], "waiting": 7}, "print": {"end_reason": "0198f0a1-2b3c-7'
-        'd4e-8f90-123456789abc", "ended_at": "0198f0a1-2b3c-7d4e-8f90'
-        '-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456'
-        '789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job_'
-        'print_time_s": 7, "job_started_at": "0198f0a1-2b3c-7d4e-8f90'
-        '-123456789abc", "narrowings": [{"adjustable": "0198f0a1-2b3c'
-        '-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5'
-        '}, "requested": {"max": 1.5, "min": 1.5}}], "opened_at": "01'
-        '98f0a1-2b3c-7d4e-8f90-123456789abc", "provider_print_id": 7,'
-        ' "state": "operational"}, "printer": {"bed": {"actual_c": {"'
-        'out_of_range": true, "value": 1.5}, "offset_c": {"out_of_ran'
-        'ge": true, "value": 1.5}, "target_c": {"out_of_range": true,'
-        ' "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": tr'
-        'ue, "value": 1.5}, "offset_c": {"out_of_range": true, "value'
-        '": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, '
-        '"connection": "operational", "fan_percent": {"out_of_range":'
-        ' true, "value": 1.5}, "feedrate_factor": {"out_of_range": tr'
-        'ue, "value": 1.5}, "flowrate_factor": {"out_of_range": true,'
-        ' "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-1234'
-        '56789abc", "tools": [{"actual_c": {"out_of_range": true, "va'
-        'lue": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}'
-        ', "target_c": {"out_of_range": true, "value": 1.5}}]}, "sess'
-        'ion": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc'
-        '", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "cre'
-        'ated_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_i'
-        'dentity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn'
-        '_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "0'
-        '198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198f'
-        '0a1-2b3c-7d4e-8f90-123456789abc"}}'
+        'le_position_bytes": 7, "pause_transition": "pausing", "print'
+        '_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state'
+        '": "operational"}, "last_check_image": {"at": "0198f0a1-2b3c'
+        '-7d4e-8f90-123456789abc", "fallback": {"code": "no_print", "'
+        'message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "'
+        'three_panel"}, "planned_changes": {"changes": [{"color": "01'
+        '98f0a1-2b3c-7d4e-8f90-123456789abc", "index": 7, "kind": "co'
+        'lor_change", "layer": 7, "offset_bytes": 7, "z_mm": 1.5}], "'
+        'expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "se'
+        'gments": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", '
+        '"filament_mm": 1.5, "segment": 7}], "waiting": 7}, "print": '
+        '{"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ende'
+        'd_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c'
+        '-7d4e-8f90-123456789abc", "job_print_time_s": 7, "job_starte'
+        'd_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "narrowings":'
+        ' [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ap'
+        'plied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, '
+        '"min": 1.5}}], "opened_at": "0198f0a1-2b3c-7d4e-8f90-1234567'
+        '89abc", "provider_print_id": 7, "state": "operational"}, "pr'
+        'inter": {"bed": {"actual_c": {"out_of_range": true, "value":'
+        ' 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "ta'
+        'rget_c": {"out_of_range": true, "value": 1.5}}, "chamber": {'
+        '"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c"'
+        ': {"out_of_range": true, "value": 1.5}, "target_c": {"out_of'
+        '_range": true, "value": 1.5}}, "connection": "operational", '
+        '"fan_percent": {"out_of_range": true, "value": 1.5}, "feedra'
+        'te_factor": {"out_of_range": true, "value": 1.5}, "flowrate_'
+        'factor": {"out_of_range": true, "value": 1.5}, "observed_at"'
+        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual'
+        '_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out'
+        '_of_range": true, "value": 1.5}, "target_c": {"out_of_range"'
+        ': true, "value": 1.5}}]}, "printer_stop": {"cause": "extrude'
+        'r_stall", "held_by": "printer_screen", "nozzle_heater_off": '
+        'true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "ses'
+        'sion": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
+        'c", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "cr'
+        'eated_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_'
+        'identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_tur'
+        'n_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "'
+        '0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc"}}'
     )
 
     with Host(200, answer) as host:
@@ -166,25 +169,28 @@ def test_context_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'd_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "01'
         '98f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}'
         ', "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "to'
-        'ols": [{"actual_c": 1.5, "target_c": 1.5}]}, "recent_events"'
-        ': [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0'
-        '198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything"'
-        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0'
-        '198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds"'
-        ': ["fan_off_over_bridges"], "change_waiting": {"color": "019'
-        '8f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", '
-        '"layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "e'
-        'xpected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan'
-        '_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5,'
-        ' "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "'
-        'minutes_left": 7, "minutes_to_next_change": 7, "next_change"'
-        ': {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": '
-        '"color_change", "layer": 7, "number": 7, "offset_bytes": 7, '
-        '"z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], '
-        '"rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90'
-        '-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "'
-        '0198f0a1-2b3c-7d4e-8f90-123456789abc"}'
+        'ols": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop":'
+        ' {"cause": "extruder_stall", "held_by": "printer_screen", "n'
+        'ozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-1'
+        '23456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-1234567'
+        '89abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123'
+        '456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-1234567'
+        '89abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "c'
+        'hange_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789'
+        'abc", "kind": "color_change", "layer": 7, "number": 7, "offs'
+        'et_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c'
+        '-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "f'
+        'ile": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.'
+        '5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_'
+        'next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "kind": "color_change", "layer": 7, "n'
+        'umber": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": '
+        '7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "si'
+        'nce": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["01'
+        '98f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], '
+        '"z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc"}'
     )
 
     with Host(200, answer) as host:
@@ -360,21 +366,21 @@ def test_look_sends_what_it_declares_and_answers_what_was_sent() -> None:
         '": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3'
         '": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc'
         '", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "f'
-        'ile_position_bytes": 7, "print_time_left_s": 7, "print_time_'
-        's": 7, "size_bytes": 7, "state": "operational"}, "printer": '
-        '{"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "'
-        'offset_c": {"out_of_range": true, "value": 1.5}, "target_c":'
-        ' {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_'
-        'c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_'
-        'of_range": true, "value": 1.5}, "target_c": {"out_of_range":'
-        ' true, "value": 1.5}}, "connection": "operational", "fan_per'
-        'cent": {"out_of_range": true, "value": 1.5}, "feedrate_facto'
-        'r": {"out_of_range": true, "value": 1.5}, "flowrate_factor":'
-        ' {"out_of_range": true, "value": 1.5}, "observed_at": "0198f'
-        '0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"o'
-        'ut_of_range": true, "value": 1.5}, "offset_c": {"out_of_rang'
-        'e": true, "value": 1.5}, "target_c": {"out_of_range": true, '
-        '"value": 1.5}}]}}'
+        'ile_position_bytes": 7, "pause_transition": "pausing", "prin'
+        't_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "stat'
+        'e": "operational"}, "printer": {"bed": {"actual_c": {"out_of'
+        '_range": true, "value": 1.5}, "offset_c": {"out_of_range": t'
+        'rue, "value": 1.5}, "target_c": {"out_of_range": true, "valu'
+        'e": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "v'
+        'alue": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5'
+        '}, "target_c": {"out_of_range": true, "value": 1.5}}, "conne'
+        'ction": "operational", "fan_percent": {"out_of_range": true,'
+        ' "value": 1.5}, "feedrate_factor": {"out_of_range": true, "v'
+        'alue": 1.5}, "flowrate_factor": {"out_of_range": true, "valu'
+        'e": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "tools": [{"actual_c": {"out_of_range": true, "value": '
+        '1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "tar'
+        'get_c": {"out_of_range": true, "value": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -422,21 +428,21 @@ def test_printer_look_sends_what_it_declares_and_answers_what_was_sent() -> None
         '": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3'
         '": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc'
         '", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "f'
-        'ile_position_bytes": 7, "print_time_left_s": 7, "print_time_'
-        's": 7, "size_bytes": 7, "state": "operational"}, "printer": '
-        '{"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "'
-        'offset_c": {"out_of_range": true, "value": 1.5}, "target_c":'
-        ' {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_'
-        'c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_'
-        'of_range": true, "value": 1.5}, "target_c": {"out_of_range":'
-        ' true, "value": 1.5}}, "connection": "operational", "fan_per'
-        'cent": {"out_of_range": true, "value": 1.5}, "feedrate_facto'
-        'r": {"out_of_range": true, "value": 1.5}, "flowrate_factor":'
-        ' {"out_of_range": true, "value": 1.5}, "observed_at": "0198f'
-        '0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"o'
-        'ut_of_range": true, "value": 1.5}, "offset_c": {"out_of_rang'
-        'e": true, "value": 1.5}, "target_c": {"out_of_range": true, '
-        '"value": 1.5}}]}}'
+        'ile_position_bytes": 7, "pause_transition": "pausing", "prin'
+        't_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "stat'
+        'e": "operational"}, "printer": {"bed": {"actual_c": {"out_of'
+        '_range": true, "value": 1.5}, "offset_c": {"out_of_range": t'
+        'rue, "value": 1.5}, "target_c": {"out_of_range": true, "valu'
+        'e": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "v'
+        'alue": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5'
+        '}, "target_c": {"out_of_range": true, "value": 1.5}}, "conne'
+        'ction": "operational", "fan_percent": {"out_of_range": true,'
+        ' "value": 1.5}, "feedrate_factor": {"out_of_range": true, "v'
+        'alue": 1.5}, "flowrate_factor": {"out_of_range": true, "valu'
+        'e": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "tools": [{"actual_c": {"out_of_range": true, "value": '
+        '1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "tar'
+        'get_c": {"out_of_range": true, "value": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -852,7 +858,7 @@ def test_resume_sends_what_it_declares_and_answers_what_was_sent() -> None:
         client = Client(host.address, ACTOR)
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
         answered = client.resume(
-            "0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking"
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking", True
         )
         received = host.received()
 
@@ -862,7 +868,8 @@ def test_resume_sends_what_it_declares_and_answers_what_was_sent() -> None:
         json.loads(received.body),
         json.loads(
             '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
-            '0-123456789abc"}}, "reason": "a generated walk is asking"}'
+            '0-123456789abc"}}, "reason": "a generated walk is asking", "'
+            'user_approved": true}'
         ),
         describing="what this call sent",
     )
@@ -898,7 +905,9 @@ def test_resume_surfaces_the_policys_own_refusal() -> None:
         client = Client(host.address, ACTOR)
         try:
             # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
-            client.resume("0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking")
+            client.resume(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking", True
+            )
         except RejectedError as refused:
             equal(refused.requested, 1.5)
             equal(refused.allowed, {"min": 0.5, "max": 1.25})
@@ -916,7 +925,7 @@ def test_resume_makes_no_request_when_the_reason_is_empty() -> None:
     with Host(200, {}) as host:
         client = Client(host.address, ACTOR)
         try:
-            client.resume("0198f0a1-2b3c-7d4e-8f90-123456789abc", "")
+            client.resume("0198f0a1-2b3c-7d4e-8f90-123456789abc", "", True)
         except NoReasonError:
             pass
         else:
@@ -926,7 +935,7 @@ def test_resume_makes_no_request_when_the_reason_is_empty() -> None:
     with Host(200, {}) as host:
         client = Client(host.address, ACTOR)
         try:
-            client.resume("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ")
+            client.resume("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ", True)
         except NoReasonError:
             pass
         else:

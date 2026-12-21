@@ -210,6 +210,10 @@ fn walk_the_job(instance: &Scripted) {
     assert_eq!(before["state"].as_str(), Some("Printing"));
     assert_eq!(job.state, PrinterState::Printing);
 
+    // `pause_transition` — a job that is printing is neither pausing nor
+    // resuming, so absent.
+    assert_eq!(job.pause_transition, None);
+
     // `error` — not reported, so absent.
     assert!(
         before.get("error").is_none(),

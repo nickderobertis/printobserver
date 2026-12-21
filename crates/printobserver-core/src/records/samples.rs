@@ -229,8 +229,14 @@ impl Sample for PrintAction {
                 actor: Actor::sample_full(),
             },
             Self::Resume {
+                user_approved: false,
                 reason: reason(),
                 actor: Actor::sample_full(),
+            },
+            Self::Resume {
+                user_approved: true,
+                reason: reason(),
+                actor: Actor::Operator,
             },
             Self::Cancel {
                 reason: reason(),
@@ -462,6 +468,28 @@ impl Sample for RejectionReason {
                 layer: 24,
                 z_mm: 4.8,
                 color: None,
+            },
+            Self::PrinterStopWaiting {
+                stop_event_id: EventId::sample_full(),
+                cause: crate::kinds::PrinterStopCause::ExtruderStall,
+                since: Timestamp::sample_full(),
+            },
+            Self::PauseAlreadyPending,
+            Self::ContinueAtPrinter {
+                stop_event_id: EventId::sample_full(),
+                message: "The printer is holding the print at its own screen. At the printer: \
+                          purge until plastic flows cleanly, clear the strings off the part, \
+                          then press Continue."
+                    .to_owned(),
+            },
+            Self::PauseStateChanging {
+                state: printobserver_printer_api::PauseTransition::Pausing,
+                message: "OctoPrint is still pausing the print: wait until it says Paused, \
+                          then resume it."
+                    .to_owned(),
+            },
+            Self::ResumeNotApproved {
+                stop_event_id: EventId::sample_full(),
             },
         ]
     }

@@ -443,6 +443,17 @@
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -530,6 +541,21 @@
         "applied"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PlannedChange": {
       "additionalProperties": false,
@@ -889,6 +915,70 @@
         }
       ]
     },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
+        }
+      ]
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -1167,6 +1257,17 @@
         }
       ],
       "description": "The printer, when a snapshot could be taken."
+    },
+    "printer_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterStop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop the printer made by itself and waits at now, for a person at\nits screen: why, since when, what holds it and whether its nozzle\nheater is off; absent when none waits."
     },
     "session": {
       "anyOf": [

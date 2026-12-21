@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-248 types. The set is every type any crate declares under
+255 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -1173,6 +1173,21 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
       "oneOf": [
@@ -1257,6 +1272,11 @@ Declared by `printobserver-server`.
             "reason": {
               "description": "Why the actor is asking for this.",
               "type": "string"
+            },
+            "user_approved": {
+              "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+              "type": "boolean",
+              "x-two-valued-fact": true
             }
           },
           "required": [
@@ -1676,6 +1696,26 @@ Declared by `printobserver-server`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -2192,6 +2232,123 @@ Declared by `printobserver-server`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -3498,6 +3655,21 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
       "oneOf": [
@@ -3582,6 +3754,11 @@ Declared by `printobserver-core`.
             "reason": {
               "description": "Why the actor is asking for this.",
               "type": "string"
+            },
+            "user_approved": {
+              "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+              "type": "boolean",
+              "x-two-valued-fact": true
             }
           },
           "required": [
@@ -4001,6 +4178,26 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -4517,6 +4714,123 @@ Declared by `printobserver-core`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -5485,6 +5799,21 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
       "oneOf": [
@@ -5579,6 +5908,26 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -6095,6 +6444,123 @@ Declared by `printobserver-core`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -6857,6 +7323,11 @@ Declared by `printobserver-core`.
             "reason": {
               "description": "Why the actor is asking for this.",
               "type": "string"
+            },
+            "user_approved": {
+              "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+              "type": "boolean",
+              "x-two-valued-fact": true
             }
           },
           "required": [
@@ -7520,6 +7991,11 @@ Declared by `printobserver-core`.
             "reason": {
               "description": "Why the actor is asking for this.",
               "type": "string"
+            },
+            "user_approved": {
+              "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+              "type": "boolean",
+              "x-two-valued-fact": true
             }
           },
           "required": [
@@ -9190,6 +9666,70 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
+        }
+      ]
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -9332,6 +9872,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The printer's heaters now, when they could be read."
+    },
+    "printer_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterStop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop the printer made by itself and waits at now, for a person at\nits screen: while it waits, nothing pauses or adjusts the print, and\nthe print is given no scheduled check. Absent when none waits."
     },
     "recent_events": {
       "description": "This print's events newer than the one asked `since`, or its recent\nones when none was named, newest first.",
@@ -12670,6 +13221,17 @@ Declared by `printobserver-server`.
           ],
           "description": "The printer's heaters now, when they could be read."
         },
+        "printer_stop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrinterStop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stop the printer made by itself and waits at now, for a person at\nits screen: while it waits, nothing pauses or adjusts the print, and\nthe print is given no scheduled check. Absent when none waits."
+        },
         "recent_events": {
           "description": "This print's events newer than the one asked `since`, or its recent\nones when none was named, newest first.",
           "items": {
@@ -13393,6 +13955,70 @@ Declared by `printobserver-server`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
         }
       ]
     },
@@ -17704,6 +18330,21 @@ Declared by `printobserver-printer-api`.
       ],
       "type": "object"
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PrinterState": {
       "description": "The state a source reports a printer or a print to be in.\n\nThe `unknown` arm exists so that a state nobody anticipated is recorded\ncarrying the source's own word for it rather than lost.",
       "oneOf": [
@@ -17862,6 +18503,17 @@ Declared by `printobserver-printer-api`.
         "integer",
         "null"
       ]
+    },
+    "pause_transition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PauseTransition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
     },
     "print_time_left_s": {
       "description": "How long the print has left, in whole seconds.",
@@ -18525,6 +19177,17 @@ Declared by `printobserver-core`.
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -18558,6 +19221,21 @@ Declared by `printobserver-core`.
         "state"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PrintId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one print.",
@@ -20883,6 +21561,30 @@ Declared by `printobserver-core`.
 }
 ```
 
+### PauseTransition
+
+Declared by `printobserver-printer-api`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+  "oneOf": [
+    {
+      "const": "pausing",
+      "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+      "type": "string"
+    },
+    {
+      "const": "resuming",
+      "description": "Asked to resume, and not yet printing again.",
+      "type": "string"
+    }
+  ],
+  "title": "PauseTransition"
+}
+```
+
 ### PausedPrint
 
 Declared by `printobserver-core`.
@@ -21342,6 +22044,17 @@ Declared by `printobserver-core`.
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -21375,6 +22088,21 @@ Declared by `printobserver-core`.
         "state"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PrinterSnapshot": {
       "additionalProperties": false,
@@ -22354,6 +23082,21 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PreflightSpool": {
       "additionalProperties": false,
       "description": "The spool a check judged, named beside its identifier so a reader need\nnot look it up.",
@@ -22425,6 +23168,26 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -22941,6 +23704,123 @@ Declared by `printobserver-core`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -28951,6 +29831,11 @@ Declared by `printobserver-core`.
         "reason": {
           "description": "Why the actor is asking for this.",
           "type": "string"
+        },
+        "user_approved": {
+          "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+          "type": "boolean",
+          "x-two-valued-fact": true
         }
       },
       "required": [
@@ -30090,6 +30975,17 @@ Declared by `printobserver-core`.
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -30147,6 +31043,21 @@ Declared by `printobserver-core`.
         "applied"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PlanFact": {
       "description": "A fact of the plan the print's file does not state.",
@@ -30490,6 +31401,70 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
         }
       ]
     },
@@ -30873,6 +31848,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The printer, when a snapshot could be taken."
+    },
+    "printer_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterStop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop the printer made by itself and waits at now, for a person at\nits screen; absent when none waits."
     },
     "recent_events": {
       "description": "A bounded list of this print's events, newest first.",
@@ -33161,6 +34147,329 @@ Declared by `printobserver-types`.
     }
   ],
   "title": "PrinterState"
+}
+```
+
+### PrinterStop
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/PrinterStopCause",
+      "description": "Why the printer stopped."
+    },
+    "held_by": {
+      "$ref": "#/$defs/PrinterStopHolder",
+      "description": "What holds the print now."
+    },
+    "nozzle_heater_off": {
+      "description": "Whether the printer reports its nozzle target at 0 C now.",
+      "type": "boolean"
+    },
+    "since": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When the stop was recorded."
+    }
+  },
+  "required": [
+    "cause",
+    "since",
+    "held_by",
+    "nozzle_heater_off"
+  ],
+  "title": "PrinterStop",
+  "type": "object"
+}
+```
+
+### PrinterStopCause
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+  "oneOf": [
+    {
+      "const": "extruder_stall",
+      "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+      "type": "string"
+    },
+    {
+      "const": "filament_request",
+      "description": "It asked for a filament change the G-code does not plan.",
+      "type": "string"
+    },
+    {
+      "const": "printer_request",
+      "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+      "type": "string"
+    }
+  ],
+  "title": "PrinterStopCause"
+}
+```
+
+### PrinterStopEndedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A printer stop is over: the print moved on from where it stood, or the\nprint ended. Recorded once per stop.",
+  "properties": {
+    "message": {
+      "description": "That the print is moving again and how long it waited, in one plain\nsentence for a person.",
+      "type": "string"
+    },
+    "nozzle_heater_off": {
+      "description": "Whether the printer reported its nozzle target at 0 C at any time\nduring the stop.",
+      "type": "boolean"
+    },
+    "stop_event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The stop's `printer_stop_reached` event."
+    },
+    "waited_s": {
+      "description": "How long the printer waited, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "stop_event_id",
+    "waited_s",
+    "nozzle_heater_off",
+    "message"
+  ],
+  "title": "PrinterStopEndedPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_ended"
+}
+```
+
+### PrinterStopHolder
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What holds a stopped print now, which decides what a resume may do.",
+  "oneOf": [
+    {
+      "const": "printer_screen",
+      "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+      "type": "string"
+    }
+  ],
+  "title": "PrinterStopHolder"
+}
+```
+
+### PrinterStopReachedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The printer stopped a print by itself and waits at its own screen for a\nperson. Recorded once per stop, within seconds of the printer saying so.\n\nFrom this event to the stop's `printer_stop_ended`, the print is given no\ntimed supervision turn, and a pause or an adjustment is refused\n`printer_stop_waiting` to every actor.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/PrinterStopCause",
+      "description": "Why it stopped."
+    },
+    "layer": {
+      "description": "The layer it stopped in, counting the first as 1, read from the print's\nown G-code at the job's position; absent when the file could not be\nread there.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "Why it stopped and what to do at its screen, in one or two plain\nsentences for a person.",
+      "type": "string"
+    },
+    "nozzle_target_c": {
+      "description": "Tool 0's target as it stopped, in degrees Celsius; absent when the\nprinter reported none.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "z_mm": {
+      "description": "That same layer's height, in millimetres; absent when the file states\nnone for it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "cause",
+    "message"
+  ],
+  "title": "PrinterStopReachedPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_reached"
+}
+```
+
+### PrinterStopWaitingPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A printer stop is still waiting for a person: a reminder, the first at 10\nminutes and the second at 25, before the printer lets its nozzle go cold.",
+  "properties": {
+    "message": {
+      "description": "How long it has waited and what to do at its screen, for a person.",
+      "type": "string"
+    },
+    "nozzle_c": {
+      "description": "What tool 0's heater reads now, in degrees Celsius; absent when the\nprinter reported nothing.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "nozzle_heater_off": {
+      "description": "Whether the printer reports its nozzle target at 0 C now.",
+      "type": "boolean"
+    },
+    "reminder": {
+      "description": "Which reminder this is: 1 at 10 minutes, 2 at 25.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stop_event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The stop's `printer_stop_reached` event."
+    },
+    "waited_s": {
+      "description": "How long the printer has waited, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "stop_event_id",
+    "reminder",
+    "waited_s",
+    "nozzle_heater_off",
+    "message"
+  ],
+  "title": "PrinterStopWaitingPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_waiting"
 }
 ```
 
@@ -38012,6 +39321,21 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PreflightSpool": {
       "additionalProperties": false,
       "description": "The spool a check judged, named beside its identifier so a reader need\nnot look it up.",
@@ -38083,6 +39407,26 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -39099,6 +40443,123 @@ Declared by `printobserver-core`.
       },
       "required": [
         "planned_change_waiting"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+      "properties": {
+        "printer_stop_waiting": {
+          "additionalProperties": false,
+          "properties": {
+            "cause": {
+              "$ref": "#/$defs/PrinterStopCause",
+              "description": "Why the printer stopped."
+            },
+            "since": {
+              "$ref": "#/$defs/Timestamp",
+              "description": "When the stop was recorded."
+            },
+            "stop_event_id": {
+              "$ref": "#/$defs/EventId",
+              "description": "The stop's `printer_stop_reached` event."
+            }
+          },
+          "required": [
+            "stop_event_id",
+            "cause",
+            "since"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "printer_stop_waiting"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "pause_already_pending",
+      "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+      "properties": {
+        "continue_at_printer": {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "description": "What to do at the printer's screen, in order, for a person.",
+              "type": "string"
+            },
+            "stop_event_id": {
+              "$ref": "#/$defs/EventId",
+              "description": "The stop's `printer_stop_reached` event."
+            }
+          },
+          "required": [
+            "stop_event_id",
+            "message"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "continue_at_printer"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+      "properties": {
+        "pause_state_changing": {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "description": "What to wait for, for a person.",
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/PauseTransition",
+              "description": "Which way it is changing."
+            }
+          },
+          "required": [
+            "state",
+            "message"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "pause_state_changing"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+      "properties": {
+        "resume_not_approved": {
+          "additionalProperties": false,
+          "properties": {
+            "stop_event_id": {
+              "$ref": "#/$defs/EventId",
+              "description": "The stop's `printer_stop_reached` event."
+            }
+          },
+          "required": [
+            "stop_event_id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "resume_not_approved"
       ],
       "type": "object"
     },
@@ -42098,6 +43559,21 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
       "oneOf": [
@@ -42192,6 +43668,26 @@ Declared by `printobserver-server`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -42714,6 +44210,123 @@ Declared by `printobserver-server`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -43875,6 +45488,21 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
       "oneOf": [
@@ -43969,6 +45597,26 @@ Declared by `printobserver-core`.
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -44485,6 +46133,123 @@ Declared by `printobserver-core`.
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },
@@ -48633,6 +50398,17 @@ Declared by `printobserver-server`.
             "null"
           ]
         },
+        "pause_transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause the source is part-way into or out of, when it says it is:\na job still pausing reads `Printing` in `state`, and so does one still\nresuming, and this is what tells either apart from a job printing."
+        },
         "print_time_left_s": {
           "description": "How long the print has left, in whole seconds.",
           "format": "int64",
@@ -48720,6 +50496,21 @@ Declared by `printobserver-server`.
         "applied"
       ],
       "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
     },
     "PlannedChange": {
       "additionalProperties": false,
@@ -49079,6 +50870,70 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
+        }
+      ]
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -49357,6 +51212,17 @@ Declared by `printobserver-server`.
         }
       ],
       "description": "The printer, when a snapshot could be taken."
+    },
+    "printer_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterStop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop the printer made by itself and waits at now, for a person at\nits screen: why, since when, what holds it and whether its nozzle\nheater is off; absent when none waits."
     },
     "session": {
       "anyOf": [
@@ -52914,6 +54780,18 @@ Declared by `printobserver-server`.
           "shape": {
             "description": "Why the actor is asking for this.",
             "type": "string"
+          }
+        },
+        {
+          "kind": "boolean",
+          "located": "body",
+          "name": "user_approved",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+            "type": "boolean",
+            "x-two-valued-fact": true
           }
         }
       ],

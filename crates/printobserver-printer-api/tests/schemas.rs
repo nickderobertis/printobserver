@@ -112,12 +112,14 @@ const DECLARED_FIELDS: &[(&str, &[StatedField])] = &[
             ("file_name", "string", false),
             ("file_origin", "string", false),
             ("file_position_bytes", "integer", false),
+            ("pause_transition", "PauseTransition", false),
             ("print_time_left_s", "integer", false),
             ("print_time_s", "integer", false),
             ("size_bytes", "integer", false),
             ("state", "PrinterState", true),
         ],
     ),
+    ("PauseTransition", &[]),
     (
         "PrintedExtent",
         &[
@@ -221,8 +223,8 @@ fn an_absent_optional_is_absent_from_the_serialized_object() {
         }
     }
     assert_eq!(
-        checked, 22,
-        "the twenty-two optional fields were not all checked"
+        checked, 23,
+        "the twenty-three optional fields were not all checked"
     );
 }
 

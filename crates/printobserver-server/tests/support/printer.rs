@@ -154,6 +154,7 @@ impl RecordingPrinter {
                     error: None,
                     file_position_bytes: None,
                     filament: Vec::new(),
+                    pause_transition: None,
                 },
                 calls: Vec::new(),
                 unreadable: false,
