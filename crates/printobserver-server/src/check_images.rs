@@ -253,7 +253,7 @@ impl core::fmt::Display for WholeFrameReason {
                 formatter,
                 "the print's first-layer alignment is inconclusive on the frame judged last: {}, so a later check's frame is judged again; this is no evidence of a defect",
                 match why {
-                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame: bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is",
+                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame: the part's planned place is under the head, so open sheet elsewhere is not where it belongs, and bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is",
                     InconclusiveReason::NotClearlyFound => "the printed first layer was not clearly found",
                 }
             ),
@@ -423,11 +423,17 @@ pub fn composite_note(
         None => (String::new(), moved),
     };
     format!(
-        "{COMPOSITE_NOTE}, {}x{}: {first}panel 1 {current}, panel 2 a close-up of the part, {previous}{moved}",
+        "{COMPOSITE_NOTE}, {}x{}: {first}panel 1 {current}, panel 2 {PANEL_TWO}, {previous}{moved}",
         printobserver_panels::compose::PANEL_WIDTH,
         printobserver_panels::compose::IMAGE_HEIGHT
     )
 }
+
+/// What a three-panel image's line says panel 2 is: a close-up with nothing
+/// drawn on it, so a turn never reads its colour as the plan's drawing in
+/// panel 1, as the bubbler's red walls were read on the live print.
+pub const PANEL_TWO: &str =
+    "a close-up of the part with nothing drawn, so any colour in it is plastic";
 
 /// What a check's line adds when the measurement finds the parts this layer
 /// lays have not grown since the frame captured at `since`, `rise_mm` lower in

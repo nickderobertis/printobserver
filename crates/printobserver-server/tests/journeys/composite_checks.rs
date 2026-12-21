@@ -795,7 +795,7 @@ async fn scheduled_check_and_look(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
-             the part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+             the part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
              drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
              strongly shown otherwise; no later frame undoes that{said}"
         ),
@@ -828,7 +828,8 @@ async fn scheduled_check_and_look(
         look["image_note"],
         json!(format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this layer's planned toolpath \
-             drawn on the frame, panel 2 a close-up of the part, panel 3 the previous check's \
+             drawn on the frame, panel 2 a close-up of the part with nothing drawn, so any colour \
+             in it is plastic, panel 3 the previous check's \
              frame{said}"
         )),
         "{installer}: {look}"
@@ -908,7 +909,7 @@ async fn alert_check_after_a_restart(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {alerted_at}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-             part, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
+             part with nothing drawn, so any colour in it is plastic, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
              still and the drawing follows the bed, so a part off its drawn walls in panel 1, or \
              moved since panel 3, has moved unless strongly shown otherwise; no later frame \
              undoes that{said}; panel 1 is the printer's camera's own frame, taken as the \
@@ -1080,7 +1081,7 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             format!(
                 "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
                  {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-                 part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+                 part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
                  drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
                  unless strongly shown otherwise; no later frame undoes that{said}; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"

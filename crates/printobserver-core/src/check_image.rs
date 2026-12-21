@@ -419,13 +419,14 @@ pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> O
         "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
     );
     let verdict = if at_change {
-        "these new layers are too few to judge, so colour is watched, not judged, on this \
-         check: however they look, watch, pausing on no colour"
+        "these new layers are too few to judge, so colour is not judged on this check: \
+         answer disposition watch, whatever the colour looks, pausing on no colour"
             .to_owned()
     } else if kind == ImageKind::WholeFrame && mm <= WHOLE_FRAME_COLOUR_WATCHED_MM {
         format!(
-            "on a whole frame colour is watched, not judged, until the new layers pass \
-             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: colour off plan is watched, not paused"
+            "on a whole frame colour is not judged until the new layers pass \
+             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: colour off plan is answered disposition \
+             watch, not paused"
         )
     } else {
         judged

@@ -3,9 +3,10 @@
 //! The server knows which image a check is shown and how much has printed
 //! since the change it carries on from, so the line settles which colour rule
 //! holds rather than leaving the agent to pick: the change's own check is told
-//! its new layers are too few to judge and colour is watched; a later
-//! three-panel check is told colour is judged; a whole frame is told colour is
-//! watched until the new layers pass 5 mm and judged past them. A check before
+//! its new layers are too few to judge and to answer disposition watch; a
+//! later three-panel check is told colour is judged; a whole frame is told to
+//! answer watch until the new layers pass 5 mm and that colour is judged past
+//! them. Every three-panel check is told panel 2 has nothing drawn. A check before
 //! any colour change is told none of it.
 //!
 //! The server is the real composition over the scripted `OctoPrint` and a
@@ -54,10 +55,14 @@ const FRAMES: [&str; 3] = [
 ];
 
 /// What the change's own check is told: too few new layers to judge.
-const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is watched, not judged, on this check: however they look, watch, pausing on no colour";
+const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is not judged on this check: answer disposition watch, whatever the colour looks, pausing on no colour";
 
 /// What a whole frame within 5 mm of the change is told.
-const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is watched, not judged, until the new layers pass 5 mm: colour off plan is watched, not paused";
+const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged until the new layers pass 5 mm: colour off plan is answered disposition watch, not paused";
+
+/// What every three-panel check is told of panel 2.
+const PANEL_TWO_SAID: &str =
+    "panel 2 a close-up of the part with nothing drawn, so any colour in it is plastic";
 
 /// What a check colour is judged on is told, for a change loading `colour`.
 fn judged(colour: &str) -> String {
@@ -188,7 +193,8 @@ fn told_nothing_of_colour(line: &str) {
     for said in [
         "since the planned colour change",
         "colour is judged",
-        "colour is watched",
+        "colour is not judged",
+        "disposition watch",
     ] {
         assert!(
             !line.contains(said),
@@ -217,7 +223,7 @@ fn image_line(seen: &Value) -> (String, Value) {
 /// A print started under an aligned camera check is shown the three-panel
 /// image throughout. Before any change its line says nothing of colour; on the
 /// change back to black's own check it says 1.0 mm and 5 layers have printed,
-/// black is planned, and colour is watched, not judged; and on the next
+/// black is planned, and colour is not judged: answer watch; and on the next
 /// scheduled check, 1.6 mm up, that colour is judged and new layers plainly
 /// not black are a wrong spool to pause for.
 #[tokio::test(flavor = "multi_thread")]
@@ -241,12 +247,21 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     let (line, kind) = image_line(&before);
     assert_eq!(kind, "three_panel", "{line}");
     told_nothing_of_colour(&line);
+    // On the bubbler's live print the agent read red walls in panel 2 as the
+    // red wall drawn in panel 1, and carried on over a wrong spool: the line
+    // says panel 2 has nothing drawn, so its colour is plastic, before any
+    // change as after one.
+    assert!(
+        line.contains(PANEL_TWO_SAID),
+        "panel 2 is said to have nothing drawn: {line}"
+    );
     told_nothing_of_waste(&line);
 
     let own = checks.carried_on(&server, print_id, TO_BLACK, 62_800).await;
     assert_eq!(event_kind(&own), "filament_change_planned_resumed");
     let (line, kind) = image_line(&own);
     assert_eq!(kind, "three_panel", "{line}");
+    assert!(line.contains(PANEL_TWO_SAID), "{line}");
     assert!(
         line.ends_with(&format!(
             "{}{WATCHED_AT_CHANGE}{CHANGE_WASTE_CLAUSE}",

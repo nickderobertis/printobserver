@@ -41,8 +41,8 @@ measured `it has moved`, no other fact saying so: pause now, whatever was resume
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A resume settles strands and surface it was over: judge the new or worse; a position not
-yet advanced is no stall.
+A resume means a person looked at what `resumed_over` names: that again, strands or surface
+included, with nothing new or worse seen, is no pause; a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
   2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
