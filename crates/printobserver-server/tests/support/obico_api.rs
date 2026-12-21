@@ -100,6 +100,8 @@ pub enum Mood {
     /// As [`Mood::BreakingOff`], a second after the read arrived: a read made
     /// in this mood fails once the host may already answer another way.
     BreakingOffLate,
+    /// With `500`, as a server failing behind its own address does.
+    Failing,
 }
 
 /// What one host holds between requests.
@@ -358,6 +360,12 @@ async fn respond(mut stream: TcpStream, held: &Mutex<Held>, token: Option<&str>)
             Mood::Answering => {}
             Mood::Hanging => {
                 tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                return;
+            }
+            Mood::Failing => {
+                let failed = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                let _ = stream.write_all(failed.as_bytes()).await;
+                let _ = stream.shutdown().await;
                 return;
             }
             Mood::BreakingOff | Mood::BreakingOffLate => {

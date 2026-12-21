@@ -363,7 +363,9 @@ fn not_ready(answer: &Value) -> (&str, &str) {
 /// With no print open and nothing configured, the check finds the one live
 /// printer `Obico` lists and reads its record: ready, the printer and
 /// `found`. Each check after it reads that record again, for its own answer;
-/// and when that read fails, the answer is not ready, naming the printer.
+/// when that read fails, the answer is not ready, naming the printer; and a
+/// failure that is not "not found" keeps it found, so once `Obico` answers
+/// again the next check reads its record without searching.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_check_finds_the_printer_and_reads_its_record_each_time() {
     let token = minted("obico-token");
@@ -402,7 +404,35 @@ async fn the_check_finds_the_printer_and_reads_its_record_each_time() {
     assert_eq!(answer["printer_id"], RECORDED, "{answer}");
     assert_eq!(answer["printer_source"], "found", "{answer}");
     assert!(reason.contains("record could not be read"), "{reason}");
+
+    rest.answers(Mood::Answering);
+    let before = rest.received().len();
+    let answer = check(&world).await;
+    assert_eq!(answer["ready"], true, "{answer}");
+    assert_eq!(answer["printer_source"], "found", "{answer}");
+    assert_eq!(
+        paths(&rest)[before..],
+        [record_path(RECORDED)],
+        "the check after a broken read searched again"
+    );
     touched_nothing(&world).await;
+    world.server.stop().await;
+}
+
+/// `Obico` answering a status that is neither success, a refusal nor "not
+/// found" is not ready, naming the status and pointing at `[obico] url`.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unexpected_status_from_obico_is_not_ready() {
+    let token = minted("obico-token");
+    let rest = Host::rest(&token).await;
+    let world = idle(&rest, Some(RECORDED), &token).await;
+    rest.answers(Mood::Failing);
+
+    let answer = check(&world).await;
+    let (reason, next_step) = not_ready(&answer);
+    assert_eq!(answer["printer_source"], "configured", "{answer}");
+    assert!(reason.contains("500"), "{reason}");
+    assert!(next_step.contains("names Obico itself"), "{next_step}");
     world.server.stop().await;
 }
 
