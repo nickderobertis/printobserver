@@ -5,7 +5,8 @@
 //! and the second is a machine to go and look at. So every read and every
 //! mutating operation is driven against a store that has failed, and each is
 //! asserted to answer this server's own failure carrying the store's own words
-//! — all but the check of the supervising harness, which reads no store.
+//! — all but the checks of the supervising harness and of the failure
+//! detector's record, which read no store.
 
 use std::sync::Arc;
 
@@ -109,8 +110,15 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
         // A check of the supervising harness reads no store and records
         // nothing: it runs the harness's status command and one turn, so a
         // failed store is no failure of its own, and what it answers is the
-        // harness's readiness rather than this server's failure.
-        if operation.name == printobserver_server::operations::CHECK_HARNESS {
+        // harness's readiness rather than this server's failure. A check of
+        // the failure detector's record is the same: it reads `Obico` and
+        // opens no record, so what it answers is the detector's readiness.
+        if [
+            printobserver_server::operations::CHECK_HARNESS,
+            printobserver_server::operations::CHECK_DETECTOR,
+        ]
+        .contains(&operation.name)
+        {
             assert_eq!(
                 status,
                 reqwest::StatusCode::OK,
@@ -119,7 +127,7 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
             );
             assert!(
                 answer["ready"].is_boolean(),
-                "`{}` did not answer the harness's readiness: {answer}",
+                "`{}` did not answer a readiness: {answer}",
                 operation.name
             );
             continue;
