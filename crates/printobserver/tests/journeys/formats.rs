@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use printobserver_server::{Answer, OPERATIONS};
+use printobserver_server::{Answer, Effect, OPERATIONS};
 use printobserver_types::serde_json::{self, Value};
 
 use crate::traced::Ran;
@@ -86,12 +86,21 @@ pub fn both_ways(
 }
 
 /// Compare actual command reads, allowing the caller to advance the real
-/// supervisor between them when exercising the observation boundary.
+/// supervisor between them when exercising the observation boundary, and
+/// answer the pair that was compared.
+///
+/// The server goes on working between two reads — a check it runs of its own
+/// accord writes an image, an event arrives — so two renderings read one after
+/// the other may be of two moments. For a read, the machine rendering is read
+/// again after the labelled one, and the pair is compared only when that third
+/// read finds the state the first found; otherwise the pair is read again, up
+/// to [`HISTORY_ATTEMPTS`] times, and then refused printing both answers.
 pub fn over_one_snapshot(
     mut take: impl FnMut(bool) -> Ran,
     operation: &printobserver_server::Operation,
     answer: Answer,
-) {
+) -> (Ran, Ran) {
+    let a_read = matches!(operation.effect, Effect::Read);
     for attempt in 0..HISTORY_ATTEMPTS {
         let machine = take(true);
         let plain = take(false);
@@ -99,15 +108,28 @@ pub fn over_one_snapshot(
         // state: an invalid document must never be hidden by another read.
         the_machine_output_is_a_document_the_schema_admits(&machine, operation, answer);
         the_default_output_is_not_that_document(&plain);
-        if matches!(operation.name, "history" | "context" | "status")
-            && snapshot_ids(&answered(&machine, true)) != snapshot_ids(&labelled(&plain.out))
-            && attempt + 1 < HISTORY_ATTEMPTS
-        {
-            continue;
+        let held = !a_read || {
+            let again = take(true);
+            the_machine_output_is_a_document_the_schema_admits(&again, operation, answer);
+            state_of(&answered(&machine, true)) == state_of(&answered(&again, true))
+        };
+        let same_snapshot = !matches!(operation.name, "history" | "context" | "status")
+            || snapshot_ids(&answered(&machine, true)) == snapshot_ids(&labelled(&plain.out));
+        if held && same_snapshot {
+            the_two_renderings_agree(&machine, &plain, operation, answer);
+            return (machine, plain);
         }
-        the_two_renderings_agree(&machine, &plain, operation, answer);
-        return;
+        assert!(
+            attempt + 1 < HISTORY_ATTEMPTS,
+            "{:?} read a state that moved on each of {HISTORY_ATTEMPTS} attempts, so nothing \
+                 was compared in its two renderings over one state; the last two answers were\n\
+                 {}\nand\n{}",
+            machine.arguments,
+            machine.out,
+            plain.out
+        );
     }
+    unreachable!("the last attempt either compares or refuses")
 }
 
 /// The existing history-read bound also covers context's moving event window
@@ -115,6 +137,25 @@ pub fn over_one_snapshot(
 /// supervisor runs of its own accord — the look at a print it reads carrying
 /// on again among them — can replace between two reads.
 const HISTORY_ATTEMPTS: usize = 5;
+
+/// What one read found, as two reads of one state find it alike: every field
+/// and value but those that differ between two runs by design
+/// ([`differs_between_runs`]), and the identities of its events and image.
+fn state_of(fields: &BTreeMap<String, String>) -> BTreeMap<&String, Option<&String>> {
+    let mut state: BTreeMap<&String, Option<&String>> = fields
+        .iter()
+        .filter(|(at, _)| !differs_between_runs(at))
+        .map(|(at, value)| (at, Some(value)))
+        .collect();
+    state.extend(snapshot_ids(fields));
+    state
+}
+
+/// The instants — `*_at`, or an `at` of a state that happened then — and the
+/// identifiers an answer carries, which differ between two runs by design.
+fn differs_between_runs(at: &str) -> bool {
+    at.ends_with("_at") || at.rsplit('.').next() == Some("at") || at.ends_with("id")
+}
 
 /// Event and image identities distinguish actual snapshots before comparing
 /// their complete field sets and values. No field is removed from that check.
@@ -234,22 +275,23 @@ fn the_two_carry_the_same_fields(machine: &Ran, plain: &Ran) {
     let in_lines: BTreeSet<&String> = lines.keys().collect();
     assert_eq!(
         in_document, in_lines,
-        "{:?} carries different fields in its two renderings",
-        machine.arguments
+        "{:?} carries different fields in its two renderings, which answered\n{}\nand\n{}",
+        machine.arguments, machine.out, plain.out
     );
     for (at, value) in &document {
-        // The instants — `*_at`, or an `at` of a state that happened then — and
-        // the identifiers an answer carries differ between two runs by design, so what is compared here is the field set and the
-        // values that do not: a value that moved is one of those, and one that
-        // did not is a field carrying something different in the two renderings.
-        if at.ends_with("_at") || at.rsplit('.').next() == Some("at") || at.ends_with("id") {
+        // What differs between two runs by design is not compared; every
+        // other value is, and one that differs is a field carrying something
+        // different in the two renderings.
+        if differs_between_runs(at) {
             continue;
         }
         assert_eq!(
             lines.get(at),
             Some(value),
-            "{:?} carries a different `{at}` in its two renderings",
-            machine.arguments
+            "{:?} carries a different `{at}` in its two renderings, which answered\n{}\nand\n{}",
+            machine.arguments,
+            machine.out,
+            plain.out
         );
     }
 }
@@ -311,5 +353,5 @@ fn parity_refuses_snapshots_that_keep_changing_through_the_existing_bound() {
         .downcast_ref::<String>()
         .expect("parity failure text");
     assert!(message.contains("in its two renderings"), "{message}");
-    assert_eq!(reads, HISTORY_ATTEMPTS * 2);
+    assert_eq!(reads, HISTORY_ATTEMPTS * 3);
 }
