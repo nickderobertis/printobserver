@@ -110,6 +110,7 @@ export const OPERATION_NAMES = [
   "recheck_camera",
   "check_camera",
   "check_harness",
+  "check_detector",
 ] as const;
 
 /** What an operator's acknowledgement of a failure event asks for next. */
@@ -927,6 +928,36 @@ export type DetectorHealthStatus =
   | "available"
   | "unavailable"
   | "unchecked";
+
+/** Where the printer whose record the detector's status reads came from. */
+export type DetectorPrinterSource = "configured" | "webhook" | "found" | "none";
+
+/**
+ * Whether the failure detector's record is being read, which printer it is
+ * read of and where that printer came from, why not when it is not, and
+ * what to do about it.
+ */
+export interface DetectorReadiness {
+  /** What to do about it; null when it is ready. */
+  next_step: string | null;
+  /**
+   * `Obico`'s own identifier for the printer whose record is read; null
+   * when none is known.
+   */
+  printer_id: ObicoPrinterId | null;
+  /**
+   * Where that printer came from: `configured`, `webhook`, `found`, or
+   * `none` when no printer is known.
+   */
+  printer_source: DetectorPrinterSource;
+  /**
+   * True only when a printer is known and its record was read for this
+   * answer.
+   */
+  ready: boolean;
+  /** Why it is not ready, in one plain sentence; null when it is. */
+  reason: string | null;
+}
 
 /** What a check of the failure detector's own health found. */
 export type DetectorStatus = "available" | "unavailable";
@@ -1751,6 +1782,12 @@ export type ObicoNotificationType =
   | "filament_change"
   | "heater_cooled"
   | "heater_target";
+
+/**
+ * Obico's own identifier for one printer: a whole number from 1, the number
+ * in its printer page's address.
+ */
+export type ObicoPrinterId = number;
 
 /**
  * Obico sent a printer notification.
@@ -5400,6 +5437,63 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "unchecked"
   ]
  },
+ "DetectorPrinterSource": {
+  "enum": [
+   "configured",
+   "webhook",
+   "found",
+   "none"
+  ]
+ },
+ "DetectorReadiness": {
+  "struct": {
+   "fields": {
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "printer_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "ObicoPrinterId"
+      }
+     }
+    },
+    "printer_source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "DetectorPrinterSource"
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "DetectorStatus": {
   "enum": [
    "available",
@@ -7318,6 +7412,12 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "heater_cooled",
    "heater_target"
   ]
+ },
+ "ObicoPrinterId": {
+  "alias": {
+   "scalar": "integer"
+  },
+  "minimum": 1
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {
@@ -13510,5 +13610,19 @@ export class GeneratedClient extends GeneratedSurface {
     const asked: Array<[string, string]> = [];
     const sending = undefined;
     return await this.call<HarnessReadiness>("GET", target, asked, sending, "HarnessReadiness");
+  }
+
+  /**
+   * Call `check_detector` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no.
+   */
+  async checkDetector(): Promise<DetectorReadiness> {
+    const target = `/v1/detector/check`;
+    const asked: Array<[string, string]> = [];
+    const sending = undefined;
+    return await this.call<DetectorReadiness>("GET", target, asked, sending, "DetectorReadiness");
   }
 }

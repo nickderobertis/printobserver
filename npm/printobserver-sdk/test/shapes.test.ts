@@ -75,3 +75,34 @@ test("a table the walk cannot read admits nothing", () => {
   const readable = { Named: field({ scalar: "string" }) };
   expect(conformsIn(readable, { member: "up" }, "Named")).toBe(true);
 });
+
+test("a printer id is read only at or above its bound of 1", () => {
+  const readiness = (printerId: unknown) => ({
+    ready: true,
+    printer_id: printerId,
+    printer_source: "found",
+    reason: null,
+    next_step: null,
+  });
+  expect(conforms(readiness(1), "DetectorReadiness")).toBe(true);
+  expect(conforms(readiness(7), "DetectorReadiness")).toBe(true);
+  expect(conforms(readiness(0), "DetectorReadiness")).toBe(false);
+  expect(conforms(readiness(-3), "DetectorReadiness")).toBe(false);
+  expect(conforms(readiness(1.5), "DetectorReadiness")).toBe(false);
+});
+
+test("an integer alias is held to the inclusive minimum it declares", () => {
+  const table = {
+    Bounded: { alias: { scalar: "integer" }, minimum: 2 },
+    Unbounded: { alias: { scalar: "integer" } },
+  };
+  for (const [value, admitted] of [
+    [1, false],
+    [2, true],
+    [500, true],
+    ["3", false],
+  ] as const) {
+    expect([value, conformsIn(table, value, "Bounded")]).toEqual([value, admitted]);
+  }
+  expect(conformsIn(table, -100, "Unbounded")).toBe(true);
+});

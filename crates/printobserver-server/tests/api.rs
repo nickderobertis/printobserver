@@ -74,6 +74,8 @@ mod configuration;
 mod degrading;
 #[path = "journeys/detecting.rs"]
 mod detecting;
+#[path = "journeys/detector.rs"]
+mod detector;
 #[path = "journeys/failing.rs"]
 mod failing;
 #[path = "journeys/finding.rs"]

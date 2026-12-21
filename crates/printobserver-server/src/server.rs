@@ -39,6 +39,7 @@ use tokio::task::JoinHandle;
 
 use crate::api::{ApiState, router};
 use crate::config::{ApiCredential, ConfigError, ConfigField, CredentialVerifier, ServerConfig};
+use crate::detector_check::DetectorCheck;
 use crate::events::Stored;
 use crate::ingress::{IngressState, receive};
 use crate::operations::{INGRESS_PATH, OPERATIONS, command_for};
@@ -539,9 +540,7 @@ impl Server {
         supervisor.install_check_images(
             Arc::clone(&check_images) as Arc<dyn printobserver_core::CheckImages>
         );
-        if let Some(scoring) = scoring_read(&config, &ports.vision)? {
-            supervisor.install_scoring_probe(scoring);
-        }
+        let scoring = install_scoring_read(&config, &ports.vision, &supervisor)?;
         let reconciliation = reconcile(
             &supervisor,
             &ReconcileStores {
@@ -588,6 +587,7 @@ impl Server {
             stored,
             check_images: Some(check_images),
             harness: Arc::new(HarnessCheck::new(&config, Arc::clone(&ports.agent))),
+            detector: Arc::new(DetectorCheck::new(scoring)),
         })
         .merge(
             Router::new()
@@ -709,18 +709,27 @@ fn core_config_of(config: &ServerConfig) -> CoreConfig {
 }
 
 /// The reader of `Obico`'s own record of the print, when its API is
-/// configured: of the printer `obico.printer_id` names, or the one the last
-/// body `Obico` posted named.
-fn scoring_read(
+/// configured: of the printer `obico.printer_id` names, the one the last body
+/// `Obico` posted named, or the one `Obico` lists — installed as the
+/// supervisor's, and answered for the detector check: one reader serves both,
+/// so a printer either finds is the one both read.
+fn install_scoring_read(
     config: &ServerConfig,
     vision: &ObicoVision,
-) -> Result<Option<Arc<dyn printobserver_core::ScoringProbe>>, StartError> {
+    supervisor: &Supervisor,
+) -> Result<Option<Arc<ObicoScoring>>, StartError> {
     config
         .obico_api
         .clone()
         .map(|api| {
             ObicoScoring::new(api, config.obico_printer_id, vision.known_printer())
-                .map(|scoring| Arc::new(scoring) as Arc<dyn printobserver_core::ScoringProbe>)
+                .map(|scoring| {
+                    let scoring = Arc::new(scoring);
+                    supervisor.install_scoring_probe(
+                        Arc::clone(&scoring) as Arc<dyn printobserver_core::ScoringProbe>
+                    );
+                    scoring
+                })
                 .map_err(|error| StartError::State {
                     detail: error.to_string(),
                 })

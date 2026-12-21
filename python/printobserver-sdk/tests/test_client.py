@@ -474,3 +474,28 @@ def test_a_recovery_read_whose_allowance_contradicts_itself_is_unreadable() -> N
                 equal(unreadable.status, 200, describing=f"{contradiction!r}")
             else:
                 truth(False, describing=f"{contradiction!r} to be unreadable")
+
+
+def test_a_detector_check_naming_no_printer_obico_could_number_is_unreadable() -> None:
+    """Obico numbers its printers from 1, so an answer naming printer 0 is refused, not handed on.
+
+    The same answer naming printer 1 is read, so what is refused is the bound alone.
+    """
+    readiness = {
+        "ready": True,
+        "printer_source": "found",
+        "reason": None,
+        "next_step": None,
+    }
+    for printer_id, read in ((1, True), (0, False)):
+        with Host(200, {**readiness, "printer_id": printer_id}) as host:
+            client = Client(host.address, ACTOR)
+            try:
+                # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+                answered = client.check_detector()
+            except UnreadableError as unreadable:
+                equal(read, False, describing=f"printer {printer_id} refused")
+                equal(unreadable.status, 200)
+            else:
+                equal(read, True, describing=f"printer {printer_id} read")
+                equal(answered["printer_id"], printer_id)

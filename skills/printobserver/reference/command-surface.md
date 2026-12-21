@@ -822,6 +822,18 @@ Reached at `GET /v1/harness/check`.
 
 **Failures.** `refused` when the supervisor answers something this program will not act on; `unreachable` when nothing answers at the configured address.
 
+### check-detector
+
+Whether the failure detector's record is being read, asked with no print running. The printer is the one `[obico] printer_id` names, else the one Obico's webhook last named, else the one printer Obico lists — archived ones left out; with none or several, none is guessed. Its record is read for this answer. Nothing is sent to the printer and nothing is recorded. A client's preflight runs it before starting a print, so a print the detector would never score is fixed before it starts.
+
+Reached at `GET /v1/detector/check`.
+
+**Arguments.** None of its own; the four global options are the whole of it.
+
+**Output.** `ready`, true only when a printer is known and its record was read just now; `printer_id`, Obico's id for it, `null` when none is known; `printer_source` — `configured`, `webhook`, `found` or `none`; `reason`, one sentence saying why it is not ready — with several printers, how many, each id and name, and the setting — and `next_step`, what to do; both `null` when it is ready. A detector that is not read is this answer, under `success`.
+
+**Failures.** `refused` when the supervisor answers something this program will not act on; `unreachable` when nothing answers at the configured address.
+
 ### watch
 
 Follows what the supervisor records as one stream, filtered by the supervisor rather than by the caller, until the watched print ends, a signal stops it, the supervisor cannot be reached, or the supervisor refuses it. It asks `events` again from its own cursor for as long as it runs, so a consumer runs no polling loop of its own.

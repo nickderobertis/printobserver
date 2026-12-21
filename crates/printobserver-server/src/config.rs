@@ -93,7 +93,9 @@
 //! `obico.access_token`, `Obico`'s own record of the printer's live prediction
 //! is read once per observation interval, from the printer `obico.printer_id`
 //! names — a whole number from 1 — or, left out, the one the last body `Obico`
-//! posted named; that is what says the detector is scoring a print.
+//! posted named, or else the one printer `Obico` lists; that is what says the
+//! detector is scoring a print. `printobserver check-detector` asks, with no
+//! print running, whether that record can be read.
 //! `vision.blank_frame_max_stddev` is the
 //! grey-level spread at or below which a frame is blank — from 1 to 128, 36.5
 //! when left out.
@@ -723,9 +725,10 @@ pub struct ObicoSection {
     pub ml_api_url: Option<String>,
     /// `Obico`'s own identifier for the printer — the number in its printer
     /// page's address — whose record of the print is read once per
-    /// observation interval for the detector's status. Left out, the printer
-    /// the last body `Obico` posted named is read, and nothing until it has
-    /// posted one.
+    /// observation interval for the detector's status. Needed only when
+    /// `Obico` has several printers: left out, the printer the last body
+    /// `Obico` posted named is read, or else the one printer `Obico` lists,
+    /// and with none or several nothing is read and the status says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_id: Option<i64>,
 }

@@ -392,7 +392,7 @@ fn the_turns_lines_say_the_layer_its_colour_its_change_and_its_progress() {
         "layer 1/3, Z 0.20 mm, expect #000000",
         "colour change 1 next: layer 2, Z 0.40 mm, to #FFFFFF",
         "bold: wall, sparse, solid, top solid, bridge, support, overhang",
-        "to print, grey: sparse",
+        "to print, grey: sparse; bridge just laid, overhang just laid: not judged by look yet",
         "no head mark",
         "colours, sent: red wall, blue sparse infill, yellow solid infill, \
          orange top solid, magenta bridge, cyan support, green overhang; \
@@ -429,6 +429,29 @@ fn the_turns_lines_say_the_layer_its_colour_its_change_and_its_progress() {
     ] {
         assert!(text.contains(said), "{said:?} is in {text:?}");
     }
+}
+
+/// A bridge or overhang the layer has yet to lay is named as not laid yet,
+/// and as not judged by its look, so a turn never reads the plastic under
+/// its grey line as a sagging bridge.
+#[test]
+fn the_turns_lines_say_a_bridge_still_to_print_is_not_laid_yet() {
+    let (_, path, _) = compose_kinds(0, &Asked::default());
+    let first = path.segments.first().expect("segments");
+    let (image, _, _) = compose_kinds(
+        0,
+        &Asked {
+            position: Some(first.ends_at),
+            ..Asked::default()
+        },
+    );
+    let text = image.text.join("\n");
+    let said = "bridge not laid yet, overhang not laid yet: not judged by look yet";
+    assert!(text.contains(said), "{said:?} is in {text:?}");
+    assert!(
+        !text.contains("just laid"),
+        "nothing is just laid in {text:?}"
+    );
 }
 
 /// No head mark is drawn when the printer reports no position: the ring a

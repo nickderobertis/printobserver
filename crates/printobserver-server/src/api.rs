@@ -121,6 +121,8 @@ pub struct ApiState {
     pub check_images: Option<Arc<crate::check_images::PanelImages>>,
     /// What a check of the supervising agent's harness runs against.
     pub harness: Arc<crate::readiness::HarnessCheck>,
+    /// What a check that the failure detector's record is read runs against.
+    pub detector: Arc<crate::detector_check::DetectorCheck>,
 }
 
 /// Who one request authenticated as.
@@ -519,6 +521,7 @@ fn route_for(operation: &Operation) -> MethodRouter<ApiState> {
         (crate::operations::RECHECK_CAMERA, Method::Post) => post(recheck_camera),
         (crate::operations::CHECK_CAMERA, Method::Get) => get(check_camera),
         (crate::operations::CHECK_HARNESS, Method::Get) => get(check_harness),
+        (crate::operations::CHECK_DETECTOR, Method::Get) => get(check_detector),
         (name, method) => panic!(
             "the operation `{name}` is declared as {method} and this router serves no such route"
         ),
@@ -545,6 +548,19 @@ async fn check_harness(State(state): State<ApiState>, caller: Extension<Caller>)
             format!("the harness check did not finish: {error}"),
         ),
     }
+}
+
+/// Whether the failure detector's record is being read right now: the
+/// printer found when none is named, and its record read for this answer.
+///
+/// The operator's alone, as every read naming no print is. A detector whose
+/// record cannot be read is the answer rather than a failure of the request,
+/// and nothing is asked of the machine.
+async fn check_detector(State(state): State<ApiState>, caller: Extension<Caller>) -> Response {
+    if let Some(refused) = printless_refused(&caller, "a check of the failure detector") {
+        return refused;
+    }
+    answer(StatusCode::OK, &state.detector.run().await)
 }
 
 /// One answer, rendered as JSON under the media type every operation answers in.

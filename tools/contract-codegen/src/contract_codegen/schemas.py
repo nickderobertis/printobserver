@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -62,8 +63,17 @@ TWO_VALUED_FACT_MARKER = "x-two-valued-fact"
 #: unvalidated on purpose, judging a malformed value in a check of its own.
 UNCHECKED_TEXT_MARKER = "x-unchecked-text"
 
+#: The member an object's schema carries when the contract fixes it as flat,
+#: independent fields — a check's answer, `ready` beside the fields that say
+#: why not — which the server alone holds to each other.
+FIXED_FLAT_MARKER = "x-fixed-flat-answer"
+
 #: The keywords by which a string schema constrains the strings it admits.
 STRING_CONSTRAINTS = ("pattern", "format", "minLength", "maxLength", "not")
+
+#: The keywords that bound a number, which a client alias of the bare integer
+#: does not enforce either.
+NUMBER_CONSTRAINTS = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf")
 
 #: The member a payload's schema carries naming the event kind it is under.
 EVENT_KIND_MARKER = "x-event-kind"
@@ -329,6 +339,20 @@ def _unchecked_text(name: str, property_schema: object) -> bool:
     return True
 
 
+def _fixed_flat(name: str, schema: dict[str, Any]) -> bool:
+    """Whether one object is marked an answer the contract fixes as flat fields.
+
+    Raises:
+        ContractError: If the marker is there and is not `true`.
+    """
+    if FIXED_FLAT_MARKER not in schema:
+        return False
+    if schema[FIXED_FLAT_MARKER] is not True:
+        msg = f"`{name}` is marked {FIXED_FLAT_MARKER} but not `true`"
+        raise ContractError(msg)
+    return True
+
+
 def _internal_tag(branches: list[Any]) -> str:
     """The property every arm of an internally tagged union puts its tag in."""
     tags: set[str] = set()
@@ -377,14 +401,37 @@ def declaration_of(name: str, schema: dict[str, Any], known: set[str]) -> Declar
     if isinstance(branches, list) and branches:
         return _union(name, doc, branches, known - {name})
     if schema.get("type") == "object" and isinstance(properties, dict):
-        return Struct(name=name, doc=doc, fields=_fields(schema, known - {name}))
+        return Struct(
+            name=name,
+            doc=doc,
+            fields=_fields(schema, known - {name}),
+            fixed_flat=_fixed_flat(name, schema),
+        )
     return Alias(
         name=name,
         target=type_of(schema),
         doc=doc,
-        constrained=schema.get("type") == "string"
-        and any(keyword in schema for keyword in STRING_CONSTRAINTS),
+        constrained=(
+            schema.get("type") == "string"
+            and any(keyword in schema for keyword in STRING_CONSTRAINTS)
+        )
+        or (
+            schema.get("type") in {"integer", "number"}
+            and any(keyword in schema for keyword in NUMBER_CONSTRAINTS)
+        ),
+        minimum=_integer_minimum(name, schema),
     )
+
+
+def _integer_minimum(name: str, schema: Mapping[str, object]) -> int | None:
+    """The inclusive lower bound an integer's schema declares, or None where it declares none."""
+    bound = schema.get("minimum")
+    if schema.get("type") != "integer" or bound is None:
+        return None
+    if isinstance(bound, bool) or not isinstance(bound, int):
+        msg = f"`{name}` declares its `minimum` as {bound!r}, which is no integer"
+        raise ContractError(msg)
+    return bound
 
 
 def _union(name: str, doc: str, branches: list[Any], known: set[str]) -> Declaration:

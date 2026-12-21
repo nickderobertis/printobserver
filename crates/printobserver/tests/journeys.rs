@@ -40,6 +40,8 @@ mod harness_turn;
 mod host;
 #[path = "support/machine.rs"]
 mod machine;
+#[path = "support/obico.rs"]
+mod obico;
 #[path = "support/proxy.rs"]
 mod proxy;
 #[path = "support/scripted.rs"]
@@ -76,6 +78,8 @@ mod colour_changing;
 mod confirming;
 #[path = "journeys/contexting.rs"]
 mod contexting;
+#[path = "journeys/detector_checking.rs"]
+mod detector_checking;
 #[path = "journeys/documented.rs"]
 mod documented;
 #[path = "journeys/documenting.rs"]
@@ -234,6 +238,17 @@ fn a_recheck_judges_a_fresh_frame_and_each_look_says_which_image_and_why() {
 #[test]
 fn the_status_says_while_checks_are_shown_the_plain_frame_and_why() {
     falling_back::the_status_says_while_checks_are_shown_the_plain_frame_and_why();
+}
+
+/// `printobserver check-detector`, the first thing a freshly started
+/// supervisor is asked with `Obico` configured and no printer named, finds the
+/// one live printer `Obico` lists beside an archived one and answers ready on a
+/// read of its record, sending the machine nothing and opening no print.
+///
+/// A supervisor of its own, over an empty store and an idle machine.
+#[test]
+fn check_detector_on_a_fresh_server_finds_the_only_live_obico_printer() {
+    detector_checking::a_fresh_server_finds_the_only_live_printer_and_answers_ready();
 }
 
 /// `printobserver check-camera` answers `aligned` with a correction for every

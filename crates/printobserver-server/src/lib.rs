@@ -42,6 +42,7 @@ pub mod api;
 pub mod camera_check;
 pub mod check_images;
 pub mod config;
+pub mod detector_check;
 pub mod events;
 pub mod ingress;
 pub mod judgements;
@@ -72,6 +73,7 @@ pub use config::{
     OctoprintSection, REDACTED, SKILL_INSTALL, ServerConfig, SharedSecret, SignInConfig,
     SpoolsSection, SupervisorSection, VERIFIER_PREFIX, plainly_written,
 };
+pub use detector_check::{DetectorCheck, DetectorPrinterSource, DetectorReadiness};
 pub use events::{DEFAULT_EVENTS_LIMIT, MAX_EVENTS_LIMIT, MAX_EVENTS_WAIT_S, Stored};
 pub use ingress::{IngressState, QUEUE_DEPTH, TOKEN_HEADER, TOKEN_PARAM};
 pub use judgements::{
@@ -80,11 +82,11 @@ pub use judgements::{
     JudgedLandmark,
 };
 pub use operations::{
-    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CAMERA_CHECK_IMAGE_FIELD, CHECK_CAMERA, CHECK_HARNESS,
-    COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect, IMAGE_PATH_FIELD, INGRESS_PATH,
-    Located, MEDIA_TYPE, Method, OPERATIONS, Operation, PRINTER_LOOK, Parameter, RECHECK_CAMERA,
-    RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS, RecoveryActionKind, SpoolCommandKind,
-    VERSION_PREFIX, ValueKind, command_for, operation, printer_wide_of,
+    Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CAMERA_CHECK_IMAGE_FIELD, CHECK_CAMERA, CHECK_DETECTOR,
+    CHECK_HARNESS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect, IMAGE_PATH_FIELD,
+    INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS, Operation, PRINTER_LOOK, Parameter,
+    RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS, RecoveryActionKind,
+    SpoolCommandKind, VERSION_PREFIX, ValueKind, command_for, operation, printer_wide_of,
 };
 /// The longest wait one look takes, which a refusal's advice is held to.
 pub use printobserver_core::MAX_LOOK_WAIT_S;
