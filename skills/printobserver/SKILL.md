@@ -31,17 +31,20 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 
 ## The decision order
 
+Place first, every check, before any resume: a part off its walls or place, or measured
+moved in the note, moved: pause now, whatever was resumed; no frame undoes it.
+
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
    or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
-2. A clear defect with no setting, a colour the plan does not expect here, or a part moved, gone
-   or not risen as planned: pause.
+2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
+   the bed, unstuck, in spaghetti or not risen as planned: pause.
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A resume settles what it was over, never a part off its walls: judge the new or worse;
-unmoved is no stall. No person moves a part: one off its place moved itself: pause.
+A resume settles strands and surface it was over: judge the new or worse; unmoved is no
+stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
   2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
@@ -58,10 +61,8 @@ unmoved is no stall. No person moves a part: one off its place moved itself: pau
   edge plainly sits higher against the sheet's marks now than then. Lines are drawn at this layer's
   height, on the top edge of a part printing to plan and clear of one that stopped below it; a part
   this layer draws is not finished. Risen less than the rise, likely, unsure or unclear is not
-  printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm. A part
-  off the bed, a first layer not sticking, in spaghetti, or off its own place, left empty, has
-  moved: pause now on the image in hand; no later frame undoes it. The facts' X
-  and Y are the bed's, placing nothing in a frame.
+  printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm. The
+  facts' X and Y are the bed's, placing nothing in a frame.
 
 ## A planned colour change
 
