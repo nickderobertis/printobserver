@@ -7260,7 +7260,8 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
  "ObicoPrinterId": {
   "alias": {
    "scalar": "integer"
-  }
+  },
+  "minimum": 1
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {

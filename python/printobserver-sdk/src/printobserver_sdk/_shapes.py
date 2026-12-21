@@ -6,7 +6,8 @@ object admits members it does not declare, as the Rust client's types do, and
 an optional member is either left out or of its declared shape: one sent as
 null is refused unless that shape is nullable. Every closed set admits only
 what it declares: an enumeration's names, a union's arms, a tagged object's
-tags.
+tags. An integer alias declaring an inclusive `minimum` or `maximum` admits
+only an integer inside it.
 """
 
 from __future__ import annotations
@@ -68,11 +69,24 @@ def _scalar(value: object, kind: str) -> bool:
             return False
 
 
+def _bounded(value: object, declaration: dict[object, object]) -> bool:
+    """Whether `value` is inside the inclusive bounds an alias declares, where it declares any."""
+    minimum = declaration.get("minimum")
+    maximum = declaration.get("maximum")
+    if minimum is None and maximum is None:
+        return True
+    if isinstance(value, bool) or not isinstance(value, int):
+        return False
+    return (not isinstance(minimum, int) or value >= minimum) and (
+        not isinstance(maximum, int) or value <= maximum
+    )
+
+
 def _declared(value: object, declaration: object) -> bool:
     """Whether `value` is of one declaration of the table."""
     match declaration:
         case {"alias": target}:
-            return _conforms(value, target)
+            return _conforms(value, target) and _bounded(value, declaration)
         case {"enum": list() as names}:
             return isinstance(value, str) and value in names
         case {

@@ -7,7 +7,8 @@
  * and an optional member is either left out or of its declared shape: one sent
  * as null is refused unless that shape is nullable. Every closed set admits
  * only what it declares: an enumeration's names, a union's arms, a tagged
- * object's tags.
+ * object's tags. An integer alias declaring an inclusive `minimum` or
+ * `maximum` admits only an integer inside it.
  */
 
 import { SHAPES } from "./contract.ts";
@@ -79,13 +80,28 @@ function isScalar(value: unknown, kind: string): boolean {
   }
 }
 
+/** Whether `value` is inside the inclusive bounds an alias declares, where it declares any. */
+function isBounded(value: unknown, declaration: Record<string, unknown>): boolean {
+  const { minimum, maximum } = declaration;
+  if (minimum === undefined && maximum === undefined) {
+    return true;
+  }
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    return false;
+  }
+  return (
+    (typeof minimum !== "number" || value >= minimum) &&
+    (typeof maximum !== "number" || value <= maximum)
+  );
+}
+
 /** Whether `value` is of one declaration of the table. */
 function isDeclared(table: Table, value: unknown, declaration: unknown): boolean {
   if (!isObject(declaration)) {
     return false;
   }
   if ("alias" in declaration) {
-    return isOf(table, value, declaration.alias);
+    return isOf(table, value, declaration.alias) && isBounded(value, declaration);
   }
   if (Array.isArray(declaration.enum)) {
     return typeof value === "string" && declaration.enum.includes(value);

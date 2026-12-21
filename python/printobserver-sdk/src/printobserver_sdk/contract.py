@@ -9385,7 +9385,8 @@ SHAPES: dict[str, object] = json.loads(
  "ObicoPrinterId": {
   "alias": {
    "scalar": "integer"
-  }
+  },
+  "minimum": 1
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {

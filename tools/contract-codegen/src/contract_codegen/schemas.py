@@ -418,7 +418,20 @@ def declaration_of(name: str, schema: dict[str, Any], known: set[str]) -> Declar
             schema.get("type") in {"integer", "number"}
             and any(keyword in schema for keyword in NUMBER_CONSTRAINTS)
         ),
+        minimum=_integer_bound(name, schema, "minimum"),
+        maximum=_integer_bound(name, schema, "maximum"),
     )
+
+
+def _integer_bound(name: str, schema: dict[str, Any], keyword: str) -> int | None:
+    """One inclusive bound an integer's schema declares, or None where it declares none."""
+    bound = schema.get(keyword)
+    if schema.get("type") != "integer" or bound is None:
+        return None
+    if isinstance(bound, bool) or not isinstance(bound, int):
+        msg = f"`{name}` declares its `{keyword}` as {bound!r}, which is no integer"
+        raise ContractError(msg)
+    return bound
 
 
 def _union(name: str, doc: str, branches: list[Any], known: set[str]) -> Declaration:
