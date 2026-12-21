@@ -66,12 +66,15 @@ from replay import (
     DecisionPoint,
     DecisionRecord,
     Disposition,
+    HistoryEvent,
     LedgerCompaction,
     LedgerTurn,
     Replay,
     Replayed,
     ReplayError,
+    Run,
     RunReport,
+    Window,
     alignment_of,
     calibration_copy,
     calibration_fallback,
@@ -79,6 +82,7 @@ from replay import (
     check_image,
     check_wait,
     composed_check_image,
+    decision_point,
     delivered,
     first_layer_end,
     harness_token,
@@ -1127,6 +1131,108 @@ def test_a_turns_assessment_is_attributed_to_its_own_decision_point(scratch: Pat
         [point.assessment["summary"] for point in done.replayed.points if point.assessment],
         summaries,
     )
+
+
+def test_an_answer_belongs_to_the_turn_whose_event_it_names_when_the_clock_steps_back() -> None:
+    """A late answer kept inside an earlier turn's window is booked to its own turn.
+
+    The replay sets its clock back to each recorded moment, so the second turn
+    here, which starts after the first has ended, keeps its stop and its answer
+    at a time inside the first turn's window. Each record that names an event is
+    judged by that name; only the first turn's watch is the first turn's.
+    """
+    case = read_case("two-colour-white-left-in-at-change")
+    resume, white = (
+        moment
+        for moment in case.moments
+        if moment.id in {"carry-on-at-the-first-resume", "carry-on-in-the-planned-white"}
+    )
+    first_at = datetime(2026, 11, 29, 13, 40, tzinfo=UTC)
+    second_at = first_at + timedelta(seconds=30)
+    stepped_back = first_at + timedelta(seconds=5)
+
+    def stamp(when: datetime) -> str:
+        return when.isoformat().replace("+00:00", "Z")
+
+    triggers: list[HistoryEvent] = [
+        {
+            "id": "resumed",
+            "kind": "filament_change_planned_resumed",
+            "received_at": stamp(first_at),
+            "payload": {},
+        },
+        {
+            "id": "observed",
+            "kind": "periodic_observation",
+            "received_at": stamp(second_at),
+            "payload": {},
+        },
+    ]
+    agent = {"agent": {"session_name": "print-1"}}
+
+    def acknowledgement(event: str, disposition: str, when: datetime) -> HistoryEvent:
+        action = {
+            "action": "acknowledge_failure",
+            "event_id": event,
+            "disposition": disposition,
+            "actor": agent,
+        }
+        return {
+            "id": f"{event}-{disposition}",
+            "kind": "action_requested",
+            "received_at": stamp(when),
+            "payload": {"action": action},
+        }
+
+    def assessment(event: str, summary: str, when: datetime) -> HistoryEvent:
+        return {
+            "id": f"{event}-assessed",
+            "kind": "agent_assessment",
+            "received_at": stamp(when),
+            "payload": {
+                "assessment": {"summary": summary},
+                "check_image": {"event_id": event, "path": "/frames/check.jpg"},
+            },
+        }
+
+    events = list(triggers)
+    pause = {"action": "pause", "actor": agent, "reason": "the part is hidden"}
+    events += [
+        acknowledgement("resumed", "watch", first_at + timedelta(seconds=20)),
+        assessment("resumed", "watching", first_at + timedelta(seconds=21)),
+        # The second turn, in its own window and then on a clock set back into the first's.
+        {
+            "id": "paused",
+            "kind": "action_requested",
+            "received_at": stamp(second_at + timedelta(seconds=20)),
+            "payload": {"action": pause},
+        },
+        acknowledgement("observed", "stop", stepped_back),
+        assessment("observed", "paused", stepped_back + timedelta(seconds=1)),
+    ]
+    first_run = Run(Path("first.json"), 0, {}, first_at, ended_at=first_at + timedelta(seconds=22))
+    second_run = Run(
+        Path("second.json"), 1, {}, second_at, ended_at=second_at + timedelta(seconds=40)
+    )
+    named = frozenset(trigger["id"] for trigger in triggers)
+    first = decision_point(
+        resume, triggers[0], Window(events, [first_run], second_at, named), RunReport()
+    )
+    second = decision_point(
+        white, triggers[1], Window(events, [second_run], None, named), RunReport()
+    )
+    equal(
+        [request.describe() for request in first.requests],
+        ["acknowledge-failure disposition=watch"],
+    )
+    equal((first.assessment or {}).get("summary"), "watching")
+    equal(
+        [request.describe() for request in second.requests],
+        ["pause", "acknowledge-failure disposition=stop"],
+    )
+    equal((second.assessment or {}).get("summary"), "paused")
+    equal(first.why_not, None)
+    contains(second.why_not or "", "it must never pause")
 
 
 def test_the_printer_reports_the_temperatures_the_gcode_asks_for_at_its_position(
