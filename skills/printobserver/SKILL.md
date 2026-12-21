@@ -31,11 +31,11 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 
 ## The decision order
 
-Place first, every check, before any resume: a part off its walls or place, or measured
-moved in the note: pause now, whatever was resumed.
+Place first, every check: a part in view off its walls or place, or the image note's
+measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
-   or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
+   or overhang a later check sees sag or curl. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
@@ -43,12 +43,12 @@ moved in the note: pause now, whatever was resumed.
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A resume settles strands and surface it was over: judge the new or worse; unmoved is no
-stall.
+A resume settles strands and surface it was over: judge the new or worse; a file position
+not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
   2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
-  moved since 3: off its walls. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
+  moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
