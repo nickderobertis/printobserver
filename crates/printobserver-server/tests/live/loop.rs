@@ -251,6 +251,16 @@ fn live(name: &str) -> Live {
             received: vec![percent_of_multiplier(1.07).to_string()],
             adjustable: Some("flowrate"),
         },
+        "set_fan_percent" | "set_chamber_fan" | "restore_chamber" => live_fans(name),
+        "close_print" => refused_at_the_machine(&[("outcome", json!("interrupted"))]),
+        other => panic!("`{other}` is a mutating operation this walk does not know"),
+    }
+}
+
+/// What each fan operation is asked: the three `OctoPrint` reports nothing of,
+/// confirmed by the fan command the instance received.
+fn live_fans(name: &str) -> Live {
+    match name {
         "set_fan_percent" => Live {
             accepted: body(&[("percent", json!(55.0))]),
             rejected: body(&[("percent", json!(500.0))]),
@@ -298,8 +308,7 @@ fn live(name: &str) -> Live {
             ],
             adjustable: None,
         },
-        "close_print" => refused_at_the_machine(&[("outcome", json!("interrupted"))]),
-        other => panic!("`{other}` is a mutating operation this walk does not know"),
+        other => panic!("`{other}` is no fan operation"),
     }
 }
 
