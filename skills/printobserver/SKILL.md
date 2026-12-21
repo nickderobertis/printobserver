@@ -8,16 +8,17 @@ license: MIT
 ## The role you are in
 
 Supervise one print, an event a turn: is it right, and what bounded change fits?
+From outside, every frame is `printobserver look`, never naming the print:
+[common operations](reference/common-operations.md#supervising-from-outside).
 
 ## The normal workflow
 
-Commands: [the command surface](reference/command-surface.md),
-[common operations](reference/common-operations.md).
+Commands: [the command surface](reference/command-surface.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
-3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
-   a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
+3. **Decide on the image in hand;** a turn with one has no look. With none, a look may wait up to
+   90 s first; open each. A repeated capture time is no newer frame, no defect.
 4. **Decide.** By the order below.
 5. **To act, ask for the change, then answer.** Give a brief reason, a duration if temporary.
    Asking is acting, taken or refused: never look after it.
@@ -104,4 +105,3 @@ Beyond what you may ask: pause, naming what a person must check.
 [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
-Outside supervisor? Read [this](reference/common-operations.md).
