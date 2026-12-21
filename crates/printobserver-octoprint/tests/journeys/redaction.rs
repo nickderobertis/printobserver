@@ -156,6 +156,10 @@ fn every_error_variant() -> Vec<PrinterError> {
         PrinterError::Malformed {
             detail: "/api/job answered something this port could not read".to_owned(),
         },
+        PrinterError::NotSent {
+            detail: "OctoPrint did not send M141 S35: printer profile has no heated chamber"
+                .to_owned(),
+        },
     ]
 }
 

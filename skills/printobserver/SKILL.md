@@ -14,7 +14,7 @@ Supervise one print, an event a turn: is it right, and what bounded change fits?
 Commands: [the command surface](reference/command-surface.md),
 [common operations](reference/common-operations.md).
 
-1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
+1. **Decide from what is in front of you:** event, facts, frame; full context if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look can wait up to
    a minute and a half first; open each. A repeated capture time is no newer frame, no defect.
@@ -31,7 +31,7 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 ## The decision order
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
-   or overhang a later check sees sag or curl, chamber for heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
+   or overhang a later check sees sag or curl, chamber on heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part moved, gone
@@ -75,8 +75,8 @@ watched, not paused, till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
-Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor resumes it
-twenty seconds after your last such change, never you. Else answer stop.
+Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor resumes the
+print itself twenty seconds after your last such change, never you. Else answer stop.
 
 ## When you are asked to start a print
 
