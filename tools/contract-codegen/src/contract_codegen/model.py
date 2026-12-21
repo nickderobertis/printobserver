@@ -119,9 +119,14 @@ class Alias:
     name: str
     target: TypeExpr
     doc: str
-    # Whether its schema constrains the string it names — a pattern, a format,
-    # a length — which a client alias of the bare string does not enforce.
+    # Whether its schema constrains the string or number it names — a pattern,
+    # a format, a length, a bound — which a client alias of the bare scalar
+    # does not enforce.
     constrained: bool = False
+    # The inclusive lower bound an integer's schema declares, which the
+    # reading clients' shape checks hold a value to; None where it declares
+    # none. No alias of the contracts declares an upper bound.
+    minimum: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +155,9 @@ class Struct:
     fields: tuple[Field, ...] = ()
     variants: tuple[Variant, ...] = ()
     tag_field: str = ""
+    # Whether the contract fixes it as flat, independent fields that only the
+    # server holds to each other, which a client struct of them does not.
+    fixed_flat: bool = False
 
     @property
     def tagged(self) -> bool:
@@ -332,8 +340,11 @@ def shape_table(contract: Contract) -> dict[str, object]:
     table: dict[str, object] = {}
     for declaration in contract.declarations:
         match declaration:
-            case Alias(name, target, _):
-                table[name] = {"alias": shape_of(target)}
+            case Alias(name, target, _, _, minimum):
+                table[name] = {
+                    "alias": shape_of(target),
+                    **({} if minimum is None else {"minimum": minimum}),
+                }
             case Enumeration(name, _, values):
                 table[name] = {"enum": [value for value, _ in values]}
             case Struct(name, _, fields, variants, tag_field):

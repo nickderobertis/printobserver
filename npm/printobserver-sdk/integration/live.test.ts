@@ -250,6 +250,20 @@ async function stepCheckHarness(client: Client, proxy: Recording) {
   same("check_harness", answered, seen.answer);
 }
 
+/** `check_detector`, answered by a real supervisor. */
+async function stepCheckDetector(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "");
+
+  const answered = await client.checkDetector();
+
+  const seen = proxy.last();
+  expect(seen.method).toBe("GET");
+  expect(seen.target).toBe(`/v1/detector/check`);
+  expect(seen.status).toBe(200);
+  expect(seen.body).toBe("");
+  same("check_detector", answered, seen.answer);
+}
+
 /** `cancel`, answered by a real supervisor. */
 async function stepCancel(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "printing");
@@ -818,6 +832,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepRecheckCamera(client, proxy);
   await stepCheckCamera(client, proxy);
   await stepCheckHarness(client, proxy);
+  await stepCheckDetector(client, proxy);
   await stepCancel(client, proxy);
   await stepRecoverStatus(client, proxy);
   await stepBedClear(client, proxy);
@@ -849,7 +864,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepRetireSpool(client, proxy);
   await stepPrints(client, proxy);
 
-  expect(proxy.calls()).toBeGreaterThanOrEqual(42);
+  expect(proxy.calls()).toBeGreaterThanOrEqual(43);
 }, 900_000);
 
 /** `cancel`, refused by a real supervisor's own policy. */

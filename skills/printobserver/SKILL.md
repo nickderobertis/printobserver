@@ -8,7 +8,7 @@ license: MIT
 ## The role you are in
 
 Supervise one print, an event a turn: is it right, and what bounded change fits?
-From outside, each frame is `printobserver look`, naming no print:
+Outside, each frame is `printobserver look`, naming no print:
 [how](reference/common-operations.md).
 
 ## The normal workflow
@@ -18,7 +18,7 @@ Commands: [command surface](reference/command-surface.md).
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look may wait up to
-   90 s first; open each. A repeated capture time is no newer frame, no defect.
+   90 s; open each. A repeated capture time is no newer frame, no defect.
 4. **Decide.** By the order below.
 5. **To act, ask for the change, then answer.** Give a brief reason, a duration if temporary.
    Asking is acting, taken or refused: never look after it.
@@ -31,8 +31,8 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 
 ## The decision order
 
-1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for sagging
-   bridges; nothing else has one. Read the stated flow and fan first, settings, never design;
+1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
+   or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part moved, gone
@@ -43,14 +43,14 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 A resume settles what it was over, never a part off its walls: judge the new or worse;
 unmoved is no stall. No person moves a part: one off its place moved itself: pause.
 
-- **Panels:** 1 the frame with this layer's plan, keyed in the note with layer, colour and what
-  is hidden; dim grey: part under support; 2 a close-up, nothing drawn: every colour in it, red
-  included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
+- **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
+  2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
   3 came loose. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
-  Rough, porous or strung material is a defect even where planned: judge it in the close-up.
+  Rough, porous or strung plastic is a defect, planned or not, in close-up; an unlaid or
+  just-laid bridge or overhang isn't judged yet.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
 - **Strands** are a defect only inside the part's outline and new or growing, or out of place.
 - **Position:** judge growth only against the frame the plan's rise names, never by Z or how tall
@@ -83,20 +83,19 @@ stop.
 ## When you are asked to start a print
 
 Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
-bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey or
-dark; nozzle and profile as named: one unnamed stops a start. PLA on textured or
-PETG on smooth stops a start. Debris: a part, blob, anything raised, or a strand,
-any colour, even faint: a line with width and two edges, or a short oval; not a
-hairline scratch, sheet lines, logo, glare, pegs, holes, the connector or its
-cable. Hidden sheet a part could sit on, as behind a beam, stops a start; a rim
-out of frame, under a beam or head does not, nor excuses what's on it. Not
-starting, ask nothing; tell a person what stops it, where; start if told it's
-fine. Never set an override.
+bed of the right sheet, naming its label: textured-pei, bronze or gold;
+smooth-pei, grey or dark; never PLA on textured or PETG on smooth; nozzle and
+profile as named: one unnamed stops a start. Debris: a part, blob, anything
+raised, or a strand, any colour, even faint: a line with width and two edges, or a
+short oval; not a hairline scratch, sheet lines, logo, glare, pegs, holes, the
+connector, its cable. Hidden sheet a part could sit on, as behind a beam, stops a
+start; a rim out of frame, under a beam or head does not, nor excuses what's on
+it. Not starting, ask nothing; tell a person what stops it, where; start if told
+it's fine. Never set an override.
 
 ## The boundaries you work inside
 
-Ask inside the context's range. The vocabulary is closed: no path in this system sends a command
-to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
+Ask inside the context's range. Closed vocabulary: no path in this system sends a command to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
 pipe, redirection, `cd` or usage listing; rewrite a refused one.
 
 ## When to escalate instead

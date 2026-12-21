@@ -342,6 +342,7 @@ async fn what_a_running_server_says_about_itself_carries_no_secret() {
             std::sync::Arc::clone(&world.agent)
                 as std::sync::Arc<dyn printobserver_supervisor_api::SupervisorPort>,
         )),
+        detector: std::sync::Arc::new(printobserver_server::DetectorCheck::new(None)),
     };
     let rendered = format!(
         "{state:?} {:?} {:?}",

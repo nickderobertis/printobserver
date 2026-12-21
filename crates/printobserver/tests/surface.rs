@@ -46,13 +46,13 @@ use printobserver_types::serde_json::Value;
 /// ledger's four reads — the spools, one spool, the printer's own history and
 /// a filament check — the three writes beside the manifest's, the operator's
 /// word that the bed is clear, a recheck of a print's camera and a check of the
-/// camera on the empty sheet before a print, and a check of the supervising
-/// agent's harness.
+/// camera on the empty sheet before a print, a check of the supervising
+/// agent's harness, and a check that the failure detector's record is read.
 ///
 /// Written out here rather than read from the server, and then held against
 /// what the server declares — so a server that grew another read would fail
 /// this rather than quietly grow this program's surface.
-const BESIDE_THE_VOCABULARIES: [&str; 18] = [
+const BESIDE_THE_VOCABULARIES: [&str; 19] = [
     "prints",
     "status",
     "context",
@@ -71,6 +71,7 @@ const BESIDE_THE_VOCABULARIES: [&str; 18] = [
     "recheck_camera",
     "check_camera",
     "check_harness",
+    "check_detector",
 ];
 
 /// Every option `watch` takes of its own, as its task fixes them: the print
