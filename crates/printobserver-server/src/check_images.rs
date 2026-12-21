@@ -17,6 +17,14 @@
 //! had them, carried down with the bed, the line says so
 //! ([`not_grown_note`]): a stall shows as a few pixels between a drawn line
 //! and a part's top, which the eye misreads, and the measurement does not.
+//!
+//! It is measured against the previous check's frame, panel 3's, as well
+//! ([`printobserver_panels::place`]). When this layer's sent walls in view lie
+//! on bare sheet where that frame had the part, the line says so
+//! ([`moved_note`]): a part pushed off its walls was once read as a head in the
+//! way, and once as nothing new just after a person resumed the print. Nothing
+//! is said when the measurement finds no such thing or cannot tell: it never
+//! says a part is in place.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -398,11 +406,42 @@ pub fn not_grown_note(since: Timestamp, rise_mm: f64) -> String {
     )
 }
 
+/// What a check's line adds when this layer's sent walls in view lie on bare
+/// sheet where the check frame captured at `since` had the part: the skill's
+/// own words for a moved part, `off its walls or place`.
+#[must_use]
+pub fn moved_note(since: Timestamp) -> String {
+    format!(
+        "; measured against the check frame captured {since}: this layer's walls in view lie on bare sheet where that frame had the part, so the part is off its walls and its place is empty: it has moved"
+    )
+}
+
 /// The print's height in its plan at a check's position.
 fn plan_z(plan: &PlanPosition) -> Option<f64> {
     plan.index
         .layer_at(plan.file_position_bytes)
         .and_then(|layer| plan.index.layer_z_mm(layer))
+}
+
+/// What a check's line adds of whether the part left its place since the
+/// previous check's frame, captured at `since`: the [`moved_note`] when the
+/// measurement finds it did, and nothing otherwise. Each measurement made is
+/// said on the log.
+fn moved_clause(
+    print_id: PrintId,
+    composed: &CheckImage,
+    since: Option<Timestamp>,
+) -> Option<String> {
+    let (place, since) = (composed.place?, since?);
+    let moved = place.moved();
+    eprintln!(
+        "printobserver: print {print_id}: place against the check frame captured {since}: {} of {} samples that had the part show bare sheet, of {} read: {}",
+        place.emptied,
+        place.had_part,
+        place.samples,
+        if moved { "moved" } else { "no verdict" }
+    );
+    moved.then(|| moved_note(since))
 }
 
 /// What a check image is composed from, beyond the frames: the print's plan at
@@ -870,6 +909,12 @@ impl PanelImages {
             earlier.as_ref().map(|(_, at)| *at),
         );
         note.push_str(&panel_one_clause(&composed.text));
+        if shown.made_for == ImageUse::Check
+            && let Some(clause) =
+                moved_clause(print_id, &composed, earlier.as_ref().map(|(_, at)| *at))
+        {
+            note.push_str(&clause);
+        }
         if shown.made_for == ImageUse::Check
             && let Some(clause) = self.growth_clause(print_id, plan, &current, url, calibration)
         {

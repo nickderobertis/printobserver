@@ -38,7 +38,7 @@ use printobserver_panels::{
     compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
-use printobserver_server::check_images::not_grown_note;
+use printobserver_server::check_images::{moved_note, not_grown_note};
 use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
@@ -1874,6 +1874,75 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
         !record.exists()
     })
     .await;
+    started.server.stop().await;
+}
+
+/// The jar top that came loose at about Z 10 mm and was pushed right under
+/// the head.
+const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
+
+/// A check whose frame shows this layer's walls over bare sheet where the
+/// previous check's frame had the jar top is told the part is off its walls,
+/// its place empty, naming that check's frame; the check before it, over the
+/// part in its place, is told nothing of the part's place.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
+    let bytes = slice("jar-top-brim.gcode");
+    let calibration = committed();
+    let installer = INSTALLERS[0];
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(&bytes, &spool.path().join("index.gcode"));
+    // The positions the print recorded for each frame
+    // (`crates/printobserver-panels/tests/fixtures/frames.json`), in the
+    // slice it printed byte for byte.
+    let (in_place, moved) = (1_609_341, 1_889_117);
+    let journey = Journey::new(installer, &bytes, position_at(&index, bytes.len(), 1.8));
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+        position_at(&index, bytes.len(), 1.8),
+    )
+    .await;
+    assert!(
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "the jar top's first layers pass: {verdict:?}"
+    );
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-026-obs-193913-p40.2.jpg")),
+        ])
+        .await,
+        calibration: Some(calibration.clone()),
+        snapshot: true,
+    };
+    let detector =
+        ScriptedHost::answering(vec![Scripted::frame(marked_frame_of(DETECTOR_PICTURE))]).await;
+    journey.at(in_place);
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+
+    alert(&started.server, &detector.url()).await;
+    let first = read_handed(&journey.runs(1).await[0]);
+    assert!(
+        first.note.starts_with("the three-panel check image")
+            && !first.note.contains("its place is empty"),
+        "the check over the part in its place is told nothing of its place: {}",
+        first.note
+    );
+    let first_at = first
+        .frame_captured_at
+        .expect("the alert's situation says when its frame was captured");
+
+    journey.at(moved);
+    alert(&started.server, &detector.url()).await;
+    let second = read_handed(&journey.runs(2).await[1]);
+    assert!(
+        second.note.contains(&moved_note(first_at)),
+        "the check over the walls left bare is told the part moved since the frame before: {}",
+        second.note
+    );
     started.server.stop().await;
 }
 

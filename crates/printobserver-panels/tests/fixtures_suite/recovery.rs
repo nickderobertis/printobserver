@@ -196,7 +196,10 @@ fn an_empty_bed_is_not_clearly_found() {
 /// The correction a frame's pass puts in force — its found shift within one
 /// layer of the first layer, no shift from a taller frame — against the
 /// landmarks found agreeing on it, and the shift the search found.
-fn correction_on(calibration: &CameraCalibration, file: &str) -> (ViewCorrection, [f64; 2]) {
+pub(crate) fn correction_on(
+    calibration: &CameraCalibration,
+    file: &str,
+) -> (ViewCorrection, [f64; 2]) {
     let (judgement, _) = judged(calibration, file, &frame(CASE, file));
     assert_eq!(
         judgement.verdict,
