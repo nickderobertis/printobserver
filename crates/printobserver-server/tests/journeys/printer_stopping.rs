@@ -814,6 +814,36 @@ async fn lines_sent_ahead_of_the_stall_do_not_end_it() {
     assert!(bench.pauses_and_resumes().is_empty(), "a pause was sent");
 }
 
+/// A print that ends while the printer is stopped — cancelled at its own
+/// screen, here — closes its stop once, saying the print ended while stopped
+/// and how long it waited, and no reminder follows the end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_print_that_ends_while_stopped_ends_its_stop() {
+    let bench = Bench::printing(UNREACHED).await;
+    let reached = bench.stalls_at(stall_position(&bench)).await;
+    bench.at_minute(10).await;
+    bench.until("printer_stop_waiting", 1).await;
+    bench.at_minute(12).await;
+
+    bench.octoprint.reports("Operational", JobScript::idle());
+    bench.printer_events("print_ended", 1).await;
+    let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    let payload = &ended["payload"];
+    assert_eq!(payload["stop_event_id"], reached["id"], "{ended}");
+    assert_eq!(payload["nozzle_heater_off"], json!(false), "{ended}");
+    let waited_s = payload["waited_s"].as_i64().expect("the wait is stated");
+    assert!((12 * 60..13 * 60).contains(&waited_s), "{ended}");
+    assert_eq!(
+        payload["message"],
+        json!("The print ended while the printer was stopped, after it had waited 12 minutes."),
+        "{ended}"
+    );
+
+    bench.at_minute(25).await;
+    bench.at_minute(40).await;
+    assert_eq!(bench.stop_counts().await, [1, 1, 1]);
+}
+
 /// (4) While a stop waits, an agent's pause, an operator's pause and an
 /// adjustment are each refused `printer_stop_waiting`, no scheduled check
 /// starts, and `OctoPrint` is sent no pause; a cancel goes through.
