@@ -61,6 +61,21 @@ async fn until_received(host: &Host, count: usize) {
     }
 }
 
+/// Post `body` to the ingress and wait until the server has handled it.
+///
+/// The ingress answers once a body is queued, inside `Obico`'s posting
+/// timeout, and reads the printer it names afterwards; so what a journey
+/// asserts of that printer waits on the handling itself.
+async fn handled(world: &World, body: &Value) {
+    let mut completions = world.server.completions();
+    let before = *completions.borrow_and_update();
+    post(world, body).await;
+    tokio::time::timeout(PATIENCE, completions.wait_for(|done| *done > before))
+        .await
+        .expect("the server handles the body it took")
+        .expect("the ingress worker is running");
+}
+
 /// The second printer every journey holding two names, beside the recorded
 /// one: live unless `archived`.
 fn second(host: &Host, archived: bool) {
@@ -198,13 +213,19 @@ async fn a_printer_the_webhook_names_wins_over_searching() {
     ))
     .expect("the committed sample is JSON");
     notification["printer"]["id"] = json!(RECORDED);
-    post(&world, &notification).await;
-    let named_from = rest.received().len();
+    handled(&world, &notification).await;
     let scoring = keep_scoring(&rest);
     until_status(&world, print_id, "scoring_nothing_flagged").await;
     scoring.store(false, Ordering::SeqCst);
 
+    // With two live printers a search reads no record, so the first record
+    // read is the first made of the named printer; a search already on its
+    // way when the body was handled may still land just before it.
     let read = paths(&rest);
+    let named_from = read
+        .iter()
+        .position(|path| *path == record_path(RECORDED))
+        .expect("the named printer's record was read");
     assert!(
         read[named_from..]
             .iter()
@@ -472,7 +493,7 @@ async fn the_check_names_where_a_named_printer_came_from() {
     ))
     .expect("the committed sample is JSON");
     notification["printer"]["id"] = json!(RECORDED);
-    post(&named, &notification).await;
+    handled(&named, &notification).await;
     let answer = check(&named).await;
     assert_eq!(answer["ready"], true, "{answer}");
     assert_eq!(answer["printer_id"], RECORDED, "{answer}");

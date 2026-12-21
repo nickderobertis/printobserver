@@ -349,9 +349,22 @@ async fn a_detector_outage_is_recorded_once_each_way_and_read_with_its_start() {
 async fn with_no_detector_address_the_detector_reads_unchecked() {
     let web = Host::serving("application/json", b"[]".to_vec()).await;
     let (world, print_id) = watching(None, &web.url()).await;
-    tokio::time::sleep(Duration::from_secs(3)).await;
-
-    let health = status_health(&world, print_id).await;
+    // The reason names the count only once an observation has searched.
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    let health = loop {
+        let health = status_health(&world, print_id).await;
+        if health["scoring_unread"]
+            .as_str()
+            .is_some_and(|why| why.contains("Obico lists 0 printers"))
+        {
+            break health;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "no observation searched for a printer: {health}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
     assert_eq!(health["status"], "unchecked", "{health}");
     assert_eq!(health["since"], Value::Null, "{health}");
     assert!(

@@ -122,6 +122,26 @@ pub(crate) async fn until_status(world: &World, print_id: PrintId, status: &str)
     }
 }
 
+/// Wait until the status read says why the record is not read in words
+/// carrying `said`, and answer what it said.
+async fn until_unread(world: &World, print_id: PrintId, said: &str) -> Value {
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let detector = status_detector(world, print_id).await;
+        if detector["scoring_unread"]
+            .as_str()
+            .is_some_and(|unread| unread.contains(said))
+        {
+            return detector;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the detector never said {said:?}: {detector}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 /// Every port failure one history answers, at `url`.
 async fn port_failures(world: &World, url: &str) -> Vec<Value> {
     let (_, answer) = world.get(url).await;
@@ -1225,9 +1245,7 @@ async fn the_printer_is_learned_from_what_obico_posts() {
     rest.holds_another(|printer| printer["id"] = json!(PRINTER_ID + 1));
     let (world, print_id) = watching(&rest, None, None, &token).await;
     let scoring = keep_scoring(&rest);
-    tokio::time::sleep(Duration::from_secs(3 * INTERVAL_S)).await;
-
-    let detector = status_detector(&world, print_id).await;
+    let detector = until_unread(&world, print_id, "not guessed").await;
     assert_eq!(detector["status"], "unchecked", "{detector}");
     let unread = detector["scoring_unread"].as_str().unwrap_or_default();
     assert!(
