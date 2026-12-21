@@ -11,7 +11,6 @@ never as null.
 from __future__ import annotations
 
 import pytest
-
 from printobserver_sdk._shapes import conforms
 from printobserver_sdk.contract import SHAPES
 from repo_checks.expect import equal
@@ -78,7 +77,8 @@ def test_an_integer_alias_is_held_to_each_inclusive_bound_it_declares(
     integer = {"scalar": "integer"}
     monkeypatch.setitem(SHAPES, "Bounded", {"alias": integer, "minimum": 2, "maximum": 5})
     monkeypatch.setitem(SHAPES, "Ceiling", {"alias": integer, "maximum": 5})
-    for value, admitted in ((1, False), (2, True), (5, True), (6, False), ("3", False), (True, False)):
+    cases = ((1, False), (2, True), (5, True), (6, False), ("3", False), (True, False))
+    for value, admitted in cases:
         equal(conforms(value, "Bounded"), admitted, describing=f"{value!r}")
     equal(conforms(-100, "Ceiling"), True)
     equal(conforms(5, "Ceiling"), True)

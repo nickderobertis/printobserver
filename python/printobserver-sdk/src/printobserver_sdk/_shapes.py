@@ -69,10 +69,8 @@ def _scalar(value: object, kind: str) -> bool:
             return False
 
 
-def _bounded(value: object, declaration: dict[object, object]) -> bool:
+def _bounded(value: object, minimum: object, maximum: object) -> bool:
     """Whether `value` is inside the inclusive bounds an alias declares, where it declares any."""
-    minimum = declaration.get("minimum")
-    maximum = declaration.get("maximum")
     if minimum is None and maximum is None:
         return True
     if isinstance(value, bool) or not isinstance(value, int):
@@ -86,7 +84,9 @@ def _declared(value: object, declaration: object) -> bool:
     """Whether `value` is of one declaration of the table."""
     match declaration:
         case {"alias": target}:
-            return _conforms(value, target) and _bounded(value, declaration)
+            return _conforms(value, target) and _bounded(
+                value, declaration.get("minimum"), declaration.get("maximum")
+            )
         case {"enum": list() as names}:
             return isinstance(value, str) and value in names
         case {
