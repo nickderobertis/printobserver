@@ -725,13 +725,28 @@ impl Supervisor {
             .event
             .body
             .is::<crate::kinds::FilamentChangePlannedResumedPayload>();
+        let captured_at = shown
+            .captured_at
+            .unwrap_or_else(|| captured_at_of(&arrival.event, arrival.frame_captured_at));
+        let previous = self.note_check_captured(print.id, shown.kind, captured_at);
         if let (Some(kind), Some(plan)) = (shown.kind, plan.as_ref()) {
             let mut said = shown.note.take().unwrap_or_default();
             if let Some(clause) = crate::check_image::colour_clause(plan, kind, at_change) {
                 said.push_str(&clause);
             }
             if let Some(clause) = self
-                .change_waste_clause(print.id, plan, kind, shown.earlier_captured_at, at_change)
+                .change_waste_clause(
+                    print.id,
+                    plan,
+                    kind,
+                    match kind {
+                        printobserver_supervisor_api::ImageKind::ThreePanel => {
+                            shown.earlier_captured_at
+                        }
+                        printobserver_supervisor_api::ImageKind::WholeFrame => previous,
+                    },
+                    at_change,
+                )
                 .await
             {
                 said.push_str(clause);
@@ -740,6 +755,26 @@ impl Supervisor {
         }
         self.tell_fallback_once(print.id, &mut shown);
         shown
+    }
+
+    /// Keep when the frame a check of a print was shown was captured, and
+    /// answer when the print's check before it was: what a whole frame, which
+    /// shows no panel 3, is compared with.
+    fn note_check_captured(
+        &self,
+        print_id: PrintId,
+        kind: Option<printobserver_supervisor_api::ImageKind>,
+        at: Timestamp,
+    ) -> Option<Timestamp> {
+        let mut captured = self
+            .last_check_captured_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if kind.is_some() {
+            captured.insert(print_id, at)
+        } else {
+            captured.get(&print_id).copied()
+        }
     }
 
     /// Hand a print's turns each whole-frame reason once: the first check

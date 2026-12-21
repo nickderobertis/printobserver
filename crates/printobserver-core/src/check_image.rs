@@ -237,12 +237,14 @@ impl Supervisor {
         self.camera_check_record(named).await.ok().flatten()
     }
 
-    /// What a three-panel image's line says of loose filament after a
-    /// planned colour change ([`CHANGE_WASTE_CLAUSE`]): only while panel 3 is
-    /// no later than the check the print was given as it carried on from that
-    /// change — empty, or a frame captured no later than that check was
-    /// recorded — or this is that check. Nothing for a whole frame, before any
-    /// colour change, or when the print carried on is not known.
+    /// What a check's line says of loose filament after a planned colour
+    /// change: on that change's own check, and while the earlier check it is
+    /// compared with is no later than that one — for a three-panel image its
+    /// panel 3, empty or a frame captured no later than the change's own check
+    /// was recorded ([`CHANGE_WASTE_CLAUSE`]); for a whole frame the print's
+    /// previous check, which it must have had
+    /// ([`WHOLE_FRAME_WASTE_CLAUSE`]). Nothing before any colour change, or
+    /// when the print carried on is not known.
     pub(crate) async fn change_waste_clause(
         &self,
         print_id: PrintId,
@@ -251,17 +253,21 @@ impl Supervisor {
         earlier_captured_at: Option<Timestamp>,
         at_change: bool,
     ) -> Option<&'static str> {
-        if kind != ImageKind::ThreePanel {
-            return None;
-        }
+        let clause = match kind {
+            ImageKind::ThreePanel => CHANGE_WASTE_CLAUSE,
+            ImageKind::WholeFrame => WHOLE_FRAME_WASTE_CLAUSE,
+        };
         let change = colour_change_read(plan)?;
         if at_change {
-            return Some(CHANGE_WASTE_CLAUSE);
+            return Some(clause);
         }
         let resumed_at = self.planned_change_resumed_at(print_id, change).await?;
-        earlier_captured_at
-            .is_none_or(|earlier| earlier <= resumed_at)
-            .then_some(CHANGE_WASTE_CLAUSE)
+        let predates = |earlier: Timestamp| earlier <= resumed_at;
+        match kind {
+            ImageKind::ThreePanel => earlier_captured_at.is_none_or(predates),
+            ImageKind::WholeFrame => earlier_captured_at.is_some_and(predates),
+        }
+        .then_some(clause)
     }
 
     /// Install what makes every check's image. The first installation stands;
@@ -386,6 +392,16 @@ pub fn colour_change_read(plan: &PlanPosition) -> Option<u32> {
 pub const CHANGE_WASTE_CLAUSE: &str = "; panel 3 is no later than the colour change's own check, \
      so loose filament on the sheet or its clips that panel 3 does not show was left by the \
      change, however much there is: no defect";
+
+/// What a whole frame's line says of loose filament when the print's previous
+/// check is no later than its last planned colour change's own check, or this
+/// is that check: as [`CHANGE_WASTE_CLAUSE`] says of panel 3, but of the check
+/// before, which a whole frame does not show. Replayed, the agent paused the
+/// planned black of the two-colour print over the change's purge loops, read
+/// against its memory of the checks before the change as grown.
+pub const WHOLE_FRAME_WASTE_CLAUSE: &str = "; the check before this is no later than the colour \
+     change's own, so loose filament on the sheet or its clips that check did not show was left \
+     by the change, however much there is: no defect";
 
 /// What a check's line says in place of a whole-frame reason an earlier check
 /// of the print already told its turn, whose code and message it then omits.

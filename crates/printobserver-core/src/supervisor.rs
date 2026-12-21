@@ -295,6 +295,9 @@ pub struct Supervisor {
     /// code: a later check given one again says only that it was told.
     pub(crate) told_fallbacks:
         Mutex<BTreeMap<PrintId, Vec<printobserver_supervisor_api::WholeFrameReasonCode>>>,
+    /// When each print's last check's frame was captured: the check a whole
+    /// frame, which shows no panel 3, is compared with.
+    pub(crate) last_check_captured_at: Mutex<BTreeMap<PrintId, Timestamp>>,
     /// What this supervisor holds of each print's planned changes.
     pub(crate) planned_memos: Mutex<BTreeMap<PrintId, crate::planned::PlannedMemo>>,
     /// The prints a restart found open whose index the printer watch still
@@ -400,6 +403,7 @@ impl Supervisor {
             gcode_indexes: crate::gcode_index::GcodeIndexes::default(),
             checked_after_resume: Mutex::new(BTreeMap::new()),
             told_fallbacks: Mutex::new(BTreeMap::new()),
+            last_check_captured_at: Mutex::new(BTreeMap::new()),
             planned_memos: Mutex::new(BTreeMap::new()),
             index_owed: Mutex::new(BTreeSet::new()),
             paused_at_change: Mutex::new(BTreeMap::new()),

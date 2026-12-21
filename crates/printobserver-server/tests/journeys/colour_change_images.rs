@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use printobserver_types::PrintId;
 use printobserver_types::serde_json::{Value, json};
 
-use printobserver_core::CHANGE_WASTE_CLAUSE;
+use printobserver_core::{CHANGE_WASTE_CLAUSE, WHOLE_FRAME_WASTE_CLAUSE};
 
 use crate::camera_checked::{CASE, checked_and_started, history, payloads, serving, situation};
 use crate::camera_host::{Scripted, ScriptedHost};
@@ -304,7 +304,9 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
 /// its slice carrying only the change to white. Before it, nothing is said of
 /// colour; on its own check colour is watched; 2.8 mm up, a whole frame is
 /// told colour is watched until the new layers pass 5 mm; and 6.2 mm up, that
-/// colour is judged and new layers plainly not white are a wrong spool.
+/// colour is judged and new layers plainly not white are a wrong spool. The
+/// change's own check and the one after it are told loose filament the check
+/// before did not show was left by the change; the next is told nothing of it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_5_mm() {
     let slice = box_slice(&[0]);
@@ -334,24 +336,26 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
     assert_eq!(kind, "whole_frame", "{line}");
     assert!(
         line.ends_with(&format!(
-            "{}{WATCHED_AT_CHANGE}",
+            "{}{WATCHED_AT_CHANGE}{WHOLE_FRAME_WASTE_CLAUSE}",
             printed_since(20, "1.0", 5, "#FFFFFF")
         )),
         "the change's own check: {line}"
     );
 
+    // The check after the change's own is compared with it, which was taken
+    // before the change's purge waste was dropped: on the two-colour print the
+    // agent read that waste as grown and paused the planned black.
     let within = checks.next(50_000).await;
     assert_eq!(event_kind(&within), "periodic_observation");
     let (line, kind) = image_line(&within);
     assert_eq!(kind, "whole_frame", "{line}");
     assert!(
         line.ends_with(&format!(
-            "{}{WATCHED_ON_WHOLE_FRAME}",
+            "{}{WATCHED_ON_WHOLE_FRAME}{WHOLE_FRAME_WASTE_CLAUSE}",
             printed_since(20, "2.8", 14, "#FFFFFF")
         )),
-        "a whole frame within 5 mm: {line}"
+        "a whole frame within 5 mm, the check before it the change's own: {line}"
     );
-    told_nothing_of_waste(&line);
 
     let past = checks.next(70_000).await;
     let (line, kind) = image_line(&past);
@@ -362,7 +366,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
             printed_since(20, "6.2", 31, "#FFFFFF"),
             judged("#FFFFFF")
         )),
-        "a whole frame past 5 mm: {line}"
+        "a whole frame past 5 mm, the check before it later than the change's own: {line}"
     );
     told_nothing_of_waste(&line);
     checks.release();

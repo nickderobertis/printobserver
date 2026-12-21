@@ -93,7 +93,8 @@ pub use block_on::block_on;
 pub use bounds::{Bounds, effective_bounds};
 pub use check_image::{
     CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, PlanPosition,
-    ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM, colour_change_read, colour_clause,
+    ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM, WHOLE_FRAME_WASTE_CLAUSE,
+    colour_change_read, colour_clause,
 };
 pub use clock::{Clock, SystemClock, plus_seconds, seconds_between, unix_seconds};
 pub use config::{
