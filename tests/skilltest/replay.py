@@ -1885,7 +1885,8 @@ class Replay:
             return
         upcoming = self.case.moments[following]
         self._pass_the_first_layer(upcoming)
-        if timeline.paused and upcoming.printer_state == "printing":
+        resumed = timeline.paused and upcoming.printer_state == "printing"
+        if resumed:
             self._operator_resumes()
         ended = instant(timeline.moment.at)
         with timeline.lock:
@@ -1897,7 +1898,31 @@ class Replay:
         if upcoming.resumed_before_s is not None:
             self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
+            if resumed:
+                self._let_the_watch_read_it_moved()
             self._deliver_alert(upcoming)
+
+    def _let_the_watch_read_it_moved(self) -> None:
+        """Stand a job a person resumed at the alert's position until the watch has read it.
+
+        The look a resume owes waits until the job moves, and the printer watch's first
+        read past where it stood starts that look at once on a print no turn holds. So
+        the job stands there a whole poll while the turn that ended still holds the
+        print, and one read more, so that read finds the print taken: the look stays
+        owed, and the alert, handed over behind it, is the next turn's event rather than
+        a turn of its own queued behind the look.
+        """
+        reads = self.timeline.job_reads
+        polled = time.monotonic() + PRINTER_POLL_S
+        while time.monotonic() <= polled:
+            time.sleep(POLL_S)
+        after = len(reads)
+        deadline = time.monotonic() + PRINTER_POLL_S
+        while len(reads) <= after:
+            if time.monotonic() > deadline:
+                msg = "the server read no job in a poll after the person's resume"
+                raise ReplayError(msg)
+            time.sleep(POLL_S)
 
     def _wait_at_the_change(self, upcoming: Moment, after: datetime) -> None:
         """Hold the job at the planned change the upcoming check carries on from.
