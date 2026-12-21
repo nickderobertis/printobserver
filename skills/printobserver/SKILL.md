@@ -11,8 +11,7 @@ Supervise one print, an event a turn: is it right, and what bounded change fits?
 
 ## The normal workflow
 
-Commands: [the command surface](reference/command-surface.md),
-[common operations](reference/common-operations.md).
+[Commands](reference/command-surface.md), [operations](reference/common-operations.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -30,8 +29,9 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 
 ## The decision order
 
-1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for sagging
-   bridges; nothing else has one. Read the stated flow and fan first, settings, never design;
+1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
+   or overhang a later check sees hanging or curling; nothing else has one. Read the stated
+   flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part moved, gone
@@ -42,14 +42,14 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 A resume settles what a person resumed over, never a part off its walls: judge what is
 new or worse. No person moves a part: one off its place moved itself: pause.
 
-- **Panels:** 1 the frame with this layer's plan, keyed in the note with layer, colour and what
-  is hidden; dim grey: part under support; 2 a close-up, nothing drawn: every colour in it, red
-  included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
+- **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
+  2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
   3 came loose. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
-  Rough, porous or strung material is a defect even where planned: judge it in the close-up.
+  Rough, porous or strung plastic is a defect even where planned, in the close-up; a bridge
+  or overhang unlaid or just laid is not judged by look.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
 - **Strands** are a defect only inside the part's outline and new or growing, or out of place.
 - **Position:** judge growth only against the frame the plan's rise names, never by Z or how tall
