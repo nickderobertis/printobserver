@@ -343,6 +343,21 @@ pub fn sheet_edges_note(reason: &WholeFrameReason, dimmed: bool) -> String {
 /// difference as the camera or the bed having shifted in view.
 const CAMERA_HOLDS: &str = "the camera holds still and the drawing follows the bed, so ";
 
+/// The share of a layer's path, in whole percent, at or above which the head
+/// and gantry are said to hide the part: nearly all of it is out of view, so a
+/// frame shows too little of it to judge whether it is there or has risen.
+pub const PART_HIDDEN_PERCENT: u8 = 90;
+
+/// What a check's note says first when the head and gantry hide the part:
+/// that the frame can show neither of the two things an agent shown a covered
+/// part otherwise reads into it, and whose word decides them.
+#[must_use]
+pub fn part_hidden_note(hidden_percent: u8) -> String {
+    format!(
+        "the part is hidden: wherever along its queued moves the head stands, the head/gantry cover {hidden_percent}% of this layer, so this frame shows neither that the part is missing nor that it has not risen; only the server's own measurement can say either, and unknown is no sign of trouble; "
+    )
+}
+
 /// The line saying a check or a look was shown the three-panel image of the
 /// frame captured at `current_at`, beside the frame `previous_at` names: panel
 /// 3 empty when no earlier check's frame is at hand — the print's first check,
@@ -354,12 +369,20 @@ const CAMERA_HOLDS: &str = "the camera holds still and the drawing follows the b
 /// later frame undoes it. A turn handed a check's image decides on it, with no look to
 /// stall on, so this is what it decides from. A look's says only what each
 /// panel is.
+///
+/// A check whose layer the head and gantry hide at least [`PART_HIDDEN_PERCENT`]
+/// of, by `hidden_percent`, has no part in view to hold against its walls: its
+/// note says so first, in [`part_hidden_note`], and leaves out what a part off
+/// its walls means.
 #[must_use]
 pub fn composite_note(
     made_for: ImageUse,
     current_at: Timestamp,
     previous_at: Option<Timestamp>,
+    hidden_percent: Option<u8>,
 ) -> String {
+    let hidden =
+        hidden_percent.filter(|share| made_for == ImageUse::Check && *share >= PART_HIDDEN_PERCENT);
     let (current, previous, moved) = match (made_for, previous_at) {
         (ImageUse::Look, at) => (
             "this layer's planned toolpath drawn on the frame".to_owned(),
@@ -389,8 +412,12 @@ pub fn composite_note(
             ),
         ),
     };
+    let (first, moved) = match hidden {
+        Some(share) => (part_hidden_note(share), String::new()),
+        None => (String::new(), moved),
+    };
     format!(
-        "{COMPOSITE_NOTE}, {}x{}: panel 1 {current}, panel 2 a close-up of the part, {previous}{moved}",
+        "{COMPOSITE_NOTE}, {}x{}: {first}panel 1 {current}, panel 2 a close-up of the part, {previous}{moved}",
         printobserver_panels::compose::PANEL_WIDTH,
         printobserver_panels::compose::IMAGE_HEIGHT
     )
@@ -907,6 +934,7 @@ impl PanelImages {
             shown.made_for,
             shown.captured_at,
             earlier.as_ref().map(|(_, at)| *at),
+            composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
         if shown.made_for == ImageUse::Check

@@ -60,17 +60,17 @@ stall.
   parts look; the rise is what should show, not proof it did: a part has risen only where its top
   edge plainly sits higher against the sheet's marks now than then. Lines are drawn at this layer's
   height, on the top edge of a part printing to plan and clear of one that stopped below it; a part
-  this layer draws is not finished. Risen less than the rise, likely, unsure or unclear is not
-  printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm. The
-  facts' X and Y are the bed's, placing nothing in a frame.
+  this layer draws is not finished. In view, risen less than the rise, likely, unsure or unclear
+  is not printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm.
+  The facts' X and Y are the bed's, placing nothing in a frame.
 
 ## A planned colour change
 
 Compare new layers' colour in panel 2 to any panel 1 expects. A planned
 change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
 from its layer up. Its few new layers are too hidden to judge, however they look: watch,
-pausing on no colour. After a resume, strands off the part are purge or wipe waste, no pause;
-one wound round or growing over the part or nozzle stays a defect. New layers plainly not the
+pausing on no colour. Loose filament off the part is left from the change: no defect, then or
+later, unless growing or touching the part or nozzle. New layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
 never watched; pause now, naming spool and file. On a whole frame, colour off plan is
 watched, not paused, till the change's new layers pass 5 mm.

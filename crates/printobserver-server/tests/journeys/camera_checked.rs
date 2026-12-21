@@ -22,7 +22,7 @@ use core::time::Duration;
 use std::path::PathBuf;
 
 use printobserver_octoprint::standin::JobScript;
-use printobserver_server::Running;
+use printobserver_server::{PART_HIDDEN_PERCENT, Running, part_hidden_note};
 use printobserver_types::serde_json::{Value, json};
 use printobserver_types::{PrintId, Timestamp};
 
@@ -378,6 +378,46 @@ impl Drawn<'_> {
     }
 }
 
+/// That a check's note says first that the head and gantry hide the part
+/// exactly when they hide at least [`PART_HIDDEN_PERCENT`] of its layer, by
+/// the composition `drawn` of its frame: such a frame shows neither that the
+/// part is missing nor that it has not risen, and what a part off its walls
+/// means is left unsaid, there being none in view to hold against them.
+/// Answers whether it was hidden.
+fn told_whether_hidden(
+    file: &str,
+    shown: &Value,
+    drawn: &printobserver_panels::CheckImage,
+) -> bool {
+    let note = shown["image"].as_str().expect("an image line");
+    let percent = drawn
+        .hidden_percent
+        .expect("the queued moves place the head");
+    let hidden = percent >= PART_HIDDEN_PERCENT;
+    let first = format!(
+        "{}, 1024x{}: {}panel 1 ",
+        printobserver_server::COMPOSITE_NOTE,
+        printobserver_panels::compose::IMAGE_HEIGHT,
+        part_hidden_note(percent)
+    );
+    assert_eq!(
+        note.starts_with(&first),
+        hidden,
+        "{file}, {percent}% hidden: {note}"
+    );
+    assert_eq!(
+        note.contains("the part is hidden"),
+        hidden,
+        "{file}, {percent}% hidden: {note}"
+    );
+    assert_eq!(
+        note.contains("has moved unless strongly shown otherwise"),
+        !hidden,
+        "{file}, {percent}% hidden: {note}"
+    );
+    hidden
+}
+
 /// A print started naming an aligned check of its sheet is shown the
 /// three-panel image through that check's correction at each of the checks
 /// v0.17.0 showed the plain frame at, the first-layer judgements that found the
@@ -410,12 +450,26 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
     let calibrated = calibration_at(&calibration(), &url);
     let mut previous: Option<(Vec<u8>, Timestamp)> = None;
     let mut told_apart = 0;
+    let mut hidden = Vec::new();
     for (at, (file, position)) in JUDGED.iter().enumerate() {
         let seen = checks.next(*position).await;
         let shown = situation(&seen);
         assert_eq!(shown["image_kind"], "three_panel", "{file}: {shown:#}");
         let (_, image) = handed(&seen);
         let earlier = previous.as_ref().map(|(bytes, at)| (bytes.as_slice(), *at));
+        hidden.push(told_whether_hidden(
+            file,
+            &shown,
+            &expected_check(
+                &index,
+                *position,
+                &frames[at],
+                earlier,
+                &url,
+                &calibrated,
+                Some(shift_of(&check)),
+            ),
+        ));
         let drawn = Drawn {
             spool: &index,
             local: &local,
@@ -429,6 +483,10 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
     assert!(
         told_apart > 0,
         "at least one check stands somewhere else in the slicer's local copy"
+    );
+    assert!(
+        hidden.contains(&true),
+        "the head hides the small box at a check: {hidden:?}"
     );
     let events = history(&server, print_id).await;
     let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")

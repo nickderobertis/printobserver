@@ -134,6 +134,10 @@ pub struct CheckImage {
     /// previous check's frame had the part ([`crate::place`]); none on the
     /// print's first check, or where either frame's sheet cannot be read.
     pub place: Option<Place>,
+    /// The share of the layer's path, in whole percent, the head and gantry
+    /// hide wherever along the queued moves the head is; absent when the
+    /// head's place is unknown or the layer draws nothing.
+    pub hidden_percent: Option<u8>,
 }
 
 /// Decode a frame: a JPEG, as a camera serves one, or a PNG, as a lossless
@@ -197,7 +201,8 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
     let scale = f64::from(PANEL_WIDTH) / f64::from(size[0]);
     let scale_y = f64::from(PANEL_HEIGHT) / f64::from(size[1]);
 
-    let (whole, text) = first_panel(inputs, &current, &drawn, &below, [scale, scale_y]);
+    let (whole, text, hidden_percent) =
+        first_panel(inputs, &current, &drawn, &below, [scale, scale_y]);
     let place = previous
         .as_ref()
         .and_then(|(frame, _)| place_of(inputs, &current, frame, &drawn));
@@ -256,6 +261,7 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
         close_up_source_rect: rect,
         text,
         place,
+        hidden_percent,
     })
 }
 
@@ -304,7 +310,7 @@ fn first_panel(
     drawn: &[crate::geometry::Projected],
     below: &[crate::geometry::Projected],
     [scale, scale_y]: [f64; 2],
-) -> (RgbImage, Vec<String>) {
+) -> (RgbImage, Vec<String>, Option<u8>) {
     let mut whole = scaled(current, None);
     let occluders = Occluders::along(inputs.calibration, inputs.head_trail_mm);
     let projector = inputs.calibration.projector();
@@ -326,13 +332,14 @@ fn first_panel(
             project: &project,
         },
     );
+    let hidden_percent = occluders.as_ref().and_then(|_| painted.hidden_percent());
     let text = panel_one::lines(
         inputs.facts,
         occluders.as_ref().map(Occluders::span_mm),
         painted,
         reported_head_px.is_some(),
     );
-    (whole, text)
+    (whole, text, hidden_percent)
 }
 
 /// The current layer's toolpath and, when it lays supports alone, the object
