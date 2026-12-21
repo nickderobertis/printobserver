@@ -101,6 +101,8 @@ mod looking;
 mod observing;
 #[path = "journeys/operating.rs"]
 mod operating;
+#[path = "journeys/outside_resuming.rs"]
+mod outside_resuming;
 #[path = "journeys/pairing.rs"]
 mod pairing;
 #[path = "journeys/planned_changing.rs"]

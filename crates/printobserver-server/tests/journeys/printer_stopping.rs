@@ -73,7 +73,7 @@ const STALL_MESSAGE: &str = "The printer stopped itself: its extruder motor stal
 
 /// A clock the journey steps: the host's own time, plus what has been stepped.
 #[derive(Debug, Default)]
-struct SteppedClock {
+pub(crate) struct SteppedClock {
     /// What has been stepped, in seconds.
     stepped_s: AtomicI64,
 }
@@ -81,11 +81,16 @@ struct SteppedClock {
 impl SteppedClock {
     /// Step the clock to `minutes` after it started.
     fn to_minutes(&self, minutes: i64) {
-        self.stepped_s.store(minutes * 60, Ordering::SeqCst);
+        self.to_seconds(minutes * 60);
+    }
+
+    /// Step the clock to `seconds` after it started.
+    pub(crate) fn to_seconds(&self, seconds: i64) {
+        self.stepped_s.store(seconds, Ordering::SeqCst);
     }
 
     /// What has been stepped, in seconds.
-    fn stepped_s(&self) -> i64 {
+    pub(crate) fn stepped_s(&self) -> i64 {
         self.stepped_s.load(Ordering::SeqCst)
     }
 }
@@ -104,17 +109,17 @@ impl Clock for SteppedClock {
 }
 
 /// A real server watching the scripted `OctoPrint` print the generated file.
-struct Bench {
+pub(crate) struct Bench {
     /// The journey's root, holding the server's state.
     _root: TempDir,
     /// The configuration the server runs under.
     config: ServerConfig,
     /// The scripted printer.
-    octoprint: ScriptedOctoPrint,
+    pub(crate) octoprint: ScriptedOctoPrint,
     /// The clock the server reads.
-    clock: Arc<SteppedClock>,
+    pub(crate) clock: Arc<SteppedClock>,
     /// The supervising agent.
-    agent: Arc<StandInAgent>,
+    pub(crate) agent: Arc<StandInAgent>,
     /// The server, while it runs.
     server: Option<Running>,
     /// The event log between the server and the durable store.
@@ -122,9 +127,9 @@ struct Bench {
     /// The client, presenting the operator's credential.
     client: reqwest::Client,
     /// The file being printed.
-    gcode: Gcode,
+    pub(crate) gcode: Gcode,
     /// The print, once the watch adopted it.
-    print_id: String,
+    pub(crate) print_id: String,
     /// `OctoPrint`'s word for the job's state, and the file position.
     job: Mutex<(String, i64)>,
     /// The firmware behind the scripted `OctoPrint`, for the journeys that
@@ -135,7 +140,15 @@ struct Bench {
 impl Bench {
     /// A server watching the scripted printer print the generated file, early
     /// in it, with its index built; scheduled checks come every `interval`.
-    async fn printing(interval: Duration) -> Self {
+    pub(crate) async fn printing(interval: Duration) -> Self {
+        Self::printing_with(interval, |_| {}).await
+    }
+
+    /// [`Self::printing`], under a configuration `configure` has changed.
+    pub(crate) async fn printing_with(
+        interval: Duration,
+        configure: impl FnOnce(&mut toml::Value),
+    ) -> Self {
         let octoprint = ScriptedOctoPrint::start();
         let gcode = gcode();
         octoprint.holds_file(FILE, gcode.text.clone().into_bytes(), ANALYSED_MM);
@@ -148,6 +161,7 @@ impl Bench {
             "octoprint.api_key",
             toml::Value::String(octoprint.api_key()),
         );
+        configure(&mut configured);
         let path = write(root.path(), &configured);
         let mut config = ServerConfig::load(&path).expect("the configuration is accepted");
         config.printer_poll = POLL;
@@ -187,13 +201,13 @@ impl Bench {
         bench
     }
 
-    fn server(&self) -> &Running {
+    pub(crate) fn server(&self) -> &Running {
         self.server.as_ref().expect("the server is running")
     }
 
     /// Stop the server and start another over the same state, the same
     /// printer and the same clock.
-    async fn restart(&mut self) {
+    pub(crate) async fn restart(&mut self) {
         if let Some(server) = self.server.take() {
             server.stop().await;
         }
@@ -204,7 +218,7 @@ impl Bench {
     }
 
     /// Wait until the push socket is open and its reader has taken it.
-    async fn connected(&self) {
+    pub(crate) async fn connected(&self) {
         let deadline = tokio::time::Instant::now() + PATIENCE;
         while self.octoprint.open_sockets() == 0 {
             assert!(
@@ -217,7 +231,7 @@ impl Bench {
     }
 
     /// Have `OctoPrint` report the job in this state at this file position.
-    fn reports(&self, state: &str, at: i64) {
+    pub(crate) fn reports(&self, state: &str, at: i64) {
         *self.job.lock().expect("the job is not poisoned") = (state.to_owned(), at);
         self.firmware().position = at;
         let mut job = JobScript::printing(FILE, self.gcode.size(), at, PRINT_TIME_S);
@@ -226,25 +240,25 @@ impl Bench {
     }
 
     /// Have the job reach this file position, in the state it is in.
-    fn at(&self, at: i64) {
+    pub(crate) fn at(&self, at: i64) {
         let state = self.job.lock().expect("the job is not poisoned").0.clone();
         self.reports(&state, at);
     }
 
     /// Have the job go to this state, where it is.
-    fn state(&self, state: &str) {
+    pub(crate) fn state(&self, state: &str) {
         let at = self.position();
         self.reports(state, at);
     }
 
     /// Where the job is in the file.
-    fn position(&self) -> i64 {
+    pub(crate) fn position(&self) -> i64 {
         self.job.lock().expect("the job is not poisoned").1
     }
 
     /// Wait until the job has been read `reads` more times, so every poll a
     /// defect could act in has run.
-    async fn polled(&self, reads: usize) {
+    pub(crate) async fn polled(&self, reads: usize) {
         let target = self.octoprint.job_reads() + reads;
         let deadline = tokio::time::Instant::now() + PATIENCE;
         while self.octoprint.job_reads() < target {
@@ -259,13 +273,13 @@ impl Bench {
 
     /// Step the clock to `minutes` after the journey began, and let the watch
     /// read the machine at that time.
-    async fn at_minute(&self, minutes: i64) {
+    pub(crate) async fn at_minute(&self, minutes: i64) {
         self.clock.to_minutes(minutes);
         self.polled(3).await;
     }
 
     /// One JSON read of the versioned surface.
-    async fn get(&self, path: &str) -> Value {
+    pub(crate) async fn get(&self, path: &str) -> Value {
         let response = self
             .client
             .get(format!("{}{path}", self.server().base_url()))
@@ -281,7 +295,7 @@ impl Bench {
     }
 
     /// The print's events of one kind, oldest first.
-    async fn events(&self, kind: &str) -> Vec<Value> {
+    pub(crate) async fn events(&self, kind: &str) -> Vec<Value> {
         let answer = self
             .get(&format!("/prints/{}/history?limit=500", self.print_id))
             .await;
@@ -297,7 +311,7 @@ impl Bench {
     }
 
     /// Wait until the print's history holds `count` events of one kind.
-    async fn until(&self, kind: &str, count: usize) -> Vec<Value> {
+    pub(crate) async fn until(&self, kind: &str, count: usize) -> Vec<Value> {
         let deadline = tokio::time::Instant::now() + PATIENCE;
         loop {
             let found = self.events(kind).await;
@@ -314,7 +328,7 @@ impl Bench {
     }
 
     /// Wait until the printer's history holds `count` events of one kind.
-    async fn printer_events(&self, kind: &str, count: usize) -> Vec<Value> {
+    pub(crate) async fn printer_events(&self, kind: &str, count: usize) -> Vec<Value> {
         let deadline = tokio::time::Instant::now() + PATIENCE;
         loop {
             let found: Vec<Value> = self.get("/history?limit=500").await["events"]
@@ -337,7 +351,7 @@ impl Bench {
     }
 
     /// How many events of each printer-stop kind the print's history holds.
-    async fn stop_counts(&self) -> [usize; 3] {
+    pub(crate) async fn stop_counts(&self) -> [usize; 3] {
         [
             self.events("printer_stop_reached").await.len(),
             self.events("printer_stop_waiting").await.len(),
@@ -346,7 +360,7 @@ impl Bench {
     }
 
     /// The printer stop the status read answers.
-    async fn status_stop(&self) -> Value {
+    pub(crate) async fn status_stop(&self) -> Value {
         self.get(&format!("/prints/{}/status", self.print_id))
             .await
             .get("printer_stop")
@@ -355,7 +369,7 @@ impl Bench {
     }
 
     /// Ask for one action as `client`, with this body, answering the answer.
-    async fn ask(&self, client: &reqwest::Client, action: &str, body: &Value) -> Value {
+    pub(crate) async fn ask(&self, client: &reqwest::Client, action: &str, body: &Value) -> Value {
         let response = client
             .post(format!(
                 "{}/prints/{}/actions/{action}",
@@ -370,14 +384,14 @@ impl Bench {
     }
 
     /// Ask for one action as the operator, with these fields beside the reason.
-    async fn operator(&self, action: &str, fields: Value) -> Value {
+    pub(crate) async fn operator(&self, action: &str, fields: Value) -> Value {
         let mut body = json!({ "reason": "the operator asked for it", "actor": "operator" });
         merge(&mut body, fields);
         self.ask(&self.client, action, &body).await
     }
 
     /// Ask for one action as the agent, from inside a turn an alert gave it.
-    async fn as_agent(&self, action: &str, fields: Value) -> Value {
+    pub(crate) async fn as_agent(&self, action: &str, fields: Value) -> Value {
         self.agent.hold_turns();
         let issued = self.agent.passes().len();
         self.alert().await;
@@ -398,12 +412,12 @@ impl Bench {
     }
 
     /// When the job started, as `Obico` reports it.
-    fn job_started(&self) -> i64 {
+    pub(crate) fn job_started(&self) -> i64 {
         printobserver_core::unix_seconds(self.clock.now()) - PRINT_TIME_S
     }
 
     /// Post one body to the ingress, as `Obico`'s plugin posts it.
-    async fn post(&self, body: &Value) {
+    pub(crate) async fn post(&self, body: &Value) {
         let status = reqwest::Client::new()
             .post(format!("{}?token={SECRET}", self.server().ingress_url()))
             .header(reqwest::header::CONTENT_TYPE, "application/json")
@@ -416,7 +430,7 @@ impl Bench {
     }
 
     /// Post one body to the ingress and wait until the server has handled it.
-    async fn ingress(&self, body: &Value) {
+    pub(crate) async fn ingress(&self, body: &Value) {
         let mut completions = self.server().completions();
         self.post(body).await;
         completions.changed().await.expect("the handling finishes");
@@ -425,7 +439,7 @@ impl Bench {
     /// `Obico`'s failure alert about this print, posted without waiting for
     /// its handling: that handling is the turn it gives, which a journey holds
     /// open to act from inside it.
-    async fn alert(&self) {
+    pub(crate) async fn alert(&self) {
         let mut alert = failure_alert(OBICO_PRINT, "http://127.0.0.1:1/frame.jpg");
         alert["event"]["print_paused"] = json!(false);
         alert["print"]["filename"] = json!(FILE);
@@ -434,7 +448,7 @@ impl Bench {
     }
 
     /// `Obico`'s filament-change notification about this print.
-    async fn filament_change(&self) {
+    pub(crate) async fn filament_change(&self) {
         self.ingress(&json!({
             "event": { "type": "FilamentChange", "is_warning": false, "print_paused": false },
             "printer": { "id": 17, "name": "Prusa MK4" },
@@ -452,7 +466,7 @@ impl Bench {
     /// The extruder stalls with the job at `at`: the firmware takes what it
     /// was sent and had not run yet behind its screen, prints the stall, then
     /// says it waits for a person, and reports the parked head.
-    async fn stalls_at(&self, at: i64) -> Value {
+    pub(crate) async fn stalls_at(&self, at: i64) -> Value {
         self.at(at);
         self.polled(2).await;
         {
@@ -466,7 +480,7 @@ impl Bench {
     }
 
     /// The extruder stalls again, at `at`, after an earlier stop ended.
-    async fn stalls_second_time(&self, at: i64) -> Value {
+    pub(crate) async fn stalls_second_time(&self, at: i64) -> Value {
         self.at(at);
         self.polled(2).await;
         self.octoprint
@@ -475,12 +489,12 @@ impl Bench {
     }
 
     /// The firmware behind the scripted `OctoPrint`.
-    fn firmware(&self) -> MutexGuard<'_, Firmware> {
+    pub(crate) fn firmware(&self) -> MutexGuard<'_, Firmware> {
         self.firmware.lock().expect("the firmware is not poisoned")
     }
 
     /// Hand the firmware everything `OctoPrint` passed on since it last looked.
-    fn hands_on(&self, firmware: &mut Firmware) {
+    pub(crate) fn hands_on(&self, firmware: &mut Firmware) {
         firmware.receives(
             &self.octoprint.job_requests(),
             self.octoprint.tool_target_requests(),
@@ -495,7 +509,7 @@ impl Bench {
 
     /// Have `OctoPrint` report what the firmware is doing, and let the watch
     /// read it.
-    async fn publishes(&self) {
+    pub(crate) async fn publishes(&self) {
         let (state, at, target_c, nozzle_c) = {
             let firmware = self.firmware();
             (
@@ -512,7 +526,7 @@ impl Bench {
     }
 
     /// The firmware takes what it was sent, and `OctoPrint` reports it.
-    async fn firmware_takes(&self) {
+    pub(crate) async fn firmware_takes(&self) {
         {
             let mut firmware = self.firmware();
             self.hands_on(&mut firmware);
@@ -521,7 +535,7 @@ impl Bench {
     }
 
     /// The firmware takes what it was sent and runs one step of its own time.
-    async fn firmware_steps(&self) {
+    pub(crate) async fn firmware_steps(&self) {
         {
             let mut firmware = self.firmware();
             self.hands_on(&mut firmware);
@@ -532,13 +546,13 @@ impl Bench {
 
     /// The printer's heater timeout: it drops the nozzle target to 0 C, and
     /// the nozzle cools.
-    async fn heater_times_out(&self) {
+    pub(crate) async fn heater_times_out(&self) {
         self.firmware().heater_times_out();
         self.publishes().await;
     }
 
     /// A person presses Continue at the printer's stall screen.
-    async fn continue_pressed(&self) {
+    pub(crate) async fn continue_pressed(&self) {
         {
             let mut firmware = self.firmware();
             self.hands_on(&mut firmware);
@@ -550,7 +564,7 @@ impl Bench {
     /// Step the firmware until it has warmed up, asserting at every step that
     /// the job has not moved, that the nozzle only warms, and that the stop
     /// is still open, held by `held_by`; answer how many steps it took.
-    async fn warms_up(&self, held_by: &str) -> usize {
+    pub(crate) async fn warms_up(&self, held_by: &str) -> usize {
         let at = self.position();
         let mut steps = 0;
         let mut was_c = self.firmware().nozzle_c;
@@ -585,7 +599,7 @@ impl Bench {
     }
 
     /// Every pause and every resume `OctoPrint` was sent, by its `action`.
-    fn pauses_and_resumes(&self) -> Vec<String> {
+    pub(crate) fn pauses_and_resumes(&self) -> Vec<String> {
         self.octoprint
             .job_requests()
             .iter()
@@ -620,7 +634,7 @@ async fn boot(
     (running, held)
 }
 
-fn merge(body: &mut Value, fields: Value) {
+pub(crate) fn merge(body: &mut Value, fields: Value) {
     if let Value::Object(fields) = fields {
         for (key, value) in fields {
             body[key] = value;
@@ -629,7 +643,7 @@ fn merge(body: &mut Value, fields: Value) {
 }
 
 /// What an action's answer decided: `accepted`, or the refusal's name.
-fn decided(answer: &Value) -> String {
+pub(crate) fn decided(answer: &Value) -> String {
     let decision = &answer["record"]["decision"];
     let rejected = &decision["rejected"];
     match (decision.as_str(), rejected) {
@@ -645,14 +659,14 @@ fn decided(answer: &Value) -> String {
 }
 
 /// The refusal one answer carries, as its fields.
-fn refusal<'answer>(answer: &'answer Value, reason: &str) -> &'answer Value {
+pub(crate) fn refusal<'answer>(answer: &'answer Value, reason: &str) -> &'answer Value {
     let found = &answer["record"]["decision"]["rejected"][reason];
     assert!(found.is_object(), "{answer} is not refused {reason}");
     found
 }
 
 /// The body of a resume a person approved.
-fn approved() -> Value {
+pub(crate) fn approved() -> Value {
     json!({ "user_approved": true })
 }
 
@@ -662,7 +676,7 @@ fn feedrate() -> Value {
 }
 
 /// Where in layer 138 the extruder stalls.
-fn stall_position(bench: &Bench) -> i64 {
+pub(crate) fn stall_position(bench: &Bench) -> i64 {
     bench.gcode.in_layer(STALL_LAYER, 300)
 }
 
