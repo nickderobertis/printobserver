@@ -242,10 +242,10 @@ def test_the_configuration_grants_both_chamber_actions_to_the_agent_and_the_oper
         "set_chamber_fan" in granted.get("system", []),
         describing=f"`set_chamber_fan` granted to the system: {granted.get('system')}",
     )
+    allowed = safety.get("allowed")
+    bounds = allowed if isinstance(allowed, dict) else {}
     equal(
-        safety.get("allowed", {}).get("chamber_fan")
-        if isinstance(safety.get("allowed"), dict)
-        else None,
+        bounds.get("chamber_fan"),
         {"min": 0.0, "max": 100.0},
         describing="the chamber fans' bound",
     )
