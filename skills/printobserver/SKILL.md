@@ -85,7 +85,7 @@ stop.
 
 Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
 bed of the right sheet, naming its label: textured-pei, bronze or gold;
-smooth-pei, grey or dark; never PLA on textured or PETG on smooth; nozzle and
+smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
 short oval; not a hairline scratch, sheet lines, logo, glare, pegs, holes, the
