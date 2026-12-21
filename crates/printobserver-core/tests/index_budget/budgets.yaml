@@ -1,6 +1,5 @@
 schema_version: 1
 budgets:
-  # llmlint: ignore[budgets_track_product_owner_outcomes] suppressions.toml has the reason.
   - id: agent-context-added-tokens
     description: >-
       Tokens print facts add to each agent check: the model input tokens one
