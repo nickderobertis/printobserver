@@ -16,16 +16,19 @@
 //! share of it are recorded beside it; and the heap is counted over the whole build by the counting
 //! global allocator this binary runs under, from a baseline taken once the
 //! written plate is held, so the held plate is outside it while the read
-//! buffer and the built index are inside. The context answer is then rendered at the layer naming
-//! the most extrusion types, through the labelled rendering the program a turn
-//! runs prints it in (`printobserver_types::labelled`), and the
-//! bytes the plan's facts add are converted to tokens at the ratio the
-//! `spike-check-costs` spike measured.
+//! buffer and the built index are inside. The facts a turn is handed are then
+//! rendered at the layer naming the most extrusion types, with every chamber
+//! and heatbreak field written and a chamber target warning standing, through
+//! the code that fills a turn's prompt (`printobserver_types::shown`, after
+//! `printobserver_core::context::turn_facts`), and the bytes the counted facts
+//! take there are converted to tokens at the ratio the `spike-check-costs`
+//! spike measured. A counted fact missing from what was rendered fails the
+//! journey, naming it.
 //!
 //! Each figure is written to this project's `telemetry/`, which the budgets'
 //! commands read; `onebudgetspec check` is the only judge of them. What this
 //! asserts is the workload — that the generated slice is the shape the budgets
-//! name — and no bound on any figure.
+//! name, and that every counted fact is rendered — and no bound on any figure.
 //!
 //! A binary and an Nx project of its own, because streaming seventy-eight
 //! megabytes is the slowest thing the core's tests would otherwise do.
@@ -39,10 +42,13 @@ use std::time::{Duration, Instant};
 
 use cpu_time::ThreadTime;
 use peak_alloc::PeakAlloc;
-use printobserver_core::{GcodeIndex, IndexBuilder, PlanMismatch, PrintContext, Rise};
-use printobserver_printer_api::GcodeSink as _;
+use printobserver_core::context::turn_facts;
+use printobserver_core::{
+    ChamberFacts, ChamberHeatCause, GcodeIndex, HeatbreakFacts, IndexBuilder, PlanMismatch,
+    PrintContext, Rise,
+};
+use printobserver_printer_api::{ChamberFanMode, GcodeSink as _};
 use printobserver_types::contract::Sample;
-use printobserver_types::labelled::{self, fields};
 use printobserver_types::serde_json::{self, Value, json};
 
 use crate::generator::{FINAL_Z_MM, LAYERS, LongPlate, PIECE, Shape};
@@ -80,24 +86,37 @@ const LONG_PLATE: [(&str, f64); 6] = [
     ("most_types_in_one_layer", 8.0),
 ];
 
-/// The plan's facts the budget `agent-context-added-tokens` counts: the layer
-/// and its height, the extrusion types, the final height, the slicer's time
-/// left, the flow factor and fan speed in force, the objects with their bed
-/// areas, the height risen since an earlier frame, and the settings the plan
-/// says are wrong.
-const COUNTED_FACTS: [&str; 11] = [
-    "layer",
-    "z_mm",
-    "types",
-    "final_z_mm",
-    "minutes_left",
-    "flow_factor",
-    "fan_percent",
-    "object_count",
-    "objects",
-    "rise",
-    "at_odds",
+/// The facts the budget `agent-context-added-tokens` counts, each by its place
+/// in the facts a turn's prompt carries: of the slicer's plan, the layer and
+/// its height, the extrusion types, the final height, the slicer's time left,
+/// the flow factor and fan speed in force, the objects with their bed areas,
+/// the height risen since an earlier frame and the settings the plan says are
+/// wrong; every field of the chamber and of the heatbreak; and the standing
+/// warnings' causes.
+const COUNTED_FACTS: [&str; 18] = [
+    "slicer.layer",
+    "slicer.z_mm",
+    "slicer.types",
+    "slicer.final_z_mm",
+    "slicer.minutes_left",
+    "slicer.flow_factor",
+    "slicer.fan_percent",
+    "slicer.object_count",
+    "slicer.objects",
+    "slicer.rise",
+    "slicer.at_odds",
+    "chamber.actual_c",
+    "chamber.target_c",
+    "chamber.target_sent",
+    "chamber.fan",
+    "heatbreak.actual_c",
+    "heatbreak.target_c",
+    "heat_warnings",
 ];
+
+/// The facts counted whole: every field of each is counted, so its key and
+/// its braces are what the facts add too.
+const COUNTED_OBJECTS: [&str; 2] = ["chamber", "heatbreak"];
 
 /// How many objects the long plate labels: eight guards and eight pads.
 const OBJECTS: usize = 16;
@@ -205,15 +224,16 @@ fn built() -> Built {
     }
 }
 
-/// The context answer at the layer naming the most types, as a turn reads it.
+/// The facts at the layer naming the most types, as a turn's prompt carries
+/// them.
 struct Rendered {
     /// The layer.
     layer: Option<usize>,
     /// How many types it names.
     most_types: usize,
-    /// The bytes each plan field's lines take.
+    /// The bytes each counted fact takes in the prompt.
     per_field: serde_json::Map<String, Value>,
-    /// The bytes the budget's counted facts take.
+    /// The bytes the budget's counted facts take together.
     counted: usize,
     /// The bytes every plan field takes.
     every: usize,
@@ -221,9 +241,29 @@ struct Rendered {
     objects: usize,
 }
 
-/// Render the context at the layer naming the most types, and measure what
-/// the plan's lines take.
-fn rendered(index: &GcodeIndex) -> Rendered {
+/// One counted fact's place in the facts a turn's prompt carries.
+fn place(fact: &str) -> Vec<&str> {
+    fact.split('.').collect()
+}
+
+/// The facts with one fact taken out, rendered again as the prompt renders
+/// them; `None` when the facts carry no such fact.
+fn without(facts: &Value, fact: &str) -> Option<String> {
+    let mut facts = facts.clone();
+    let path = place(fact);
+    let (last, parents) = path.split_last()?;
+    let mut at = &mut facts;
+    for parent in parents {
+        at = at.get_mut(*parent)?;
+    }
+    at.as_object_mut()?.remove(*last)?;
+    Some(serde_json::to_string(&facts).expect("the facts render"))
+}
+
+/// The facts the workload names: the slicer's plan at the layer naming the
+/// most types, every chamber and heatbreak field written, a chamber target
+/// the printer never received, and that warning standing.
+fn workload_context(index: &GcodeIndex) -> (PrintContext, Option<usize>, usize, usize) {
     let (most_types, position) = index.busiest_layer().expect("the plate plans layers");
     let plan = index.plan_at(position);
     assert_eq!(plan.types.len(), most_types);
@@ -250,37 +290,70 @@ fn rendered(index: &GcodeIndex) -> Rendered {
         PlanMismatch::FanOffOverBridges,
         PlanMismatch::FlowLowOverWalls,
     ];
-    let mut with_plan = PrintContext::sample_full();
-    with_plan.slicer = Some(plan);
-    // The labelled lines `printobserver context` prints, through the one
-    // rendering the program itself uses.
-    let lines = fields(&json!({
-        "context": serde_json::to_value(&with_plan).expect("a context renders")
-    }));
+    let mut context = PrintContext::sample_full();
+    context.slicer = Some(plan);
+    // The chamber and the heatbreak at the readings the motivating print's
+    // report carried, every field written, with a target the printer never
+    // received and that warning standing.
+    context.chamber = Some(ChamberFacts {
+        actual_c: Some(41.61),
+        target_c: Some(35.0),
+        target_sent: false,
+        fan: ChamberFanMode::Automatic,
+    });
+    context.heatbreak = Some(HeatbreakFacts {
+        actual_c: Some(50.45),
+        target_c: Some(36.0),
+    });
+    context.heat_warnings = vec![ChamberHeatCause::TargetNotSent];
+    (context, layer, most_types, objects)
+}
+
+/// Render the facts at the layer naming the most types through the code that
+/// fills a turn's prompt, and measure what each counted fact takes there.
+fn rendered(index: &GcodeIndex) -> Rendered {
+    let (context, layer, most_types, objects) = workload_context(index);
+    let agent = context.for_agent(None);
+    let event = agent
+        .recent_events
+        .first()
+        .map(|event| event.id)
+        .expect("the context carries an event");
+    let facts = turn_facts(&agent, event).expect("the facts are an object");
+    // What a turn's prompt carries, through the one rendering the prompt
+    // itself is filled with.
+    let shown = printobserver_types::shown::shown(&facts).expect("the facts render");
+    let facts: Value = serde_json::from_str(&shown).expect("the prompt's facts are JSON");
     let mut per_field = serde_json::Map::new();
-    let mut counted = 0_usize;
-    let mut every = 0_usize;
-    for line in &lines {
-        let Some(field) = line.0.strip_prefix("context.slicer.") else {
-            continue;
-        };
-        let field = field.split('.').next().unwrap_or(field);
-        let bytes = labelled::line(line).len();
-        every += bytes;
-        if COUNTED_FACTS.contains(&field) {
-            counted += bytes;
-        }
-        let held = per_field.entry(field).or_insert(json!(0));
-        *held = json!(held.as_u64().unwrap_or(0) + u64::try_from(bytes).expect("a count"));
-    }
-    // Every counted fact is one the plan answers at that layer: a field
-    // renamed or dropped would otherwise leave the count short in silence.
+    let mut stripped = facts.clone();
     for fact in COUNTED_FACTS {
-        assert!(
-            per_field.contains_key(fact),
-            "the plan answers no {fact} at the layer measured: {per_field:?}"
+        // Every counted fact is one the facts carry: a field renamed or
+        // dropped would otherwise leave the count short in silence.
+        let Some(less) = without(&facts, fact) else {
+            panic!("the prompt's facts carry no {fact}: {shown}");
+        };
+        per_field.insert(
+            fact.to_owned(),
+            json!(shown.len().saturating_sub(less.len())),
         );
+        let path = place(fact);
+        let (last, parents) = path.split_last().expect("a fact names a field");
+        let mut at = &mut stripped;
+        for parent in parents {
+            at = at.get_mut(*parent).expect("the fact's parent is carried");
+        }
+        if let Some(fields) = at.as_object_mut() {
+            fields.remove(*last);
+        }
     }
+    for whole in COUNTED_OBJECTS {
+        if let Some(fields) = stripped.as_object_mut() {
+            fields.remove(whole);
+        }
+    }
+    let rest = serde_json::to_string(&stripped).expect("the facts render");
+    let counted = shown.len().saturating_sub(rest.len());
+    let every = without(&facts, "slicer").map_or(0, |less| shown.len().saturating_sub(less.len()));
     Rendered {
         layer,
         most_types,
@@ -360,7 +433,7 @@ fn one_long_plate_is_indexed_and_its_plan_rendered() {
         "agent-context.json",
         &json!({ "added_tokens": added_tokens }),
         &json!({
-            "rendering": "labelled lines, as `printobserver context` prints them",
+            "rendering": "compact JSON, as a turn's prompt carries the facts",
             "layer": rendered.layer,
             "types_at_that_layer": rendered.most_types,
             "added_bytes_per_field": rendered.per_field,
@@ -368,7 +441,7 @@ fn one_long_plate_is_indexed_and_its_plan_rendered() {
             "counted_bytes": rendered.counted,
             "objects": rendered.objects,
             "bytes_per_object": figure(
-                rendered.per_field["objects"].as_u64().unwrap_or(0)
+                rendered.per_field["slicer.objects"].as_u64().unwrap_or(0)
             ) / figure(rendered.objects.max(1)),
             "every_plan_field_bytes": rendered.every,
             "every_plan_field_tokens": figure(rendered.every) * TOKENS_PER_BYTE,

@@ -615,7 +615,7 @@ pub(crate) struct WatchState {
 
 impl WatchState {
     /// Whether the push channel is anything but open now.
-    const fn channel_is_down(&self) -> bool {
+    pub(crate) const fn channel_is_down(&self) -> bool {
         !matches!(self.channel, Channel::Open)
     }
 }

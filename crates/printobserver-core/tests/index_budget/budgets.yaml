@@ -1,37 +1,42 @@
 schema_version: 1
 budgets:
+  # llmlint: ignore[budgets_track_product_owner_outcomes] suppressions.toml has the reason.
   - id: agent-context-added-tokens
     description: >-
-      Agent tokens added per check by the new context facts: the model input
-      tokens one scheduled check adds to the print's conversation through this
-      plan — the context answer's new fields (layer, Z, extrusion types, final
-      height, slicer time left, flow factor, fan speed, the objects with
-      their bed areas, and — at their longest, as the manager's ruling a9 added
-      them — the height risen since a frame half an hour back and both
-      settings named as at odds with the plan), as the labelled lines `printobserver context` prints
-      them, plus the turn prompt template's bytes beyond its bytes at commit
-      0f1c113e — converted from bytes to tokens at the tokens-per-byte ratio
-      spike-check-costs measured. Detail: added bytes per field, bytes per
+      Tokens print facts add to each agent check: the model input tokens one
+      scheduled check adds to the print's conversation through the facts a
+      turn is handed — the slicer plan's facts (layer, Z, extrusion types,
+      final height, slicer time left, flow factor, fan speed, the objects with
+      their bed areas, the height risen since a frame half an hour back and
+      both settings named as at odds with the plan), every field of the
+      chamber (its reading, its standing target, whether the printer received
+      that target and its fan mode) and of the heatbreak (its reading and its
+      target), the standing heat warning's cause, and — once each is in the
+      facts — the bed's height and the camera's verdict — counted as the
+      turn's own prompt carries them: compact JSON, rendered by the one
+      function that fills the prompt (`printobserver_types::shown`, after
+      `turn_facts`), plus the turn prompt template's bytes beyond its bytes at
+      commit 0f1c113e, converted from bytes to tokens at 0.385 tokens a byte.
+      An agent can still run `printobserver context` itself, which prints the
+      longer labelled form; that is not what a turn is handed and is not
+      counted here. Detail: the added bytes of each counted field, bytes per
       object, the prompt's added bytes, the ratio and the layer measured.
-      Inner measure, because the approved concern is the tokens these facts
-      add; a whole turn's input, about 64,000 tokens, moves with the frame and
-      history and would hide a change this size. Workload: one scheduled
-      check of a 2.5 h print (76 checks per print at the default 120 s
-      interval, in one conversation that re-reads each check), at the layer
-      with the most extrusion types of the generated long plate (up to 8
-      types), with its 16 labelled objects (8 guards and 8 pads) and flow and
-      fan set; the spike measured the five layer facts at +330 B of context;
-      the agent side runs Claude Code's default model, measured as
-      claude-opus-5-5; text only, no added image. Basis: arithmetic —
-      spike-check-costs (its tokens row) measured +127 input tokens per check
-      for +330 B (median of 2 real `claude-code` turns per variant,
-      claude-opus-5-5, cache included), so 0.385 tokens per byte, on host
-      U-17UN402ICR95C on 2026-11-01; flow, fan and 16 objects as unnamed
-      whole-millimetre rectangles were estimated at about 410 B (about 80 B
-      flow and fan, 18 B per object), about 158 tokens, so about 285 in all.
-      The threshold, 400, is the manager's, replacing an earlier 200 that the
-      new fields make infeasible; arithmetic, because those fields' bytes were
-      estimated. Read from the telemetry the
+      Inner measure, because the concern is the tokens these facts add; a
+      whole turn's input, about 64,000 tokens, moves with the frame and the
+      conversation and would hide a change this size. Workload: one scheduled
+      check of a 2.5 h print (76 checks at the default 120 s interval, in one
+      conversation that re-reads each check), at the layer with the most
+      extrusion types of the generated long plate (8 types, 16 labelled
+      objects, flow and fan set), with every chamber and heatbreak field
+      written, a chamber target that never reached the printer and its
+      warning standing. Basis: arithmetic — 0.385 tokens a byte is a real
+      measurement, +127 input tokens per check for +330 B (median of 2 real
+      `claude-code` turns per variant, claude-opus-5-5, cache included);
+      counted as the labelled lines the same plan facts were 396 tokens
+      (1,029 B) and as the prompt carries them 273 (709 B), and the chamber,
+      heatbreak and warning fields add about 62 tokens and the bed's height
+      and camera's verdict about 33, about 368 of 400 once both are in. The
+      threshold, 400, is unchanged. Read from the telemetry the
       `printobserver-core-index-budget:test` journey records; the command
       changes to the repository root first, because onebudgetspec runs it in
       this file's directory.

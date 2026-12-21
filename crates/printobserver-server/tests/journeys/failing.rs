@@ -171,7 +171,8 @@ fn body(kind: Option<printobserver_core::ActionKind>) -> Value {
         printobserver_core::ActionKind::SetBedTargetC => {
             object.insert("target_c".to_owned(), json!(60.0));
         }
-        printobserver_core::ActionKind::SetFanPercent => {
+        printobserver_core::ActionKind::SetFanPercent
+        | printobserver_core::ActionKind::SetChamberFan => {
             object.insert("percent".to_owned(), json!(40.0));
         }
         printobserver_core::ActionKind::AcknowledgeFailure => {

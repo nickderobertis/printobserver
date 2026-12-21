@@ -5006,3 +5006,9 @@ rule = "clippy::too_many_lines"
 file = "crates/printobserver-core/src/supervisor.rs"
 site = "pub(crate) async fn issue_decided_action("
 reason = "The chokepoint is one function by design: `crates/printobserver-core/tests/journeys/chokepoint.rs` refuses an action method of the printer port named anywhere else in this crate, so every arm that reaches the printer — each action, each recovery call, the chamber commands and the chamber fans' return at an expiry — has to sit in it. Splitting it to meet the line count would be exactly the second call site that check exists to refuse."
+
+[[suppression]]
+rule = "budgets_track_product_owner_outcomes"
+file = "crates/printobserver-core/tests/index_budget/budgets.yaml"
+site = "- id: agent-context-added-tokens"
+reason = "This entry measures, on purpose, a part of what `supervisor-tokens-per-print` holds: the tokens one check's facts add. The whole-print figure, millions of tokens over a print's checks, moves with the camera image and the conversation and would hide a change of this size, so the part is held to its own bound while the whole stays registered beside it. The entry was already registered; this change only corrects how it counts."

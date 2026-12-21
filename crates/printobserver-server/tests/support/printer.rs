@@ -25,7 +25,7 @@ use std::time::Duration;
 /// on alone.
 const PATIENCE: Duration = Duration::from_millis(400);
 
-use printobserver_printer_api::{Adjustable, PrinterCommand, PrinterState};
+use printobserver_printer_api::{Adjustable, ChamberFanMode, PrinterCommand, PrinterState};
 use printobserver_printer_api::{
     BoxFuture, FileFacts, FilePrint, HeaterSnapshot, JobSnapshot, PrinterError, PrinterPort,
     PrinterSnapshot, ToolFilament,
@@ -53,6 +53,10 @@ pub enum Call {
     BedTarget(f64),
     /// Set the fan percentage.
     Fan(f64),
+    /// Set the chamber's target temperature.
+    ChamberTarget(f64),
+    /// Run the chamber's fans in one mode.
+    ChamberFans(ChamberFanMode),
     /// Send one of the port's own commands, which this machine refuses as a
     /// printer with no push channel does.
     Command(PrinterCommand),
@@ -75,6 +79,8 @@ struct Held {
     gcode: Vec<(String, Vec<u8>)>,
     /// How many whole-file reads were asked of each file, by name.
     gcode_reads: Vec<String>,
+    /// How the chamber's fans were last asked to run.
+    chamber_fans: Option<ChamberFanMode>,
 }
 
 /// A printer these journeys drive the server against.
@@ -162,6 +168,7 @@ impl RecordingPrinter {
                 files: Vec::new(),
                 gcode: Vec::new(),
                 gcode_reads: Vec::new(),
+                chamber_fans: None,
             }),
             meeting: Mutex::new((0, 0)),
             arrived: Condvar::new(),
@@ -444,7 +451,12 @@ impl RecordingPrinter {
         held.snapshot.feedrate_factor = Some(feedrate(f64::NAN));
     }
 
-    /// What one adjustable reads as now, when the machine reports it.
+    /// What one adjustable reads as now, when the machine reports it: the
+    /// chamber fans' speed as they were last asked to hold one.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a thread panicked while it held the machine's state.
     #[must_use]
     pub fn value_of(&self, adjustable: Adjustable) -> Option<f64> {
         let snapshot = self.snapshot();
@@ -452,7 +464,17 @@ impl RecordingPrinter {
             Adjustable::Feedrate => snapshot.feedrate_factor,
             Adjustable::Flowrate => snapshot.flowrate_factor,
             Adjustable::Fan => snapshot.fan_percent,
-            Adjustable::ChamberFan => None,
+            Adjustable::ChamberFan => {
+                return match self
+                    .held
+                    .lock()
+                    .expect("the machine is not poisoned")
+                    .chamber_fans
+                {
+                    Some(ChamberFanMode::Percent { percent }) => Some(percent),
+                    Some(ChamberFanMode::Automatic) | None => None,
+                };
+            }
             Adjustable::BedTarget => snapshot.bed.as_ref().and_then(|heater| heater.target_c),
             Adjustable::ToolTarget { tool } => usize::try_from(tool)
                 .ok()
@@ -517,7 +539,8 @@ impl RecordingPrinter {
                     printobserver_printer_api::FAN_PERCENT_RANGE,
                 ));
             }
-            Call::Command(_) => {}
+            Call::ChamberFans(mode) => held.chamber_fans = Some(*mode),
+            Call::ChamberTarget(_) | Call::Command(_) => {}
         }
         held.calls.push(call);
     }
@@ -700,6 +723,16 @@ impl PrinterPort for RecordingPrinter {
 
     fn set_fan_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
         self.took(Call::Fan(percent));
+        Box::pin(async move { Ok(()) })
+    }
+
+    fn set_chamber_target_c(&self, target_c: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
+        self.took(Call::ChamberTarget(target_c));
+        Box::pin(async move { Ok(()) })
+    }
+
+    fn set_chamber_fan(&self, mode: ChamberFanMode) -> BoxFuture<'_, Result<(), PrinterError>> {
+        self.took(Call::ChamberFans(mode));
         Box::pin(async move { Ok(()) })
     }
 

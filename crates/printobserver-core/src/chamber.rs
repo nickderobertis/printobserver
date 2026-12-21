@@ -55,7 +55,8 @@
 //! at a percentage. Both go through the one chokepoint every action takes, and
 //! a command the host's endpoint took is done only once its terminal shows it
 //! going out ([`SENT_WAIT`]): one it dropped is recorded as failed with the
-//! host's own reason, and changes nothing standing.
+//! host's own reason, and changes nothing standing. While the push channel is
+//! down there is no terminal to read, and the host's own answer decides.
 
 use core::fmt::Write as _;
 use std::collections::{BTreeMap, BTreeSet};
@@ -774,7 +775,9 @@ impl Supervisor {
         command: &ChamberCommand,
         answered: Result<(), PrinterError>,
     ) -> Result<(), PrinterError> {
-        if answered.is_err() {
+        // With the push channel down there is no terminal to read, and the
+        // host's own answer is all there is.
+        if answered.is_err() || self.watch_state().channel_is_down() {
             self.chamber_watch()
                 .awaited
                 .retain(|held| held.ticket != ticket);
