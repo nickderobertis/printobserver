@@ -658,9 +658,7 @@ impl Supervisor {
                 .await;
         };
         let written = self.end_printer_stop(print.id, &stop, true).await;
-        // Put back what a failed write took, so the next read retries it. No
-        // journey drives this: the server tier's failing store fails every
-        // read too, so no print or stop exists for it to put back.
+        // Put back what a failed write took, so the next read retries it.
         if written.is_err() {
             self.printer_stops().entry(print.id).or_insert(stop);
         }
@@ -701,9 +699,7 @@ impl Supervisor {
         let written = self
             .append_system_event(print_id, EventBody::of(&payload)?)
             .await;
-        // Put back what a failed write took, so the next read retries it. No
-        // journey drives this: the server tier's failing store fails every
-        // read too, so no print or stop exists for it to put back.
+        // Put back what a failed write took, so the next read retries it.
         if written.is_err()
             && let Some(held) = self.printer_stops().get_mut(&print_id)
         {
@@ -732,7 +728,10 @@ impl Supervisor {
     }
 
     /// Record the stop of a print that is closing over, as the print ends,
-    /// and forget what is held of its pauses.
+    /// and forget what is held of its pauses. The stop is forgotten whether or
+    /// not its end could be written: the print is over, so nothing would read
+    /// it again to retry, and holding it would report a stop on a print that
+    /// has ended.
     ///
     /// # Errors
     ///
@@ -742,14 +741,7 @@ impl Supervisor {
         let Some(stop) = self.printer_stops().remove(&print_id) else {
             return Ok(());
         };
-        let written = self.end_printer_stop(print_id, &stop, false).await;
-        // Put back what a failed write took, so the next read retries it. No
-        // journey drives this: the server tier's failing store fails every
-        // read too, so no print or stop exists for it to put back.
-        if written.is_err() {
-            self.printer_stops().entry(print_id).or_insert(stop);
-        }
-        written
+        self.end_printer_stop(print_id, &stop, false).await
     }
 
     /// Read every open print's stop back from the history, as a server starts:

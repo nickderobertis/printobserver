@@ -1152,8 +1152,9 @@ impl Supervisor {
         self.close_session_of(print_id, reason).await?;
         self.drop_gcode_spool(print_id);
         self.forget_planned_changes(print_id);
-        self.close_printer_stop(print_id).await?;
+        let stop_closed = self.close_printer_stop(print_id).await;
         self.follow_up_end(print_id).await;
+        stop_closed?;
         Ok(true)
     }
 

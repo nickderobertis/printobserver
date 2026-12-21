@@ -17,6 +17,11 @@
 //! heater timeout, and on Continue puts the target back and heats up before it
 //! moves. It records each move it makes with the nozzle's reading and target.
 //!
+//! The event log is the durable store's behind `support/held_events.rs`,
+//! which passes every write through but those a journey tells it to refuse,
+//! so a journey can have one stop's record fail to be written and watch the
+//! running server write it once the store takes it again.
+//!
 //! What is asserted is what a client observes: the history, the status and
 //! context reads, the answer to each action, and what the scripted `OctoPrint`
 //! was sent.
@@ -37,6 +42,7 @@ use printobserver_types::serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::agent::StandInAgent;
+use crate::held_events::HeldEvents;
 use crate::printer_stop_fixture::{
     ANALYSED_MM, BED_C, BUSY_PAUSED_FOR_USER, BUSY_PROCESSING, FILE, Gcode, HOST_PAUSE,
     HOST_PAUSED, NOZZLE_C, PARKED, PLANNED_CHANGE_LAYER, STALL, STALL_LAYER, UNPLANNED_LAYER,
@@ -111,6 +117,8 @@ struct Bench {
     agent: Arc<StandInAgent>,
     /// The server, while it runs.
     server: Option<Running>,
+    /// The event log between the server and the durable store.
+    held: Arc<HeldEvents>,
     /// The client, presenting the operator's credential.
     client: reqwest::Client,
     /// The file being printed.
@@ -146,7 +154,7 @@ impl Bench {
         config.observation_interval = interval;
         let clock = Arc::new(SteppedClock::default());
         let agent = StandInAgent::new();
-        let server = boot(&config, &clock, &agent).await;
+        let (server, held) = boot(&config, &clock, &agent).await;
         let mut bench = Self {
             _root: root,
             config,
@@ -154,6 +162,7 @@ impl Bench {
             clock,
             agent,
             server: Some(server),
+            held,
             client: presenting(OPERATOR),
             gcode,
             print_id: String::new(),
@@ -189,7 +198,9 @@ impl Bench {
         if let Some(server) = self.server.take() {
             server.stop().await;
         }
-        self.server = Some(boot(&self.config, &self.clock, &self.agent).await);
+        let (server, held) = boot(&self.config, &self.clock, &self.agent).await;
+        self.server = Some(server);
+        self.held = held;
         self.connected().await;
     }
 
@@ -455,6 +466,15 @@ impl Bench {
         self.until("printer_stop_reached", 1).await.remove(0)
     }
 
+    /// The extruder stalls again, at `at`, after an earlier stop ended.
+    async fn stalls_second_time(&self, at: i64) -> Value {
+        self.at(at);
+        self.polled(2).await;
+        self.octoprint
+            .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+        self.until("printer_stop_reached", 2).await.remove(1)
+    }
+
     /// The firmware behind the scripted `OctoPrint`.
     fn firmware(&self) -> MutexGuard<'_, Firmware> {
         self.firmware.lock().expect("the firmware is not poisoned")
@@ -576,16 +596,17 @@ impl Bench {
     }
 }
 
-/// Start a server over the configuration, reading this clock.
+/// Start a server over the configuration, reading this clock, with its event
+/// log behind one a journey can have refuse a write.
 async fn boot(
     config: &ServerConfig,
     clock: &Arc<SteppedClock>,
     agent: &Arc<StandInAgent>,
-) -> Running {
-    let stores = Stores::of(Arc::new(
+) -> (Running, Arc<HeldEvents>) {
+    let (stores, held) = HeldEvents::over(Stores::of(Arc::new(
         SqliteStore::open(&config.state_dir).expect("the store opens"),
-    ));
-    Server::start_with_clock(
+    )));
+    let running = Server::start_with_clock(
         config.clone(),
         Ports {
             printer: Arc::new(OctoPrintPrinter::new(config.octoprint.clone())),
@@ -596,7 +617,8 @@ async fn boot(
         Arc::clone(clock) as Arc<dyn Clock>,
     )
     .await
-    .expect("the server starts")
+    .expect("the server starts");
+    (running, held)
 }
 
 /// Put every field of `fields` into `body`.
@@ -873,6 +895,102 @@ async fn a_print_that_ends_while_stopped_ends_its_stop() {
     assert_eq!(bench.stop_counts().await, [1, 2, 1]);
 }
 
+/// A stall while `OctoPrint` reports no file position is still one stop,
+/// naming no layer; it ends once a position is read again and moves on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stall_with_no_file_position_is_a_stop_at_no_layer() {
+    let bench = Bench::printing(UNREACHED).await;
+    let at = stall_position(&bench);
+    bench.at(at);
+    bench.polled(2).await;
+    let mut job = JobScript::printing(FILE, bench.gcode.size(), at, PRINT_TIME_S);
+    job.filepos = None;
+    bench.octoprint.reports("Printing", job);
+    bench.polled(2).await;
+    bench
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let reached = bench.until("printer_stop_reached", 1).await.remove(0);
+    let payload = &reached["payload"];
+    assert!(payload.get("layer").is_none_or(Value::is_null), "{reached}");
+    assert!(payload.get("z_mm").is_none_or(Value::is_null), "{reached}");
+    assert_eq!(
+        payload["message"],
+        json!(
+            "The printer stopped itself: its extruder motor stalled. It is parked and waiting at \
+             its screen. Purge there until plastic flows cleanly, clear the strings off the part, \
+             then press Continue."
+        ),
+        "{reached}"
+    );
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+
+    bench.at(at);
+    bench.polled(3).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+    bench.at(at + 300);
+    bench.until("printer_stop_ended", 1).await;
+}
+
+/// A clock that passes both reminders at once — a host asleep through them —
+/// sends one reminder, the second, which says everything the first does.
+#[tokio::test(flavor = "multi_thread")]
+async fn both_reminders_due_at_once_send_the_second_alone() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.stalls_at(stall_position(&bench)).await;
+    bench.at_minute(30).await;
+    let reminders = bench.until("printer_stop_waiting", 1).await;
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 1, 0]);
+    assert_eq!(
+        reminders[0]["payload"]["reminder"],
+        json!(2),
+        "{reminders:?}"
+    );
+}
+
+/// A reminder or an end the store could not write is written once it can,
+/// and a stop whose print ended as its end could not be written is not held
+/// over the ended print.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_record_the_store_refused_is_written_once_it_can_be() {
+    let bench = Bench::printing(UNREACHED).await;
+    let at = stall_position(&bench);
+    bench.stalls_at(at).await;
+
+    bench.held.refusing_kind("printer_stop_waiting", true);
+    bench.at_minute(10).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+    bench.held.refusing_kind("printer_stop_waiting", false);
+    let reminders = bench.until("printer_stop_waiting", 1).await;
+    assert_eq!(
+        reminders[0]["payload"]["reminder"],
+        json!(1),
+        "{reminders:?}"
+    );
+
+    bench.held.refusing_kind("printer_stop_ended", true);
+    bench.at(at + 300);
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 1, 0]);
+    assert_eq!(bench.status_stop().await["cause"], json!("extruder_stall"));
+    bench.held.refusing_kind("printer_stop_ended", false);
+    bench.until("printer_stop_ended", 1).await;
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 1, 1]);
+
+    let second = bench.stalls_second_time(at + 600).await;
+    bench.held.refusing_kind("printer_stop_ended", true);
+    bench.octoprint.reports("Operational", JobScript::idle());
+    bench.printer_events("print_ended", 1).await;
+    bench.polled(4).await;
+    bench.held.refusing_kind("printer_stop_ended", false);
+    assert_eq!(bench.status_stop().await, Value::Null);
+    bench.at_minute(60).await;
+    assert_eq!(bench.stop_counts().await, [2, 1, 1], "{second}");
+}
+
 /// (4) While a stop waits, an agent's pause, an operator's pause and an
 /// adjustment are each refused `printer_stop_waiting`, no scheduled check
 /// starts, and `OctoPrint` is sent no pause; a cancel goes through.
@@ -891,8 +1009,24 @@ async fn nothing_pauses_or_adjusts_a_print_the_printer_stopped() {
     assert_eq!(refused["since"], reached["received_at"], "{agent}");
     let operator = bench.operator("pause", json!({})).await;
     assert_eq!(decided(&operator), "printer_stop_waiting", "{operator}");
-    let adjusted = bench.operator("set_feedrate_factor", feedrate()).await;
-    assert_eq!(decided(&adjusted), "printer_stop_waiting", "{adjusted}");
+    for (action, fields) in [
+        ("set_feedrate_factor", feedrate()),
+        (
+            "set_flowrate_factor",
+            json!({ "factor": 1.05, "duration_s": 600 }),
+        ),
+        (
+            "set_tool_target_c",
+            json!({ "tool": 0, "target_c": 205.0, "duration_s": 600 }),
+        ),
+        (
+            "set_bed_target_c",
+            json!({ "target_c": 55.0, "duration_s": 600 }),
+        ),
+    ] {
+        let adjusted = bench.operator(action, fields).await;
+        assert_eq!(decided(&adjusted), "printer_stop_waiting", "{adjusted}");
+    }
     let agent_adjusted = bench
         .as_agent(
             "set_fan_percent",
@@ -914,6 +1048,10 @@ async fn nothing_pauses_or_adjusts_a_print_the_printer_stopped() {
     );
     assert!(bench.pauses_and_resumes().is_empty(), "a pause was sent");
     assert_eq!(bench.octoprint.tool_target_requests(), 0);
+    assert!(
+        bench.octoprint.commands().is_empty(),
+        "an adjustment was sent"
+    );
 
     let cancelled = bench.operator("cancel", json!({})).await;
     assert_eq!(decided(&cancelled), "accepted", "{cancelled}");
@@ -1025,6 +1163,14 @@ async fn a_restarted_server_carries_the_stop_on() {
     let ended = bench.until("printer_stop_ended", 1).await.remove(0);
     assert_eq!(ended["payload"]["stop_event_id"], reached["id"], "{ended}");
     bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 2, 1]);
+
+    // A server restarted after the stop ended reads it as over.
+    bench.restart().await;
+    assert_eq!(bench.status_stop().await, Value::Null);
+    let paused = bench.operator("pause", json!({})).await;
+    assert_eq!(decided(&paused), "accepted", "{paused}");
+    bench.at_minute(60).await;
     assert_eq!(bench.stop_counts().await, [1, 2, 1]);
 }
 
