@@ -31,7 +31,7 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 ## The decision order
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for sagging
-   bridges; nothing else has one. Read the stated flow and fan first, settings, never design;
+   bridges, the chamber for a heat warning; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part moved, gone

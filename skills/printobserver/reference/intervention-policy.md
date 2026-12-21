@@ -7,7 +7,8 @@ command, how a bounded intervention is restored, what expiry does when no prior 
 to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, planned and
-unplanned filament changes, and stops the printer makes by itself.
+unplanned filament changes, stops the printer makes by itself, and the
+chamber and the heatbreak.
 
 Every claim here is stated against the thing it describes: the fields a
 rejection carries are the fields the contracts' rejection type declares, the
@@ -519,3 +520,57 @@ A colour that differs from the frame before is expected exactly at a planned
 change: the check after it is quiet when the expected colour is there from the
 change's layer up. Anywhere else it is a finding, which the check pauses for,
 naming what a person must check.
+
+## The chamber and the heatbreak
+
+A printer with an enclosed chamber reports the chamber's temperature and its
+heatbreak's in its own temperature reports. Prusa's firmware 6.8.1 writes the
+chamber as `C@:41.50` and the heatbreak as `X:50.19/36.00`, its temperature and
+its target. `OctoPrint` 1.11.8 parses neither, so printobserver reads both off
+`OctoPrint`'s terminal.
+
+- **Readings.** The status read, the recorded observation and a turn's facts
+  carry the chamber's and the heatbreak's reading while it is under 60 seconds
+  old; an older one is absent rather than stale. A printer that reports neither
+  reads as it did. A turn's facts carry `chamber` — `actual_c`, `target_c`,
+  `target_sent` and `fan` — and `heatbreak` — `actual_c` and `target_c` —
+  beside the frame, every field always written: an actual with no reading in
+  the last minute is `null`, which is unknown rather than normal. Only a
+  printer that has reported no chamber and has no target for one has no
+  `chamber`.
+- **What was really sent.** `OctoPrint` drops every `M141` and `M191` while its
+  printer profile says the printer has no heated chamber, and with no target
+  the printer's automatic chamber fans stay off. So each print keeps its
+  standing chamber target and fan mode, each with whether it was really sent
+  and whose it was: the file's, printobserver's, or a person's through any
+  other command that went through `OctoPrint`. A setting made on the printer's
+  own screen is not visible here and is never guessed.
+- **Warnings.** One `chamber_heat_warning` per cause until that cause clears,
+  each giving the agent a turn at once. `target_not_sent`: the file or an
+  actor asked for a chamber target and `OctoPrint` dropped it.
+  `chamber_hot`: the chamber read 4 °C or more over its standing target for 5
+  minutes; a target `OctoPrint` dropped counts, and the message then says the
+  printer never received it. `heatbreak_hot`: the heatbreak read 8 °C or more
+  over its own target for 5 minutes. Each carries `cause`, the readings,
+  `target_c`, `target_sent` and a `message` naming the fix. A message that
+  tells a person to send the target again names `OctoPrint`'s printer profile
+  setting "Heated chamber" and gives the whole `printobserver
+  restore-chamber` command, with the print's id and a real reason in it. A
+  later `chamber_heat_cleared` names the cause that ended. The facts carry the
+  standing causes as `heat_warnings`.
+- **Acting on it.** `restore_chamber` sends the standing target and fan mode
+  again: a person's own where one of theirs went through `OctoPrint` after
+  the file's, else the file's target with the fans automatic. It takes no
+  value. `set_chamber_fan` holds the fans at a `percent`, bounded by
+  `chamber_fan`; with a duration, its expiry puts back the mode that stood
+  before it. The target goes through `OctoPrint`'s chamber endpoint, so a
+  printer profile with no heated chamber is a `409` refusal rather than
+  silence. Each command is recorded as done only once `OctoPrint`'s terminal
+  shows it going out; one it shows dropped is recorded as failed with
+  `OctoPrint`'s own reason, and changes nothing standing. Both are refused,
+  as every adjustment is, while a printer stop waits or a planned change
+  waits. A configuration that grants neither refuses both.
+
+Heat that nobody can see is heat nobody can fix. A hot chamber or heatbreak
+may explain stringing, curled overhang edges or a scuffed surface; when one
+is warned of, putting its cooling back comes before pausing.

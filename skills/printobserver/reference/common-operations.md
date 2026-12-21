@@ -146,6 +146,8 @@ and the path the latest image was materialized to.
 $ printobserver context --print-id PRINT_ID
 context.bounds.allowed.bed_target.max: 110.0
 context.bounds.allowed.bed_target.min: 0.0
+context.bounds.allowed.chamber_fan.max: 100.0
+context.bounds.allowed.chamber_fan.min: 0.0
 context.bounds.allowed.fan.max: 100.0
 context.bounds.allowed.fan.min: 0.0
 context.bounds.allowed.feedrate.max: 1.5
@@ -428,6 +430,56 @@ record.request.action.actor: operator
 record.request.action.duration_s: 300
 record.request.action.percent: 80.0
 record.request.action.reason: more cooling over a small overhang
+record.request.actor: operator
+record.request.requested_at: TIMESTAMP
+```
+
+### set_chamber_fan
+
+Hold the chamber's fans at a speed. With a duration, its expiry puts back how
+they ran before it.
+
+```console
+$ printobserver set-chamber-fan --print-id PRINT_ID --actor operator --percent 60 --duration-s 600 --reason "the chamber runs hot over its target"
+intervention.action_id: ID
+intervention.adjustable: chamber_fan
+intervention.applied_at: TIMESTAMP
+intervention.applied_value: 60.0
+intervention.expires_at: TIMESTAMP
+intervention.id: ID
+intervention.outcome: still_active
+intervention.print_id: PRINT_ID
+record.decision: accepted
+record.executed_at: TIMESTAMP
+record.id: ID
+record.outcome: succeeded
+record.print_id: PRINT_ID
+record.request.action.action: set_chamber_fan
+record.request.action.actor: operator
+record.request.action.duration_s: 600
+record.request.action.percent: 60.0
+record.request.action.reason: the chamber runs hot over its target
+record.request.actor: operator
+record.request.requested_at: TIMESTAMP
+```
+
+### restore_chamber
+
+Send the chamber's standing target and fan mode again: a person's own where
+they set one, else the file's target with the fans back on their own. A
+`chamber_heat_warning` naming a target the printer never received gives this
+command whole, with the print's id and its reason in it.
+
+```console
+$ printobserver restore-chamber --print-id PRINT_ID --actor operator --reason "OctoPrint dropped the chamber target"
+record.decision: accepted
+record.executed_at: TIMESTAMP
+record.id: ID
+record.outcome: succeeded
+record.print_id: PRINT_ID
+record.request.action.action: restore_chamber
+record.request.action.actor: operator
+record.request.action.reason: OctoPrint dropped the chamber target
 record.request.actor: operator
 record.request.requested_at: TIMESTAMP
 ```

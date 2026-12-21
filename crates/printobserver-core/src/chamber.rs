@@ -178,6 +178,7 @@ pub struct ChamberFacts {
     pub target_c: Option<f64>,
     /// Whether the printer received the standing target. Both values are
     /// real: a target the host dropped was never sent to the printer.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     #[schemars(extend("x-two-valued-fact" = true))]
     pub target_sent: bool,
     /// How its fans run, as the last command the printer received says.
@@ -261,6 +262,7 @@ pub struct ChamberHeatWarningPayload {
     pub target_c: Option<f64>,
     /// Whether the printer received that target. Both values are real: a
     /// target the host dropped was never sent.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     #[schemars(extend("x-two-valued-fact" = true))]
     pub target_sent: bool,
     /// What is wrong and how to put it right, for a person, in plain

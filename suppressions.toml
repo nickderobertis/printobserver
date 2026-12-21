@@ -5012,3 +5012,15 @@ rule = "budgets_track_product_owner_outcomes"
 file = "crates/printobserver-core/tests/index_budget/budgets.yaml"
 site = "- id: agent-context-added-tokens"
 reason = "This entry measures, on purpose, a part of what `supervisor-tokens-per-print` holds: the tokens one check's facts add. The whole-print figure, millions of tokens over a print's checks, moves with the camera image and the conversation and would hide a change of this size, so the part is held to its own bound while the whole stays registered beside it. The entry was already registered; this change only corrects how it counts."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/chamber.rs"
+site = "pub target_sent: bool,"
+reason = "Both values are real states of the chamber's standing target, which the schema marks `x-two-valued-fact`: the printer received it, or the host dropped it and the printer never did. It is no tag over other fields — the target stands either way, and a chamber hot over a target the host dropped is warned about all the same — so a variant per value would only restate the target twice."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub target_sent: bool,"
+reason = "Generated from core's `ChamberFacts` and `ChamberHeatWarningPayload`, whose `target_sent` field the schema marks `x-two-valued-fact`: whether the printer received the chamber's standing target is a yes-or-no fact, and both answers are states a chamber is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."

@@ -497,6 +497,42 @@ Reached at `POST /v1/prints/{print_id}/actions/set_fan_percent`.
 
 **Failures.** `rejected` when the policy refuses: the answer is still the record, and it carries the rejection's reason, the value asked for and the range allowed, which is what a second request is composed from. `refused` when the policy accepted it and the machine did not. `unreachable` when nothing answers at the configured address.
 
+### restore-chamber
+
+Send the chamber's standing target and fan mode to the printer again: a person's own target and fan speed where one of theirs went through `OctoPrint` after the file's, and otherwise the file's own target with the fans handed back to the printer. It takes no value, and is done only once `OctoPrint`'s terminal shows each command going out.
+
+Reached at `POST /v1/prints/{print_id}/actions/restore_chamber`.
+
+**Arguments.**
+
+- `--print-id` — the print this command is about (required).
+- `--actor` — who is asking (required).
+- `--actor-file` — the path of a file carrying that value instead (optional).
+- `--reason` — why this change is being made, in the actor's own words (required).
+
+**Output.** The action record, carrying the request, who asked, the reason and the policy's decision; and what the printer said, when the request reached it and it refused.
+
+**Failures.** `rejected` when the policy refuses: the answer is still the record, and it carries the rejection's reason. `refused` when the policy accepted it and the machine did not: `OctoPrint`'s chamber endpoint answers `409` while its printer profile says the printer has no heated chamber, and a command its terminal shows dropped is recorded as failed with `OctoPrint`'s own reason, never as done. `unreachable` when nothing answers at the configured address.
+
+### set-chamber-fan
+
+Hold the chamber's fans at a percentage. Bounded, and temporary when a duration is given: its expiry puts back the fan mode that stood before it, the fans running on their own included.
+
+Reached at `POST /v1/prints/{print_id}/actions/set_chamber_fan`.
+
+**Arguments.**
+
+- `--print-id` — the print this command is about (required).
+- `--actor` — who is asking (required).
+- `--actor-file` — the path of a file carrying that value instead (optional).
+- `--duration-s` — how long the change stands for, in whole seconds (optional).
+- `--percent` — the percentage asked for (required).
+- `--reason` — why this change is being made, in the actor's own words (required).
+
+**Output.** The action record, carrying the request, who asked, the reason and the policy's decision; the bounded intervention it opened, when it opened one; and what the printer said, when the request reached it and it refused.
+
+**Failures.** `rejected` when the policy refuses: the answer is still the record, and it carries the rejection's reason, the value asked for and the range allowed, which is what a second request is composed from. `refused` when the policy accepted it and the machine did not, a command `OctoPrint`'s terminal shows dropped included. `unreachable` when nothing answers at the configured address.
+
 ### acknowledge-failure
 
 Write down what was made of a failure event, and what should happen next. It asks nothing of the machine and is valid from every state.
