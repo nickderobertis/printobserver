@@ -32,8 +32,10 @@ use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
 use printobserver_panels::compose::IMAGE_HEIGHT;
 use printobserver_panels::occlusion::QUEUED_MOVES;
+use printobserver_panels::sheet_edges::DIMMED;
 use printobserver_panels::{
-    BedPose, CameraCalibration, CheckImage, CheckImageInputs, compose_check_image,
+    BedPose, CameraCalibration, CheckImage, CheckImageInputs, SheetEdgesInputs,
+    compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
 use printobserver_server::check_images::not_grown_note;
@@ -1540,7 +1542,7 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
                 && note.contains("no print is named")
                 && note.ends_with(
-                    "no sheet was found in it, so no close-up of the sheet's edges is shown"
+                    "no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown"
                 ),
             "{installer}: {look}"
         );
@@ -1554,7 +1556,9 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
 /// A look at the printer of a recorded start-check frame, whose camera the
 /// configured calibration does not fit, answers the whole frame over a
 /// close-up of the sheet's edges and clips, located in the frame itself: the
-/// bed check before a start sees the purge strand by the right clip enlarged.
+/// bed check before a start sees the purge strand by the right clip enlarged,
+/// and the frame dimmed beyond the sheet and its clips, the note saying only
+/// what lies on them counts.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_frame() {
     let bytes = slice("jar-top-petg.gcode");
@@ -1587,7 +1591,8 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         let note = look["image_note"].as_str().unwrap_or_default();
         assert!(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
-                && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale"),
+                && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale")
+                && note.ends_with("panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"),
             "{installer}: {look}"
         );
         let shown = image::load_from_memory(
@@ -1601,16 +1606,32 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
             .to_luma8();
         assert_eq!(shown.width(), 1280, "{installer}");
         assert!(shown.height() > 32 + 720 + 32, "{installer}: no close-up");
-        let (mut off, mut samples) = (0.0, 0.0);
+        let located = sheet_edges(&SheetEdgesInputs {
+            frame_jpeg: &shot,
+            calibration: None,
+        })
+        .expect("the frame decodes")
+        .expect("the sheet is located in the frame");
+        let (mut kept, mut dimmed) = ((0.0, 0.0), (0.0, 0.0));
         for y in (0..720).step_by(9) {
             for x in (0..1280).step_by(9) {
-                off += (f64::from(shown.get_pixel(x, y + 32).0[0])
-                    - f64::from(whole.get_pixel(x, y).0[0]))
-                .abs();
-                samples += 1.0;
+                let frame = f64::from(whole.get_pixel(x, y).0[0]);
+                let panel = f64::from(shown.get_pixel(x, y + 32).0[0]);
+                if located.outside_the_clips([f64::from(x) + 0.5, f64::from(y) + 0.5]) {
+                    dimmed = (dimmed.0 + (panel - frame * DIMMED).abs(), dimmed.1 + 1.0);
+                } else {
+                    kept = (kept.0 + (panel - frame).abs(), kept.1 + 1.0);
+                }
             }
         }
-        assert!(off / samples < 4.0, "{installer}: panel 1 is not the frame");
+        assert!(
+            kept.1 > 0.0 && kept.0 / kept.1 < 4.0,
+            "{installer}: panel 1 is not the frame on the sheet and its clips"
+        );
+        assert!(
+            dimmed.1 > 0.0 && dimmed.0 / dimmed.1 < 4.0,
+            "{installer}: panel 1 is not dimmed beyond the sheet and its clips"
+        );
         started.server.stop().await;
     }
 }

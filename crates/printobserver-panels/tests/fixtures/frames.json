@@ -792,6 +792,15 @@
    "z_mm": 5.0,
    "progress_pct": 50.148,
    "file_position_bytes": 1159456
+  },
+  {
+   "case": "bed-and-sheet-check",
+   "file": "clear-smooth-pei-20261007-075606.jpg",
+   "source": "tests/real-prints/bed-and-sheet-check/clear-smooth-pei-20261007-075606.jpg",
+   "captured_at": null,
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
   }
  ]
 }

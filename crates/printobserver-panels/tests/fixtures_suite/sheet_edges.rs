@@ -7,11 +7,14 @@
 //! What a start's bed check relies on is held on the image as decoded: the
 //! whole frame above, the sheet's edges below at twice its scale, each strip
 //! showing the edge with the sheet below and its surroundings above, and the
-//! purge strand by the right clip on the two frames that carry one.
+//! purge strand by the right clip on the two frames that carry one. Panel 1
+//! is the frame as it is on the sheet, its edges and its clips, and dimmed
+//! beyond them: a strand on the frame's side panel beside a clear sheet, which
+//! the start check once held a start over, is dimmed with the rest.
 
 use image::RgbImage;
 use printobserver_panels::{
-    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges,
+    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges, sheet_edges::DIMMED,
 };
 
 use crate::support::{decoded, frame, root};
@@ -32,6 +35,12 @@ const START_CHECK_FRAMES: [&str; 8] = [
 /// it, read off the frames by hand: its darkest pixels run from (1084, 198) to
 /// (1062, 234).
 const STRAND: [[f64; 2]; 3] = [[1084.0, 199.0], [1075.0, 214.0], [1064.0, 232.0]];
+
+/// The white strand lying on the frame's left side panel, off the bed, beside
+/// the clear smooth sheet of `bed-and-sheet-check`'s 07:56:06 frame: its
+/// brightest pixels, read off the frame by hand, from (306, 476) along to
+/// (338, 487) and back down to (326, 507).
+const SIDE_PANEL_STRAND: [[u32; 2]; 4] = [[306, 476], [324, 481], [338, 487], [326, 507]];
 
 /// The supervising model's no-resize bound: the long edge, and the image's
 /// tokens counted in 28-pixel squares.
@@ -134,20 +143,71 @@ fn every_start_check_frame_shows_its_sheets_edges_at_twice_the_scale() {
             assert_eq!(edges.located_by, LocatedBy::Frame, "{file}");
             holds_the_shape(file, &edges, 1280);
             shows_the_edge(file, &edges);
-            // Panel 1 is the frame as it is: a 1280x720 frame is not rescaled.
-            let image = image_of(&edges);
-            let source = decoded("bed-clear-check", file);
-            let off: f64 = (0..720)
-                .step_by(9)
-                .flat_map(|y| (0..1280).step_by(9).map(move |x| [x, y]))
-                .map(|[x, y]| (grey(&image, [x, y + 32]) - grey(&source, [x, y])).abs())
-                .sum::<f64>()
-                / (80.0 * 143.0);
-            assert!(
-                off < 4.0,
-                "{file}: panel 1 is {off} grey levels off the frame"
-            );
+            is_the_frame_dimmed_beyond_the_clips(file, &edges, &decoded("bed-clear-check", file));
         }
+    }
+}
+
+/// Panel 1 of a 1280x720 frame, which is not rescaled, is the frame as it is
+/// on the sheet, its edges and the band where its clips stand, and the frame
+/// at [`DIMMED`] of its brightness beyond them.
+fn is_the_frame_dimmed_beyond_the_clips(what: &str, edges: &SheetEdges, source: &RgbImage) {
+    let image = image_of(edges);
+    let (mut kept, mut kept_off, mut dimmed, mut dimmed_off) = (0.0, 0.0, 0.0, 0.0);
+    for y in (0..720).step_by(9) {
+        for x in (0..1280).step_by(9) {
+            let shown = grey(&image, [x, y + 32]);
+            let frame = grey(source, [x, y]);
+            if edges.outside_the_clips([f64::from(x) + 0.5, f64::from(y) + 0.5]) {
+                dimmed += 1.0;
+                dimmed_off += (shown - frame * DIMMED).abs();
+            } else {
+                kept += 1.0;
+                kept_off += (shown - frame).abs();
+            }
+        }
+    }
+    assert!(
+        kept > 0.0 && dimmed > 0.0,
+        "{what}: {kept} kept, {dimmed} dimmed"
+    );
+    assert!(
+        kept_off / kept < 4.0,
+        "{what}: the sheet and its clips are {} grey levels off the frame",
+        kept_off / kept
+    );
+    assert!(
+        dimmed_off / dimmed < 4.0,
+        "{what}: beyond the clips is {} grey levels off the dimmed frame",
+        dimmed_off / dimmed
+    );
+}
+
+/// A strand on the frame's side panel beside a clear sheet lies beyond the
+/// sheet and its clips, and panel 1 dims it; the sheet itself, and the clip
+/// and connector at its lower-right edge, are shown as the frame shows them.
+#[test]
+fn a_strand_on_the_side_panel_beside_the_sheet_is_dimmed_and_the_sheet_is_not() {
+    let file = "clear-smooth-pei-20261007-075606.jpg";
+    let edges = made("bed-and-sheet-check", file, None);
+    let source = decoded("bed-and-sheet-check", file);
+    is_the_frame_dimmed_beyond_the_clips(file, &edges, &source);
+    let image = image_of(&edges);
+    for [x, y] in SIDE_PANEL_STRAND {
+        let point = [f64::from(x) + 0.5, f64::from(y) + 0.5];
+        assert!(edges.outside_the_clips(point), "{file}: ({x}, {y}) is kept");
+        let (shown, frame) = (grey(&image, [x, y + 32]), grey(&source, [x, y]));
+        assert!(
+            shown < frame * DIMMED + 6.0 && shown + 40.0 < frame,
+            "{file}: ({x}, {y}) shown at {shown} of {frame}"
+        );
+    }
+    // The sheet's centre, and the clip and connector block at its lower right.
+    for point in [[640.0, 420.0], [950.0, 500.0], [985.0, 440.0]] {
+        assert!(
+            !edges.outside_the_clips(point),
+            "{file}: {point:?} is dimmed"
+        );
     }
 }
 

@@ -297,16 +297,16 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
 
 /// What the line of a look at the printer adds when the frame shows no sheet
 /// to cut a close-up of its edges from.
-pub const NO_SHEET_CLAUSE: &str =
-    "; no sheet was found in it, so no close-up of the sheet's edges is shown";
+pub const NO_SHEET_CLAUSE: &str = "; no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown";
 
-/// The line saying a look at the printer was shown the whole frame over a
-/// close-up of the sheet's edges and clips. It begins as every whole frame's
+/// The line saying a look at the printer was shown the whole frame, dimmed
+/// beyond the sheet and its clips, over a close-up of the sheet's edges and
+/// clips. It begins as every whole frame's
 /// line does, because panel 1 is that frame, scaled the same way.
 #[must_use]
 pub fn sheet_edges_note(reason: &WholeFrameReason) -> String {
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"
     )
 }
 
