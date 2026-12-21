@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+  "oneOf": [
+    {
+      "const": "operator",
+      "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+      "type": "string"
+    },
+    {
+      "const": "agent",
+      "description": "The supervising agent, through printobserver.",
+      "type": "string"
+    },
+    {
+      "const": "system",
+      "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumedBy"
+}

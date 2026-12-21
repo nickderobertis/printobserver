@@ -23,7 +23,7 @@ use crate::records::{
 };
 use printobserver_printer_api::Adjustable;
 use printobserver_printer_api::{PrinterSnapshot, PrinterState};
-use printobserver_types::{EventBody, EventSource, FileName, PrintId, Timestamp};
+use printobserver_types::{EventBody, EventId, EventSource, FileName, PrintId, Timestamp};
 
 use crate::bounds::{Bounds, effective_bounds};
 use crate::clock::plus_seconds;
@@ -33,6 +33,7 @@ use crate::kinds::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, PreflightCheckedPayload,
     agent_source, operator_source, system_source,
 };
+use crate::resumes::Over;
 use crate::store::EventDraft;
 use crate::supervisor::{Issued, Supervisor};
 
@@ -178,7 +179,8 @@ impl Supervisor {
         };
         let issued = self.issue_action(request, decision, Some(print_id)).await?;
         let source = source_of(&actor);
-        self.write_decision_down(print_id, &source, &action, &issued, preflight.as_ref())
+        let requested = self
+            .write_decision_down(print_id, &source, &action, &issued, preflight.as_ref())
             .await?;
         if !issued.succeeded() {
             return Ok(ActionOutcome {
@@ -187,11 +189,8 @@ impl Supervisor {
                 intervention: None,
             });
         }
-        // Only a change to the machine starts the agent's interval again.
-        if actor.class() == ActorClass::Agent && changes_the_machine(action.kind()) {
-            self.note_agent_action(print_id, self.clock().paced());
-        }
-        self.follow_an_accepted_action(print_id, &action, snapshot.as_ref());
+        self.follow_an_accepted_action(print_id, &action, snapshot.as_ref(), requested)
+            .await?;
         if let PrintAction::StartPrint {
             manifest,
             file_name,
@@ -265,19 +264,20 @@ impl Supervisor {
         action: &PrintAction,
         issued: &Issued,
         preflight: Option<&Preflight>,
-    ) -> Result<(), CoreError> {
+    ) -> Result<EventId, CoreError> {
         // Every request is written down here, taken or refused.
         self.note_stop_asked(print_id, action);
-        self.append_action_event(
-            print_id,
-            source.clone(),
-            EventBody::of(&ActionRequestedPayload {
-                action_id: issued.record.id,
-                action: action.clone(),
-                actor: action.actor().clone(),
-            })?,
-        )
-        .await?;
+        let requested = self
+            .append_action_event(
+                print_id,
+                source.clone(),
+                EventBody::of(&ActionRequestedPayload {
+                    action_id: issued.record.id,
+                    action: action.clone(),
+                    actor: action.actor().clone(),
+                })?,
+            )
+            .await?;
         // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
         if let Some(checked) = preflight {
             self.append_action_event(
@@ -301,7 +301,7 @@ impl Supervisor {
             )
             .await?;
         }
-        Ok(())
+        Ok(requested)
     }
 
     /// What an accepted request is checked against beyond the decision, and
@@ -451,14 +451,19 @@ impl Supervisor {
 
     /// What one action that went through does to what the supervisor holds of
     /// its print: the detector's pause, the agent's own pause
-    /// ([`crate::resumes`]), and whether the running turn acknowledged its
-    /// event by command.
-    fn follow_an_accepted_action(
+    /// ([`crate::resumes`]), what holds it, and whether the running turn
+    /// acknowledged its event by command.
+    async fn follow_an_accepted_action(
         &self,
         print_id: PrintId,
         action: &PrintAction,
         snapshot: Option<&PrinterSnapshot>,
-    ) {
+        requested: EventId,
+    ) -> Result<(), CoreError> {
+        // Only a change to the machine starts the agent's interval again.
+        if action.actor().class() == ActorClass::Agent && changes_the_machine(action.kind()) {
+            self.note_agent_action(print_id, self.clock().paced());
+        }
         self.follow_the_detectors_pause(print_id, action, snapshot);
         match (action.actor().class(), action) {
             (ActorClass::Agent, PrintAction::Pause { .. }) => self.note_agent_pause(print_id),
@@ -479,6 +484,8 @@ impl Supervisor {
         {
             self.note_acknowledged_by_turn(print_id);
         }
+        self.follow_a_pause_or_resume(print_id, action, requested)
+            .await
     }
 
     /// What one action that went through does to a pause the detector made.
@@ -515,14 +522,16 @@ impl Supervisor {
         }
     }
 
-    /// Append one event about an action, sourced from whoever asked for it.
+    /// Append one event about an action, sourced from whoever asked for it,
+    /// answering the event it was written as.
     async fn append_action_event(
         &self,
         print_id: PrintId,
         source: EventSource,
         body: EventBody,
-    ) -> Result<(), CoreError> {
-        self.stores()
+    ) -> Result<EventId, CoreError> {
+        let written = self
+            .stores()
             .events
             .append_event(EventDraft {
                 print_id: Some(print_id),
@@ -532,7 +541,43 @@ impl Supervisor {
                 raw: None,
             })
             .await?;
-        Ok(())
+        Ok(written.id)
+    }
+
+    /// What a pause or a resume that went through does to what holds its
+    /// print ([`crate::resumes`]): a pause holds it over the reason it was
+    /// asked for, under the request's own event, and a resume ends whatever
+    /// held it and is recorded as it is sent.
+    async fn follow_a_pause_or_resume(
+        &self,
+        print_id: PrintId,
+        action: &PrintAction,
+        requested: EventId,
+    ) -> Result<(), CoreError> {
+        if !matches!(
+            action,
+            PrintAction::Pause { .. } | PrintAction::Resume { .. }
+        ) {
+            return Ok(());
+        }
+        let print = self.stores().prints.print(print_id).await?;
+        let Some(print) = print.filter(|print| print.ended_at.is_none()) else {
+            return Ok(());
+        };
+        match action {
+            PrintAction::Pause { reason, actor } => {
+                self.note_held(
+                    print.id,
+                    Some(Over::asked(actor.class(), reason, requested)),
+                    false,
+                );
+                Ok(())
+            }
+            PrintAction::Resume { actor, .. } => {
+                self.note_resumed_here(&print, actor.class()).await
+            }
+            _ => Ok(()),
+        }
     }
 
     /// The bounds in force for one print: the envelope, narrowed by its manifest.

@@ -1,0 +1,30 @@
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+  "properties": {
+    "event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The event the pause or the stop was recorded as."
+    },
+    "reason": {
+      "description": "The reason given for the pause, or what stopped the printer.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reason",
+    "event_id"
+  ],
+  "title": "ResumedOver",
+  "type": "object"
+}

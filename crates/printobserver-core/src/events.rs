@@ -228,6 +228,11 @@ impl Supervisor {
             && detection.paused_the_print
         {
             self.note_detector_pause(print.id, event.id, detection);
+            self.note_held(
+                print.id,
+                Some(crate::resumes::Over::detector(detection.warning, event.id)),
+                false,
+            );
         }
         let camera_frame = if alert.detection.is_some() && carried.image.is_some() {
             self.alert_camera_frame(&print, &event).await
@@ -1020,6 +1025,7 @@ impl Supervisor {
             .slicer_plan(print, job.as_ref(), &interventions)
             .await?;
         let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
+        let last_resume = self.last_resume(print, job.as_ref());
         Ok(PrintContext {
             print: print.clone(),
             printer,
@@ -1032,6 +1038,7 @@ impl Supervisor {
             detector: self.detector_health_for(print.id),
             slicer,
             printer_stop,
+            last_resume,
         })
     }
 

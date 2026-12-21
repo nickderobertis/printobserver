@@ -377,6 +377,9 @@ class AgentContext(TypedDict):
     interventions: list[Intervention]
     # The error the job stopped on, when it stopped on one.
     job_error: NotRequired[JobError | None]
+    # The print's latest resume: who made it, how long ago, over what, and
+    # whether the print has moved since. Absent when none is recorded.
+    last_resume: NotRequired[LastResume | None]
     # The most recent image, whose path is answered beside the context and
     # whose record states its digest.
     latest_image: NotRequired[ImageRef | None]
@@ -1930,6 +1933,25 @@ class LastPrint(TypedDict):
     tallest_mm: float
 
 
+class LastResume(TypedDict):
+    """`LastResume`, as the contracts declare it.
+
+    The print's latest resume, as the supervision context states it.
+    """
+
+    # How long ago, in whole seconds.
+    ago_s: int
+    # Whether the job's file position has moved past where it stood as the
+    # print was resumed. Until it has, the print has not caught up: the file
+    # position, the layer and the frame may all still be from before.
+    moved: bool
+    # Who resumed it.
+    resumed_by: ResumedBy
+    # The pause or the printer stop it ended; absent when nothing recorded
+    # one.
+    resumed_over: NotRequired[ResumedOver | None]
+
+
 class LoadedSpool(TypedDict):
     """`LoadedSpool`, as the contracts declare it.
 
@@ -3082,6 +3104,29 @@ class PrintRecord(TypedDict):
     provider_print_id: NotRequired[int | None]
     # The state the print is in.
     state: PrinterState
+
+
+class PrintResumedPayload(TypedDict):
+    """`PrintResumedPayload`, as the contracts declare it.
+
+    A print carried on after a pause or a printer stop. Recorded once for
+    each
+    resume, however it was made; a planned change's own
+    `filament_change_planned_resumed` is never one of these.
+    """
+
+    # Who resumed the print, where when that is known, after how long and
+    # over what, in one plain sentence for a person.
+    message: str
+    # How long it was held, in whole seconds.
+    paused_s: int
+    # Who resumed it.
+    resumed_by: ResumedBy
+    # The pause or the printer stop it ended; absent when nothing recorded
+    # one.
+    resumed_over: NotRequired[ResumedOver | None]
+    # Where it was resumed.
+    route: ResumeRoute
 
 
 class PrintSegmentKey(TypedDict):
@@ -4323,6 +4368,29 @@ class Reported(TypedDict):
     value: float
 
 
+# Where a resume was made, claimed only as far as the evidence shows it.
+ResumeRoute: TypeAlias = Literal["printobserver", "octoprint", "printer", "unknown"]
+
+
+# Who resumed a print. Any resume printobserver did not make itself is the
+# operator's.
+ResumedBy: TypeAlias = Literal["operator", "agent", "system"]
+
+
+class ResumedOver(TypedDict):
+    """`ResumedOver`, as the contracts declare it.
+
+    What a resume carried the print on from: the pause or the printer stop
+    it
+    ended.
+    """
+
+    # The event the pause or the stop was recorded as.
+    event_id: EventId
+    # The reason given for the pause, or what stopped the printer.
+    reason: str
+
+
 class Rise(TypedDict):
     """`Rise`, as the contracts declare it.
 
@@ -5525,6 +5593,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "port_failure": PortFailurePayload,
     "preflight_checked": PreflightCheckedPayload,
     "print_ended": PrintEndedPayload,
+    "print_resumed": PrintResumedPayload,
     "print_started": PrintStartedPayload,
     "print_untracked": PrintUntrackedPayload,
     "printer_connection_changed": PrinterConnectionChangedPayload,
@@ -5726,6 +5795,12 @@ def payload_of(
 
 @overload
 def payload_of(event: EventRecord, kind: Literal["print_ended"]) -> PrintEndedPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["print_resumed"]
+) -> PrintResumedPayload | None: ...
 
 
 @overload
@@ -6304,6 +6379,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "ref": "JobError"
+      }
+     }
+    },
+    "last_resume": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "LastResume"
       }
      }
     },
@@ -9094,6 +9178,44 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "LastResume": {
+  "struct": {
+   "fields": {
+    "ago_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "moved": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "resumed_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "resumed_over": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumedOver"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "LoadedSpool": {
   "struct": {
    "fields": {
@@ -11110,6 +11232,51 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "PrintResumedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "paused_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "resumed_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "resumed_over": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumedOver"
+      }
+     }
+    },
+    "route": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeRoute"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrintSegmentKey": {
   "struct": {
    "fields": {
@@ -12762,6 +12929,43 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ResumeRoute": {
+  "enum": [
+   "printobserver",
+   "octoprint",
+   "printer",
+   "unknown"
+  ]
+ },
+ "ResumedBy": {
+  "enum": [
+   "operator",
+   "agent",
+   "system"
+  ]
+ },
+ "ResumedOver": {
+  "struct": {
+   "fields": {
+    "event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
      }
     }
    },

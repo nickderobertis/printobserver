@@ -98,6 +98,7 @@ use crate::kinds::{
 use crate::planned::position_of;
 use crate::records::RejectionReason;
 use crate::records::{ActionKind, ActorClass, PolicyDecision, PrintAction, PrintRecord};
+use crate::resumes::Over;
 use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT};
 use crate::supervisor::Supervisor;
 
@@ -289,7 +290,7 @@ const fn heater_note(heater_off: bool) -> &'static str {
 }
 
 /// A wait, in the words a person reads it in.
-fn waited_words(waited_s: i64) -> String {
+pub(crate) fn waited_words(waited_s: i64) -> String {
     let unit = |count: i64, one: &str| {
         if count == 1 {
             format!("1 {one}")
@@ -547,9 +548,13 @@ impl Supervisor {
         let cause = match fact {
             TerminalFact::ExtruderStall => PrinterStopCause::ExtruderStall,
             TerminalFact::PauseRequested => PrinterStopCause::PrinterRequest,
-            TerminalFact::ResumeRequested | TerminalFact::Busy | TerminalFact::Position(_) => {
+            TerminalFact::ResumeRequested => {
+                if let Some(print) = self.running_print().await? {
+                    self.note_printer_asked_resume(print.id);
+                }
                 return Ok(());
             }
+            TerminalFact::Busy | TerminalFact::Position(_) => return Ok(()),
         };
         let Some(print) = self.running_print().await? else {
             return Ok(());
@@ -638,6 +643,11 @@ impl Supervisor {
         let event = self
             .append_system_event(print.id, EventBody::of(&reached)?)
             .await?;
+        self.note_held(
+            print.id,
+            Some(Over::printer_stop(&what_happened(&reached), event.id)),
+            true,
+        );
         self.printer_stops().insert(
             print.id,
             OpenStop {
@@ -697,8 +707,9 @@ impl Supervisor {
         // Put back what a failed write took, so the next read retries it.
         if written.is_err() {
             self.printer_stops().entry(print.id).or_insert(stop);
+            return written;
         }
-        written
+        self.note_stop_carried_on(print.id).await
     }
 
     /// Send the reminder due now for one print's stop, when one is.
@@ -774,6 +785,7 @@ impl Supervisor {
     /// The store's own error when the end could not be recorded.
     pub(crate) async fn close_printer_stop(&self, print_id: PrintId) -> Result<(), CoreError> {
         self.forget_pause_asked(print_id);
+        self.forget_stop_hold(print_id);
         let Some(stop) = self.printer_stops().remove(&print_id) else {
             return Ok(());
         };

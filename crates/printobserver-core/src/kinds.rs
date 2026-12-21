@@ -1555,6 +1555,173 @@ impl Sample for PrinterStop {
     }
 }
 
+/// Who resumed a print. Any resume printobserver did not make itself is the
+/// operator's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum ResumedBy {
+    /// A person: through printobserver as the operator, in `OctoPrint`, at
+    /// the printer's screen, or anywhere else printobserver did not resume it.
+    Operator,
+    /// The supervising agent, through printobserver.
+    Agent,
+    /// printobserver itself, such as the resume an adjustment under the
+    /// detector's pause earns.
+    System,
+}
+
+/// Where a resume was made, claimed only as far as the evidence shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum ResumeRoute {
+    /// Through printobserver: it sent the resume.
+    Printobserver,
+    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and
+    /// printobserver sent no resume.
+    Octoprint,
+    /// At the printer: its terminal asked its host to resume, or it carried
+    /// on from a stop held at its own screen.
+    Printer,
+    /// Nothing shows where.
+    Unknown,
+}
+
+/// What a resume carried the print on from: the pause or the printer stop it
+/// ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct ResumedOver {
+    /// The reason given for the pause, or what stopped the printer.
+    pub reason: String,
+    /// The event the pause or the stop was recorded as.
+    pub event_id: EventId,
+}
+
+impl Sample for ResumedOver {
+    fn sample_full() -> Self {
+        Self {
+            reason: "the layers since the change are the wrong colour".to_owned(),
+            event_id: EventId::sample_full(),
+        }
+    }
+}
+
+/// A print carried on after a pause or a printer stop. Recorded once for each
+/// resume, however it was made; a planned change's own
+/// `filament_change_planned_resumed` is never one of these.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrintResumedPayload {
+    /// Who resumed it.
+    pub resumed_by: ResumedBy,
+    /// Where it was resumed.
+    pub route: ResumeRoute,
+    /// How long it was held, in whole seconds.
+    pub paused_s: i64,
+    /// The pause or the printer stop it ended; absent when nothing recorded
+    /// one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed_over: Option<ResumedOver>,
+    /// Who resumed the print, where when that is known, after how long and
+    /// over what, in one plain sentence for a person.
+    pub message: String,
+}
+
+impl EventPayload for PrintResumedPayload {
+    const KIND: &'static str = "print_resumed";
+}
+
+impl Sample for PrintResumedPayload {
+    fn sample_full() -> Self {
+        Self {
+            resumed_by: ResumedBy::Operator,
+            route: ResumeRoute::Octoprint,
+            paused_s: 312,
+            resumed_over: Some(ResumedOver::sample_full()),
+            message: "A person resumed the print in OctoPrint after 5 minutes, over the \
+                      agent's pause: the layers since the change are the wrong colour."
+                .to_owned(),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            route: ResumeRoute::Unknown,
+            resumed_over: None,
+            message: "A person resumed the print after 5 minutes.".to_owned(),
+            ..Self::sample_full()
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![
+            Self {
+                resumed_by: ResumedBy::Agent,
+                route: ResumeRoute::Printobserver,
+                ..Self::sample_full()
+            },
+            Self {
+                resumed_by: ResumedBy::System,
+                route: ResumeRoute::Printobserver,
+                ..Self::sample_full()
+            },
+            Self {
+                route: ResumeRoute::Printer,
+                ..Self::sample_full()
+            },
+        ]
+    }
+}
+
+/// The print's latest resume, as the supervision context states it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct LastResume {
+    /// Who resumed it.
+    pub resumed_by: ResumedBy,
+    /// How long ago, in whole seconds.
+    pub ago_s: i64,
+    /// The pause or the printer stop it ended; absent when nothing recorded
+    /// one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed_over: Option<ResumedOver>,
+    /// Whether the job's file position has moved past where it stood as the
+    /// print was resumed. Until it has, the print has not caught up: the file
+    /// position, the layer and the frame may all still be from before.
+    pub moved: bool,
+}
+
+impl Sample for LastResume {
+    fn sample_full() -> Self {
+        Self {
+            resumed_by: ResumedBy::Operator,
+            ago_s: 40,
+            resumed_over: Some(ResumedOver::sample_full()),
+            moved: false,
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            resumed_over: None,
+            ..Self::sample_full()
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self {
+            resumed_by: ResumedBy::Agent,
+            moved: true,
+            ..Self::sample_full()
+        }]
+    }
+}
+
 /// A print this system never saw was found in the printer's own tally.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
