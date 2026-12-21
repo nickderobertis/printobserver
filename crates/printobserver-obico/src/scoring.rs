@@ -40,7 +40,8 @@ use std::hash::{Hash as _, Hasher as _};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use printobserver_core::{ScoringProbe, ScoringRead, ScoringReading};
-use printobserver_types::serde::Deserialize;
+use printobserver_types::schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use printobserver_types::serde::{Deserialize, Serialize};
 use printobserver_types::serde_json::Value;
 use printobserver_types::{EventKind, Timestamp};
 use printobserver_vision_api::{BoxFuture, ProviderPrint};
@@ -67,8 +68,32 @@ fn printer_path(printer_id: ObicoPrinterId) -> String {
 
 /// Obico's own identifier for one printer: a whole number from 1, which is
 /// what Obico's database mints and the number in its printer page's address.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// On the wire it is that number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(crate = "printobserver_types::serde", into = "i64")]
 pub struct ObicoPrinterId(i64);
+
+impl From<ObicoPrinterId> for i64 {
+    fn from(id: ObicoPrinterId) -> Self {
+        id.0
+    }
+}
+
+impl JsonSchema for ObicoPrinterId {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        std::borrow::Cow::Borrowed("ObicoPrinterId")
+    }
+
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "title": "ObicoPrinterId",
+            "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address."
+        })
+    }
+}
 
 impl ObicoPrinterId {
     /// The printer this number names.
@@ -471,6 +496,11 @@ impl ObicoScoring {
             return unreadable();
         };
         let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        // Logged once per finding, on the same transition the server journeys
+        // prove happens once and again only after a record is not found
+        // (`detector.rs`, counting the searches); asserting the line itself
+        // would mean running the server out of the test's process to read its
+        // standard error, a cost no regression in one log line repays.
         if *found != Some(printer) {
             let name = listed.name.as_deref().unwrap_or_default();
             eprintln!(

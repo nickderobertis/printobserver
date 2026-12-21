@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-250 types. The set is every type any crate declares under
+251 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -13812,6 +13812,13 @@ Declared by `printobserver-server`.
           "type": "string"
         }
       ]
+    },
+    "ObicoPrinterId": {
+      "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address.",
+      "format": "int64",
+      "minimum": 1,
+      "title": "ObicoPrinterId",
+      "type": "integer"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13826,12 +13833,15 @@ Declared by `printobserver-server`.
       ]
     },
     "printer_id": {
-      "description": "`Obico`'s own identifier for the printer whose record is read; null\nwhen none is known.",
-      "format": "int64",
-      "type": [
-        "integer",
-        "null"
-      ]
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObicoPrinterId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`Obico`'s own identifier for the printer whose record is read; null\nwhen none is known."
     },
     "printer_source": {
       "$ref": "#/$defs/DetectorPrinterSource",
@@ -20585,6 +20595,21 @@ Declared by `printobserver-obico`.
   ],
   "title": "ObicoPrintInfo",
   "type": "object"
+}
+```
+
+### ObicoPrinterId
+
+Declared by `printobserver-obico`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address.",
+  "format": "int64",
+  "minimum": 1,
+  "title": "ObicoPrinterId",
+  "type": "integer"
 }
 ```
 

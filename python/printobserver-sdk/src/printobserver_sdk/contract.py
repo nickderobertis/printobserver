@@ -1181,7 +1181,7 @@ class DetectorReadiness(TypedDict):
     next_step: str | None
     # `Obico`'s own identifier for the printer whose record is read; null
     # when none is known.
-    printer_id: int | None
+    printer_id: ObicoPrinterId | None
     # Where that printer came from: `configured`, `webhook`, `found`, or
     # `none` when no printer is known.
     printer_source: DetectorPrinterSource
@@ -2217,6 +2217,11 @@ ObicoNotificationType: TypeAlias = Literal[
     "heater_cooled",
     "heater_target",
 ]
+
+
+# Obico's own identifier for one printer: a whole number from 1, the number
+# in its printer page's address.
+ObicoPrinterId: TypeAlias = int
 
 
 class ObicoPrinterNotificationPayload(TypedDict):
@@ -7435,7 +7440,7 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "nullable": {
-       "scalar": "integer"
+       "ref": "ObicoPrinterId"
       }
      }
     },
@@ -9376,6 +9381,11 @@ SHAPES: dict[str, object] = json.loads(
    "heater_cooled",
    "heater_target"
   ]
+ },
+ "ObicoPrinterId": {
+  "alias": {
+   "scalar": "integer"
+  }
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {

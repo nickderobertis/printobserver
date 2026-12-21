@@ -116,6 +116,9 @@ struct Held {
     holds_recorded: bool,
     /// The printers it holds beside the recorded one.
     others: Vec<Value>,
+    /// What it answers its list with instead of the printers it holds, when a
+    /// journey has said.
+    listing: Option<Value>,
     /// The status `/hc/` answers.
     health: &'static str,
     /// Every request it received.
@@ -160,6 +163,7 @@ impl Host {
             answer: recorded(),
             holds_recorded: true,
             others: Vec::new(),
+            listing: None,
             health: "200 OK",
             received: Vec::new(),
         }));
@@ -233,6 +237,12 @@ impl Host {
         held.others.clear();
     }
 
+    /// Answer its list with `body` from now on, whatever it holds: a list no
+    /// `Obico` would send.
+    pub fn lists(&self, body: Value) {
+        self.held.lock().expect("the host holds").listing = Some(body);
+    }
+
     /// Answer a printer read this way from now on.
     pub fn answers(&self, mood: Mood) {
         self.held.lock().expect("the host holds").mood = mood;
@@ -268,6 +278,9 @@ impl Drop for Host {
 /// Answer a read of the printer list, or of one printer's record.
 fn printers(held: &Held, path: &str) -> (&'static str, Vec<u8>) {
     if path == "/api/v1/printers/" {
+        if let Some(listing) = &held.listing {
+            return ("200 OK", listing.to_string().into_bytes());
+        }
         let listed: Vec<Value> = held
             .holds_recorded
             .then(|| held.answer.clone())

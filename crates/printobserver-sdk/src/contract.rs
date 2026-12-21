@@ -1193,7 +1193,7 @@ pub struct DetectorReadiness {
     pub next_step: Option<String>,
     /// `Obico`'s own identifier for the printer whose record is read; null
     /// when none is known.
-    pub printer_id: Option<i64>,
+    pub printer_id: Option<ObicoPrinterId>,
     /// Where that printer came from: `configured`, `webhook`, `found`, or
     /// `none` when no printer is known.
     pub printer_source: DetectorPrinterSource,
@@ -2173,6 +2173,10 @@ pub enum ObicoNotificationType {
     #[serde(rename = "heater_target")]
     HeaterTarget,
 }
+
+/// Obico's own identifier for one printer: a whole number from 1, the number
+/// in its printer page's address.
+pub type ObicoPrinterId = i64;
 
 /// Obico sent a printer notification.
 ///

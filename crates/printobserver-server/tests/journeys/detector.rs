@@ -20,7 +20,9 @@ use crate::binding::{held_turn, sent};
 use crate::minted::minted;
 use crate::obico_api::{Host, Mood, Request};
 use crate::printer::RecordingPrinter;
-use crate::scoring::{PATIENCE, keep_scoring, post, status_detector, until_status, watching};
+use crate::scoring::{
+    INTERVAL_S, PATIENCE, keep_scoring, post, status_detector, until_status, watching,
+};
 use crate::world::{World, presenting, set};
 
 /// The operations this file drives.
@@ -305,6 +307,11 @@ async fn idle(rest: &Host, printer_id: Option<i64>, token: &str) -> World {
     let printer = RecordingPrinter::printing();
     printer.in_state(printobserver_printer_api::PrinterState::Operational);
     let world = World::configured(printer, StandInAgent::new(), move |document| {
+        set(
+            document,
+            "supervisor.observation_interval_s",
+            toml::Value::Integer(i64::try_from(INTERVAL_S).expect("a small interval")),
+        );
         let mut obico = toml::Table::new();
         obico.insert("url".to_owned(), toml::Value::String(rest_url));
         obico.insert("access_token".to_owned(), toml::Value::String(token));
@@ -434,9 +441,10 @@ async fn the_check_names_where_a_named_printer_came_from() {
 
 /// With two live printers in `Obico` and none named, the check is not ready,
 /// naming no printer, its reason giving the count and each printer's id and
-/// name, and its next step the setting.
+/// name, and its next step the setting; and with none, the same, saying there
+/// are none.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_check_refuses_to_guess_between_two_printers() {
+async fn the_check_refuses_to_guess_with_no_printer_or_two() {
     let token = minted("obico-token");
     let rest = Host::rest(&token).await;
     second(&rest, false);
@@ -455,6 +463,140 @@ async fn the_check_refuses_to_guess_between_two_printers() {
     assert!(next_step.contains("[obico] printer_id"), "{next_step}");
     assert_eq!(paths(&rest), vec![LIST_PATH]);
     touched_nothing(&world).await;
+
+    rest.holds_no_printer();
+    let answer = check(&world).await;
+    let (reason, next_step) = not_ready(&answer);
+    assert_eq!(answer["printer_source"], "none", "{answer}");
+    assert!(reason.contains("Obico lists 0 printers"), "{reason}");
+    assert!(next_step.contains("[obico] printer_id"), "{next_step}");
+    assert_eq!(paths(&rest), vec![LIST_PATH, LIST_PATH]);
+    world.server.stop().await;
+}
+
+/// A list `Obico` would not send — not a list, an entry missing a field, an
+/// identifier no printer has, or one printer whose record is not one — finds
+/// nothing: the check is not ready, saying so and pointing at `[obico] url`,
+/// and the observation's status says why nothing is read.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_obico_would_not_send_finds_no_printer() {
+    let token = minted("obico-token");
+    let rest = Host::rest(&token).await;
+    let world = idle(&rest, None, &token).await;
+    let mut unscored = rest.served();
+    unscored["normalized_p"] = json!("not a score");
+    for listing in [
+        json!({"results": [rest.served()]}),
+        json!([{"id": RECORDED}]),
+        json!([{"id": 0, "name": "zero", "archived_at": null}]),
+        json!([unscored]),
+    ] {
+        rest.lists(listing.clone());
+        let answer = check(&world).await;
+        let (reason, next_step) = not_ready(&answer);
+        assert_eq!(answer["printer_source"], "none", "{listing}: {answer}");
+        assert!(
+            reason.contains("not Obico's list of printers"),
+            "{listing}: {reason}"
+        );
+        assert!(
+            next_step.contains("names Obico itself"),
+            "{listing}: {next_step}"
+        );
+    }
+    assert!(
+        paths(&rest).iter().all(|path| path == LIST_PATH),
+        "a record was read from a list no Obico sends: {:?}",
+        paths(&rest)
+    );
+
+    world
+        .printer
+        .in_state(printobserver_printer_api::PrinterState::Printing);
+    let print_id = world.open_print().await;
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let detector = status_detector(&world, print_id).await;
+        let unread = detector["scoring_unread"].as_str().unwrap_or_default();
+        if unread.contains("not Obico's list of printers") {
+            assert_eq!(detector["status"], "unchecked", "{detector}");
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the status never said why nothing is read: {detector}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    world.server.stop().await;
+}
+
+/// A printer the check found whose record is then not found — removed from
+/// `Obico` and added again under another id — answers not ready, naming it
+/// and saying to check it is still in `Obico`; the next check searches again
+/// and finds it under its new id.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_found_printer_whose_record_is_gone_is_found_again_at_the_next_check() {
+    const MOVED: i64 = RECORDED + 4;
+    let token = minted("obico-token");
+    let rest = Host::rest(&token).await;
+    let world = idle(&rest, None, &token).await;
+    assert_eq!(check(&world).await["printer_source"], "found");
+
+    rest.answer(|answer| answer["id"] = json!(MOVED));
+    let answer = check(&world).await;
+    let (reason, next_step) = not_ready(&answer);
+    assert_eq!(answer["printer_id"], RECORDED, "{answer}");
+    assert_eq!(answer["printer_source"], "found", "{answer}");
+    assert!(reason.contains("404"), "{reason}");
+    assert!(next_step.contains("still in Obico"), "{next_step}");
+
+    let answer = check(&world).await;
+    assert_eq!(answer["ready"], true, "{answer}");
+    assert_eq!(answer["printer_id"], MOVED, "{answer}");
+    assert_eq!(answer["printer_source"], "found", "{answer}");
+    assert_eq!(
+        paths(&rest),
+        vec![
+            LIST_PATH.to_owned(),
+            record_path(RECORDED),
+            record_path(RECORDED),
+            LIST_PATH.to_owned(),
+            record_path(MOVED),
+        ]
+    );
+    touched_nothing(&world).await;
+    world.server.stop().await;
+}
+
+/// A printer the check found before a print is the one that print's
+/// observations read: once a print opens, every read is its record, the list
+/// is never asked again, and the print reads scoring.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_printer_the_check_found_is_the_one_observations_read() {
+    let token = minted("obico-token");
+    let rest = Arc::new(Host::rest(&token).await);
+    second(&rest, true);
+    let world = idle(&rest, None, &token).await;
+    assert_eq!(check(&world).await["printer_source"], "found");
+    let checked = rest.received().len();
+
+    world
+        .printer
+        .in_state(printobserver_printer_api::PrinterState::Printing);
+    let print_id = world.open_print().await;
+    let scoring = keep_scoring(&rest);
+    until_status(&world, print_id, "scoring_nothing_flagged").await;
+    scoring.store(false, Ordering::SeqCst);
+
+    let read = paths(&rest);
+    assert!(
+        read.len() > checked
+            && read[checked..]
+                .iter()
+                .all(|path| *path == record_path(RECORDED)),
+        "an observation after the check searched again or read another printer: {read:?}"
+    );
     world.server.stop().await;
 }
 

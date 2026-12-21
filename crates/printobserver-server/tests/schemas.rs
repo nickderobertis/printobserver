@@ -144,107 +144,37 @@ fn operations_document() -> Value {
 /// server had said in words what was wrong.
 fn answer_schemas() -> Vec<(String, Value)> {
     vec![
-        (
-            "ActionAnswer.json".to_owned(),
-            schema_of::<printobserver_server::ActionAnswer>(),
-        ),
-        (
-            "CameraCheck.json".to_owned(),
-            schema_of::<printobserver_server::CameraCheck>(),
-        ),
-        (
-            "ContextAnswer.json".to_owned(),
-            schema_of::<printobserver_server::ContextAnswer>(),
-        ),
-        (
-            "ErrorAnswer.json".to_owned(),
-            schema_of::<printobserver_server::ErrorAnswer>(),
-        ),
-        (
-            "EventsAnswer.json".to_owned(),
-            schema_of::<printobserver_server::EventsAnswer>(),
-        ),
-        (
-            "PrintEnded.json".to_owned(),
-            schema_of::<printobserver_server::PrintEnded>(),
-        ),
-        (
-            "HistoryAnswer.json".to_owned(),
-            schema_of::<printobserver_server::HistoryAnswer>(),
-        ),
-        (
-            "ImageAnswer.json".to_owned(),
-            schema_of::<printobserver_server::ImageAnswer>(),
-        ),
-        (
-            "ManifestAnswer.json".to_owned(),
-            schema_of::<printobserver_server::ManifestAnswer>(),
-        ),
-        (
-            "PrintsAnswer.json".to_owned(),
-            schema_of::<printobserver_server::PrintsAnswer>(),
-        ),
-        (
-            "StatusAnswer.json".to_owned(),
-            schema_of::<printobserver_server::StatusAnswer>(),
-        ),
-        (
-            "PreflightAnswer.json".to_owned(),
-            schema_of::<printobserver_server::PreflightAnswer>(),
-        ),
-        (
-            "SpoolAnswer.json".to_owned(),
-            schema_of::<printobserver_server::SpoolAnswer>(),
-        ),
-        (
-            "SpoolCommandAnswer.json".to_owned(),
-            schema_of::<printobserver_server::SpoolCommandAnswer>(),
-        ),
-        (
-            "RecoveryAnswer.json".to_owned(),
-            schema_of::<printobserver_server::RecoveryAnswer>(),
-        ),
-        (
-            "BedClearAnswer.json".to_owned(),
-            schema_of::<printobserver_server::BedClearAnswer>(),
-        ),
-        (
-            "RecheckCameraAnswer.json".to_owned(),
-            schema_of::<printobserver_server::RecheckCameraAnswer>(),
-        ),
-        (
-            "DetectorReadiness.json".to_owned(),
-            schema_of::<printobserver_server::DetectorReadiness>(),
-        ),
-        (
-            "DetectorPrinterSource.json".to_owned(),
-            schema_of::<printobserver_server::DetectorPrinterSource>(),
-        ),
-        (
-            "HarnessReadiness.json".to_owned(),
-            schema_of::<printobserver_server::HarnessReadiness>(),
-        ),
-        (
-            "HarnessSignedIn.json".to_owned(),
-            schema_of::<printobserver_server::HarnessSignedIn>(),
-        ),
-        (
-            "HarnessTurn.json".to_owned(),
-            schema_of::<printobserver_server::HarnessTurn>(),
-        ),
-        (
-            "LastCheckImage.json".to_owned(),
-            schema_of::<printobserver_server::LastCheckImage>(),
-        ),
-        (
-            "SpoolsAnswer.json".to_owned(),
-            schema_of::<printobserver_server::SpoolsAnswer>(),
-        ),
-        (
-            "TimelineAnswer.json".to_owned(),
-            schema_of::<printobserver_server::TimelineAnswer>(),
-        ),
+        named::<printobserver_server::ActionAnswer>(),
+        named::<printobserver_server::CameraCheck>(),
+        named::<printobserver_server::ContextAnswer>(),
+        named::<printobserver_server::ErrorAnswer>(),
+        named::<printobserver_server::EventsAnswer>(),
+        named::<printobserver_server::PrintEnded>(),
+        named::<printobserver_server::HistoryAnswer>(),
+        named::<printobserver_server::ImageAnswer>(),
+        named::<printobserver_server::ManifestAnswer>(),
+        named::<printobserver_server::PrintsAnswer>(),
+        named::<printobserver_server::StatusAnswer>(),
+        named::<printobserver_server::PreflightAnswer>(),
+        named::<printobserver_server::SpoolAnswer>(),
+        named::<printobserver_server::SpoolCommandAnswer>(),
+        named::<printobserver_server::RecoveryAnswer>(),
+        named::<printobserver_server::BedClearAnswer>(),
+        named::<printobserver_server::RecheckCameraAnswer>(),
+        named::<printobserver_server::DetectorReadiness>(),
+        named::<printobserver_server::DetectorPrinterSource>(),
+        named::<printobserver_server::HarnessReadiness>(),
+        named::<printobserver_server::HarnessSignedIn>(),
+        named::<printobserver_server::HarnessTurn>(),
+        named::<printobserver_server::LastCheckImage>(),
+        named::<printobserver_server::SpoolsAnswer>(),
+        named::<printobserver_server::TimelineAnswer>(),
     ]
+}
+
+/// One shape, under the file name its own schema name gives it.
+fn named<T: printobserver_types::schemars::JsonSchema>() -> (String, Value) {
+    (format!("{}.json", T::schema_name()), schema_of::<T>())
 }
 
 /// The event kinds this crate declares, and the vocabulary they carry.

@@ -938,7 +938,7 @@ export interface DetectorReadiness {
    * `Obico`'s own identifier for the printer whose record is read; null
    * when none is known.
    */
-  printer_id: number | null;
+  printer_id: ObicoPrinterId | null;
   /**
    * Where that printer came from: `configured`, `webhook`, `found`, or
    * `none` when no printer is known.
@@ -1770,6 +1770,12 @@ export type ObicoNotificationType =
   | "filament_change"
   | "heater_cooled"
   | "heater_target";
+
+/**
+ * Obico's own identifier for one printer: a whole number from 1, the number
+ * in its printer page's address.
+ */
+export type ObicoPrinterId = number;
 
 /**
  * Obico sent a printer notification.
@@ -5309,7 +5315,7 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "nullable": {
-       "scalar": "integer"
+       "ref": "ObicoPrinterId"
       }
      }
     },
@@ -7250,6 +7256,11 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "heater_cooled",
    "heater_target"
   ]
+ },
+ "ObicoPrinterId": {
+  "alias": {
+   "scalar": "integer"
+  }
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {

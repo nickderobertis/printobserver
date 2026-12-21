@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use printobserver_obico::{
-    ObicoScoring, PRINTER_ID_SETTING, PrinterCheck, PrinterSource, ReadFailure,
+    ObicoPrinterId, ObicoScoring, PRINTER_ID_SETTING, PrinterCheck, PrinterSource, ReadFailure,
 };
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
@@ -45,20 +45,21 @@ impl From<PrinterSource> for DetectorPrinterSource {
 /// Whether the failure detector's record is being read, which printer it is
 /// read of and where that printer came from, why not when it is not, and
 /// what to do about it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
 #[schemars(crate = "printobserver_types::schemars", transform = every_field_is_sent)]
-// Its fields are private and it is made by `DetectorReadiness::ready` or
-// `DetectorReadiness::not_ready` alone, so a ready answer carrying a reason, or
-// one naming no printer, cannot be built. A plain comment rather than a doc
-// comment, because the doc comment is the published schema's description.
+// Its fields are private, it is made by `DetectorReadiness::ready` or
+// `DetectorReadiness::not_ready` alone, and it is only ever sent — never read —
+// so a ready answer carrying a reason, or one naming no printer, cannot be
+// built. A plain comment rather than a doc comment, because the doc comment is
+// the published schema's description.
 pub struct DetectorReadiness {
     /// True only when a printer is known and its record was read for this
     /// answer.
     ready: bool,
     /// `Obico`'s own identifier for the printer whose record is read; null
     /// when none is known.
-    printer_id: Option<i64>,
+    printer_id: Option<ObicoPrinterId>,
     /// Where that printer came from: `configured`, `webhook`, `found`, or
     /// `none` when no printer is known.
     printer_source: DetectorPrinterSource,
@@ -70,7 +71,7 @@ pub struct DetectorReadiness {
 
 impl DetectorReadiness {
     /// A printer whose record was read just now.
-    fn ready(printer_id: i64, source: PrinterSource) -> Self {
+    fn ready(printer_id: ObicoPrinterId, source: PrinterSource) -> Self {
         Self {
             ready: true,
             printer_id: Some(printer_id),
@@ -81,7 +82,11 @@ impl DetectorReadiness {
     }
 
     /// A detector whose record is not being read, why, and what to do.
-    fn not_ready(printer: Option<(i64, PrinterSource)>, reason: String, next_step: String) -> Self {
+    fn not_ready(
+        printer: Option<(ObicoPrinterId, PrinterSource)>,
+        reason: String,
+        next_step: String,
+    ) -> Self {
         Self {
             ready: false,
             printer_id: printer.map(|(id, _)| id),
@@ -152,9 +157,7 @@ impl DetectorCheck {
         };
         let check_command = check_command();
         match scoring.check().await {
-            PrinterCheck::Read { printer, source } => {
-                DetectorReadiness::ready(printer.get(), source)
-            }
+            PrinterCheck::Read { printer, source } => DetectorReadiness::ready(printer, source),
             PrinterCheck::Unknown { reason } => DetectorReadiness::not_ready(
                 None,
                 format!("{}.", capitalized(&reason)),
@@ -168,7 +171,6 @@ impl DetectorCheck {
                 failure,
                 detail,
             } => {
-                let printer = printer.map(|(id, source)| (id.get(), source));
                 let read = if printer.is_some() {
                     "The printer's record could not be read"
                 } else {

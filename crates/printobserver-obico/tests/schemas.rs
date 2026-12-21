@@ -68,6 +68,10 @@ fn generated() -> Vec<(String, Value)> {
             "ObicoNotificationType.json".to_owned(),
             schema_of::<ObicoNotificationType>(),
         ),
+        (
+            "ObicoPrinterId.json".to_owned(),
+            schema_of::<printobserver_obico::ObicoPrinterId>(),
+        ),
     ];
     entries.extend(
         wire_shapes()

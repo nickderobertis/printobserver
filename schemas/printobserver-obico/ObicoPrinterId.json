@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address.",
+  "format": "int64",
+  "minimum": 1,
+  "title": "ObicoPrinterId",
+  "type": "integer"
+}
