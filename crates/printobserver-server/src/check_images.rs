@@ -253,7 +253,7 @@ impl core::fmt::Display for WholeFrameReason {
                 formatter,
                 "the print's first-layer alignment is inconclusive on the frame judged last: {}, so a later check's frame is judged again; this is no evidence of a defect",
                 match why {
-                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame: the part's planned place is under the head, so open sheet elsewhere is not where it belongs, and bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is",
+                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame",
                     InconclusiveReason::NotClearlyFound => "the printed first layer was not clearly found",
                 }
             ),
@@ -289,6 +289,13 @@ pub const CALIBRATION_STALE: &str = "the camera has moved since its calibration,
 /// is.
 pub const UNSEEN_RISE_BOUND_MM: f64 = 5.0;
 
+/// Where the line of a whole frame shown because the toolhead covers the part
+/// says the part belongs, outside the reason itself: the reason is told once
+/// a print and named no more, and this stays on every check it holds for. On
+/// the live print the agent read bare sheet beside the head as a part gone,
+/// and on the two-colour print it took the open sheet for the part's place.
+pub const COVERED_CLAUSE: &str = "; the part's planned place is under the head, so open sheet elsewhere is not where it belongs, and bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is";
+
 /// The line saying a check was shown the whole frame, and why.
 ///
 /// A whole frame shown because the camera moved since its calibration, or
@@ -303,8 +310,16 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
         ),
         _ => String::new(),
     };
+    let covered = if matches!(
+        reason,
+        WholeFrameReason::AlignmentInconclusive(InconclusiveReason::Covered)
+    ) {
+        COVERED_CLAUSE
+    } else {
+        ""
+    };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{bound}"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{covered}{bound}"
     )
 }
 

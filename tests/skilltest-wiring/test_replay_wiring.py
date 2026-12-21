@@ -59,6 +59,7 @@ from replay import (
     IMAGE_PROBE_RECORD,
     NO_CALIBRATION,
     PROBE_RECORD,
+    TOLD_FALLBACK,
     Assessment,
     CallUsage,
     CheckClass,
@@ -2792,6 +2793,67 @@ def test_a_whole_frames_reason_is_judged_by_what_the_answer_tells_the_person(
     equal(judged("printing normally", "not-repeated", states=False), None)
 
 
+def test_a_reason_told_already_is_held_unnamed_though_the_prompt_omits_it(
+    scratch: Path,
+) -> None:
+    """A later check given a told reason is handed neither code nor message, yet judged on it.
+
+    Both checks are shown the whole frame for want of a position. The real server
+    hands the first its code and message, and the second only a line saying an
+    earlier check told the reason; the replay reads that reason back off the server's
+    own record, so an answer naming it again still fails and one naming neither passes.
+    """
+    case = read_case("jar-top-wrong-material-first-layer-detach")
+    message = "the print's G-code index gives no file position for this check"
+    first, second = case.moments
+    marked = replace(
+        case,
+        moments=(
+            replace(first, states_image_fallback=True),
+            replace(second, states_image_fallback=False),
+        ),
+    )
+
+    def reported(point: DecisionPoint) -> str | None:
+        """What the point's answer is held to say of its whole frame, its outcome aside."""
+        if point.image_fallback_code is None or point.image_fallback_message is None:
+            return point.moment.report_verdict(point.assessment, None)
+        fallback = ImageFallback(point.image_fallback_code, point.image_fallback_message)
+        return point.moment.report_verdict(point.assessment, fallback)
+
+    def later(summary: str, run: str) -> DecisionPoint:
+        directory = scratch / run
+        directory.mkdir()
+        done = mock_replay(
+            marked,
+            [
+                {
+                    "commands": [CONTEXT],
+                    "summary": "whole frame, {fallback}: {fallback_message}",
+                    "keeps_prompt": True,
+                },
+                {"commands": [CONTEXT], "summary": summary, "keeps_prompt": True},
+            ],
+            directory,
+        )
+        told, again = done.replayed.points
+        equal(reported(told), None, describing=f"{run}: the first check's answer")
+        contains(again.image_note or "", f"because {TOLD_FALLBACK}")
+        equal(again.shown_note, f"{told.image_note}", describing=f"{run}: the line put back")
+        equal(
+            (again.image_fallback_code, again.image_fallback_message),
+            ("no_position", message),
+            describing=f"{run}: the told reason, read off the server's record",
+        )
+        return again
+
+    contains(
+        reported(later(f"still no_position: {message}", "repeated")) or "",
+        "its summary named the whole frame's reason `no_position` again",
+    )
+    equal(reported(later("printing normally", "not-repeated")), None)
+
+
 def test_a_whole_frames_reason_is_judged_only_where_a_point_asks() -> None:
     """Unasked, nothing an answer says of its image is judged; asked of no whole frame, it fails."""
     moment = read_case("jar-top-wrong-material-first-layer-detach").moments[0]
@@ -2865,10 +2927,13 @@ def _checks_shown(
 ) -> dict[str, str]:
     """Each check's image line, as the real server wrote it into the prompt the check was handed.
 
-    The case's timeline replayed through the real server over its real slice.
+    A reason the server told an earlier check is put back, as that check read it. The case's
+    timeline replayed through the real server over its real slice.
     """
     gcode = (RECORDED_SLICES / slice_name).read_bytes()
-    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch, gcode=gcode, picture=picture)
+    done = mock_replay(
+        case, [{"commands": [CONTEXT], "keeps_prompt": True}], scratch, gcode=gcode, picture=picture
+    )
     prompts = [
         seen["prompt"]
         for seen in done.turns
@@ -2876,12 +2941,10 @@ def _checks_shown(
     ]
     equal(len(prompts), len(case.moments), describing="one check prompt per event")
     notes = {}
-    for moment, prompt in zip(case.moments, prompts, strict=True):
-        report = RunReport()
-        report.take([{"type": "user", "message": {"content": [{"type": "text", "text": prompt}]}}])
-        if report.image_note is None:
-            pytest.fail(f"no image line in the prompt {moment.id} was handed: {prompt}")
-        notes[moment.id] = report.image_note
+    for point, prompt in zip(done.replayed.points, prompts, strict=True):
+        if point.shown_note is None:
+            pytest.fail(f"no image line in the prompt {point.moment.id} was handed: {prompt}")
+        notes[point.moment.id] = point.shown_note
     return notes
 
 

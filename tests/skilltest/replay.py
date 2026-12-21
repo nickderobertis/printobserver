@@ -693,6 +693,38 @@ def check_image(note: str) -> CheckImage:
     return {"kind": "stored_frame", "why": note, "note": note}
 
 
+#: What a check's line says in place of a whole frame's reason an earlier check of the
+#: print was already handed, whose code and message its situation then omits.
+TOLD_FALLBACK = "of the reason an earlier check already told"
+#: The record the server keeps each time a print's check image changes kind or reason.
+CHECK_IMAGE_CHANGED = "check_image_changed"
+
+
+def told_fallback(
+    note: str | None, events: list[HistoryEvent], begun: datetime
+) -> ImageFallback | None:
+    """The reason a check whose line says it was told already was shown the whole frame.
+
+    Its situation names neither code nor message, so they are read off the server's
+    own record of the last change of check image before the turn began, which a
+    told reason never changes: it carries the reason the check is shown again.
+    """
+    if note is None or TOLD_FALLBACK not in note:
+        return None
+    changed = [
+        event["payload"].get("fallback")
+        for event in events
+        if event["kind"] == CHECK_IMAGE_CHANGED and _received(event) <= begun
+    ]
+    last = changed[-1] if changed else None
+    if not isinstance(last, dict):
+        return None
+    code, message = last.get("code"), last.get("message")
+    return (
+        ImageFallback(code, message) if isinstance(code, str) and isinstance(message, str) else None
+    )
+
+
 #: Why the server shows a print's check the whole frame when no calibration is configured.
 NO_CALIBRATION = "no camera calibration is configured"
 #: Why a print's check is shown the whole frame when no calibration is configured, its
@@ -1006,6 +1038,13 @@ class DecisionPoint:
     follows_compaction: bool = False
     #: The first layer after each change the print's file plans, in file order.
     planned_layers: tuple[int, ...] = ()
+
+    @property
+    def shown_note(self) -> str | None:
+        """The image line with a reason told at an earlier check put back, as that check read it."""
+        if self.image_note is None or self.image_fallback_message is None:
+            return self.image_note
+        return self.image_note.replace(TOLD_FALLBACK, self.image_fallback_message, 1)
 
     @property
     def said(self) -> list[str]:
@@ -2487,6 +2526,7 @@ def decision_point(
         and event["payload"].get("event_id") == trigger["id"]
     ]
     image = trigger.get("image") or {}
+    told = told_fallback(report.image_note, events, begun)
     return DecisionPoint(
         moment=moment,
         requests=requests,
@@ -2509,8 +2549,8 @@ def decision_point(
         looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
         facts_bytes=report.facts_bytes,
         image_note=report.image_note,
-        image_fallback_code=report.image_fallback_code,
-        image_fallback_message=report.image_fallback_message,
+        image_fallback_code=told.code if told else report.image_fallback_code,
+        image_fallback_message=told.message if told else report.image_fallback_message,
         stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),
         arrived_at=trigger["received_at"],
     )

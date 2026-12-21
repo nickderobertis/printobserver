@@ -19,8 +19,9 @@
 use core::time::Duration;
 use std::path::PathBuf;
 
+use printobserver_core::TOLD_FALLBACK;
 use printobserver_octoprint::standin::JobScript;
-use printobserver_server::{PrintAlignment, Running};
+use printobserver_server::{CALIBRATION_STALE, PrintAlignment, Running};
 use printobserver_types::PrintId;
 use printobserver_types::serde_json::{Value, json};
 
@@ -281,6 +282,24 @@ fn the_camera_bookkeeping_a_turn_is_not_shown_is_the_servers_own() {
 const UNSEEN_RISE_BOUND: &str = "; on this frame a part that is not plainly higher is no grounds to pause on its own until the plan's rise since the frame it is compared against exceeds 5 mm";
 
 /// Whether a check's image line bounds the rise judged by eye on its frame.
+/// Hold one check's situation to the whole-frame reason `code`, given in full
+/// at the first check of the print given it, and at every later one named no
+/// more: no `image_fallback`, and a line saying an earlier check told it.
+fn holds_the_reason(situation: &Value, code: &str, told: &mut Vec<String>) {
+    assert_eq!(situation["image_kind"], "whole_frame", "{situation}");
+    if told.iter().any(|said| said == code) {
+        assert_eq!(situation.get("image_fallback"), None, "{situation}");
+        let note = situation["image"].as_str().expect("a line");
+        assert!(
+            note.contains(&format!("because {TOLD_FALLBACK}")) && !note.contains(code),
+            "{code} was told already: {situation}"
+        );
+    } else {
+        assert_eq!(situation["image_fallback"]["code"], code, "{situation}");
+        told.push(code.to_owned());
+    }
+}
+
 fn bounds_the_unseen_rise(situation: &Value) -> bool {
     situation["image"]
         .as_str()
@@ -409,18 +428,22 @@ async fn a_covered_first_layer_is_judged_again_and_a_moved_camera_is_never_drawn
     assert!(bounds_the_unseen_rise(&first), "{first}");
     // On the live print the agent read bare sheet beside the head as a part
     // gone and paused a healthy print, and on the two-colour print it took the
-    // open sheet away from the head for the part's planned place: the reason
+    // open sheet away from the head for the part's planned place: the line
     // says the part's place is under the head. It
     // still says a part seen moved, loose or in spaghetti is gone, so a part
     // that came loose beside the head is paused as before.
     assert!(
         first["image_fallback"]["message"]
             .as_str()
-            .is_some_and(|message| message.contains("hidden under the head")
-                && message.contains("the part's planned place is under the head, so open sheet elsewhere is not where it belongs")
-                && message.contains("no sign the part is gone")
-                && message.contains("a part seen moved, loose or in spaghetti is")),
-        "a covered part is said to be hidden under the head, not gone, and a part seen moved still gone: {first}"
+            .is_some_and(|message| message.contains("hidden under the head")),
+        "a covered part is said to be hidden under the head: {first}"
+    );
+    assert!(
+        first["image"].as_str().is_some_and(|note| note.contains(
+            "the part's planned place is under the head, so open sheet elsewhere is not where it belongs"
+        ) && note.contains("no sign the part is gone")
+            && note.contains("a part seen moved, loose or in spaghetti is")),
+        "a covered part is said to be in its place under the head, not gone, and a part seen moved still gone: {first}"
     );
     assert_eq!(server.print_alignment(print_id), PrintAlignment::Pending);
 
@@ -458,10 +481,7 @@ async fn a_covered_first_layer_is_judged_again_and_a_moved_camera_is_never_drawn
     );
 
     let later = situation(&checks.next(LATER[1].1, false).await);
-    assert_eq!(
-        later["image_fallback"]["code"], "calibration_stale",
-        "{later}"
-    );
+    the_told_reason_is_named_no_more(&found, &later);
     // Read while the last check is still held, so no check after it adds to
     // what is counted.
     let events = history(server, print_id).await;
@@ -491,6 +511,30 @@ async fn a_covered_first_layer_is_judged_again_and_a_moved_camera_is_never_drawn
     );
     checks.release();
     started.server.stop().await;
+}
+
+/// The code changed from `alignment_inconclusive`, through paused, to
+/// `calibration_stale`, and each was handed in full at its first check. A later
+/// check given `calibration_stale` again is told neither its code nor its
+/// message, only that an earlier check told the reason: the server keeps that
+/// account, where the agent named it again on the two-colour print. The rise
+/// bound it holds for stays.
+fn the_told_reason_is_named_no_more(found: &Value, later: &Value) {
+    assert_eq!(
+        found["image_fallback"]["message"].as_str(),
+        Some(CALIBRATION_STALE),
+        "{found}"
+    );
+    assert_eq!(later["image_kind"], "whole_frame", "{later}");
+    assert_eq!(later.get("image_fallback"), None, "{later}");
+    let note = later["image"].as_str().expect("a line");
+    assert!(
+        note.contains(&format!("because {TOLD_FALLBACK};"))
+            && !note.contains(CALIBRATION_STALE)
+            && !note.contains("calibration_stale"),
+        "a reason already told is named no more: {later}"
+    );
+    assert!(bounds_the_unseen_rise(later), "{later}");
 }
 
 /// Each record of the first journey's checks, naming the stored frame it read:
@@ -593,26 +637,18 @@ async fn every_judgement_is_one_record_naming_its_own_frame() {
     let events = history(server, print_id).await;
     checks.release();
 
+    let mut told = Vec::new();
     for (index, situation) in situations.iter().enumerate() {
         let expected = if index < 4 {
             "calibration_stale"
         } else {
             "landmarks_not_found"
         };
-        assert_eq!(
-            situation["image_fallback"]["code"], expected,
-            "check {index}: {situation}"
-        );
+        holds_the_reason(situation, expected, &mut told);
         assert_eq!(
             bounds_the_unseen_rise(situation),
             index < 4,
             "check {index}: only a stale camera's whole frame bounds the rise: {situation}"
-        );
-    }
-    for situation in &situations[4..] {
-        assert_eq!(
-            situation["image_fallback"]["code"], "landmarks_not_found",
-            "{situation}"
         );
     }
 
@@ -695,35 +731,26 @@ async fn a_camera_moved_again_is_refused_until_a_fresh_correction_is_taken() {
     let server = &started.server;
     let print_id = adopted(server).await;
 
+    let mut told = Vec::new();
     let first = situation(&checks.next(FOUND.1, false).await);
-    assert_eq!(
-        first["image_fallback"]["code"], "calibration_stale",
-        "{first}"
-    );
+    holds_the_reason(&first, "calibration_stale", &mut told);
     let rejected = situation(&checks.next(LATER[0].1, false).await);
-    assert_eq!(
-        rejected["image_fallback"]["code"], "view_refit_rejected",
-        "{rejected}"
-    );
+    holds_the_reason(&rejected, "view_refit_rejected", &mut told);
     assert_eq!(
         server.print_alignment(print_id),
         PrintAlignment::Pending,
         "the alignment goes back to pending to take a fresh correction"
     );
     let covered = situation(&checks.next(COVERED_LATER, false).await);
-    assert_eq!(
-        covered["image_fallback"]["code"], "alignment_inconclusive",
-        "{covered}"
-    );
+    holds_the_reason(&covered, "alignment_inconclusive", &mut told);
+    // Back to the reason the first check told: named no more.
     let refound_at = situation(&checks.next(LATER[1].1, false).await);
-    assert_eq!(
-        refound_at["image_fallback"]["code"], "calibration_stale",
-        "{refound_at}"
-    );
+    holds_the_reason(&refound_at, "calibration_stale", &mut told);
     let after = situation(&checks.next(LATER[1].1, false).await);
-    assert_eq!(
-        after["image_fallback"]["code"], "calibration_stale",
-        "{after}"
+    holds_the_reason(&after, "calibration_stale", &mut told);
+    assert!(
+        refound_at.get("image_fallback").is_none(),
+        "a reason told before another is still told: {refound_at}"
     );
     let events = history(server, print_id).await;
     checks.release();

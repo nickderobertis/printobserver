@@ -738,7 +738,35 @@ impl Supervisor {
             }
             shown.note = (!said.is_empty()).then_some(said);
         }
+        self.tell_fallback_once(print.id, &mut shown);
         shown
+    }
+
+    /// Hand a print's turns each whole-frame reason once: the first check
+    /// given a reason's code keeps its code and message, and every later
+    /// check given that code again is told neither, its line saying the
+    /// reason was told already ([`TOLD_FALLBACK`](crate::check_image::TOLD_FALLBACK)).
+    /// The server keeps that account rather than leaving a turn to remember
+    /// what an earlier one told the person.
+    fn tell_fallback_once(&self, print_id: PrintId, shown: &mut CheckShown) {
+        let Some(fallback) = shown.fallback.as_ref() else {
+            return;
+        };
+        let mut told = self
+            .told_fallbacks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let codes = told.entry(print_id).or_default();
+        if !codes.contains(&fallback.code) {
+            codes.push(fallback.code);
+            return;
+        }
+        let message = fallback.message.clone();
+        shown.note = shown
+            .note
+            .take()
+            .map(|note| note.replacen(&message, crate::check_image::TOLD_FALLBACK, 1));
+        shown.fallback = None;
     }
 
     /// The image a check of one arrival is shown, made where the job stood

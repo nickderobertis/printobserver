@@ -387,6 +387,10 @@ pub const CHANGE_WASTE_CLAUSE: &str = "; panel 3 is no later than the colour cha
      so loose filament on the sheet or its clips that panel 3 does not show was left by the \
      change, however much there is: no defect";
 
+/// What a check's line says in place of a whole-frame reason an earlier check
+/// of the print already told its turn, whose code and message it then omits.
+pub const TOLD_FALLBACK: &str = "of the reason an earlier check already told";
+
 /// What a check's image line says of colour after a planned colour change:
 /// the millimetres and layers printed since the last colour change the job
 /// has read, the colour that change loads, and whether colour is judged on

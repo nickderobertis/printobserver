@@ -111,7 +111,7 @@ def test_the_agent_supervises_the_print(name: str) -> None:
         # printer is judged on that image, not on a whole frame the replay fell back
         # to for want of a calibration fitting the case's frames.
         expect.equal(
-            calibration_fallbacks({point.moment.id: point.image_note for point in replayed.points}),
+            calibration_fallbacks({point.moment.id: point.shown_note for point in replayed.points}),
             {},
             describing=f"{name}'s checks shown no whole frame for want of a fitting calibration",
         )

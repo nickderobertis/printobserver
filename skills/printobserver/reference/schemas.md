@@ -53033,7 +53033,7 @@ Declared by `printobserver-supervisor-api`.
               "type": "null"
             }
           ],
-          "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, or when what made it gave no reason."
+          "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, when what made it gave no reason, or\nwhen an earlier check of the print was handed the same reason, which\nthe image line then says was told already."
         },
         "image_kind": {
           "anyOf": [
@@ -53576,7 +53576,7 @@ Declared by `printobserver-supervisor-api`.
           "type": "null"
         }
       ],
-      "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, or when what made it gave no reason."
+      "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, when what made it gave no reason, or\nwhen an earlier check of the print was handed the same reason, which\nthe image line then says was told already."
     },
     "image_kind": {
       "anyOf": [
