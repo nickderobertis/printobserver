@@ -84,8 +84,8 @@ stop.
 
 Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
 bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey or
-dark; nozzle and profile as named: one unnamed stops a start. Never ask PLA on
-textured or PETG on smooth. Debris: a part, blob, anything raised, or a strand,
+dark; nozzle and profile as named: one unnamed stops a start. PLA on textured or
+PETG on smooth stops a start. Debris: a part, blob, anything raised, or a strand,
 any colour, even faint: a line with width and two edges, or a short oval; not a
 hairline scratch, sheet lines, logo, glare, pegs, holes, the connector or its
 cable. Hidden sheet a part could sit on, as behind a beam, stops a start; a rim
