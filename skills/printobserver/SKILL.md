@@ -7,11 +7,11 @@ license: MIT
 
 ## The role you are in
 
-Supervise one print, an event a turn: is it right, and what bounded change fits?
+Supervise one print: is it right, what bounded change fits?
 Outside, each frame is `printobserver look`, naming no print:
 [how](reference/common-operations.md).
 
-## The normal workflow
+## Workflow
 
 [Commands](reference/command-surface.md).
 
@@ -19,17 +19,17 @@ Outside, each frame is `printobserver look`, naming no print:
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
    may wait up to 90 s; open each. A repeated capture time is no newer frame, no defect.
-4. **Decide.** By the order below.
-5. **To act, ask for the change, then answer.** Give a brief reason, a duration if temporary.
+4. **Decide.** In the order below.
+5. **To act, ask for the change, then answer.** Give a brief reason; a duration if temporary.
    Asking is acting, taken or refused: never look after it.
-6. **Your answer's disposition records the check,** with what you saw: stop with any pause, never watch;
+6. **Your answer's disposition records the check,** stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
-   Your summary quotes a whole frame's code and message word for word at its code's first check;
+   Your summary quotes a whole frame's code and message verbatim at its code's first check;
    later answers name neither.
 
-Name no configuration: it's set. Give an actor only where a command's usage asks who.
+Name no configuration. Give an actor only where a command's usage asks who.
 
-## The decision order
+## Deciding
 
 Place first, every check: a part in view off its walls or place, or the image note's
 measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
@@ -43,8 +43,8 @@ measured `it has moved`, no other fact saying so: pause now, whatever was resume
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A resume settles strands and surface it was over: judge the new or worse; a file position
-not yet advanced is no stall.
+A resume settles strands and surface it was over: judge the new or worse; a position not
+yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
   2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
@@ -56,32 +56,31 @@ not yet advanced is no stall.
   just-laid bridge or overhang isn't judged yet.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
 - **Strands** are a defect only inside the part's outline and new or growing, or out of place.
-- **Position:** judge growth only against the frame the plan's rise names, never by Z or how tall
-  parts look; the rise is what should show, not proof it did: a part has risen only where its top
-  edge plainly sits higher against the sheet's marks now than then. Lines are drawn at this layer's
+- **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
+  height: a part has risen only where its top edge plainly sits higher against the sheet's
+  marks than then. Lines are drawn at this layer's
   height, on the top edge of a part printing to plan and clear of one that stopped below it; a part
   this layer draws is not finished. In view, risen less than the rise, likely, unsure or unclear
   is not printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm.
-  The facts' X and Y are the bed's, placing nothing in a frame.
+  The facts' X and Y are the bed's, not a frame's.
 
-## A planned colour change
+## Colour changes
 
-Compare new layers' colour in panel 2 to any panel 1 expects. A planned
-change waits for a person; the check after, `filament_change_planned_resumed`, names the colour
-from its layer up. Its few new layers are too hidden to judge, however they look: watch,
+Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
+change, `filament_change_planned_resumed`, names the colour from its layer up. Its few new layers are too hidden to judge, however they look: watch,
 pausing on no colour. Loose filament off the part is left from the change: no defect, then or
 later, unless growing or touching the part or nozzle. New layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
 never watched; pause now, naming spool and file. On a whole frame, colour off plan is
-watched, not paused, till the change's new layers pass 5 mm.
+watched till the change's new layers pass 5 mm.
 
-## When the detector has already paused the print
+## A detector pause
 
 Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor, never you,
 resumes 20 s after your last one. Else change nothing; answer
 stop.
 
-## When you are asked to start a print
+## Starting a print
 
 Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
 bed of the right sheet, naming its label: textured-pei, bronze or gold;
@@ -89,14 +88,14 @@ smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
 short oval; not a hairline scratch, sheet lines, logo, glare, pegs, holes, the
-connector, its cable. Hidden sheet a part could sit on, as behind a beam, stops a
+connector, its cable. Hidden sheet a part could sit on stops a
 start; a rim out of frame, under a beam or head does not, nor excuses what's on
 it. Not starting, ask nothing; tell a person what stops it, where; start if told
 it's fine. Never set an override.
 
 ## The boundaries you work inside
 
-Ask inside the context's range. Closed vocabulary: no path in this system sends a command to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
+Ask inside the context's range: no path in this system sends a command to the printer. One `printobserver` command per shell call, alone: no file read, variable, chain,
 pipe, redirection, `cd` or usage listing; rewrite a refused one.
 
 ## When to escalate instead
