@@ -434,7 +434,7 @@ async fn a_resumed_print_is_looked_at_once_it_moves() {
     let turn = looked(&bench, handed + 1).await.remove(handed);
     let last = last_resume_of(&turn);
     assert_eq!(last["resumed_by"], json!("operator"), "{last}");
-    assert_eq!(last["moved"], json!(true), "{last}");
+    assert_eq!(last["file_position_advanced"], json!(true), "{last}");
     assert_eq!(
         last["resumed_over"],
         json!({ "reason": AGENT_REASON, "event_id": pause["id"] }),
@@ -486,7 +486,7 @@ async fn a_resumed_print_that_never_moves_is_looked_at_after_three_minutes() {
     bench.clock.to_seconds(stepped + SETTLE_S);
     let turn = looked(&bench, handed + 1).await.remove(handed);
     let last = last_resume_of(&turn);
-    assert_eq!(last["moved"], json!(false), "{last}");
+    assert_eq!(last["file_position_advanced"], json!(false), "{last}");
     assert_eq!(last["resumed_by"], json!("operator"), "{last}");
     assert_eq!(last["resumed_over"]["event_id"], pause["id"], "{last}");
     assert!(
@@ -523,7 +523,7 @@ async fn an_alert_just_after_a_resume_is_answered_and_its_pause_sent() {
     assert_eq!(turn.event.kind().as_str(), "obico_failure_alert");
     let last = last_resume_of(turn);
     assert_eq!(last["resumed_by"], json!("operator"), "{last}");
-    assert_eq!(last["moved"], json!(false), "{last}");
+    assert_eq!(last["file_position_advanced"], json!(false), "{last}");
     assert_eq!(
         last["resumed_over"],
         json!({ "reason": AGENT_REASON, "event_id": pause["id"] }),

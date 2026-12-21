@@ -537,9 +537,9 @@ As a job carries on, its file position is not updated at once. So after a
 resume the look and every scheduled check wait until the file position has
 moved past where it stood, or 3 minutes have passed. An alert still gives a
 turn at once, and nothing refuses a pause for this. The context's
-`last_resume` states who resumed, `ago_s`, `resumed_over`, and `moved`:
-whether the position has moved since. A server started since a resume states
-none.
+`last_resume` states who resumed, `ago_s`, `resumed_over`, and
+`file_position_advanced`: whether the print has run on since, which says
+nothing about where a part is. A server started since a resume states none.
 
 A colour that differs from the frame before is expected exactly at a planned
 change: the check after it is quiet when the expected colour is there from the

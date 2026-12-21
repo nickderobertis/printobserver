@@ -379,7 +379,8 @@ class AgentContext(TypedDict):
     # The error the job stopped on, when it stopped on one.
     job_error: NotRequired[JobError | None]
     # The print's latest resume: who made it, how long ago, over what, and
-    # whether the print has moved since. Absent when none is recorded.
+    # whether its file position has advanced since. Absent when none is
+    # recorded.
     last_resume: NotRequired[LastResume | None]
     # The most recent image, whose path is answered beside the context and
     # whose record states its digest.
@@ -1970,10 +1971,11 @@ class LastResume(TypedDict):
 
     # How long ago, in whole seconds.
     ago_s: int
-    # Whether the job's file position has moved past where it stood as the
-    # print was resumed. Until it has, the print has not caught up: the file
-    # position, the layer and the frame may all still be from before.
-    moved: bool
+    # Whether the job's file position has advanced past where it stood as
+    # the print was resumed: the print running on, and nothing about where a
+    # part is. Until it has, the print has not caught up: the file position,
+    # the layer and the frame may all still be from before.
+    file_position_advanced: bool
     # Who resumed it.
     resumed_by: ResumedBy
     # The pause or the printer stop it ended; absent when nothing recorded
@@ -9279,7 +9281,7 @@ SHAPES: dict[str, object] = json.loads(
       "scalar": "integer"
      }
     },
-    "moved": {
+    "file_position_advanced": {
      "paired_with": "",
      "required": true,
      "shape": {

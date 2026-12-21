@@ -202,7 +202,7 @@ pub struct AgentContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_stop: Option<PrinterStop>,
     /// The print's latest resume: who made it, how long ago, over what, and
-    /// whether the print has moved since. Absent when none is recorded.
+    /// whether its file position has advanced since. Absent when none is recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_resume: Option<LastResume>,
 }

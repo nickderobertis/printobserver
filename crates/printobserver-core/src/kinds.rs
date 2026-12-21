@@ -1690,10 +1690,11 @@ pub struct LastResume {
     /// one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resumed_over: Option<ResumedOver>,
-    /// Whether the job's file position has moved past where it stood as the
-    /// print was resumed. Until it has, the print has not caught up: the file
-    /// position, the layer and the frame may all still be from before.
-    pub moved: bool,
+    /// Whether the job's file position has advanced past where it stood as
+    /// the print was resumed: the print running on, and nothing about where a
+    /// part is. Until it has, the print has not caught up: the file position,
+    /// the layer and the frame may all still be from before.
+    pub file_position_advanced: bool,
 }
 
 impl Sample for LastResume {
@@ -1702,7 +1703,7 @@ impl Sample for LastResume {
             resumed_by: ResumedBy::Operator,
             ago_s: 40,
             resumed_over: Some(ResumedOver::sample_full()),
-            moved: false,
+            file_position_advanced: false,
         }
     }
 
@@ -1716,7 +1717,7 @@ impl Sample for LastResume {
     fn sample_alternates() -> Vec<Self> {
         vec![Self {
             resumed_by: ResumedBy::Agent,
-            moved: true,
+            file_position_advanced: true,
             ..Self::sample_full()
         }]
     }

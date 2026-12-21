@@ -9545,8 +9545,8 @@ Declared by `printobserver-core`.
           "format": "int64",
           "type": "integer"
         },
-        "moved": {
-          "description": "Whether the job's file position has moved past where it stood as the\nprint was resumed. Until it has, the print has not caught up: the file\nposition, the layer and the frame may all still be from before.",
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -9568,7 +9568,7 @@ Declared by `printobserver-core`.
       "required": [
         "resumed_by",
         "ago_s",
-        "moved"
+        "file_position_advanced"
       ],
       "type": "object"
     },
@@ -9920,7 +9920,7 @@ Declared by `printobserver-core`.
           "type": "null"
         }
       ],
-      "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether the print has moved since. Absent when none is recorded."
+      "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether its file position has advanced since. Absent when none is recorded."
     },
     "latest_image": {
       "anyOf": [
@@ -13279,7 +13279,7 @@ Declared by `printobserver-server`.
               "type": "null"
             }
           ],
-          "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether the print has moved since. Absent when none is recorded."
+          "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether its file position has advanced since. Absent when none is recorded."
         },
         "latest_image": {
           "anyOf": [
@@ -13934,8 +13934,8 @@ Declared by `printobserver-server`.
           "format": "int64",
           "type": "integer"
         },
-        "moved": {
-          "description": "Whether the job's file position has moved past where it stood as the\nprint was resumed. Until it has, the print has not caught up: the file\nposition, the layer and the frame may all still be from before.",
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -13957,7 +13957,7 @@ Declared by `printobserver-server`.
       "required": [
         "resumed_by",
         "ago_s",
-        "moved"
+        "file_position_advanced"
       ],
       "type": "object"
     },
@@ -19212,8 +19212,8 @@ Declared by `printobserver-core`.
       "format": "int64",
       "type": "integer"
     },
-    "moved": {
-      "description": "Whether the job's file position has moved past where it stood as the\nprint was resumed. Until it has, the print has not caught up: the file\nposition, the layer and the frame may all still be from before.",
+    "file_position_advanced": {
+      "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
       "type": "boolean"
     },
     "resumed_by": {
@@ -19235,7 +19235,7 @@ Declared by `printobserver-core`.
   "required": [
     "resumed_by",
     "ago_s",
-    "moved"
+    "file_position_advanced"
   ],
   "title": "LastResume",
   "type": "object"
@@ -31434,8 +31434,8 @@ Declared by `printobserver-core`.
           "format": "int64",
           "type": "integer"
         },
-        "moved": {
-          "description": "Whether the job's file position has moved past where it stood as the\nprint was resumed. Until it has, the print has not caught up: the file\nposition, the layer and the frame may all still be from before.",
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -31457,7 +31457,7 @@ Declared by `printobserver-core`.
       "required": [
         "resumed_by",
         "ago_s",
-        "moved"
+        "file_position_advanced"
       ],
       "type": "object"
     },

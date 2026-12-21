@@ -326,7 +326,8 @@ export interface AgentContext {
   job_error?: JobError | null;
   /**
    * The print's latest resume: who made it, how long ago, over what, and
-   * whether the print has moved since. Absent when none is recorded.
+   * whether its file position has advanced since. Absent when none is
+   * recorded.
    */
   last_resume?: LastResume | null;
   /**
@@ -1619,11 +1620,12 @@ export interface LastResume {
   /** How long ago, in whole seconds. */
   ago_s: number;
   /**
-   * Whether the job's file position has moved past where it stood as the
-   * print was resumed. Until it has, the print has not caught up: the file
-   * position, the layer and the frame may all still be from before.
+   * Whether the job's file position has advanced past where it stood as
+   * the print was resumed: the print running on, and nothing about where a
+   * part is. Until it has, the print has not caught up: the file position,
+   * the layer and the frame may all still be from before.
    */
-  moved: boolean;
+  file_position_advanced: boolean;
   /** Who resumed it. */
   resumed_by: ResumedBy;
   /**
@@ -7038,7 +7040,7 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "scalar": "integer"
      }
     },
-    "moved": {
+    "file_position_advanced": {
      "paired_with": "",
      "required": true,
      "shape": {

@@ -447,7 +447,7 @@ impl Supervisor {
             resumed_by: resumed.by,
             ago_s: seconds_between(resumed.at, now).max(0),
             resumed_over: resumed.over.clone(),
-            moved: resumed.moved,
+            file_position_advanced: resumed.moved,
         })
     }
 
