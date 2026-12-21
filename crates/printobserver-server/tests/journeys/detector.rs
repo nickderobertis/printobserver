@@ -302,10 +302,22 @@ async fn a_found_printer_is_searched_for_again_only_after_its_record_is_not_foun
 /// printer configured when `printer_id` is, and no print open: the printer
 /// stands idle, and what it was asked so far is forgotten.
 async fn idle(rest: &Host, printer_id: Option<i64>, token: &str) -> World {
-    let rest_url = rest.url();
-    let token = token.to_owned();
     let printer = RecordingPrinter::printing();
     printer.in_state(printobserver_printer_api::PrinterState::Operational);
+    reading(rest, printer_id, token, printer).await
+}
+
+/// A server reading `Obico`'s REST API at `rest` under `token`, with the
+/// printer configured when `printer_id` is, beside `printer`; what that
+/// printer was asked so far is forgotten.
+async fn reading(
+    rest: &Host,
+    printer_id: Option<i64>,
+    token: &str,
+    printer: Arc<RecordingPrinter>,
+) -> World {
+    let rest_url = rest.url();
+    let token = token.to_owned();
     let world = World::configured(printer, StandInAgent::new(), move |document| {
         set(
             document,
@@ -675,12 +687,13 @@ async fn the_check_says_when_no_obico_api_is_configured() {
 
 /// A supervision turn's credential is refused the check, naming its session:
 /// the check names no print, and a turn's credential reaches its own print
-/// alone.
+/// alone. The machine is printing, so the print the turn is about stays open
+/// however long the alert takes to start it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_turn_credential_is_refused_the_check() {
     let token = minted("obico-token");
     let rest = Host::rest(&token).await;
-    let world = idle(&rest, Some(RECORDED), &token).await;
+    let world = reading(&rest, Some(RECORDED), &token, RecordingPrinter::printing()).await;
     let (print_id, pass) = held_turn(&world).await;
 
     let (status, refused) = sent(presenting(&pass.credential).get(world.url(check_path()))).await;
