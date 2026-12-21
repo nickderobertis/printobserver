@@ -164,24 +164,16 @@ def test_a_bounded_integers_alias_is_directed_until_its_bound_is_taken_away(
     )
 
 
-def test_an_integer_aliases_bounds_reach_the_reading_clients_shape_table(
+def test_an_integer_aliases_minimum_reaches_the_reading_clients_shape_table(
     scratch: Callable[[], Path],
 ) -> None:
-    """The shape table carries each inclusive bound declared, none undeclared, and no bad one."""
+    """The shape table carries the inclusive minimum declared, none undeclared, and no bad one."""
     integer = {"scalar": "integer"}
     contract = load(scratch())
     equal(
         shape_table(contract)["ObicoPrinterId"],
         {"alias": integer, "minimum": 1},
         describing="ObicoPrinterId's shape",
-    )
-
-    copy = scratch()
-    _rewritten(copy, "ObicoPrinterId", lambda schema: schema.update(maximum=9))
-    equal(
-        shape_table(load(copy))["ObicoPrinterId"],
-        {"alias": integer, "minimum": 1, "maximum": 9},
-        describing="a ceiling added to ObicoPrinterId",
     )
 
     copy = scratch()

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -418,18 +419,17 @@ def declaration_of(name: str, schema: dict[str, Any], known: set[str]) -> Declar
             schema.get("type") in {"integer", "number"}
             and any(keyword in schema for keyword in NUMBER_CONSTRAINTS)
         ),
-        minimum=_integer_bound(name, schema, "minimum"),
-        maximum=_integer_bound(name, schema, "maximum"),
+        minimum=_integer_minimum(name, schema),
     )
 
 
-def _integer_bound(name: str, schema: dict[str, Any], keyword: str) -> int | None:
-    """One inclusive bound an integer's schema declares, or None where it declares none."""
-    bound = schema.get(keyword)
+def _integer_minimum(name: str, schema: Mapping[str, object]) -> int | None:
+    """The inclusive lower bound an integer's schema declares, or None where it declares none."""
+    bound = schema.get("minimum")
     if schema.get("type") != "integer" or bound is None:
         return None
     if isinstance(bound, bool) or not isinstance(bound, int):
-        msg = f"`{name}` declares its `{keyword}` as {bound!r}, which is no integer"
+        msg = f"`{name}` declares its `minimum` as {bound!r}, which is no integer"
         raise ContractError(msg)
     return bound
 

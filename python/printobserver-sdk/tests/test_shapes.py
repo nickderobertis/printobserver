@@ -70,16 +70,14 @@ def test_a_printer_id_is_read_only_at_or_above_its_bound_of_1() -> None:
         )
 
 
-def test_an_integer_alias_is_held_to_each_inclusive_bound_it_declares(
+def test_an_integer_alias_is_held_to_the_inclusive_minimum_it_declares(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Below a minimum and above a maximum are refused; each edge is admitted."""
+    """Below a minimum is refused, the minimum itself admitted, and only an integer is."""
     integer = {"scalar": "integer"}
-    monkeypatch.setitem(SHAPES, "Bounded", {"alias": integer, "minimum": 2, "maximum": 5})
-    monkeypatch.setitem(SHAPES, "Ceiling", {"alias": integer, "maximum": 5})
-    cases = ((1, False), (2, True), (5, True), (6, False), ("3", False), (True, False))
+    monkeypatch.setitem(SHAPES, "Bounded", {"alias": integer, "minimum": 2})
+    monkeypatch.setitem(SHAPES, "Unbounded", {"alias": integer})
+    cases = ((1, False), (2, True), (500, True), ("3", False), (True, False))
     for value, admitted in cases:
         equal(conforms(value, "Bounded"), admitted, describing=f"{value!r}")
-    equal(conforms(-100, "Ceiling"), True)
-    equal(conforms(5, "Ceiling"), True)
-    equal(conforms(6, "Ceiling"), False)
+    equal(conforms(-100, "Unbounded"), True)

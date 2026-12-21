@@ -91,21 +91,18 @@ test("a printer id is read only at or above its bound of 1", () => {
   expect(conforms(readiness(1.5), "DetectorReadiness")).toBe(false);
 });
 
-test("an integer alias is held to each inclusive bound it declares", () => {
+test("an integer alias is held to the inclusive minimum it declares", () => {
   const table = {
-    Bounded: { alias: { scalar: "integer" }, minimum: 2, maximum: 5 },
-    Ceiling: { alias: { scalar: "integer" }, maximum: 5 },
+    Bounded: { alias: { scalar: "integer" }, minimum: 2 },
+    Unbounded: { alias: { scalar: "integer" } },
   };
   for (const [value, admitted] of [
     [1, false],
     [2, true],
-    [5, true],
-    [6, false],
+    [500, true],
     ["3", false],
   ] as const) {
     expect([value, conformsIn(table, value, "Bounded")]).toEqual([value, admitted]);
   }
-  expect(conformsIn(table, -100, "Ceiling")).toBe(true);
-  expect(conformsIn(table, 5, "Ceiling")).toBe(true);
-  expect(conformsIn(table, 6, "Ceiling")).toBe(false);
+  expect(conformsIn(table, -100, "Unbounded")).toBe(true);
 });

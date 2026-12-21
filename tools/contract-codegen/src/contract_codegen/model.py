@@ -123,10 +123,10 @@ class Alias:
     # a format, a length, a bound — which a client alias of the bare scalar
     # does not enforce.
     constrained: bool = False
-    # The inclusive bounds an integer's schema declares, which the reading
-    # clients' shape checks hold a value to; None where it declares none.
+    # The inclusive lower bound an integer's schema declares, which the
+    # reading clients' shape checks hold a value to; None where it declares
+    # none. No alias of the contracts declares an upper bound.
     minimum: int | None = None
-    maximum: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,11 +340,10 @@ def shape_table(contract: Contract) -> dict[str, object]:
     table: dict[str, object] = {}
     for declaration in contract.declarations:
         match declaration:
-            case Alias(name, target, _, _, minimum, maximum):
+            case Alias(name, target, _, _, minimum):
                 table[name] = {
                     "alias": shape_of(target),
                     **({} if minimum is None else {"minimum": minimum}),
-                    **({} if maximum is None else {"maximum": maximum}),
                 }
             case Enumeration(name, _, values):
                 table[name] = {"enum": [value for value, _ in values]}
