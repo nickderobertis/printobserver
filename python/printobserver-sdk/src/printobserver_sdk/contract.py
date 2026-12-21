@@ -388,6 +388,10 @@ class AgentContext(TypedDict):
     print: AgentPrint
     # The printer's heaters now, when they could be read.
     printer: NotRequired[AgentPrinter | None]
+    # The stop the printer made by itself and waits at now, for a person at
+    # its screen: while it waits, nothing pauses or adjusts the print, and
+    # the print is given no scheduled check. Absent when none waits.
+    printer_stop: NotRequired[PrinterStop | None]
     # This print's events newer than the one asked `since`, or its recent
     # ones when none was named, newest first.
     recent_events: list[AgentEvent]
@@ -1888,6 +1892,10 @@ class JobSnapshot(TypedDict):
     # How far into the file the printer has read, in bytes, when the source
     # reported it.
     file_position_bytes: NotRequired[int | None]
+    # The pause the source is part-way into or out of, when it says it is:
+    # a job still pausing reads `Printing` in `state`, and so does one still
+    # resuming, and this is what tells either apart from a job printing.
+    pause_transition: NotRequired[PauseTransition | None]
     # How long the print has left, in whole seconds.
     print_time_left_s: NotRequired[int | None]
     # How long the print has been running, in whole seconds.
@@ -2258,6 +2266,11 @@ class OperatorAcknowledgementPayload(TypedDict):
     acknowledged_event_id: EventId
     # What the operator asked for next.
     disposition: AcknowledgementDisposition
+
+
+# A pause the source has been asked for and not yet finished taking, or one
+# it has been asked to leave and not yet left.
+PauseTransition: TypeAlias = Literal["pausing", "resuming"]
 
 
 class PausedPrint(TypedDict):
@@ -2797,6 +2810,11 @@ class PrintActionResume(TypedDict):
     actor: Actor
     # Why the actor is asking for this.
     reason: str
+    # Whether a person approved this resume: they have looked at the
+    # printer and the part and chosen to carry on. Only an operator's
+    # asking counts. A resume while the printer has stopped itself is
+    # refused without it; every other resume reads it as nothing.
+    user_approved: NotRequired[bool]
 
 
 class PrintActionCancel(TypedDict):
@@ -3230,6 +3248,110 @@ PrinterState: TypeAlias = (
     PrinterStateUnknown
     | Literal["operational", "paused", "printing", "cancelling", "error", "offline"]
 )
+
+
+class PrinterStop(TypedDict):
+    """`PrinterStop`, as the contracts declare it.
+
+    A printer stop that is waiting now, as the status read and the
+    supervision
+    context state it.
+    """
+
+    # Why the printer stopped.
+    cause: PrinterStopCause
+    # What holds the print now.
+    held_by: PrinterStopHolder
+    # Whether the printer reports its nozzle target at 0 C now.
+    nozzle_heater_off: bool
+    # When the stop was recorded.
+    since: Timestamp
+
+
+# Why the printer stopped a print by itself, waiting at its own screen for a
+# person: a stop this program did not ask for and the print's G-code does
+# not
+# plan.
+PrinterStopCause: TypeAlias = Literal["extruder_stall", "filament_request", "printer_request"]
+
+
+class PrinterStopEndedPayload(TypedDict):
+    """`PrinterStopEndedPayload`, as the contracts declare it.
+
+    A printer stop is over: the print moved on from where it stood, or the
+    print ended. Recorded once per stop.
+    """
+
+    # That the print is moving again and how long it waited, in one plain
+    # sentence for a person.
+    message: str
+    # Whether the printer reported its nozzle target at 0 C at any time
+    # during the stop.
+    nozzle_heater_off: bool
+    # The stop's `printer_stop_reached` event.
+    stop_event_id: EventId
+    # How long the printer waited, in whole seconds.
+    waited_s: int
+
+
+# What holds a stopped print now, which decides what a resume may do.
+PrinterStopHolder: TypeAlias = Literal["printer_screen", "octoprint"]
+
+
+class PrinterStopReachedPayload(TypedDict):
+    """`PrinterStopReachedPayload`, as the contracts declare it.
+
+    The printer stopped a print by itself and waits at its own screen for
+    a
+    person. Recorded once per stop, within seconds of the printer saying
+    so.
+
+    From this event to the stop's `printer_stop_ended`, the print is given
+    no
+    timed supervision turn, and a pause or an adjustment is refused
+    `printer_stop_waiting` to every actor.
+    """
+
+    # Why it stopped.
+    cause: PrinterStopCause
+    # The layer it stopped in, counting the first as 1, read from the
+    # print's
+    # own G-code at the job's position; absent when the file could not be
+    # read there.
+    layer: NotRequired[int | None]
+    # Why it stopped and what to do at its screen, in one or two plain
+    # sentences for a person.
+    message: str
+    # Tool 0's target as it stopped, in degrees Celsius; absent when the
+    # printer reported none.
+    nozzle_target_c: NotRequired[float | None]
+    # That same layer's height, in millimetres; absent when the file states
+    # none for it.
+    z_mm: NotRequired[float | None]
+
+
+class PrinterStopWaitingPayload(TypedDict):
+    """`PrinterStopWaitingPayload`, as the contracts declare it.
+
+    A printer stop is still waiting for a person: a reminder, the first at
+    10
+    minutes and the second at 25, before the printer lets its nozzle go
+    cold.
+    """
+
+    # How long it has waited and what to do at its screen, for a person.
+    message: str
+    # What tool 0's heater reads now, in degrees Celsius; absent when the
+    # printer reported nothing.
+    nozzle_c: NotRequired[float | None]
+    # Whether the printer reports its nozzle target at 0 C now.
+    nozzle_heater_off: bool
+    # Which reminder this is: 1 at 10 minutes, 2 at 25.
+    reminder: int
+    # The stop's `printer_stop_reached` event.
+    stop_event_id: EventId
+    # How long the printer has waited, in whole seconds.
+    waited_s: int
 
 
 class PrintsAnswer(TypedDict):
@@ -4074,6 +4196,102 @@ class RejectionReasonPlannedChangeWaiting(TypedDict):
     planned_change_waiting: RejectionReasonPlannedChangeWaitingPayload
 
 
+class RejectionReasonPrinterStopWaitingPayload(TypedDict):
+    """What the `printer_stop_waiting` arm of `RejectionReason` carries.
+
+    A pause or an adjustment was refused because the printer stopped the
+    print by itself and waits at its own screen for a person.
+    """
+
+    # Why the printer stopped.
+    cause: PrinterStopCause
+    # When the stop was recorded.
+    since: Timestamp
+    # The stop's `printer_stop_reached` event.
+    stop_event_id: EventId
+
+
+class RejectionReasonPrinterStopWaiting(TypedDict):
+    """The `printer_stop_waiting` arm of `RejectionReason`.
+
+    A pause or an adjustment was refused because the printer stopped the
+    print by itself and waits at its own screen for a person.
+    """
+
+    printer_stop_waiting: RejectionReasonPrinterStopWaitingPayload
+
+
+class RejectionReasonContinueAtPrinterPayload(TypedDict):
+    """What the `continue_at_printer` arm of `RejectionReason` carries.
+
+    A resume was refused because the printer's own screen holds the print:
+    it waits inside its own command, so a resume or a heat sent now would
+    only queue behind it, and a person continues it there.
+    """
+
+    # What to do at the printer's screen, in order, for a person.
+    message: str
+    # The stop's `printer_stop_reached` event.
+    stop_event_id: EventId
+
+
+class RejectionReasonContinueAtPrinter(TypedDict):
+    """The `continue_at_printer` arm of `RejectionReason`.
+
+    A resume was refused because the printer's own screen holds the print:
+    it waits inside its own command, so a resume or a heat sent now would
+    only queue behind it, and a person continues it there.
+    """
+
+    continue_at_printer: RejectionReasonContinueAtPrinterPayload
+
+
+class RejectionReasonPauseStateChangingPayload(TypedDict):
+    """What the `pause_state_changing` arm of `RejectionReason` carries.
+
+    A resume was refused because `OctoPrint` is part-way into or out of a
+    pause, and nothing was sent.
+    """
+
+    # What to wait for, for a person.
+    message: str
+    # Which way it is changing.
+    state: PauseTransition
+
+
+class RejectionReasonPauseStateChanging(TypedDict):
+    """The `pause_state_changing` arm of `RejectionReason`.
+
+    A resume was refused because `OctoPrint` is part-way into or out of a
+    pause, and nothing was sent.
+    """
+
+    pause_state_changing: RejectionReasonPauseStateChangingPayload
+
+
+class RejectionReasonResumeNotApprovedPayload(TypedDict):
+    """What the `resume_not_approved` arm of `RejectionReason` carries.
+
+    An operator's resume was refused because the printer stopped the print
+    by itself and the resume does not carry the person's approval
+    (`user_approved`).
+    """
+
+    # The stop's `printer_stop_reached` event.
+    stop_event_id: EventId
+
+
+class RejectionReasonResumeNotApproved(TypedDict):
+    """The `resume_not_approved` arm of `RejectionReason`.
+
+    An operator's resume was refused because the printer stopped the print
+    by itself and the resume does not carry the person's approval
+    (`user_approved`).
+    """
+
+    resume_not_approved: RejectionReasonResumeNotApprovedPayload
+
+
 class RejectionReasonSpoolRefusedPayload(TypedDict):
     """What the `spool_refused` arm of `RejectionReason` carries.
 
@@ -4115,8 +4333,14 @@ RejectionReason: TypeAlias = (
     | RejectionReasonInterventionStillActive
     | RejectionReasonPrintNotResumable
     | RejectionReasonPlannedChangeWaiting
+    | RejectionReasonPrinterStopWaiting
+    | RejectionReasonContinueAtPrinter
+    | RejectionReasonPauseStateChanging
+    | RejectionReasonResumeNotApproved
     | RejectionReasonSpoolRefused
-    | Literal["no_active_print", "sheet_not_declared", "print_already_ended"]
+    | Literal[
+        "no_active_print", "sheet_not_declared", "print_already_ended", "pause_already_pending"
+    ]
 )
 
 
@@ -4931,6 +5155,10 @@ class StatusAnswer(TypedDict):
     print: PrintRecord
     # The printer, when a snapshot could be taken.
     printer: NotRequired[PrinterSnapshot | None]
+    # The stop the printer made by itself and waits at now, for a person at
+    # its screen: why, since when, what holds it and whether its nozzle
+    # heater is off; absent when none waits.
+    printer_stop: NotRequired[PrinterStop | None]
     # The supervision session watching it, when one is.
     session: NotRequired[SupervisionSession | None]
 
@@ -5335,6 +5563,9 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "print_untracked": PrintUntrackedPayload,
     "printer_connection_changed": PrinterConnectionChangedPayload,
     "printer_reset": PrinterResetPayload,
+    "printer_stop_ended": PrinterStopEndedPayload,
+    "printer_stop_reached": PrinterStopReachedPayload,
+    "printer_stop_waiting": PrinterStopWaitingPayload,
     "recovery_executed": RecoveryExecutedPayload,
     "recovery_rejected": RecoveryRejectedPayload,
     "recovery_requested": RecoveryRequestedPayload,
@@ -5553,6 +5784,24 @@ def payload_of(
 def payload_of(
     event: EventRecord, kind: Literal["printer_reset"]
 ) -> PrinterResetPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["printer_stop_ended"]
+) -> PrinterStopEndedPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["printer_stop_reached"]
+) -> PrinterStopReachedPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["printer_stop_waiting"]
+) -> PrinterStopWaitingPayload | None: ...
 
 
 @overload
@@ -6123,6 +6372,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "ref": "AgentPrinter"
+      }
+     }
+    },
+    "printer_stop": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterStop"
       }
      }
     },
@@ -8771,6 +9029,15 @@ SHAPES: dict[str, object] = json.loads(
       }
      }
     },
+    "pause_transition": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PauseTransition"
+      }
+     }
+    },
     "print_time_left_s": {
      "paired_with": "",
      "required": false,
@@ -9460,6 +9727,12 @@ SHAPES: dict[str, object] = json.loads(
    "tag_field": "",
    "variants": {}
   }
+ },
+ "PauseTransition": {
+  "enum": [
+   "pausing",
+   "resuming"
+  ]
  },
  "PausedPrint": {
   "struct": {
@@ -10451,6 +10724,13 @@ SHAPES: dict[str, object] = json.loads(
        "shape": {
         "scalar": "string"
        }
+      },
+      "user_approved": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "scalar": "boolean"
+       }
       }
      },
      "payload": null,
@@ -11197,6 +11477,192 @@ SHAPES: dict[str, object] = json.loads(
      "unit": false
     }
    }
+  }
+ },
+ "PrinterStop": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopCause"
+     }
+    },
+    "held_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopHolder"
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "since": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopCause": {
+  "enum": [
+   "extruder_stall",
+   "filament_request",
+   "printer_request"
+  ]
+ },
+ "PrinterStopEndedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "stop_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "waited_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopHolder": {
+  "enum": [
+   "printer_screen",
+   "octoprint"
+  ]
+ },
+ "PrinterStopReachedPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PrinterStopCause"
+     }
+    },
+    "layer": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PrinterStopWaitingPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "nozzle_heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reminder": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "stop_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "waited_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
   }
  },
  "PrintsAnswer": {
@@ -11972,6 +12438,26 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": false
     },
+    "continue_at_printer": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "insufficient_filament": {
      "fields": {
       "buffer_g": {
@@ -12129,6 +12615,31 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": false
     },
+    "pause_already_pending": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "pause_state_changing": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "state": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PauseTransition"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "planned_change_waiting": {
      "fields": {
       "change_index": {
@@ -12190,6 +12701,46 @@ SHAPES: dict[str, object] = json.loads(
        "required": true,
        "shape": {
         "ref": "PrinterState"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "printer_stop_waiting": {
+     "fields": {
+      "cause": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PrinterStopCause"
+       }
+      },
+      "since": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Timestamp"
+       }
+      },
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "resume_not_approved": {
+     "fields": {
+      "stop_event_id": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "EventId"
        }
       }
      },
@@ -13677,6 +14228,15 @@ SHAPES: dict[str, object] = json.loads(
       }
      }
     },
+    "printer_stop": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterStop"
+      }
+     }
+    },
     "session": {
      "paired_with": "",
      "required": false,
@@ -14668,7 +15228,9 @@ class GeneratedClient(GeneratedSurface):
         # for it, so this cast names that type.
         return cast(ActionAnswer, answered)
 
-    def resume(self, print_id: PrintId, reason: str) -> ActionAnswer:
+    def resume(
+        self, print_id: PrintId, reason: str, user_approved: bool | None = None
+    ) -> ActionAnswer:
         """Call `resume` on the configured supervisor.
 
         Raises:
@@ -14688,6 +15250,8 @@ class GeneratedClient(GeneratedSurface):
         sending: dict[str, object] = {}
         sending["actor"] = self.actor
         sending["reason"] = reason
+        if user_approved is not None:
+            sending["user_approved"] = user_approved
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
         answered = self.call("POST", target, asked, sending, "ActionAnswer")
         # `call` has held the answer to the type `operations.json` declares

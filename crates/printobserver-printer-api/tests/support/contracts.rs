@@ -9,7 +9,7 @@
 
 use printobserver_printer_api::{
     Adjustable, ErrorSource, FileFacts, FilePrint, Footprint, HeaterSnapshot, JobError,
-    JobSnapshot, PrintedExtent, PrinterSnapshot, ToolFilament,
+    JobSnapshot, PauseTransition, PrintedExtent, PrinterSnapshot, ToolFilament,
 };
 use printobserver_types::contract::TypeContract;
 
@@ -24,6 +24,7 @@ pub fn declared() -> Vec<TypeContract> {
         TypeContract::of::<HeaterSnapshot>("HeaterSnapshot"),
         TypeContract::of::<JobError>("JobError"),
         TypeContract::of::<JobSnapshot>("JobSnapshot"),
+        TypeContract::of::<PauseTransition>("PauseTransition"),
         TypeContract::of::<PrintedExtent>("PrintedExtent"),
         TypeContract::of::<PrinterSnapshot>("PrinterSnapshot"),
         TypeContract::of::<ToolFilament>("ToolFilament"),

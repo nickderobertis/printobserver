@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A printer stop is still waiting for a person: a reminder, the first at 10\nminutes and the second at 25, before the printer lets its nozzle go cold.",
+  "properties": {
+    "message": {
+      "description": "How long it has waited and what to do at its screen, for a person.",
+      "type": "string"
+    },
+    "nozzle_c": {
+      "description": "What tool 0's heater reads now, in degrees Celsius; absent when the\nprinter reported nothing.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "nozzle_heater_off": {
+      "description": "Whether the printer reports its nozzle target at 0 C now.",
+      "type": "boolean"
+    },
+    "reminder": {
+      "description": "Which reminder this is: 1 at 10 minutes, 2 at 25.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stop_event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The stop's `printer_stop_reached` event."
+    },
+    "waited_s": {
+      "description": "How long the printer has waited, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "stop_event_id",
+    "reminder",
+    "waited_s",
+    "nozzle_heater_off",
+    "message"
+  ],
+  "title": "PrinterStopWaitingPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_waiting"
+}

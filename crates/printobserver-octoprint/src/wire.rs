@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use printobserver_printer_api::{
     COMPLETION_RANGE, HEATER_ACTUAL_C_RANGE, HEATER_OFFSET_C_RANGE, HEATER_TARGET_C_RANGE,
-    HeaterSnapshot, JobSnapshot, PrinterSnapshot,
+    HeaterSnapshot, JobSnapshot, PauseTransition, PrinterSnapshot,
 };
 use printobserver_printer_api::{
     ErrorSource, FileFacts, FilePrint, JobError, PrinterState, ToolFilament,
@@ -495,7 +495,18 @@ impl JobPayload {
             // A position before the file's first byte is no position at all.
             file_position_bytes: progress.filepos.filter(|position| *position >= 0),
             filament: job.filament.as_ref().map(filament_of).unwrap_or_default(),
+            pause_transition: pause_transition_of(self.state.as_deref()),
         }
+    }
+}
+
+/// The pause `OctoPrint`'s own word for a job says it is part-way into or out
+/// of: `Pausing` and `Resuming` both read `Printing` as a state.
+fn pause_transition_of(text: Option<&str>) -> Option<PauseTransition> {
+    match text? {
+        "Pausing" => Some(PauseTransition::Pausing),
+        "Resuming" => Some(PauseTransition::Resuming),
+        _ => None,
     }
 }
 

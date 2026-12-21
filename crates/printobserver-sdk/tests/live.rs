@@ -1114,7 +1114,7 @@ fn step_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Pr
     ready(client, &world.print_id, "paused");
 
     let answered = client
-        .resume(&world.print_id, REASON)
+        .resume(&world.print_id, REASON, Some(false))
         .expect("`resume` is answered by a real supervisor");
 
     let seen = proxy.last();
@@ -1135,6 +1135,11 @@ fn step_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Pr
         sent["reason"],
         serde_json::to_value(REASON).expect("a value renders"),
         "`resume` sent another `reason`"
+    );
+    assert_eq!(
+        sent["user_approved"],
+        serde_json::to_value(false).expect("a value renders"),
+        "`resume` sent another `user_approved`"
     );
     live::same("resume", &answered, &seen.answer);
 }
@@ -1876,7 +1881,7 @@ fn refused_pause(client: &Client, world: &supervisor::Supervisor, proxy: &live::
 /// `resume`, refused by a real supervisor's own policy.
 fn refused_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     let refused = client
-        .resume(&world.print_id, REASON)
+        .resume(&world.print_id, REASON, Some(false))
         .expect_err("`resume` is refused for an actor granted nothing");
 
     let ClientError::Rejected(rejection) = refused else {

@@ -595,7 +595,7 @@ async function stepPause(client: Client, proxy: Recording) {
 async function stepResume(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "paused");
 
-  const answered = await client.resume(world.print_id, REASON);
+  const answered = await client.resume(world.print_id, REASON, false);
 
   const seen = proxy.last();
   expect(seen.method).toBe("POST");
@@ -604,6 +604,7 @@ async function stepResume(client: Client, proxy: Recording) {
   const sent = JSON.parse(seen.body);
   expect(sent.actor).toBe("operator");
   expect(sent.reason).toEqual(REASON);
+  expect(sent.user_approved).toEqual(false);
   same("resume", answered, seen.answer);
 }
 
@@ -1108,7 +1109,9 @@ async function refusedPause(client: Client, proxy: Recording) {
 
 /** `resume`, refused by a real supervisor's own policy. */
 async function refusedResume(client: Client, proxy: Recording) {
-  const refused = await client.resume(world.print_id, REASON).catch((raised: unknown) => raised);
+  const refused = await client
+    .resume(world.print_id, REASON, false)
+    .catch((raised: unknown) => raised);
 
   expect(refused).toBeInstanceOf(Rejected);
   if (!(refused instanceof Rejected)) {

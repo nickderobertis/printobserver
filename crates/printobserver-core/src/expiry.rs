@@ -317,13 +317,7 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             layer,
             z_mm,
             color,
-        } => format!(
-            "the printer is waiting at planned change {}, for {} to be loaded for layer \
-             {layer} (Z {z_mm} mm): a person finishes it on the printer, and nothing pauses, \
-             resumes or adjusts the print until it carries on",
-            change_index.saturating_add(1),
-            color.as_deref().unwrap_or("the next filament")
-        ),
+        } => planned_change_detail(*change_index, *layer, *z_mm, color.as_deref()),
         RejectionReason::AnalysisUnavailable {
             file_name,
             waited_s,
@@ -337,7 +331,6 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             camera_check,
             objection,
         } => camera_check_detail(*camera_check, objection),
-        RejectionReason::SpoolRefused { message, .. } => message.clone(),
         RejectionReason::PrintAlreadyEnded => "this print's record has already ended".to_owned(),
         RejectionReason::PrintStillActive { state } => {
             format!("the printer shows this print's file still {state:?}")
@@ -349,7 +342,47 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             "recovery event {recovery_event_id} moved the printer while this print was paused, \
              and resuming would print the rest of the layer at the wrong height"
         ),
+        RejectionReason::PrinterStopWaiting {
+            stop_event_id,
+            cause,
+            since,
+        } => stop_waiting_detail(*stop_event_id, *cause, *since),
+        RejectionReason::PauseAlreadyPending => "OctoPrint already says this print is pausing \
+             or paused, so no second pause was sent"
+            .to_owned(),
+        RejectionReason::SpoolRefused { message, .. }
+        | RejectionReason::ContinueAtPrinter { message, .. }
+        | RejectionReason::PauseStateChanging { message, .. } => message.clone(),
+        RejectionReason::ResumeNotApproved { stop_event_id } => format!(
+            "the printer stopped this print by itself (stop {stop_event_id}), and a resume \
+             while it waits is sent only when it says a person approved it (`user_approved`)"
+        ),
     }
+}
+
+/// Why a print waiting at a planned change refused a request.
+fn planned_change_detail(change_index: u32, layer: u32, z_mm: f64, color: Option<&str>) -> String {
+    format!(
+        "the printer is waiting at planned change {}, for {} to be loaded for layer \
+         {layer} (Z {z_mm} mm): a person finishes it on the printer, and nothing pauses, \
+         resumes or adjusts the print until it carries on",
+        change_index.saturating_add(1),
+        color.unwrap_or("the next filament")
+    )
+}
+
+/// Why a print the printer stopped by itself refused a request.
+fn stop_waiting_detail(
+    stop_event_id: printobserver_types::EventId,
+    cause: crate::kinds::PrinterStopCause,
+    since: Timestamp,
+) -> String {
+    format!(
+        "the printer stopped this print by itself ({}) at {since} and waits at its own \
+         screen for a person (stop {stop_event_id}): nothing pauses or adjusts the print \
+         until it moves on",
+        crate::printer_stop::cause_words(cause)
+    )
 }
 
 impl Supervisor {

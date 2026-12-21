@@ -28,7 +28,11 @@ pub(crate) fn action_for(kind: ActionKind, actor: Actor) -> PrintAction {
     let reason = "the walk drives every variant".to_owned();
     match kind {
         ActionKind::Pause => PrintAction::Pause { reason, actor },
-        ActionKind::Resume => PrintAction::Resume { reason, actor },
+        ActionKind::Resume => PrintAction::Resume {
+            user_approved: false,
+            reason,
+            actor,
+        },
         ActionKind::Cancel => PrintAction::Cancel { reason, actor },
         ActionKind::StartPrint => PrintAction::StartPrint {
             file_name: FileName::new("benchy.gcode").expect("a name"),

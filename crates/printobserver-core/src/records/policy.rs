@@ -2,10 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use printobserver_printer_api::{Adjustable, PrinterState};
+use printobserver_printer_api::{Adjustable, PauseTransition, PrinterState};
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
-use printobserver_types::{EventId, Range};
+use printobserver_types::{EventId, Range, Timestamp};
+
+use crate::kinds::PrinterStopCause;
 
 use super::action::{ActionKind, ActorClass};
 use super::camera_check::CameraCheckObjection;
@@ -196,6 +198,43 @@ pub enum RejectionReason {
         z_mm: f64,
         /// The colour to load, as `#RRGGBB`; null when the file names none.
         color: Option<String>,
+    },
+    /// A pause or an adjustment was refused because the printer stopped the
+    /// print by itself and waits at its own screen for a person.
+    PrinterStopWaiting {
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
+        /// Why the printer stopped.
+        cause: PrinterStopCause,
+        /// When the stop was recorded.
+        since: Timestamp,
+    },
+    /// A pause was refused because `OctoPrint` already says the job is pausing
+    /// or paused: nothing was sent, whoever asked for the first one.
+    PauseAlreadyPending,
+    /// A resume was refused because the printer's own screen holds the print:
+    /// it waits inside its own command, so a resume or a heat sent now would
+    /// only queue behind it, and a person continues it there.
+    ContinueAtPrinter {
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
+        /// What to do at the printer's screen, in order, for a person.
+        message: String,
+    },
+    /// A resume was refused because `OctoPrint` is part-way into or out of a
+    /// pause, and nothing was sent.
+    PauseStateChanging {
+        /// Which way it is changing.
+        state: PauseTransition,
+        /// What to wait for, for a person.
+        message: String,
+    },
+    /// An operator's resume was refused because the printer stopped the print
+    /// by itself and the resume does not carry the person's approval
+    /// (`user_approved`).
+    ResumeNotApproved {
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
     },
     /// A spool command could not be carried out.
     SpoolRefused {

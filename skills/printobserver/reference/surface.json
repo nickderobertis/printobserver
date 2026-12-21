@@ -482,6 +482,13 @@
           "option": "--reason",
           "required": true,
           "supply": "value"
+        },
+        {
+          "field": "user_approved",
+          "located": "body",
+          "option": "--user-approved",
+          "required": false,
+          "supply": "value"
         }
       ],
       "path": "/v1/prints/{print_id}/actions/resume"

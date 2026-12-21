@@ -311,6 +311,7 @@ fn the_interval_spaces_out_changes_to_a_moving_print_alone() {
     }
     for waiting in [
         PrintAction::Resume {
+            user_approved: false,
             reason: "carry on".to_owned(),
             actor: agent(),
         },
@@ -365,6 +366,7 @@ fn a_print_somebody_else_resumed_is_not_resumed_again() {
         .request(
             print,
             PrintAction::Resume {
+                user_approved: false,
                 reason: "I looked, it is fine".to_owned(),
                 actor: Actor::Operator,
             },

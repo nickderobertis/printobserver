@@ -69,13 +69,16 @@ pub use adjustable::{Adjustable, AdjustableError};
 pub use file::{FileFacts, FilePrint, Footprint, GcodeSink, PrintedExtent, ToolFilament};
 pub use push::{
     AxisPosition, BoxStream, HomeAxes, PrinterCommand, PrinterErrorReason, PrinterPush, Stream,
+    TerminalFact,
 };
 pub use ranges::{
     COMPLETION_RANGE, FAN_PERCENT_RANGE, FEEDRATE_FACTOR_RANGE, FLOWRATE_FACTOR_RANGE,
     HEATER_ACTUAL_C_RANGE, HEATER_OFFSET_C_RANGE, HEATER_TARGET_C_RANGE, RANGED_FIELDS,
     RangedField,
 };
-pub use snapshot::{ErrorSource, HeaterSnapshot, JobError, JobSnapshot, PrinterSnapshot};
+pub use snapshot::{
+    ErrorSource, HeaterSnapshot, JobError, JobSnapshot, PauseTransition, PrinterSnapshot,
+};
 pub use state::PrinterState;
 
 /// A future this port's methods answer with, in the one shape a trait object

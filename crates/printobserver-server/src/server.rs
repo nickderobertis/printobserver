@@ -23,7 +23,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::post;
 use printobserver_core::store::Stores;
-use printobserver_core::{Clock as _, CoreConfig, Supervisor, SystemClock};
+use printobserver_core::{Clock, CoreConfig, Supervisor, SystemClock};
 use printobserver_obico::{DetectorHealthCheck, ObicoScoring, ObicoVision, ObicoVisionConfig};
 use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_oneharness::{
@@ -494,6 +494,21 @@ impl Server {
     /// The same as [`Server::start`], less the refusals that belong to building
     /// the implementations.
     pub async fn start_with(config: ServerConfig, ports: Ports) -> Result<Running, StartError> {
+        Box::pin(Self::start_with_clock(config, ports, Arc::new(SystemClock))).await
+    }
+
+    /// Serve over ports a caller composed, reading time from a clock it
+    /// composed too: what a journey that waits out minutes of a print's time
+    /// advances, rather than waiting them out.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Server::start_with`].
+    pub async fn start_with_clock(
+        config: ServerConfig,
+        ports: Ports,
+        clock: Arc<dyn Clock>,
+    ) -> Result<Running, StartError> {
         // The operator's credential is settled before anything listens, so
         // there is no moment at which this server answers a request it has
         // nothing to check against — and the plaintext an earlier version left
@@ -503,7 +518,6 @@ impl Server {
         // runs to read its context names the address this server is answering
         // on — and a configuration may ask for any free port.
         let (listener, address) = bind(config.listen).await?;
-        let clock = Arc::new(SystemClock);
         let alignments = prepare_state(&config, &ports)?;
         let due = overdue(&ports.stores.actions, clock.now())
             .await
@@ -648,7 +662,8 @@ fn prepare_state(
 
 /// Delete what a print closed while no server ran left behind — its G-code
 /// spool and its alignment verdict — and read back which open print was
-/// waiting at a planned change, so it is left alone from the first read on.
+/// waiting at a planned change or stopped by the printer itself, so it is left
+/// alone from the first read on.
 async fn sweep_left_behind(
     supervisor: &Supervisor,
     alignments: &crate::alignment::Alignments,
@@ -660,6 +675,10 @@ async fn sweep_left_behind(
     alignments.sweep().await;
     supervisor
         .restore_planned_changes()
+        .await
+        .map_err(reconciling)?;
+    supervisor
+        .restore_printer_stops()
         .await
         .map_err(reconciling)
 }

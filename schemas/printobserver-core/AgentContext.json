@@ -711,6 +711,70 @@
         }
       ]
     },
+    "PrinterStop": {
+      "additionalProperties": false,
+      "description": "A printer stop that is waiting now, as the status read and the supervision\ncontext state it.",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/PrinterStopCause",
+          "description": "Why the printer stopped."
+        },
+        "held_by": {
+          "$ref": "#/$defs/PrinterStopHolder",
+          "description": "What holds the print now."
+        },
+        "nozzle_heater_off": {
+          "description": "Whether the printer reports its nozzle target at 0 C now.",
+          "type": "boolean"
+        },
+        "since": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the stop was recorded."
+        }
+      },
+      "required": [
+        "cause",
+        "since",
+        "held_by",
+        "nozzle_heater_off"
+      ],
+      "type": "object"
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "PrinterStopHolder": {
+      "description": "What holds a stopped print now, which decides what a resume may do.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen, waiting inside its own command for a person\nto press Continue there: a resume or a heat sent now would only queue\nbehind it.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`, which says the job is paused: an operator's approved\nresume is sent.",
+          "type": "string"
+        }
+      ]
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -853,6 +917,17 @@
         }
       ],
       "description": "The printer's heaters now, when they could be read."
+    },
+    "printer_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterStop"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The stop the printer made by itself and waits at now, for a person at\nits screen: while it waits, nothing pauses or adjusts the print, and\nthe print is given no scheduled check. Absent when none waits."
     },
     "recent_events": {
       "description": "This print's events newer than the one asked `since`, or its recent\nones when none was named, newest first.",

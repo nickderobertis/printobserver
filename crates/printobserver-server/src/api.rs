@@ -1571,6 +1571,7 @@ async fn status(
             interventions: context.interventions,
             detector: context.detector,
             planned_changes,
+            printer_stop: context.printer_stop,
             last_check_image: state
                 .check_images
                 .as_ref()
