@@ -82,7 +82,10 @@ fn every_stated_resume_grace_is_the_cores() {
     for (relative, passage) in [
         (
             "SKILL.md",
-            format!("resumes the print itself {grace} after your last such change"),
+            format!(
+                "resumes {} s after your last one",
+                DEFAULT_DETECTOR_RESUME_GRACE.as_secs()
+            ),
         ),
         (
             "reference/intervention-policy.md",
