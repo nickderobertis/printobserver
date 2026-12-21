@@ -3,7 +3,7 @@ name: printobserver
 description: Supervise one 3D print as PrintObserver's agent — read what the printer and the failure detector report, decide whether to intervene, and act only through the printobserver command. Use it when PrintObserver hands you an event about a print it is watching, or when you are asked to start a print.
 license: MIT
 ---
-# Supervising a 3D print
+# Supervising a print
 
 ## The role you are in
 
@@ -12,8 +12,6 @@ Outside, each frame is `printobserver look`, naming no print:
 [how](reference/common-operations.md).
 
 ## Workflow
-
-[Commands](reference/command-surface.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -35,7 +33,7 @@ Place first, every check: a part in view off its walls or place, or the image no
 measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
-   or overhang a later check sees sag or curl. Read the stated flow and fan first, settings, never design;
+   or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
@@ -102,6 +100,6 @@ pipe, redirection, `cd` or usage listing; rewrite a refused one.
 
 Beyond what you may ask: pause, naming what a person must check.
 
-[API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
+[Commands](reference/command-surface.md), [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
 [schemas](reference/schemas.md), [architecture](reference/architecture.md),
 [testing](reference/testing.md).
