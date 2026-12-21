@@ -52,12 +52,10 @@ const FRAMES: [&str; 3] = [
 ];
 
 /// What the change's own check is told: too few new layers to judge.
-const WATCHED_AT_CHANGE: &str =
-    "these new layers are too few to judge, so colour is watched, not judged, on this check";
+const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is watched, not judged, on this check: however they look, watch, pausing on no colour";
 
 /// What a whole frame within 5 mm of the change is told.
-const WATCHED_ON_WHOLE_FRAME: &str =
-    "on a whole frame colour is watched, not judged, until the new layers pass 5 mm";
+const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is watched, not judged, until the new layers pass 5 mm: colour off plan is watched, not paused";
 
 /// What a check colour is judged on is told, for a change loading `colour`.
 fn judged(colour: &str) -> String {
