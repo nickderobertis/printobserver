@@ -325,7 +325,9 @@ Resume the print.
 
 `POST /v1/prints/{print_id}/actions/resume` — answers success, rejected.
 
-Takes `print_id` (path), `actor` (body), `reason` (body).
+Takes `print_id` (path), `actor` (body), `reason` (body), `user_approved` (body, optional).
+`user_approved` says a person approved the resume. A client resuming during a
+printer stop that `OctoPrint` holds has to send it as `true`.
 
 ### cancel
 
@@ -724,7 +726,9 @@ returns `PreflightAnswer`.
 
 #### resume
 
-`client.resume(print_id, reason)` resumes the print and returns `ActionAnswer`.
+`client.resume(print_id, reason, user_approved)` resumes the print and returns
+`ActionAnswer`. `user_approved` is optional; pass `true` once a person has
+approved a resume during a printer stop.
 
 #### cancel
 

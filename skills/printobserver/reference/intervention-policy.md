@@ -6,8 +6,8 @@ bounds come from, what a rejection carries, why the spool ledger refused a
 command, how a bounded intervention is restored, what expiry does when no prior value was available, what happens
 to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
-marks a spool unverified, and what clears each mark, and planned and
-unplanned filament changes.
+marks a spool unverified, and what clears each mark, planned and
+unplanned filament changes, and stops the printer makes by itself.
 
 Every claim here is stated against the thing it describes: the fields a
 rejection carries are the fields the contracts' rejection type declares, the
@@ -96,6 +96,25 @@ the printer waits at a change the print's G-code plans:
   instead, as a person does, as they number every planned change.
   Nothing composes an acceptable request until the print carries on; a cancel
   and every spool command are not refused for it.
+
+Five more belong to a stop the printer made by itself, or to a pause already
+under way. "Stops the printer makes by itself" below says when each applies:
+
+- `printer_stop_waiting` — the printer stopped the print by itself and waits at
+  its own screen. It refuses a pause and every adjustment, to every actor. It
+  carries `stop_event_id`, the event that recorded the stop, `cause` and
+  `since`. A cancel is not refused for it.
+- `pause_already_pending` — OctoPrint already says the print is pausing or
+  paused, so no second pause was sent. It carries nothing.
+- `continue_at_printer` — the printer's own screen holds the stop, so a resume
+  sent from here would only queue behind it. It carries `stop_event_id`, and a
+  `message` giving the steps at the printer, in order.
+- `pause_state_changing` — OctoPrint is still pausing or already resuming,
+  and nothing was sent. It carries `state`, which says which of the two, and a
+  `message` saying what to wait for.
+- `resume_not_approved` — OctoPrint holds a stopped print, and the operator's
+  resume did not say a person approved it. It carries `stop_event_id`. Ask
+  again once a person has, saying so.
 
 One more refuses a resume:
 
@@ -422,7 +441,79 @@ waits at one for a person, which to everything else looks like a stall.
   after it, and growth is measured only from frames after it.
 - **Unplanned.** A filament change at no planned change — a runout — is handled
   as before: its alert gets a turn, and its `filament_change_signalled` carries
-  no `planned_change`.
+  no `planned_change`. It is also a printer stop of cause `filament_request`,
+  described below.
+
+## Stops the printer makes by itself
+
+Some stops are the printer's own, not the file's. Prusa's firmware stops when
+its extruder motor stalls: it parks the head and waits at its screen for a
+person to purge and press Continue. It asks `OctoPrint` for no pause, so
+`OctoPrint` goes on saying `Printing`. A pause asked of `OctoPrint` then waits
+in its queue until the person continues, and stops the print again.
+
+- **Reached.** Three things open a printer stop, each recorded once as
+  `printer_stop_reached`. Its `cause` is one of three: `extruder_stall`, from the
+  printer's own stall line; `filament_request`, an unplanned filament change;
+  and `printer_request`, a pause the firmware asked for that nobody here asked
+  for and the file does not plan. The event names the G-code `layer`, that
+  layer's own `z_mm`, the `nozzle_target_c`, and a `message` saying what to do
+  at the printer. The stall line said again, the printer's busy lines and its
+  position reports add nothing. A planned change is never a printer stop.
+- **While it waits.** No scheduled check runs for the print. Alerts still give
+  turns. A pause and every adjustment are refused `printer_stop_waiting` to
+  every actor. A cancel is not. The status read and the context carry
+  `printer_stop`: `cause`, `since`, `held_by` and `nozzle_heater_off`. It is
+  absent when no stop waits.
+- **Reminders.** At 10 and at 25 minutes, one `printer_stop_waiting` names the
+  stop (`stop_event_id`), its `reminder` (1 or 2), `waited_s`, the nozzle's
+  reading `nozzle_c` and `nozzle_heater_off`. Both say to clear the strings off
+  the part. The second also says that the printer switches its nozzle heater
+  off after about 30 minutes without activity, and that a long stop leaves a
+  mark on the part.
+- **The nozzle heater.** `nozzle_heater_off` means the printer reports tool 0's
+  target at 0 C. It is read only while a stop or a pause is open. No line
+  announces the timeout, and a person may switch the heater off too. While it
+  is off, a message saying what to do at the printer starts with clearing the
+  heater message on the printer's screen and letting the nozzle warm up.
+- **Ended.** The stop ends when the job's file position moves on from where it
+  stood, or when the print ends. It writes one `printer_stop_ended` carrying
+  `stop_event_id`, `waited_s`, `nozzle_heater_off` (whether the heater was off
+  at any time during the stop) and a `message` saying how long it waited.
+  `OctoPrint` had already sent a few lines as the printer stopped. The position
+  moving over those lines does not end the stop, and nor do a busy line, a
+  position report, the nozzle warming up, or `OctoPrint` going `Paused` or back
+  to `Printing`.
+- **A server restarted** during a stop still reports it, sends only the
+  reminders not yet sent, and records its end.
+
+A pause asked while `OctoPrint` says `Pausing` or `Paused` is refused
+`pause_already_pending` and sent to nobody, with or without a stop.
+
+### Resuming a stopped print
+
+`held_by` says what holds the print. It is `printer_screen` until `OctoPrint`
+says `Paused`, and then `octoprint`. That happens when a pause was queued as
+the printer stopped, which the firmware runs right after Continue.
+
+- **`printer_screen`.** An operator's resume is refused `continue_at_printer`,
+  and nothing is sent. Its message gives the steps at the printer.
+- **`octoprint`.** An operator's resume is sent only when it carries
+  `user_approved: true`, which says a person looked and chose to carry on. One
+  without it is refused `resume_not_approved`. The CLI's form is
+  `printobserver resume --user-approved true`. `user_approved` counts only for
+  the operator. An ordinary resume, with no printer stop open, does not need it.
+- **`Pausing` or `Resuming`.** Nothing is sent. The answer is
+  `continue_at_printer` while the printer's screen holds a stop, and
+  `pause_state_changing` otherwise.
+- **The agent's resume** stays refused, whatever it carries. The `recover-*`
+  actions keep their own rules.
+
+printobserver sends no heat for any of this. This was read from Prusa's
+firmware 6.8.1 source (`marlin_server.cpp`, `pause.cpp`, `safety_timer.cpp`).
+Leaving the stall screen, and resuming the firmware's own pause, both set the
+nozzle back to its earlier target, even after the heater timeout, and wait for
+it before the head moves.
 
 A colour that differs from the frame before is expected exactly at a planned
 change: the check after it is quiet when the expected colour is there from the
