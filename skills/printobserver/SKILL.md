@@ -8,12 +8,12 @@ license: MIT
 ## The role you are in
 
 Supervise one print, an event a turn: is it right, and what bounded change fits?
-From outside, every frame is `printobserver look`, never naming the print:
-[common operations](reference/common-operations.md#supervising-from-outside).
+From outside, each frame is `printobserver look`, naming no print:
+[how](reference/common-operations.md).
 
 ## The normal workflow
 
-Commands: [the command surface](reference/command-surface.md).
+Commands: [command surface](reference/command-surface.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -83,14 +83,15 @@ stop.
 ## When you are asked to start a print
 
 Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
-bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey
-or dark; nozzle and profile as named: one unnamed stops a start. Never PLA on
+bed, naming the labelled sheet: textured-pei, bronze or gold; smooth-pei, grey or
+dark; nozzle and profile as named: one unnamed stops a start. Never ask PLA on
 textured or PETG on smooth. Debris: a part, blob, anything raised, or a strand,
 any colour, even faint: a line with width and two edges, or a short oval; not a
-hairline scratch, sheet lines, logo, glare, pegs, holes. Hidden sheet a part
-could sit on, as behind a beam, stops a start; a rim out of frame, under a beam
-or head does not, nor excuses what's on it. Not starting, ask nothing; tell a
-person what stops it, where; start if told it's fine. Never set an override.
+hairline scratch, sheet lines, logo, glare, pegs, holes, the connector or its
+cable. Hidden sheet a part could sit on, as behind a beam, stops a start; a rim
+out of frame, under a beam or head does not, nor excuses what's on it. Not
+starting, ask nothing; tell a person what stops it, where; start if told it's
+fine. Never set an override.
 
 ## The boundaries you work inside
 
