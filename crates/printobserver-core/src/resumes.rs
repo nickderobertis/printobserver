@@ -394,12 +394,15 @@ impl Supervisor {
     }
 
     /// Note that a check was written for a print, which is any look it was
-    /// owed; one that read the job printing has seen it carry on from any
-    /// pause the watch had last found it in, so the watch owes no look for it.
+    /// owed; one that read the job printing has seen it carry on from a pause
+    /// the watch had last found it in, so the watch owes no look for it. A
+    /// check that read the job printing before the watch found the agent's
+    /// pause taken — a printer still finishing its move as the pause is sent —
+    /// has seen no pause end, and leaves that pause holding the print.
     pub(crate) fn note_looked(&self, print_id: PrintId, printing: bool) {
         if let Some(memo) = self.pause_memos().get_mut(&print_id) {
             memo.look_owed = false;
-            if printing {
+            if printing && memo.paused {
                 memo.paused = false;
                 memo.by_agent = false;
             }
@@ -621,6 +624,9 @@ impl Supervisor {
                     .is_some_and(|hold| hold.taken != Taken::Unread && !hold.stop);
                 if ended {
                     carried_on = memo.holding.take(Holding::Free);
+                    // A pause that never finished ends here, with no read
+                    // having found it paused: the agent's no longer holds.
+                    memo.by_agent = false;
                 } else if memo.holding == Holding::ResumedHere {
                     memo.holding = Holding::Free;
                 }

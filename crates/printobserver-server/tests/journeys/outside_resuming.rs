@@ -443,6 +443,30 @@ async fn a_resumed_print_is_looked_at_once_it_moves() {
     assert!(last["ago_s"].as_i64().is_some_and(|ago| ago >= 0), "{last}");
 }
 
+/// A printer finishing its move as the agent's pause is sent goes on
+/// printing for a while, and a scheduled check may read it so; once it reports
+/// the pause taken, that check has ended nothing, and the agent's pause holds
+/// every scheduled check until the print is resumed.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_agents_pause_still_holds_after_a_check_ran_while_it_was_being_taken() {
+    let bench = Bench::printing(INTERVAL).await;
+    let before = bench.events("periodic_observation").await.len();
+    let paused = bench.as_agent("pause", json!({})).await;
+    assert_eq!(decided(&paused), "accepted", "{paused}");
+    bench.until("periodic_observation", before + 1).await;
+    bench.state("Paused");
+    bench.polled(3).await;
+    let observed = bench.events("periodic_observation").await.len();
+
+    tokio::time::sleep(INTERVAL * 4).await;
+    bench.polled(3).await;
+    assert_eq!(
+        bench.events("periodic_observation").await.len(),
+        observed,
+        "a scheduled check started while the agent's pause held the print"
+    );
+}
+
 /// A resumed print that never moves is left alone until 3 minutes have
 /// passed, and is then looked at, the facts saying it has not moved since a
 /// person resumed it 3 minutes ago over the agent's pause.
