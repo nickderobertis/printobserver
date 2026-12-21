@@ -381,7 +381,7 @@ fn is_the_frame_over_its_sheets_edges(shown: &[u8], frame: &[u8]) {
                 (f64::from(x) + 0.5) / located.whole_scale,
                 (f64::from(y) + 0.5) / located.whole_scale,
             ];
-            let share = if located.outside_the_clips(point) {
+            let share = if located.outline_whole && located.outside_the_clips(point) {
                 printobserver_panels::sheet_edges::DIMMED
             } else {
                 1.0

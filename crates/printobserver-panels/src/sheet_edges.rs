@@ -9,11 +9,17 @@
 //!
 //! 1. Panel 1 is the whole frame, scaled to fit [`WHOLE_FRAME_WIDTH`] by
 //!    [`crate::WHOLE_FRAME_HEIGHT`] exactly as [`crate::whole_frame`] scales
-//!    it, nothing drawn, and everything farther outside the located sheet
-//!    than its clips stand dimmed to [`DIMMED`] of its brightness: the sheet,
-//!    its edges and the band [`OUTSIDE_PX`] beyond them, where the clips
-//!    stand, are the frame as it is. Only what lies on the sheet or its clips
-//!    counts, and a strand on the frame's side panel beside it is no debris.
+//!    it, nothing drawn, and — where the sheet's whole outline is found —
+//!    everything farther outside it than its clips stand dimmed to
+//!    [`DIMMED`] of its brightness: the sheet, its edges and the band
+//!    [`OUTSIDE_PX`] beyond them, where the clips stand, are the frame as it
+//!    is. Only what lies on the sheet or its clips counts, and a strand on the
+//!    frame's side panel beside it is no debris. The whole outline is found
+//!    when every edge of it shows the sheet lighter than what lies beyond
+//!    ([`SheetEdges::outline_whole`]); a sheet partly behind the gantry is
+//!    located by its lit part alone, whose edge along the gantry shows no
+//!    such step, and dimming beyond it would dim the sheet the gantry leaves
+//!    in view on its far side, so such a frame is shown as it is.
 //! 2. Panel 2 is each edge of the sheet unrolled into a strip: the band
 //!    [`OUTSIDE_PX`] outside the edge to [`INSIDE_PX`] inside it, turned so the
 //!    outside is up and the sheet down, never mirrored, labelled by which way
@@ -58,6 +64,24 @@ pub const INSIDE_PX: f64 = 36.0;
 /// dim enough to read as outside, light enough that the frame still shows
 /// where the sheet sits in the printer.
 pub const DIMMED: f64 = 0.35;
+
+/// How far either side of a located edge its step is read, in pixels of a
+/// frame [`WHOLE_FRAME_WIDTH`] wide: from just off the rim, so the rim's own
+/// shading is read by neither band, to about a clip's reach.
+const STEP_BAND_PX: [f64; 2] = [6.0, 30.0];
+
+/// How much lighter, in grey levels, the sheet's side of an edge is than
+/// what lies beyond for the edge to show there.
+const STEP_GREY: f64 = 15.0;
+
+/// The least share of an edge's samples that must show it for the outline to
+/// be the sheet's whole one: every clear sheet the start-check frames carry
+/// shows each edge over at least three quarters of it, a beam or a clip
+/// aside, and the gantry's edge across a part-hidden sheet in none of it.
+const STEP_SHOWN_FROM: f64 = 0.5;
+
+/// Every how many of an edge's points its step is read at.
+const STEP_EVERY: usize = 4;
 
 /// The tallest the image may be: the long edge the supervising model takes an
 /// image at without scaling it down.
@@ -189,6 +213,10 @@ pub struct SheetEdges {
     pub pieces: Vec<Piece>,
     /// How far outside the edge each strip reaches, in frame pixels.
     pub outside_px: f64,
+    /// Whether the outline is the sheet's whole one, every edge of it showing
+    /// the sheet lighter than what lies beyond: panel 1 is dimmed beyond the
+    /// sheet and its clips exactly when it is.
+    pub outline_whole: bool,
 }
 
 impl SheetEdges {
@@ -211,7 +239,7 @@ impl SheetEdges {
     }
 
     /// Whether a frame point lies farther outside the sheet than its clips
-    /// stand, which panel 1 dims.
+    /// stand, which panel 1 dims where the outline is the sheet's whole one.
     #[must_use]
     pub fn outside_the_clips(&self, point: [f64; 2]) -> bool {
         beyond(&self.outline, point) > self.outside_px
@@ -271,7 +299,9 @@ pub fn sheet_edges(inputs: &SheetEdgesInputs<'_>) -> Result<Option<SheetEdges>, 
         strips,
         pieces,
         outside_px,
+        outline_whole: false,
     };
+    edges.outline_whole = shows_every_edge(&frame, &edges.strips, per_width);
     edges.jpeg = drawn(&frame, &edges, whole_height)?;
     Ok(Some(edges))
 }
@@ -284,20 +314,19 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
     } else {
         image::imageops::resize(frame, edges.width, whole_height, FilterType::Triangle)
     };
-    image::imageops::replace(
-        &mut image,
-        &dimmed_outside(whole, edges),
-        0,
-        i64::from(BAND_HEIGHT),
-    );
-    draw_text(
-        &mut image,
-        TEXT,
-        8,
-        7,
-        18.0,
-        "1 THE WHOLE FRAME, dimmed beyond the sheet and its clips: only the sheet and clips count",
-    );
+    let (whole, label) = if edges.outline_whole {
+        (
+            dimmed_outside(whole, edges),
+            "1 THE WHOLE FRAME, dimmed beyond the sheet and its clips: only the sheet and clips count",
+        )
+    } else {
+        (
+            whole,
+            "1 THE WHOLE FRAME, nothing dimmed: the sheet's whole outline was not found",
+        )
+    };
+    image::imageops::replace(&mut image, &whole, 0, i64::from(BAND_HEIGHT));
+    draw_text(&mut image, TEXT, 8, 7, 18.0, label);
     let second = BAND_HEIGHT + whole_height;
     draw_text(
         &mut image,
@@ -345,6 +374,45 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
             detail: error.to_string(),
         })?;
     Ok(jpeg)
+}
+
+/// Whether every edge shows the sheet: over at least [`STEP_SHOWN_FROM`] of
+/// each strip's samples, the band just inside it is [`STEP_GREY`] lighter than
+/// the band just beyond.
+fn shows_every_edge(frame: &RgbImage, strips: &[EdgeStrip], per_width: f64) -> bool {
+    let band = |point: [f64; 2], normal: [f64; 2], sign: f64| {
+        let (mut total, mut count) = (0.0, 0.0);
+        let mut reach = STEP_BAND_PX[0];
+        while reach <= STEP_BAND_PX[1] {
+            let at = [
+                point[0] + sign * normal[0] * reach * per_width,
+                point[1] + sign * normal[1] * reach * per_width,
+            ];
+            if let Some(Rgb([red, green, blue])) = sampled(frame, at) {
+                total += f64::from(red).mul_add(
+                    0.299,
+                    f64::from(green).mul_add(0.587, f64::from(blue) * 0.114),
+                );
+                count += 1.0;
+            }
+            reach += 2.0;
+        }
+        (count > 0.0).then(|| total / count)
+    };
+    strips.iter().all(|strip| {
+        let (mut read, mut shown) = (0_u32, 0_u32);
+        for (point, normal) in strip.points.iter().zip(&strip.normals).step_by(STEP_EVERY) {
+            if let (Some(sheet), Some(beyond)) =
+                (band(*point, *normal, -1.0), band(*point, *normal, 1.0))
+            {
+                read += 1;
+                if sheet > beyond + STEP_GREY {
+                    shown += 1;
+                }
+            }
+        }
+        read > 0 && f64::from(shown) >= STEP_SHOWN_FROM * f64::from(read)
+    })
 }
 
 /// Panel 1 with every pixel farther outside the sheet's outline than its clips

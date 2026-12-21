@@ -1561,11 +1561,52 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
 /// what lies on them counts.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_frame() {
-    let bytes = slice("jar-top-petg.gcode");
-    let shot = frame(
+    looks_at_the_printer(
         "bed-clear-check",
         "clear-04-heating-before-first-layer-2044.jpg",
-    );
+        true,
+    )
+    .await;
+}
+
+/// A look at the printer of a recorded frame of a sheet partly behind the
+/// gantry finds the sheet but not its whole outline: panel 1 is the frame with
+/// nothing dimmed, so the sheet the gantry leaves in view on its far side is
+/// shown as brightly as the rest, and the note says why.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_a_sheet_partly_behind_the_gantry_dims_nothing_and_says_so() {
+    looks_at_the_printer(
+        "bed-and-sheet-check",
+        "partial-smooth-pei-20261031-164529.jpg",
+        false,
+    )
+    .await;
+}
+
+/// Take a look at the printer whose camera serves one recorded frame, through
+/// each installer, and hold its image and its line to the frame: dimmed beyond
+/// the sheet and its clips exactly when `dimmed`.
+async fn looks_at_the_printer(case: &str, file: &str, dimmed: bool) {
+    let bytes = slice("jar-top-petg.gcode");
+    let shot = frame(case, file);
+    let ending = if dimmed {
+        "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"
+    } else {
+        "; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed"
+    };
+    let whole = image::load_from_memory(&shot)
+        .expect("the frame decodes")
+        .to_luma8();
+    let height = whole.height() * 1280 / whole.width();
+    let whole =
+        image::imageops::resize(&whole, 1280, height, image::imageops::FilterType::Triangle);
+    let located = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &shot,
+        calibration: None,
+    })
+    .expect("the frame decodes")
+    .expect("the sheet is located in the frame");
+    assert_eq!(located.outline_whole, dimmed, "{file}");
     for installer in INSTALLERS {
         let journey = Journey::new(installer, &bytes, 0);
         journey.octoprint.reports("Operational", JobScript::idle());
@@ -1592,7 +1633,7 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         assert!(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
                 && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale")
-                && note.ends_with("panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"),
+                && note.ends_with(ending),
             "{installer}: {look}"
         );
         let shown = image::load_from_memory(
@@ -1601,24 +1642,22 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         )
         .expect("the look's image decodes")
         .to_luma8();
-        let whole = image::load_from_memory(&shot)
-            .expect("the frame decodes")
-            .to_luma8();
         assert_eq!(shown.width(), 1280, "{installer}");
-        assert!(shown.height() > 32 + 720 + 32, "{installer}: no close-up");
-        let located = sheet_edges(&SheetEdgesInputs {
-            frame_jpeg: &shot,
-            calibration: None,
-        })
-        .expect("the frame decodes")
-        .expect("the sheet is located in the frame");
-        let (mut kept, mut dimmed) = ((0.0, 0.0), (0.0, 0.0));
-        for y in (0..720).step_by(9) {
+        assert!(
+            shown.height() > 32 + height + 32,
+            "{installer}: no close-up"
+        );
+        let (mut kept, mut beyond) = ((0.0, 0.0), (0.0, 0.0));
+        for y in (0..height).step_by(9) {
             for x in (0..1280).step_by(9) {
                 let frame = f64::from(whole.get_pixel(x, y).0[0]);
                 let panel = f64::from(shown.get_pixel(x, y + 32).0[0]);
-                if located.outside_the_clips([f64::from(x) + 0.5, f64::from(y) + 0.5]) {
-                    dimmed = (dimmed.0 + (panel - frame * DIMMED).abs(), dimmed.1 + 1.0);
+                let point = [
+                    (f64::from(x) + 0.5) / located.whole_scale,
+                    (f64::from(y) + 0.5) / located.whole_scale,
+                ];
+                if dimmed && located.outside_the_clips(point) {
+                    beyond = (beyond.0 + (panel - frame * DIMMED).abs(), beyond.1 + 1.0);
                 } else {
                     kept = (kept.0 + (panel - frame).abs(), kept.1 + 1.0);
                 }
@@ -1626,10 +1665,10 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         }
         assert!(
             kept.1 > 0.0 && kept.0 / kept.1 < 4.0,
-            "{installer}: panel 1 is not the frame on the sheet and its clips"
+            "{installer}: panel 1 is not the frame where nothing is dimmed"
         );
         assert!(
-            dimmed.1 > 0.0 && dimmed.0 / dimmed.1 < 4.0,
+            !dimmed || (beyond.1 > 0.0 && beyond.0 / beyond.1 < 4.0),
             "{installer}: panel 1 is not dimmed beyond the sheet and its clips"
         );
         started.server.stop().await;

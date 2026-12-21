@@ -80,12 +80,17 @@ impl WholeFrames {
 
 impl WholeFrames {
     /// Where the image of one stored frame with its sheet's edges is written.
-    fn sheet_edges_destination(&self, frame: &Path) -> PathBuf {
+    ///
+    /// The image whose panel 1 is dimmed beyond the sheet and the one whose is
+    /// not are named apart, so an image already written is answered with the
+    /// line that says which it is.
+    fn sheet_edges_destination(&self, frame: &Path, dimmed: bool) -> PathBuf {
         let scaled = self.destination(frame);
         let stem = scaled
             .file_stem()
             .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        self.directory.join(format!("{stem}-sheet-edges.jpg"))
+        let kind = if dimmed { "" } else { "-undimmed" };
+        self.directory.join(format!("{stem}{kind}-sheet-edges.jpg"))
     }
 }
 
@@ -299,14 +304,29 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
 /// to cut a close-up of its edges from.
 pub const NO_SHEET_CLAUSE: &str = "; no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown";
 
-/// The line saying a look at the printer was shown the whole frame, dimmed
-/// beyond the sheet and its clips, over a close-up of the sheet's edges and
-/// clips. It begins as every whole frame's
-/// line does, because panel 1 is that frame, scaled the same way.
+/// What the line of a look at the printer ends with when the sheet's whole
+/// outline was found, and panel 1 is dimmed beyond it.
+pub const DIMMED_CLAUSE: &str = "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts";
+
+/// What the line of a look at the printer ends with when a sheet was found but
+/// not its whole outline — part of it behind the gantry, say — and panel 1 is
+/// dimmed nowhere.
+pub const NOT_WHOLE_CLAUSE: &str =
+    "; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed";
+
+/// The line saying a look at the printer was shown the whole frame over a
+/// close-up of the sheet's edges and clips, and whether panel 1 is dimmed
+/// beyond the sheet and its clips. It begins as every whole frame's line
+/// does, because panel 1 is that frame, scaled the same way.
 #[must_use]
-pub fn sheet_edges_note(reason: &WholeFrameReason) -> String {
+pub fn sheet_edges_note(reason: &WholeFrameReason, dimmed: bool) -> String {
+    let dimming = if dimmed {
+        DIMMED_CLAUSE
+    } else {
+        NOT_WHOLE_CLAUSE
+    };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down{dimming}"
     )
 }
 
@@ -662,8 +682,13 @@ impl PanelImages {
     /// camera's own frame, which alone its calibration can fit.
     fn printer_look(&self, frame: &Path, own_camera: bool) -> Result<ShownImage, String> {
         let reason = WholeFrameReason::NoPrint;
-        let destination = self.whole.sheet_edges_destination(frame);
-        if !destination.is_file() {
+        let written = [true, false]
+            .into_iter()
+            .map(|dimmed| (self.whole.sheet_edges_destination(frame, dimmed), dimmed))
+            .find(|(destination, _)| destination.is_file());
+        let (destination, dimmed) = if let Some(written) = written {
+            written
+        } else {
             let bytes = std::fs::read(frame)
                 .map_err(|error| format!("{} is unreadable: {error}", frame.display()))?;
             let calibration = if own_camera {
@@ -678,7 +703,13 @@ impl PanelImages {
                 calibration,
             });
             match made {
-                Ok(Some(edges)) => write_image(&self.whole.directory, &destination, &edges.jpeg)?,
+                Ok(Some(edges)) => {
+                    let destination = self
+                        .whole
+                        .sheet_edges_destination(frame, edges.outline_whole);
+                    write_image(&self.whole.directory, &destination, &edges.jpeg)?;
+                    (destination, edges.outline_whole)
+                }
                 Ok(None) => {
                     let mut shown = self.whole_frame(frame, &reason)?;
                     shown.note = shown.note.map(|note| format!("{note}{NO_SHEET_CLAUSE}"));
@@ -689,13 +720,13 @@ impl PanelImages {
                 // gave; one that is is shown as any image that cannot be made.
                 Err(error) => return Err(error.to_string()),
             }
-        }
+        };
         Ok(ShownImage {
             fallback: Some(ImageFallback {
                 code: reason.code(),
                 message: reason.to_string(),
             }),
-            ..ShownImage::plain(destination, Some(sheet_edges_note(&reason)))
+            ..ShownImage::plain(destination, Some(sheet_edges_note(&reason, dimmed)))
         })
     }
 

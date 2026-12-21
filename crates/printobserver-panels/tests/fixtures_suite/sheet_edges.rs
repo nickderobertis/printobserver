@@ -143,22 +143,40 @@ fn every_start_check_frame_shows_its_sheets_edges_at_twice_the_scale() {
             assert_eq!(edges.located_by, LocatedBy::Frame, "{file}");
             holds_the_shape(file, &edges, 1280);
             shows_the_edge(file, &edges);
-            is_the_frame_dimmed_beyond_the_clips(file, &edges, &decoded("bed-clear-check", file));
+            // Every one shows each edge of its sheet but the last, whose
+            // rear edge runs under parts and strands piled against it.
+            assert_eq!(
+                edges.outline_whole,
+                !file.starts_with("not-clear-03"),
+                "{file}"
+            );
+            is_the_frame_as_found(file, &edges, &decoded("bed-clear-check", file));
         }
     }
 }
 
-/// Panel 1 of a 1280x720 frame, which is not rescaled, is the frame as it is
-/// on the sheet, its edges and the band where its clips stand, and the frame
-/// at [`DIMMED`] of its brightness beyond them.
-fn is_the_frame_dimmed_beyond_the_clips(what: &str, edges: &SheetEdges, source: &RgbImage) {
+/// Panel 1 is the frame scaled as a whole frame is: where the sheet's whole
+/// outline is found, as it is on the sheet, its edges and the band where its
+/// clips stand, and at [`DIMMED`] of its brightness beyond them; where it is
+/// not, as it is everywhere.
+fn is_the_frame_as_found(what: &str, edges: &SheetEdges, source: &RgbImage) {
     let image = image_of(edges);
+    let height = source.height() * 1280 / source.width();
+    let scaled = if source.dimensions() == (1280, height) {
+        source.clone()
+    } else {
+        image::imageops::resize(source, 1280, height, image::imageops::FilterType::Triangle)
+    };
     let (mut kept, mut kept_off, mut dimmed, mut dimmed_off) = (0.0, 0.0, 0.0, 0.0);
-    for y in (0..720).step_by(9) {
+    for y in (0..height).step_by(9) {
         for x in (0..1280).step_by(9) {
             let shown = grey(&image, [x, y + 32]);
-            let frame = grey(source, [x, y]);
-            if edges.outside_the_clips([f64::from(x) + 0.5, f64::from(y) + 0.5]) {
+            let frame = grey(&scaled, [x, y]);
+            let point = [
+                (f64::from(x) + 0.5) / edges.whole_scale,
+                (f64::from(y) + 0.5) / edges.whole_scale,
+            ];
+            if edges.outline_whole && edges.outside_the_clips(point) {
                 dimmed += 1.0;
                 dimmed_off += (shown - frame * DIMMED).abs();
             } else {
@@ -168,19 +186,37 @@ fn is_the_frame_dimmed_beyond_the_clips(what: &str, edges: &SheetEdges, source: 
         }
     }
     assert!(
-        kept > 0.0 && dimmed > 0.0,
-        "{what}: {kept} kept, {dimmed} dimmed"
+        kept > 0.0 && (dimmed > 0.0) == edges.outline_whole,
+        "{what}: {kept} kept, {dimmed} dimmed, the outline whole: {}",
+        edges.outline_whole
     );
     assert!(
         kept_off / kept < 4.0,
-        "{what}: the sheet and its clips are {} grey levels off the frame",
+        "{what}: the kept frame is {} grey levels off the frame",
         kept_off / kept
     );
+    if dimmed > 0.0 {
+        assert!(
+            dimmed_off / dimmed < 4.0,
+            "{what}: beyond the clips is {} grey levels off the dimmed frame",
+            dimmed_off / dimmed
+        );
+    }
+}
+
+/// A sheet partly hidden by the gantry is located by its lit part alone, whose
+/// edge along the gantry shows no step to the sheet: its whole outline is not
+/// found, and panel 1 is the frame with nothing dimmed, so the part of the
+/// sheet the gantry leaves in view beyond it is shown as brightly as the rest.
+#[test]
+fn a_sheet_partly_behind_the_gantry_is_shown_with_nothing_dimmed() {
+    let file = "partial-smooth-pei-20261031-164529.jpg";
+    let edges = made("bed-and-sheet-check", file, None);
     assert!(
-        dimmed_off / dimmed < 4.0,
-        "{what}: beyond the clips is {} grey levels off the dimmed frame",
-        dimmed_off / dimmed
+        !edges.outline_whole,
+        "{file}: its outline is taken as whole"
     );
+    is_the_frame_as_found(file, &edges, &decoded("bed-and-sheet-check", file));
 }
 
 /// A strand on the frame's side panel beside a clear sheet lies beyond the
@@ -191,7 +227,11 @@ fn a_strand_on_the_side_panel_beside_the_sheet_is_dimmed_and_the_sheet_is_not() 
     let file = "clear-smooth-pei-20261007-075606.jpg";
     let edges = made("bed-and-sheet-check", file, None);
     let source = decoded("bed-and-sheet-check", file);
-    is_the_frame_dimmed_beyond_the_clips(file, &edges, &source);
+    assert!(
+        edges.outline_whole,
+        "{file}: its whole outline is not found"
+    );
+    is_the_frame_as_found(file, &edges, &source);
     let image = image_of(&edges);
     for [x, y] in SIDE_PANEL_STRAND {
         let point = [f64::from(x) + 0.5, f64::from(y) + 0.5];

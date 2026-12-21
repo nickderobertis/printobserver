@@ -801,6 +801,15 @@
    "z_mm": null,
    "progress_pct": null,
    "file_position_bytes": null
+  },
+  {
+   "case": "bed-and-sheet-check",
+   "file": "partial-smooth-pei-20261031-164529.jpg",
+   "source": "tests/real-prints/bed-and-sheet-check/partial-smooth-pei-20261031-164529.jpg",
+   "captured_at": null,
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
   }
  ]
 }
