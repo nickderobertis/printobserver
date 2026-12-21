@@ -487,13 +487,15 @@ def test_a_detector_check_naming_no_printer_obico_could_number_is_unreadable() -
         "reason": None,
         "next_step": None,
     }
-    with Host(200, {**readiness, "printer_id": 1}) as host:
-        equal(Client(host.address, ACTOR).check_detector()["printer_id"], 1)
-    with Host(200, {**readiness, "printer_id": 0}) as host:
-        client = Client(host.address, ACTOR)
-        try:
-            client.check_detector()
-        except UnreadableError as unreadable:
-            equal(unreadable.status, 200)
-        else:
-            truth(False, describing="printer 0 to be refused as unreadable")
+    for printer_id, read in ((1, True), (0, False)):
+        with Host(200, {**readiness, "printer_id": printer_id}) as host:
+            client = Client(host.address, ACTOR)
+            try:
+                # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+                answered = client.check_detector()
+            except UnreadableError as unreadable:
+                equal(read, False, describing=f"printer {printer_id} refused")
+                equal(unreadable.status, 200)
+            else:
+                equal(read, True, describing=f"printer {printer_id} read")
+                equal(answered["printer_id"], printer_id)
