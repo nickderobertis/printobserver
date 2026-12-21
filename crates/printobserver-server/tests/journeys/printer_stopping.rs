@@ -893,6 +893,14 @@ async fn a_print_that_ends_while_stopped_ends_its_stop() {
 
     bench.at_minute(100).await;
     assert_eq!(bench.stop_counts().await, [1, 2, 1]);
+
+    // With no print running, a stall or a pause the firmware asks for is no
+    // print's stop.
+    bench
+        .octoprint
+        .pushes_logs(&[STALL, HOST_PAUSE, BUSY_PROCESSING]);
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 2, 1]);
 }
 
 /// A stall while `OctoPrint` reports no file position is still one stop,
@@ -957,7 +965,18 @@ async fn both_reminders_due_at_once_send_the_second_alone() {
 async fn a_stop_record_the_store_refused_is_written_once_it_can_be() {
     let bench = Bench::printing(UNREACHED).await;
     let at = stall_position(&bench);
-    bench.stalls_at(at).await;
+    bench.held.refusing_kind("printer_stop_reached", true);
+    bench.at(at);
+    bench.polled(2).await;
+    bench.octoprint.pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER]);
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [0, 0, 0]);
+    assert_eq!(bench.status_stop().await, Value::Null);
+    bench.held.refusing_kind("printer_stop_reached", false);
+    bench.octoprint.pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER]);
+    bench.until("printer_stop_reached", 1).await;
+    bench.polled(4).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
 
     bench.held.refusing_kind("printer_stop_waiting", true);
     bench.at_minute(10).await;
@@ -989,6 +1008,75 @@ async fn a_stop_record_the_store_refused_is_written_once_it_can_be() {
     assert_eq!(bench.status_stop().await, Value::Null);
     bench.at_minute(60).await;
     assert_eq!(bench.stop_counts().await, [2, 1, 1], "{second}");
+}
+
+/// A stop that begins with the nozzle heater already off says so first, and
+/// a server restarted during it still knows the heater was off: the end, once
+/// the nozzle is back on and the job moves on, says it was off.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_that_begins_cold_is_remembered_cold_across_a_restart() {
+    let mut bench = Bench::printing(UNREACHED).await;
+    let at = stall_position(&bench);
+    bench.octoprint.targets(0.0, BED_C);
+    let reached = bench.stalls_at(at).await;
+    let payload = &reached["payload"];
+    assert_eq!(payload["nozzle_target_c"], json!(0.0), "{reached}");
+    let message = payload["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains(
+            "The nozzle heater is off. Clear the heater message on the printer's screen and let \
+             the nozzle warm up, then purge"
+        ),
+        "{reached}"
+    );
+
+    bench.restart().await;
+    assert_eq!(bench.status_stop().await["nozzle_heater_off"], json!(true));
+    bench.octoprint.targets(NOZZLE_C, BED_C);
+    bench.polled(3).await;
+    assert_eq!(bench.status_stop().await["nozzle_heater_off"], json!(false));
+    bench.at(at + 300);
+    let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    assert_eq!(
+        ended["payload"]["nozzle_heater_off"],
+        json!(true),
+        "{ended}"
+    );
+    assert!(
+        ended["payload"]["message"]
+            .as_str()
+            .is_some_and(|message| message.ends_with("its nozzle heater was off during the stop.")),
+        "{ended}"
+    );
+}
+
+/// A stall while `OctoPrint` cannot answer for its job is still one stop,
+/// naming no layer; once the job reads again, it ends as the job moves on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stall_while_the_job_cannot_be_read_is_a_stop_at_no_layer() {
+    let bench = Bench::printing(UNREACHED).await;
+    let at = stall_position(&bench);
+    bench.at(at);
+    bench.polled(2).await;
+    bench.octoprint.fails_job_reads(true);
+    bench
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let reached = bench.until("printer_stop_reached", 1).await.remove(0);
+    assert!(
+        reached["payload"].get("layer").is_none_or(Value::is_null),
+        "{reached}"
+    );
+    assert_eq!(
+        reached["payload"]["cause"],
+        json!("extruder_stall"),
+        "{reached}"
+    );
+    bench.octoprint.fails_job_reads(false);
+    bench.polled(3).await;
+    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
+    bench.at(at + 300);
+    bench.until("printer_stop_ended", 1).await;
 }
 
 /// (4) While a stop waits, an agent's pause, an operator's pause and an

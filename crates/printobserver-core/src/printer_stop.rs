@@ -127,14 +127,60 @@ pub(crate) struct OpenStop {
     since: Timestamp,
     /// How many reminders have been sent.
     reminders: u32,
-    /// Whether the printer reported tool 0's target at 0 C on its last read.
-    heater_off: bool,
-    /// Whether it has at any time during the stop.
-    heater_off_ever: bool,
+    /// What the printer's reads of tool 0's target have said of the nozzle
+    /// heater during the stop.
+    heater: NozzleHeater,
     /// Where the job was first read during the stop.
     anchor: Option<u64>,
     /// Where it has stood since, when it was read there.
     stand: Option<Stand>,
+}
+
+/// The nozzle heater over one stop, as the printer's reads of tool 0's target
+/// have found it: a target at 0 C is the heater off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NozzleHeater {
+    /// No read during the stop has found it off.
+    NeverOff,
+    /// The last read found it off.
+    Off,
+    /// A read found it off, and a later one found it on again.
+    BackOn,
+}
+
+impl NozzleHeater {
+    /// The heater at a stop's start: off when the target read then was 0 C.
+    fn at_start(target_c: Option<f64>) -> Self {
+        Self::NeverOff.read(target_c.is_some_and(|target| target <= 0.0))
+    }
+
+    /// The heater after one more read, which found it `off` or not.
+    const fn read(self, off: bool) -> Self {
+        match (self, off) {
+            (_, true) => Self::Off,
+            (Self::NeverOff, false) => Self::NeverOff,
+            (Self::Off | Self::BackOn, false) => Self::BackOn,
+        }
+    }
+
+    /// Whether the last read found it off.
+    const fn off(self) -> bool {
+        matches!(self, Self::Off)
+    }
+
+    /// Whether any read during the stop found it off.
+    const fn was_off(self) -> bool {
+        !matches!(self, Self::NeverOff)
+    }
+}
+
+/// How a stop ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StopEnd {
+    /// The job moved on from where the printer stopped it.
+    Moving,
+    /// The print ended while the printer was stopped.
+    PrintEnded,
 }
 
 /// Where a stopped job has stood.
@@ -179,13 +225,12 @@ pub fn cause_words(cause: PrinterStopCause) -> &'static str {
     }
 }
 
-/// Where in the print a stop was, as a message names it.
+/// Where in the print a stop was, as a message names it: a layer and its Z
+/// are one pair, read from the same layer, so either alone names nothing.
 fn place(layer: Option<u32>, z_mm: Option<f64>) -> String {
-    match (layer, z_mm) {
-        (Some(layer), Some(z_mm)) => format!(" at layer {layer} (Z {z_mm:.2} mm)"),
-        (Some(layer), None) => format!(" at layer {layer}"),
-        _ => String::new(),
-    }
+    layer.zip(z_mm).map_or_else(String::new, |(layer, z_mm)| {
+        format!(" at layer {layer} (Z {z_mm:.2} mm)")
+    })
 }
 
 /// What happened, in a clause.
@@ -305,22 +350,21 @@ fn reminder_message(
 }
 
 /// The message a stop's end is recorded with.
-fn ended_message(waited_s: i64, heater_off_ever: bool, moving: bool) -> String {
-    let heater = if heater_off_ever {
+fn ended_message(waited_s: i64, heater: NozzleHeater, end: StopEnd) -> String {
+    let heater = if heater.was_off() {
         "; its nozzle heater was off during the stop"
     } else {
         ""
     };
-    if moving {
-        format!(
+    match end {
+        StopEnd::Moving => format!(
             "The print is moving again after the printer waited {}{heater}.",
             waited_words(waited_s)
-        )
-    } else {
-        format!(
+        ),
+        StopEnd::PrintEnded => format!(
             "The print ended while the printer was stopped, after it had waited {}{heater}.",
             waited_words(waited_s)
-        )
+        ),
     }
 }
 
@@ -396,11 +440,10 @@ fn open_stop_of(history: &[EventRecord]) -> Option<OpenStop> {
         if let Some(Ok(reached)) = event.payload_as::<PrinterStopReachedPayload>() {
             open = Some(OpenStop {
                 event_id: event.id,
+                heater: NozzleHeater::at_start(reached.nozzle_target_c),
                 reached,
                 since: event.received_at,
                 reminders: 0,
-                heater_off: false,
-                heater_off_ever: false,
                 anchor: None,
                 stand: None,
             });
@@ -410,8 +453,7 @@ fn open_stop_of(history: &[EventRecord]) -> Option<OpenStop> {
                 .filter(|stop| stop.event_id == waiting.stop_event_id)
             {
                 stop.reminders = stop.reminders.max(waiting.reminder);
-                stop.heater_off = waiting.nozzle_heater_off;
-                stop.heater_off_ever |= waiting.nozzle_heater_off;
+                stop.heater = stop.heater.read(waiting.nozzle_heater_off);
             }
         } else if let Some(Ok(ended)) = event.payload_as::<PrinterStopEndedPayload>()
             && open
@@ -460,7 +502,7 @@ impl Supervisor {
         let stop = stops.get(&print_id)?;
         let heater_off = printer
             .and_then(nozzle_target)
-            .map_or(stop.heater_off, |target| target <= 0.0);
+            .map_or(stop.heater.off(), |target| target <= 0.0);
         Some(PrinterStop {
             cause: stop.reached.cause,
             since: stop.since,
@@ -587,18 +629,21 @@ impl Supervisor {
             .map(|(index, position)| index.plan_at(i64::try_from(position).unwrap_or(i64::MAX)));
         let printer = self.read_snapshot().await.ok();
         let nozzle_target_c = printer.as_ref().and_then(nozzle_target);
-        let heater_off = nozzle_target_c.is_some_and(|target| target <= 0.0);
+        let heater = NozzleHeater::at_start(nozzle_target_c);
+        // The layer and its Z are one pair, read from the same layer: a plan
+        // that knows one without the other names neither.
+        let layer_z = plan.as_ref().and_then(|plan| {
+            let layer = plan.layer.and_then(|layer| u32::try_from(layer).ok())?;
+            plan.z_mm.map(|z_mm| (layer, z_mm))
+        });
         let mut reached = PrinterStopReachedPayload {
             cause,
-            layer: plan
-                .as_ref()
-                .and_then(|plan| plan.layer)
-                .and_then(|layer| u32::try_from(layer).ok()),
-            z_mm: plan.as_ref().and_then(|plan| plan.layer.and(plan.z_mm)),
+            layer: layer_z.map(|(layer, _)| layer),
+            z_mm: layer_z.map(|(_, z_mm)| z_mm),
             nozzle_target_c,
             message: String::new(),
         };
-        reached.message = reached_message(&reached, heater_off);
+        reached.message = reached_message(&reached, heater.off());
         let event = self
             .append_system_event(print.id, EventBody::of(&reached)?)
             .await?;
@@ -609,8 +654,7 @@ impl Supervisor {
                 reached,
                 since: event.received_at,
                 reminders: 0,
-                heater_off,
-                heater_off_ever: heater_off,
+                heater,
                 anchor: position,
                 stand: position.map(|at| Stand {
                     at,
@@ -647,8 +691,7 @@ impl Supervisor {
                 return Ok(());
             };
             if let Some(target) = printer.as_ref().and_then(nozzle_target) {
-                stop.heater_off = target <= 0.0;
-                stop.heater_off_ever |= stop.heater_off;
+                stop.heater = stop.heater.read(target <= 0.0);
             }
             let moved = position.is_some_and(|position| moved_on(stop, position, job, now, settle));
             moved.then(|| stops.remove(&print.id)).flatten()
@@ -657,7 +700,9 @@ impl Supervisor {
                 .remind_if_due(print.id, printer.as_ref().and_then(nozzle_reading))
                 .await;
         };
-        let written = self.end_printer_stop(print.id, &stop, true).await;
+        let written = self
+            .end_printer_stop(print.id, &stop, StopEnd::Moving)
+            .await;
         // Put back what a failed write took, so the next read retries it.
         if written.is_err() {
             self.printer_stops().entry(print.id).or_insert(stop);
@@ -693,8 +738,8 @@ impl Supervisor {
             reminder,
             waited_s,
             nozzle_c,
-            nozzle_heater_off: stop.heater_off,
-            message: reminder_message(&stop.reached, reminder, waited_s, stop.heater_off),
+            nozzle_heater_off: stop.heater.off(),
+            message: reminder_message(&stop.reached, reminder, waited_s, stop.heater.off()),
         };
         let written = self
             .append_system_event(print_id, EventBody::of(&payload)?)
@@ -713,14 +758,14 @@ impl Supervisor {
         &self,
         print_id: PrintId,
         stop: &OpenStop,
-        moving: bool,
+        end: StopEnd,
     ) -> Result<(), CoreError> {
         let waited_s = seconds_between(stop.since, self.clock().now()).max(0);
         let payload = PrinterStopEndedPayload {
             stop_event_id: stop.event_id,
             waited_s,
-            nozzle_heater_off: stop.heater_off_ever,
-            message: ended_message(waited_s, stop.heater_off_ever, moving),
+            nozzle_heater_off: stop.heater.was_off(),
+            message: ended_message(waited_s, stop.heater, end),
         };
         self.append_system_event(print_id, EventBody::of(&payload)?)
             .await
@@ -741,7 +786,8 @@ impl Supervisor {
         let Some(stop) = self.printer_stops().remove(&print_id) else {
             return Ok(());
         };
-        self.end_printer_stop(print_id, &stop, false).await
+        self.end_printer_stop(print_id, &stop, StopEnd::PrintEnded)
+            .await
     }
 
     /// Read every open print's stop back from the history, as a server starts:
@@ -841,7 +887,7 @@ impl Supervisor {
         }
         let at_screen = |stop: &OpenStop| RejectionReason::ContinueAtPrinter {
             stop_event_id: stop.event_id,
-            message: continue_message(stop.reached.cause, stop.heater_off),
+            message: continue_message(stop.reached.cause, stop.heater.off()),
         };
         if let Some(state) = transition {
             return PolicyDecision::Rejected(match &stop {

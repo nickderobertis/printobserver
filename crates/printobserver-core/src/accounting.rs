@@ -1228,19 +1228,15 @@ impl Supervisor {
         if print.ended_at.is_some() || self.signal_at_planned_change(print, source_kind).await? {
             return Ok(());
         }
-        // A live print charges nothing only once its filament is settled and
-        // before it is ended — the crash window `close_out_print` describes —
-        // which no journey can stop a running server inside; it is still the
-        // printer's stop, raised as the charged path below raises it.
-        if !self.charges_changes(print).await? {
-            let job = self.read_job().await.ok();
-            return self
-                .raise_printer_stop(print, PrinterStopCause::FilamentRequest, job.as_ref())
-                .await;
-        }
-        let (whereabouts, job) = self.position_now(print).await?;
+        // The printer has stopped for filament whether or not the change is
+        // one this print charges a spool for.
+        let job = self.read_job().await.ok();
         self.raise_printer_stop(print, PrinterStopCause::FilamentRequest, job.as_ref())
             .await?;
+        if !self.charges_changes(print).await? {
+            return Ok(());
+        }
+        let (whereabouts, job) = self.position_now(print).await?;
         self.charge_filament_change(print, source_kind, whereabouts, job, None)
             .await
     }

@@ -249,8 +249,24 @@ struct Failing {
     commands: bool,
     /// The print-head endpoint, refusing every move and home.
     printhead: bool,
-    /// The printer's state, failing every read of it at the instance.
-    printer_reads: bool,
+    /// The reads failing at the instance.
+    reads: FailingReads,
+}
+
+/// The reads a scripted `OctoPrint` fails at the instance.
+#[derive(Debug, Default)]
+struct FailingReads {
+    /// Every read of the printer's state.
+    printer: bool,
+    /// Every read of the job.
+    job: bool,
+}
+
+impl FailingReads {
+    /// Whether a read of `path` fails.
+    fn fails(&self, path: &str) -> bool {
+        (self.printer && path.starts_with("/api/printer")) || (self.job && path == "/api/job")
+    }
 }
 
 /// A scripted `OctoPrint` on a loopback socket.
@@ -548,7 +564,13 @@ impl ScriptedOctoPrint {
     /// instance whose own printer plugin has crashed does, or answer them
     /// again.
     pub fn fails_printer_reads(&self, fails: bool) {
-        self.held().failing.printer_reads = fails;
+        self.held().failing.reads.printer = fails;
+    }
+
+    /// Fail every read of the job from now on with a `500`, as an instance
+    /// whose own job handling has crashed does, or answer them again.
+    pub fn fails_job_reads(&self, fails: bool) {
+        self.held().failing.reads.job = fails;
     }
 
     /// Refuse every print-head move and home from now on, as a machine whose
@@ -982,7 +1004,7 @@ fn answer(
             200,
             json!({ "current": { "state": held.connection, "port": "VIRTUAL" } }).to_string(),
         ),
-        ("GET", path) if path.starts_with("/api/printer") && held.failing.printer_reads => {
+        ("GET", path) if held.failing.reads.fails(path) => {
             (500, r#"{"error":"Internal server error"}"#.to_owned())
         }
         ("GET", path) if path.starts_with("/api/printer") => printer_body(&held),
