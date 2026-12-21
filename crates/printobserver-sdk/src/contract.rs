@@ -2176,6 +2176,7 @@ pub enum ObicoNotificationType {
 
 /// Obico's own identifier for one printer: a whole number from 1, the number
 /// in its printer page's address.
+// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
 pub type ObicoPrinterId = i64;
 
 /// Obico sent a printer notification.

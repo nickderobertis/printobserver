@@ -4396,6 +4396,12 @@ reason = "The contract deliberately selects USER in this unprivileged per-user i
 [[suppression]]
 rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub type ObicoPrinterId = i64;"
+reason = "Generated: the schema of `ObicoPrinterId` bounds the integer it admits (`minimum` 1), and the Rust client names it as an alias of `i64`, which does not enforce that bound. The contract generator has no validated scalar type yet in any of the three clients; the server makes the identifier only through `ObicoPrinterId::new`, which refuses a number below 1, and the alias's own documentation states the bound. `tools/contract-codegen`'s Rust emitter writes this directive above every alias of a constrained string or number, and validated client newtypes are a recorded follow-up."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub type ActionId = String;"
 reason = "Generated: the schema of `ActionId` constrains the string it admits (format `uuid`, a `pattern`), and the Rust client names it as an alias of `String`, which does not enforce that constraint. The contract generator has no validated string type yet in any of the three clients; the server validates every such value where it reads it and refuses one that breaks the constraint, and the alias's own documentation states the constraint. `tools/contract-codegen`'s Rust emitter writes this directive above every alias of a constrained string, and validated client newtypes are a recorded follow-up."
 

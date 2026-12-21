@@ -99,9 +99,9 @@ PAIRED_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppr
 #: carrying over the declaring field's own directive.
 TWO_VALUED_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml."
 
-#: The directive written above an alias of a string its schema constrains,
-#: which a client alias does not enforce: the generator has no validated
-#: string type yet in any of the three clients.
+#: The directive written above an alias of a string or a number its schema
+#: constrains, which a client alias does not enforce: the generator has no
+#: validated scalar type yet in any of the three clients.
 ALIAS_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml."
 
 #: The directive written above a string field the schema marks
@@ -250,8 +250,8 @@ def _declaration(declaration: Declaration) -> list[str]:
     match declaration:
         case Alias(name, target, _, constrained):
             if constrained:
-                # The schema constrains the string, and an alias of it does
-                # not: the generator has no validated string type yet.
+                # The schema constrains the scalar, and an alias of it does
+                # not: the generator has no validated scalar type yet.
                 lines.append(ALIAS_DIRECTIVE)
             lines.append(f"pub type {name} = {type_name(target)};")
         case Enumeration(name, _, values):

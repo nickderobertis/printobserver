@@ -489,6 +489,10 @@ async fn a_list_obico_would_not_send_finds_no_printer() {
         json!({"results": [rest.served()]}),
         json!([{"id": RECORDED}]),
         json!([{"id": 0, "name": "zero", "archived_at": null}]),
+        json!([
+            {"id": 0, "name": "zero", "archived_at": null},
+            {"id": RECORDED + 1, "name": "bench spare", "archived_at": null},
+        ]),
         json!([unscored]),
     ] {
         rest.lists(listing.clone());

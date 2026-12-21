@@ -119,8 +119,9 @@ class Alias:
     name: str
     target: TypeExpr
     doc: str
-    # Whether its schema constrains the string it names — a pattern, a format,
-    # a length — which a client alias of the bare string does not enforce.
+    # Whether its schema constrains the string or number it names — a pattern,
+    # a format, a length, a bound — which a client alias of the bare scalar
+    # does not enforce.
     constrained: bool = False
 
 

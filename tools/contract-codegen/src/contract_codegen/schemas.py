@@ -65,6 +65,10 @@ UNCHECKED_TEXT_MARKER = "x-unchecked-text"
 #: The keywords by which a string schema constrains the strings it admits.
 STRING_CONSTRAINTS = ("pattern", "format", "minLength", "maxLength", "not")
 
+#: The keywords that bound a number, which a client alias of the bare integer
+#: does not enforce either.
+NUMBER_CONSTRAINTS = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf")
+
 #: The member a payload's schema carries naming the event kind it is under.
 EVENT_KIND_MARKER = "x-event-kind"
 NULL_IS_SENT_MARKER = "x-null-is-sent"
@@ -382,8 +386,14 @@ def declaration_of(name: str, schema: dict[str, Any], known: set[str]) -> Declar
         name=name,
         target=type_of(schema),
         doc=doc,
-        constrained=schema.get("type") == "string"
-        and any(keyword in schema for keyword in STRING_CONSTRAINTS),
+        constrained=(
+            schema.get("type") == "string"
+            and any(keyword in schema for keyword in STRING_CONSTRAINTS)
+        )
+        or (
+            schema.get("type") in {"integer", "number"}
+            and any(keyword in schema for keyword in NUMBER_CONSTRAINTS)
+        ),
     )
 
 

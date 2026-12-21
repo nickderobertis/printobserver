@@ -9,7 +9,8 @@ marks it `x-unchecked-text` so the generated field carries core's directive
 too; the preflight read's `sheet`, which the server validates, is typed as the
 sheet identifier itself. These hand the real reader the committed schemas and
 copies changed one way at a time, and read what the real Rust emitter made of
-each.
+each. A bounded integer's alias — `ObicoPrinterId`, a whole number from 1 —
+is a bare `i64` there too, and is written under the same directive.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from typing import Any
 from contract_codegen import emit_rust
 from contract_codegen.model import Alias, Contract, Field, Ref, Struct
 from contract_codegen.schemas import (
+    NUMBER_CONSTRAINTS,
     SCHEMAS_DIR,
     STRING_CONSTRAINTS,
     UNCHECKED_TEXT_MARKER,
@@ -127,6 +129,34 @@ def test_an_alias_whose_constraints_are_taken_away_is_written_bare(
         _directed(emitted, "pub type SheetId = String;", emit_rust.ALIAS_DIRECTIVE),
         False,
         describing="SheetId's alias written under the directive",
+    )
+
+
+def test_a_bounded_integers_alias_is_directed_until_its_bound_is_taken_away(
+    scratch: Callable[[], Path],
+) -> None:
+    """`ObicoPrinterId` is bounded from 1, so its alias is directed; unbounded, it is bare."""
+    declared = "pub type ObicoPrinterId = i64;"
+    contract = load(scratch())
+    equal(_alias(contract, "ObicoPrinterId").constrained, True, describing="read as bounded")
+    truth(
+        _directed(emit_rust.emit(contract), declared, emit_rust.ALIAS_DIRECTIVE),
+        describing="ObicoPrinterId's alias written under the directive",
+    )
+
+    copy = scratch()
+
+    def unbounded(schema: dict[str, Any]) -> None:
+        for keyword in NUMBER_CONSTRAINTS:
+            schema.pop(keyword, None)
+
+    _rewritten(copy, "ObicoPrinterId", unbounded)
+    bare = load(copy)
+    equal(_alias(bare, "ObicoPrinterId").constrained, False, describing="read as unbounded")
+    equal(
+        _directed(emit_rust.emit(bare), declared, emit_rust.ALIAS_DIRECTIVE),
+        False,
+        describing="the unbounded alias written under the directive",
     )
 
 

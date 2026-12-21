@@ -69,9 +69,17 @@ fn printer_path(printer_id: ObicoPrinterId) -> String {
 /// Obico's own identifier for one printer: a whole number from 1, which is
 /// what Obico's database mints and the number in its printer page's address.
 /// On the wire it is that number.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(crate = "printobserver_types::serde", into = "i64")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(crate = "printobserver_types::serde", into = "i64", try_from = "i64")]
 pub struct ObicoPrinterId(i64);
+
+impl TryFrom<i64> for ObicoPrinterId {
+    type Error = &'static str;
+
+    fn try_from(id: i64) -> Result<Self, Self::Error> {
+        Self::new(id)
+    }
+}
 
 impl From<ObicoPrinterId> for i64 {
     fn from(id: ObicoPrinterId) -> Self {
@@ -176,8 +184,9 @@ struct PrinterAnswer {
 #[serde(crate = "printobserver_types::serde")]
 // llmlint: ignore[contracts_have_one_source_or_a_drift_gate] suppressions.toml has the reason.
 struct ListedPrinter {
-    /// Which printer this is.
-    id: i64,
+    /// Which printer this is: an entry naming no printer Obico could have
+    /// refuses the whole list.
+    id: ObicoPrinterId,
     /// What its owner called it.
     #[serde(deserialize_with = "present")]
     name: Option<String>,
@@ -489,10 +498,8 @@ impl ObicoScoring {
         let [(listed, entry)] = live.as_slice() else {
             return Search::NotOne(not_one(live.iter().map(|(listed, _)| listed)));
         };
-        let (Ok(printer), Ok(answer)) = (
-            ObicoPrinterId::new(listed.id),
-            PrinterAnswer::deserialize(entry),
-        ) else {
+        let printer = listed.id;
+        let Ok(answer) = PrinterAnswer::deserialize(entry) else {
             return unreadable();
         };
         let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
@@ -605,7 +612,7 @@ fn not_one<'a>(listed: impl ExactSizeIterator<Item = &'a ListedPrinter>) -> Stri
         .map(|printer| {
             format!(
                 "{} \"{}\"",
-                printer.id,
+                printer.id.get(),
                 printer.name.as_deref().unwrap_or_default()
             )
         })
