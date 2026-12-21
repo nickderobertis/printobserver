@@ -213,6 +213,14 @@ fn answer_schemas() -> Vec<(String, Value)> {
             schema_of::<printobserver_server::RecheckCameraAnswer>(),
         ),
         (
+            "DetectorReadiness.json".to_owned(),
+            schema_of::<printobserver_server::DetectorReadiness>(),
+        ),
+        (
+            "DetectorPrinterSource.json".to_owned(),
+            schema_of::<printobserver_server::DetectorPrinterSource>(),
+        ),
+        (
             "HarnessReadiness.json".to_owned(),
             schema_of::<printobserver_server::HarnessReadiness>(),
         ),

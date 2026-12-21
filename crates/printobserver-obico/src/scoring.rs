@@ -21,10 +21,18 @@
 //!
 //! # Which printer
 //!
-//! The printer is the one `[obico] printer_id` names, when it names one, and
+//! The printer is the one `[obico] printer_id` names, when it names one;
 //! otherwise the one the last body Obico posted named as `printer.id` — every
-//! body it posts names it. Until one is known no read is made, and the status
-//! says why.
+//! body it posts names it; and otherwise the one Obico itself lists. With
+//! neither of the first two, the read is a search instead: `GET
+//! /api/v1/printers/`, every printer of the token's user, archived ones left
+//! out. Exactly one left is the printer, and the search's own entry for it is
+//! that interval's read — the list carries each printer's whole record — so a
+//! search stands in the place of a record read and never beside it. None, or
+//! several, is no guess: nothing is read, and the reason names how many there
+//! are, each one's id and name, and the setting to write. A printer found is
+//! remembered, logged once, and searched for again only after a read of its
+//! record answers not found, or once the server starts again.
 
 use core::fmt;
 use std::collections::hash_map::DefaultHasher;
@@ -40,6 +48,15 @@ use printobserver_vision_api::{BoxFuture, ProviderPrint};
 use crate::events::ObicoFailureAlertPayload;
 use crate::vision::{DEFAULT_FETCH_TIMEOUT, ObicoApi, ObicoVisionError};
 use printobserver_types::EventPayload as _;
+
+/// The path, under Obico's own address, every printer of the token's user is
+/// listed at.
+// llmlint: ignore[contracts_have_one_source_or_a_drift_gate] suppressions.toml has the reason.
+const PRINTERS_PATH: &str = "/api/v1/printers/";
+
+/// The setting a printer is named by when Obico has none or several, as every
+/// reason saying so names it.
+pub const PRINTER_ID_SETTING: &str = "[obico] printer_id";
 
 /// The path, under Obico's own address, one printer's record is read at.
 fn printer_path(printer_id: ObicoPrinterId) -> String {
@@ -127,6 +144,23 @@ struct PrinterAnswer {
     normalized_p: Option<f64>,
 }
 
+/// One entry of Obico's printer list, as far as the search reads it: which
+/// printer it is, what it is called, and whether it was archived. The rest of
+/// the entry is read as a [`PrinterAnswer`] only for the one printer found.
+#[derive(Deserialize)]
+#[serde(crate = "printobserver_types::serde")]
+// llmlint: ignore[contracts_have_one_source_or_a_drift_gate] suppressions.toml has the reason.
+struct ListedPrinter {
+    /// Which printer this is.
+    id: i64,
+    /// What its owner called it.
+    #[serde(deserialize_with = "present")]
+    name: Option<String>,
+    /// When it was archived; `null` for a printer in use.
+    #[serde(deserialize_with = "present")]
+    archived_at: Option<Value>,
+}
+
 /// The latest snapshot Obico holds of the printer: where it is kept, which a
 /// new snapshot moves.
 #[derive(Deserialize)]
@@ -199,6 +233,77 @@ impl PrinterAnswer {
     }
 }
 
+/// Where the printer whose record is read came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrinterSource {
+    /// `[obico] printer_id` names it.
+    Configured,
+    /// The last body Obico posted named it.
+    Webhook,
+    /// It is the one printer Obico lists.
+    Found,
+}
+
+/// Why a read of Obico's API did not answer a record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadFailure {
+    /// Obico did not answer in time, or could not be reached at all.
+    Unreachable,
+    /// Obico refused the configured `access_token`.
+    Refused,
+    /// Obico has no such printer.
+    NotFound,
+    /// Obico answered something else: another status, or a body that is not
+    /// what it sends.
+    Unreadable,
+}
+
+/// What a check of the detector's record found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PrinterCheck {
+    /// The printer's record was read just now.
+    Read {
+        /// The printer read.
+        printer: ObicoPrinterId,
+        /// Where it came from.
+        source: PrinterSource,
+    },
+    /// No printer is known and Obico lists none, or several: the reason says
+    /// how many, which, and the setting to write.
+    Unknown {
+        /// Why no printer is known.
+        reason: String,
+    },
+    /// A read failed: the search, when `printer` is none, and otherwise the
+    /// printer's own record.
+    Failed {
+        /// The printer whose record was asked for, and where it came from.
+        printer: Option<(ObicoPrinterId, PrinterSource)>,
+        /// What kind of failure it was.
+        failure: ReadFailure,
+        /// What failed, in this adapter's own words.
+        detail: String,
+    },
+}
+
+/// What one request of Obico's API answered.
+enum Answered {
+    /// A body, read whole, under a success status.
+    Body(Vec<u8>),
+    /// No body to read, and why.
+    Failed(ReadFailure, String),
+}
+
+/// What a search of Obico's printer list found.
+enum Search {
+    /// Exactly one printer, and its record as the list carries it.
+    One(ObicoPrinterId, ScoringReading),
+    /// None, or several, and the reason saying which.
+    NotOne(String),
+    /// The list could not be read.
+    Failed(ReadFailure, String),
+}
+
 /// The reader of Obico's printer record.
 #[derive(Clone)]
 pub struct ObicoScoring {
@@ -210,6 +315,9 @@ pub struct ObicoScoring {
     configured: Option<ObicoPrinterId>,
     /// The printer the last body Obico posted named.
     known: KnownPrinter,
+    /// The one printer a search of Obico's list found, until a read of its
+    /// record answers not found.
+    found: Arc<Mutex<Option<ObicoPrinterId>>>,
 }
 
 impl fmt::Debug for ObicoScoring {
@@ -224,7 +332,7 @@ impl fmt::Debug for ObicoScoring {
 
 impl ObicoScoring {
     /// The reader against one API, of the printer configured or, failing
-    /// that, the one Obico last named.
+    /// that, the one Obico last named or, failing both, the one it lists.
     ///
     /// # Errors
     ///
@@ -243,72 +351,242 @@ impl ObicoScoring {
             api,
             configured,
             known,
+            found: Arc::new(Mutex::new(None)),
         })
     }
 
-    /// Read the record once, of the printer configured or, failing that, the
-    /// one Obico last named.
+    /// The printer to read, and where it came from, when one is known.
+    fn printer(&self) -> Option<(ObicoPrinterId, PrinterSource)> {
+        self.configured
+            .map(|id| (id, PrinterSource::Configured))
+            .or_else(|| self.known.get().map(|id| (id, PrinterSource::Webhook)))
+            .or_else(|| {
+                self.found
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .map(|id| (id, PrinterSource::Found))
+            })
+    }
+
+    /// Forget a found printer whose record answered not found, so the next
+    /// read searches again.
+    fn lost(&self, printer: ObicoPrinterId, source: PrinterSource, failure: ReadFailure) {
+        if source == PrinterSource::Found && failure == ReadFailure::NotFound {
+            let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+            if *found == Some(printer) {
+                *found = None;
+            }
+        }
+    }
+
+    /// Read the record once, of the printer configured, named or found — or,
+    /// with none of them, search for it, the search standing as this read.
     ///
     /// Polled where the observation that asks for it is, inside the server's
     /// runtime, as a frame's fetch is: the client's connections are that
     /// runtime's.
     async fn read_known(&self) -> ScoringRead {
-        let Some(printer_id) = self.configured.or_else(|| self.known.get()) else {
-            return ScoringRead::NotRead(
-                "no Obico printer is known yet: no [obico] printer_id is configured and Obico \
-                 has posted nothing naming one since this server started"
-                    .to_owned(),
-            );
+        let Some((printer_id, source)) = self.printer() else {
+            return match self.search().await {
+                Search::One(_, reading) => ScoringRead::Read(reading),
+                Search::NotOne(reason) => ScoringRead::NotRead(reason),
+                Search::Failed(_, detail) => ScoringRead::Failed(detail),
+            };
         };
-        self.read(printer_id).await
+        match self.read(printer_id).await {
+            Ok(answer) => ScoringRead::Read(answer.reading()),
+            Err((failure, detail)) => {
+                self.lost(printer_id, source, failure);
+                ScoringRead::Failed(detail)
+            }
+        }
     }
 
-    /// Read one printer's record.
-    async fn read(&self, printer_id: ObicoPrinterId) -> ScoringRead {
-        let url = format!(
-            "{}{}",
-            self.api.url().as_str().trim_end_matches('/'),
-            printer_path(printer_id)
-        );
+    /// Whether the detector's record can be read right now: the printer
+    /// configured, named or found — searched for when none is — and then its
+    /// own record, read for this answer whatever was read before it.
+    pub async fn check(&self) -> PrinterCheck {
+        let (printer, source) = match self.printer() {
+            Some(known) => known,
+            None => match self.search().await {
+                Search::One(printer, _) => (printer, PrinterSource::Found),
+                Search::NotOne(reason) => return PrinterCheck::Unknown { reason },
+                Search::Failed(failure, detail) => {
+                    return PrinterCheck::Failed {
+                        printer: None,
+                        failure,
+                        detail,
+                    };
+                }
+            },
+        };
+        match self.read(printer).await {
+            Ok(_) => PrinterCheck::Read { printer, source },
+            Err((failure, detail)) => {
+                self.lost(printer, source, failure);
+                PrinterCheck::Failed {
+                    printer: Some((printer, source)),
+                    failure,
+                    detail,
+                }
+            }
+        }
+    }
+
+    /// Ask Obico for every printer of the token's user, leave out archived
+    /// ones, and remember the one left when exactly one is.
+    async fn search(&self) -> Search {
+        let url = self.url_of(PRINTERS_PATH);
+        let body = match self.get(&url).await {
+            Answered::Body(body) => body,
+            Answered::Failed(failure, detail) => return Search::Failed(failure, detail),
+        };
+        let unreadable = || {
+            Search::Failed(
+                ReadFailure::Unreadable,
+                format!("{url} answered with a body that is not Obico's list of printers"),
+            )
+        };
+        // Read as values first: the record of the one found is read again
+        // whole, and the others' are never read past their id and name.
+        let Ok(entries) = printobserver_types::serde_json::from_slice::<Vec<Value>>(&body) else {
+            return unreadable();
+        };
+        let mut live = Vec::new();
+        for entry in entries {
+            let Ok(listed) = ListedPrinter::deserialize(&entry) else {
+                return unreadable();
+            };
+            if listed.archived_at.is_none() {
+                live.push((listed, entry));
+            }
+        }
+        let [(listed, entry)] = live.as_slice() else {
+            return Search::NotOne(not_one(live.iter().map(|(listed, _)| listed)));
+        };
+        let (Ok(printer), Ok(answer)) = (
+            ObicoPrinterId::new(listed.id),
+            PrinterAnswer::deserialize(entry),
+        ) else {
+            return unreadable();
+        };
+        let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        if *found != Some(printer) {
+            let name = listed.name.as_deref().unwrap_or_default();
+            eprintln!(
+                "printobserver: no {PRINTER_ID_SETTING} is configured and Obico lists one \
+                 printer, {} \"{name}\", so its failure scores are read",
+                printer.get()
+            );
+        }
+        *found = Some(printer);
+        Search::One(printer, answer.reading())
+    }
+
+    /// The address of one path under Obico's own.
+    fn url_of(&self, path: &str) -> String {
+        format!("{}{path}", self.api.url().as_str().trim_end_matches('/'))
+    }
+
+    /// One `GET` under the configured bearer token, read whole.
+    async fn get(&self, url: &str) -> Answered {
         let response = match self
             .client
-            .get(&url)
+            .get(url)
             .bearer_auth(self.api.token_text())
             .send()
             .await
         {
             Ok(response) => response,
             Err(error) if error.is_timeout() => {
-                return ScoringRead::Failed(format!(
-                    "{url} did not answer within {}s",
-                    DEFAULT_FETCH_TIMEOUT.as_secs()
-                ));
+                return Answered::Failed(
+                    ReadFailure::Unreachable,
+                    format!(
+                        "{url} did not answer within {}s",
+                        DEFAULT_FETCH_TIMEOUT.as_secs()
+                    ),
+                );
             }
             Err(error) => {
-                return ScoringRead::Failed(format!(
-                    "{url} could not be reached: {}",
-                    error.without_url()
-                ));
+                return Answered::Failed(
+                    ReadFailure::Unreachable,
+                    format!("{url} could not be reached: {}", error.without_url()),
+                );
             }
         };
         let status = response.status();
         if !status.is_success() {
-            return ScoringRead::Failed(format!("{url} answered {status}"));
+            let failure = match status {
+                reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN => {
+                    ReadFailure::Refused
+                }
+                reqwest::StatusCode::NOT_FOUND => ReadFailure::NotFound,
+                _ => ReadFailure::Unreadable,
+            };
+            return Answered::Failed(failure, format!("{url} answered {status}"));
         }
-        let Ok(body) = response.bytes().await else {
-            return ScoringRead::Failed(format!("{url} answered {status} and then broke off"));
+        match response.bytes().await {
+            Ok(body) => Answered::Body(body.to_vec()),
+            Err(_) => Answered::Failed(
+                ReadFailure::Unreachable,
+                format!("{url} answered {status} and then broke off"),
+            ),
+        }
+    }
+
+    /// Read one printer's record.
+    async fn read(
+        &self,
+        printer_id: ObicoPrinterId,
+    ) -> Result<PrinterAnswer, (ReadFailure, String)> {
+        let url = self.url_of(&printer_path(printer_id));
+        let body = match self.get(&url).await {
+            Answered::Body(body) => body,
+            Answered::Failed(failure, detail) => return Err((failure, detail)),
         };
         match printobserver_types::serde_json::from_slice::<PrinterAnswer>(&body) {
-            Ok(answer) if answer.id == printer_id.get() => ScoringRead::Read(answer.reading()),
-            Ok(_) => ScoringRead::Failed(format!(
-                "{url} answered {status} with the record of another printer"
+            Ok(answer) if answer.id == printer_id.get() => Ok(answer),
+            Ok(_) => Err((
+                ReadFailure::Unreadable,
+                format!("{url} answered 200 OK with the record of another printer"),
             )),
             // The body is not quoted: it carries the printer's own credential.
-            Err(_) => ScoringRead::Failed(format!(
-                "{url} answered {status} with a body that is not Obico's printer record"
+            Err(_) => Err((
+                ReadFailure::Unreadable,
+                format!("{url} answered 200 OK with a body that is not Obico's printer record"),
             )),
         }
     }
+}
+
+/// Why a search found no one printer to read: how many Obico lists, each
+/// one's id and name, and the setting that names one.
+fn not_one<'a>(listed: impl ExactSizeIterator<Item = &'a ListedPrinter>) -> String {
+    let count = listed.len();
+    if count == 0 {
+        return format!(
+            "no Obico printer is known: no {PRINTER_ID_SETTING} is configured, Obico has \
+             posted nothing naming one since this server started, and Obico lists 0 printers \
+             that are not archived; add this printer to Obico, or write {PRINTER_ID_SETTING} \
+             naming it"
+        );
+    }
+    let each: Vec<String> = listed
+        .map(|printer| {
+            format!(
+                "{} \"{}\"",
+                printer.id,
+                printer.name.as_deref().unwrap_or_default()
+            )
+        })
+        .collect();
+    format!(
+        "no Obico printer is known: no {PRINTER_ID_SETTING} is configured, Obico has posted \
+         nothing naming one since this server started, and Obico lists {count} printers that \
+         are not archived ({}), so which one to read is not guessed; write {PRINTER_ID_SETTING} \
+         naming one of them",
+        each.join(", ")
+    )
 }
 
 impl ScoringProbe for ObicoScoring {

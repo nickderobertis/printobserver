@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where the printer whose record the detector's status reads came from.",
+  "oneOf": [
+    {
+      "const": "configured",
+      "description": "`[obico] printer_id` names it.",
+      "type": "string"
+    },
+    {
+      "const": "webhook",
+      "description": "The last body `Obico`'s webhook posted named it.",
+      "type": "string"
+    },
+    {
+      "const": "found",
+      "description": "No printer was named, and it is the one printer `Obico` lists.",
+      "type": "string"
+    },
+    {
+      "const": "none",
+      "description": "No printer is known.",
+      "type": "string"
+    }
+  ],
+  "title": "DetectorPrinterSource"
+}

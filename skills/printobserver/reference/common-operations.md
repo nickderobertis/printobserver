@@ -1383,6 +1383,24 @@ signed_in: unknown
 turn: failed
 ```
 
+### check_detector
+
+Ask, as the operator, whether the failure detector's record is being read,
+with no print running. The printer is the configured one, the one Obico's
+webhook named, or the one printer Obico lists; its record is read for the
+answer. `ready` is true only when that read succeeded; otherwise `reason` says
+why and `next_step` what to do. A client's preflight runs it before starting a
+print. This supervisor configures no Obico API, so nothing is read.
+
+```console
+$ printobserver check-detector
+next_step: Write url and access_token under [obico] in this server's configuration, naming Obico's own address and an access token of its user, and restart the server.
+printer_id: null
+printer_source: none
+ready: false
+reason: No Obico API is configured, so the failure detector's record is never read.
+```
+
 ## Supervising from outside
 
 You supervise a print from outside when you started it, or were asked to watch

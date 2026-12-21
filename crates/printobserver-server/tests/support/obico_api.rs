@@ -10,6 +10,12 @@
 //! printer and once on its current print's printer) replaced by a sentinel.
 //! A journey moves only the three fields the status reads between reads:
 //! `current_print`, `pic` and `normalized_p`.
+//! It serves `GET /api/v1/printers/` too — `Obico`'s list of the token's
+//! printers, a bare array of the same records — listing the recorded printer
+//! and any other a journey adds, archived ones included with their
+//! `archived_at`, so what leaves an archived printer out is the server rather
+//! than the host. A printer archived or held no longer answers its record
+//! `404`, as `Obico`'s does.
 //! It answers only a request carrying `Authorization: Bearer <access_token>`
 //! and refuses any other `403`, as `Obico` does; it answers an
 //! acknowledgement `200`, and anything else `404`. The `ml_api` host answers
@@ -106,6 +112,10 @@ struct Held {
     any_printer: bool,
     /// The answer it serves.
     answer: Value,
+    /// Whether it holds the recorded printer at all.
+    holds_recorded: bool,
+    /// The printers it holds beside the recorded one.
+    others: Vec<Value>,
     /// The status `/hc/` answers.
     health: &'static str,
     /// Every request it received.
@@ -148,6 +158,8 @@ impl Host {
             mood: Mood::Answering,
             any_printer: false,
             answer: recorded(),
+            holds_recorded: true,
+            others: Vec::new(),
             health: "200 OK",
             received: Vec::new(),
         }));
@@ -199,6 +211,28 @@ impl Host {
         });
     }
 
+    /// Hold another printer beside the recorded one from now on: the
+    /// recording, with no print, changed by `change` — which gives it its own
+    /// `id` and `name`, and an `archived_at` to archive it.
+    pub fn holds_another(&self, change: impl FnOnce(&mut Value)) {
+        let mut printer = recorded();
+        printer["current_print"] = Value::Null;
+        change(&mut printer);
+        self.held
+            .lock()
+            .expect("the host holds")
+            .others
+            .push(printer);
+    }
+
+    /// Hold no printer at all from now on, the recorded one included: the
+    /// list is empty, and every record is not found.
+    pub fn holds_no_printer(&self) {
+        let mut held = self.held.lock().expect("the host holds");
+        held.holds_recorded = false;
+        held.others.clear();
+    }
+
     /// Answer a printer read this way from now on.
     pub fn answers(&self, mood: Mood) {
         self.held.lock().expect("the host holds").mood = mood;
@@ -228,6 +262,30 @@ impl Host {
 impl Drop for Host {
     fn drop(&mut self) {
         self.serving.abort();
+    }
+}
+
+/// Answer a read of the printer list, or of one printer's record.
+fn printers(held: &Held, path: &str) -> (&'static str, Vec<u8>) {
+    if path == "/api/v1/printers/" {
+        let listed: Vec<Value> = held
+            .holds_recorded
+            .then(|| held.answer.clone())
+            .into_iter()
+            .chain(held.others.iter().cloned())
+            .collect();
+        return ("200 OK", Value::Array(listed).to_string().into_bytes());
+    }
+    let id = held.answer["id"].as_i64().unwrap_or_default();
+    let other = held.others.iter().find(|printer| {
+        printer["archived_at"].is_null() && path == format!("/api/v1/printers/{}/", printer["id"])
+    });
+    if held.any_printer || (held.holds_recorded && path == format!("/api/v1/printers/{id}/")) {
+        ("200 OK", held.answer.to_string().into_bytes())
+    } else if let Some(other) = other {
+        ("200 OK", other.to_string().into_bytes())
+    } else {
+        ("404 Not Found", br#"{"detail":"Not found."}"#.to_vec())
     }
 }
 
@@ -271,12 +329,7 @@ async fn respond(mut stream: TcpStream, held: &Mutex<Held>, token: Option<&str>)
                         br#"{"detail":"Authentication credentials were not provided."}"#.to_vec(),
                     )
                 } else if line.starts_with("GET ") && path.starts_with("/api/v1/printers/") {
-                    let id = held.answer["id"].as_i64().unwrap_or_default();
-                    if held.any_printer || path == format!("/api/v1/printers/{id}/") {
-                        ("200 OK", held.answer.to_string().into_bytes())
-                    } else {
-                        ("404 Not Found", br#"{"detail":"Not found."}"#.to_vec())
-                    }
+                    printers(&held, &path)
                 } else if line.starts_with("POST ") && path.contains("/acknowledge_alert/") {
                     ("200 OK", b"{}".to_vec())
                 } else {

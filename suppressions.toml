@@ -221,6 +221,18 @@ reason = "Obico's printer record — the `id`, `current_print` (its `id`, `filen
 [[suppression]]
 rule = "contracts_have_one_source_or_a_drift_gate"
 file = "crates/printobserver-obico/src/scoring.rs"
+site = "const PRINTERS_PATH: &str = \"/api/v1/printers/\";"
+reason = "Obico's printer list — `GET /api/v1/printers/` under the configured bearer token — is a third-party REST route Obico publishes no machine-readable source for. It was read from Obico's own source at the revision `tools/obico-env/obico_env.py` pins: `PrinterViewSet` in `backend/api/viewsets.py` is a list-and-retrieve viewset with no pagination class, `REST_FRAMEWORK` in `backend/config/settings.py` sets none, and its queryset is the user's printers through `Printer.objects`, which leaves archived printers out. The server's journeys drive this search against a loopback double serving that list from the recorded printer record; re-recording it from the stack `tools/obico-env` brings up, as `tools/obico-env/obico_record.py` does for the record, is the comparison with the real Obico."
+
+[[suppression]]
+rule = "contracts_have_one_source_or_a_drift_gate"
+file = "crates/printobserver-obico/src/scoring.rs"
+site = "struct ListedPrinter {"
+reason = "One entry of Obico's printer list — the `id`, `name` and `archived_at` that `GET /api/v1/printers/` answers for each printer — is a third-party REST shape Obico publishes no machine-readable schema for. At the revision `tools/obico-env/obico_env.py` pins, the list and the record are serialized by the one `PrinterSerializer` in `backend/api/serializers.py`, whose fields include all three, and the recorded record the server journeys serve carries them; each is required, so an entry of another shape refuses the search rather than defaulting, and the one printer found is read again whole as the record's own strict shape. Re-recording from the stack `tools/obico-env` brings up is the comparison with the real Obico."
+
+[[suppression]]
+rule = "contracts_have_one_source_or_a_drift_gate"
+file = "crates/printobserver-obico/src/scoring.rs"
 site = "struct Snapshot {"
 reason = "One of the shapes inside Obico's printer record — the snapshot, `pic`, and its `img_url` — which `GET /api/v1/printers/<id>/` answers and Obico publishes no machine-readable schema for. Its fields were read off a real self-hosted Obico at the revision `tools/obico-env/obico_env.py` pins by the check-costs spike, and every one is required, so an answer of another shape refuses the read. `tools/obico-env/obico_record.py` re-reads this record from the stack `tools/obico-env` brings up under a minted bearer token and rewrites the recording the server journeys serve, so re-running it is the comparison with the real Obico; it is run by hand rather than on the scheduled tier."
 

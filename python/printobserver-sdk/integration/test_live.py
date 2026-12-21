@@ -319,6 +319,21 @@ def step_check_harness(client: Client, world: Supervisor, proxy: Proxy) -> None:
     same("check_harness", answered, seen.answer)
 
 
+def step_check_detector(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`check_detector`, answered by a real supervisor."""
+    ready(client, world.print_id, "")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.check_detector()
+
+    seen = proxy.last()
+    equal(seen.method, "GET", describing="`check_detector`")
+    equal(seen.target, "/v1/detector/check", describing="`check_detector`")
+    equal(seen.status, 200, describing="`check_detector`")
+    equal(seen.body, "", describing="what `check_detector` sent")
+    same("check_detector", answered, seen.answer)
+
+
 def step_cancel(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`cancel`, answered by a real supervisor."""
     ready(client, world.print_id, "printing")
@@ -1196,6 +1211,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_recheck_camera(client, world, proxy)
         step_check_camera(client, world, proxy)
         step_check_harness(client, world, proxy)
+        step_check_detector(client, world, proxy)
         step_cancel(client, world, proxy)
         step_recover_status(client, world, proxy)
         step_bed_clear(client, world, proxy)
@@ -1228,7 +1244,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 42,
+            proxy.calls() >= 43,
             describing="every call to have gone through the proxy",
         )
 

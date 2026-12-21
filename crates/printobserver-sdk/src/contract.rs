@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 42] = [
+pub const OPERATION_NAMES: [&str; 43] = [
     "prints",
     "status",
     "context",
@@ -62,6 +62,7 @@ pub const OPERATION_NAMES: [&str; 42] = [
     "recheck_camera",
     "check_camera",
     "check_harness",
+    "check_detector",
 ];
 
 /// A field that was sent, null included, as what was sent.
@@ -1164,6 +1165,43 @@ pub enum DetectorHealthStatus {
     /// no check has been made yet, and nothing shows it scoring.
     #[serde(rename = "unchecked")]
     Unchecked,
+}
+
+/// Where the printer whose record the detector's status reads came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DetectorPrinterSource {
+    /// `[obico] printer_id` names it.
+    #[serde(rename = "configured")]
+    Configured,
+    /// The last body `Obico`'s webhook posted named it.
+    #[serde(rename = "webhook")]
+    Webhook,
+    /// No printer was named, and it is the one printer `Obico` lists.
+    #[serde(rename = "found")]
+    Found,
+    /// No printer is known.
+    #[serde(rename = "none")]
+    None,
+}
+
+/// Whether the failure detector's record is being read, which printer it is
+/// read of and where that printer came from, why not when it is not, and
+/// what to do about it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetectorReadiness {
+    /// What to do about it; null when it is ready.
+    pub next_step: Option<String>,
+    /// `Obico`'s own identifier for the printer whose record is read; null
+    /// when none is known.
+    pub printer_id: Option<i64>,
+    /// Where that printer came from: `configured`, `webhook`, `found`, or
+    /// `none` when no printer is known.
+    pub printer_source: DetectorPrinterSource,
+    /// True only when a printer is known and its record was read for this
+    /// answer.
+    pub ready: bool,
+    /// Why it is not ready, in one plain sentence; null when it is.
+    pub reason: Option<String>,
 }
 
 /// What a check of the failure detector's own health found.
@@ -6025,6 +6063,19 @@ impl Client {
     /// it answered something this client cannot read.
     pub fn check_harness(&self) -> Result<HarnessReadiness, ClientError> {
         let target = String::from("/v1/harness/check");
+        let asked: Vec<(String, String)> = Vec::new();
+        let sending: Option<serde_json::Value> = None;
+        self.call("GET", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `check_detector` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read.
+    pub fn check_detector(&self) -> Result<DetectorReadiness, ClientError> {
+        let target = String::from("/v1/detector/check");
         let asked: Vec<(String, String)> = Vec::new();
         let sending: Option<serde_json::Value> = None;
         self.call("GET", &target, &asked, sending.as_ref())

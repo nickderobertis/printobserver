@@ -22,10 +22,10 @@ use crate::printer::RecordingPrinter;
 use crate::world::{SECRET, World, failure_alert, files_carrying, set};
 
 /// How a journey waits for what the reads should find.
-const PATIENCE: Duration = Duration::from_secs(30);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 
 /// The observation interval every journey here runs at, in seconds.
-const INTERVAL_S: u64 = 1;
+pub(crate) const INTERVAL_S: u64 = 1;
 
 /// The printer the recorded answer is.
 const PRINTER_ID: i64 = crate::obico_api::RECORDED_PRINTER_ID;
@@ -36,7 +36,7 @@ const PRINTER_PATH: &str = "/api/v1/printers/1/";
 /// A world watching an active print, reading `Obico`'s REST API at `rest`,
 /// with the detector's `ml_api` at `ml_api` when one is given and the printer
 /// configured when `printer_id` is.
-async fn watching(
+pub(crate) async fn watching(
     rest: &Host,
     ml_api: Option<&Host>,
     printer_id: Option<i64>,
@@ -73,7 +73,7 @@ async fn watching(
 
 /// Move the snapshot `Obico` holds every quarter second, its score left at
 /// zero, until the flag is lowered.
-fn keep_scoring(rest: &Arc<Host>) -> Arc<AtomicBool> {
+pub(crate) fn keep_scoring(rest: &Arc<Host>) -> Arc<AtomicBool> {
     let going = Arc::new(AtomicBool::new(true));
     let still = Arc::clone(&going);
     let host = Arc::clone(rest);
@@ -89,7 +89,7 @@ fn keep_scoring(rest: &Arc<Host>) -> Arc<AtomicBool> {
 }
 
 /// The detector, as the print's status read answers it.
-async fn status_detector(world: &World, print_id: PrintId) -> Value {
+pub(crate) async fn status_detector(world: &World, print_id: PrintId) -> Value {
     let (_, status) = world
         .get(&world.operation_url("/v1/prints/{print_id}/status", print_id))
         .await;
@@ -107,7 +107,7 @@ async fn context_detector(world: &World, print_id: PrintId) -> Value {
 
 /// Wait until the status read answers the detector as `status`, and answer
 /// what it said.
-async fn until_status(world: &World, print_id: PrintId, status: &str) -> Value {
+pub(crate) async fn until_status(world: &World, print_id: PrintId, status: &str) -> Value {
     let deadline = tokio::time::Instant::now() + PATIENCE;
     loop {
         let detector = status_detector(world, print_id).await;
@@ -181,7 +181,7 @@ fn printer_reads(rest: &Host) -> usize {
 }
 
 /// Post one body to the ingress, as `Obico`'s webhook plugin does.
-async fn post(world: &World, body: &Value) {
+pub(crate) async fn post(world: &World, body: &Value) {
     let accepted = world
         .client
         .post(format!("{}?token={SECRET}", world.server.ingress_url()))
@@ -1215,13 +1215,14 @@ async fn a_refused_credential_is_a_failed_read_and_scores_nothing() {
     scoring.store(false, Ordering::SeqCst);
 }
 
-/// With no printer configured, nothing is read and the status says why, until
-/// `Obico` posts a body naming its printer; from then on that printer's record
-/// is read, and the print reads scoring.
+/// With no printer configured and two in `Obico`, no record is read and the
+/// status says why, until `Obico` posts a body naming its printer; from then
+/// on that printer's record is read, and the print reads scoring.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_printer_is_learned_from_what_obico_posts() {
     let token = minted("obico-token");
     let rest = Arc::new(Host::rest(&token).await);
+    rest.holds_another(|printer| printer["id"] = json!(PRINTER_ID + 1));
     let (world, print_id) = watching(&rest, None, None, &token).await;
     let scoring = keep_scoring(&rest);
     tokio::time::sleep(Duration::from_secs(3 * INTERVAL_S)).await;
@@ -1230,7 +1231,7 @@ async fn the_printer_is_learned_from_what_obico_posts() {
     assert_eq!(detector["status"], "unchecked", "{detector}");
     let unread = detector["scoring_unread"].as_str().unwrap_or_default();
     assert!(
-        unread.contains("no Obico printer is known yet"),
+        unread.contains("no Obico printer is known") && unread.contains("not guessed"),
         "{detector}"
     );
     assert_eq!(

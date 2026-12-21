@@ -278,6 +278,10 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # its supervisor with no harness on its path, so the answer is that it
     # cannot — an answer rather than a refusal, which is what a check is.
     Ordered("check_harness", ""),
+    # Whether the failure detector's record is read, answered from wherever the
+    # machine is: it asks nothing of the machine. The world configures no
+    # Obico API, so the answer is that it is not — an answer, as a check's is.
+    Ordered("check_detector", ""),
     # The bring-up left a print running, so the walk sets it down and starts
     # one — which is also the only order in which both are answered.
     Ordered("cancel", "printing"),
