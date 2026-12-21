@@ -324,6 +324,14 @@ impl Supervisor {
         *decision = self
             .refusing_while_waiting(action, print, decision.clone())
             .await?;
+        if !matches!(
+            decision,
+            PolicyDecision::Rejected(RejectionReason::PlannedChangeWaiting { .. })
+        ) {
+            *decision = self
+                .refusing_while_stopped(action, print, decision.clone())
+                .await;
+        }
         if *decision != PolicyDecision::Accepted {
             return Ok(None);
         }
@@ -456,6 +464,13 @@ impl Supervisor {
             (ActorClass::Agent, PrintAction::Pause { .. }) => self.note_agent_pause(print_id),
             (_, PrintAction::Resume { .. } | PrintAction::Cancel { .. }) => {
                 self.note_pause_lifted(print_id);
+            }
+            _ => {}
+        }
+        match action {
+            PrintAction::Pause { .. } => self.note_pause_asked(print_id),
+            PrintAction::Resume { .. } | PrintAction::Cancel { .. } => {
+                self.forget_pause_asked(print_id);
             }
             _ => {}
         }

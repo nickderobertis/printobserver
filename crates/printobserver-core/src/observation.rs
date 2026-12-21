@@ -179,6 +179,7 @@ impl Supervisor {
         // nor one its agent's own pause holds; and one checked as it carried
         // on is next checked an interval after that check.
         if !self.turns_allowed(print.id).await?
+            || self.printer_stop_open(print.id)
             || job.as_ref().is_ok_and(|read| {
                 self.paused_at_planned_change(&print, read)
                     || self.agent_pause_holds(print.id, read)

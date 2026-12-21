@@ -18,6 +18,7 @@
 use crate::gcode_index::{
     BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
 };
+use crate::kinds::PrinterStop;
 use crate::records::{EffectiveBounds, Intervention, JobManifest, PrintRecord};
 use crate::watch::{DetectorHealth, DetectorHealthStatus};
 use printobserver_printer_api::{
@@ -65,6 +66,10 @@ pub struct PrintContext {
     /// job is not this print's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slicer: Option<SlicerPlan>,
+    /// The stop the printer made by itself and waits at now, for a person at
+    /// its screen; absent when none waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_stop: Option<PrinterStop>,
 }
 
 impl Sample for PrintContext {
@@ -80,6 +85,7 @@ impl Sample for PrintContext {
             latest_image: Some(ImageRef::sample_full()),
             detector: DetectorHealth::sample_full(),
             slicer: Some(SlicerPlan::sample_full()),
+            printer_stop: Some(PrinterStop::sample_full()),
         }
     }
 
@@ -95,6 +101,7 @@ impl Sample for PrintContext {
             latest_image: None,
             detector: DetectorHealth::sample_minimal(),
             slicer: None,
+            printer_stop: None,
         }
     }
 }
@@ -183,6 +190,11 @@ pub struct AgentContext {
     /// What the slicer planned at the job's current file position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slicer: Option<AgentSlicerPlan>,
+    /// The stop the printer made by itself and waits at now, for a person at
+    /// its screen: while it waits, nothing pauses or adjusts the print, and
+    /// the print is given no scheduled check. Absent when none waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_stop: Option<PrinterStop>,
 }
 
 /// One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]
@@ -438,6 +450,7 @@ impl PrintContext {
             latest_image: self.latest_image.clone(),
             newest_event,
             slicer: self.slicer.as_ref().map(AgentSlicerPlan::from),
+            printer_stop: self.printer_stop.clone(),
         }
     }
 }

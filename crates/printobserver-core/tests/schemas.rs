@@ -33,12 +33,13 @@ use printobserver_core::{
     OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
     PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload, PrintContext,
     PrintEndedPayload, PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
-    PrinterResetPayload, RebaselineDisposition, RecoveryExecutedPayload, RecoveryRejectedPayload,
-    RecoveryRequestedPayload, ScoringVerdict, SignalPosition, SpoolAdjustedPayload,
-    SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload,
-    SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage,
-    UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source, operator_source,
-    system_source,
+    PrinterResetPayload, PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
+    PrinterStopReachedPayload, PrinterStopWaitingPayload, RebaselineDisposition,
+    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, ScoringVerdict,
+    SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload,
+    SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload,
+    TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload,
+    agent_source, operator_source, system_source,
 };
 use printobserver_core::{
     AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
@@ -126,6 +127,9 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<GcodeIndexedPayload>("GcodeIndexedPayload"),
         kind_of::<FilamentChangePlannedReachedPayload>("FilamentChangePlannedReachedPayload"),
         kind_of::<FilamentChangePlannedResumedPayload>("FilamentChangePlannedResumedPayload"),
+        kind_of::<PrinterStopReachedPayload>("PrinterStopReachedPayload"),
+        kind_of::<PrinterStopWaitingPayload>("PrinterStopWaitingPayload"),
+        kind_of::<PrinterStopEndedPayload>("PrinterStopEndedPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
         kind_of::<FilamentConsumedPayload>("FilamentConsumedPayload"),
@@ -150,6 +154,21 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<RecoveryExecutedPayload>("RecoveryExecutedPayload"),
         kind_of::<RecoveryRejectedPayload>("RecoveryRejectedPayload"),
         kind_of::<BedClearAssertedPayload>("BedClearAssertedPayload"),
+    ]
+}
+
+/// The schemas of what a printer stop reads as, beside its three event kinds.
+fn printer_stop_schemas() -> [(String, Value); 3] {
+    [
+        ("PrinterStop.json".to_owned(), schema_of::<PrinterStop>()),
+        (
+            "PrinterStopCause.json".to_owned(),
+            schema_of::<PrinterStopCause>(),
+        ),
+        (
+            "PrinterStopHolder.json".to_owned(),
+            schema_of::<PrinterStopHolder>(),
+        ),
     ]
 }
 
@@ -235,6 +254,7 @@ fn generated() -> Vec<(String, Value)> {
     ));
     entries.push(("PlanMismatch.json".to_owned(), schema_of::<PlanMismatch>()));
     entries.push(("PlanFact.json".to_owned(), schema_of::<PlanFact>()));
+    entries.extend(printer_stop_schemas());
     let context = print_context();
     entries.push((format!("{}.json", context.name), context.schema()));
     let look = look();
@@ -292,6 +312,9 @@ fn each_kind_is_written_under_its_own_name() {
                 "FilamentChangePlannedResumedPayload",
                 "filament_change_planned_resumed"
             ),
+            ("PrinterStopReachedPayload", "printer_stop_reached"),
+            ("PrinterStopWaitingPayload", "printer_stop_waiting"),
+            ("PrinterStopEndedPayload", "printer_stop_ended"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),
             ("FilamentConsumedPayload", "filament_consumed"),
@@ -459,6 +482,7 @@ fn the_print_context_carries_exactly_the_stated_fields() {
             field("manifest", "JobManifest", false),
             field("print", "PrintRecord", true),
             field("printer", "PrinterSnapshot", false),
+            field("printer_stop", "PrinterStop", false),
             field("recent_events", "array:EventRecord", true),
             field("slicer", "SlicerPlan", false),
         ]

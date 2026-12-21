@@ -1318,6 +1318,243 @@ impl Sample for FilamentChangePlannedResumedPayload {
     }
 }
 
+/// Why the printer stopped a print by itself, waiting at its own screen for a
+/// person: a stop this program did not ask for and the print's G-code does not
+/// plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum PrinterStopCause {
+    /// Its extruder's motor stalled: it parked the head and waits for a person
+    /// to purge and continue.
+    ExtruderStall,
+    /// It asked for a filament change the G-code does not plan.
+    FilamentRequest,
+    /// It paused the print itself, with no pause asked for here and none
+    /// planned in the file.
+    PrinterRequest,
+}
+
+/// What holds a stopped print now, which decides what a resume may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum PrinterStopHolder {
+    /// The printer's own screen, waiting inside its own command for a person
+    /// to press Continue there: a resume or a heat sent now would only queue
+    /// behind it.
+    PrinterScreen,
+    /// `OctoPrint`, which says the job is paused: an operator's approved
+    /// resume is sent.
+    Octoprint,
+}
+
+/// The printer stopped a print by itself and waits at its own screen for a
+/// person. Recorded once per stop, within seconds of the printer saying so.
+///
+/// From this event to the stop's `printer_stop_ended`, the print is given no
+/// timed supervision turn, and a pause or an adjustment is refused
+/// `printer_stop_waiting` to every actor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrinterStopReachedPayload {
+    /// Why it stopped.
+    pub cause: PrinterStopCause,
+    /// The layer it stopped in, counting the first as 1, read from the print's
+    /// own G-code at the job's position; absent when the file could not be
+    /// read there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<u32>,
+    /// That same layer's height, in millimetres; absent when the file states
+    /// none for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_mm: Option<f64>,
+    /// Tool 0's target as it stopped, in degrees Celsius; absent when the
+    /// printer reported none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_target_c: Option<f64>,
+    /// Why it stopped and what to do at its screen, in one or two plain
+    /// sentences for a person.
+    pub message: String,
+}
+
+impl EventPayload for PrinterStopReachedPayload {
+    const KIND: &'static str = "printer_stop_reached";
+}
+
+impl Sample for PrinterStopReachedPayload {
+    fn sample_full() -> Self {
+        Self {
+            cause: PrinterStopCause::ExtruderStall,
+            layer: Some(138),
+            z_mm: Some(19.0),
+            nozzle_target_c: Some(240.0),
+            message: "The printer stopped itself: its extruder motor stalled at layer 138 (Z \
+                      19.00 mm). It is parked and waiting at its screen. Purge there until \
+                      plastic flows cleanly, clear the strings off the part, then press \
+                      Continue."
+                .to_owned(),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            layer: None,
+            z_mm: None,
+            nozzle_target_c: None,
+            ..Self::sample_full()
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![
+            Self {
+                cause: PrinterStopCause::FilamentRequest,
+                ..Self::sample_full()
+            },
+            Self {
+                cause: PrinterStopCause::PrinterRequest,
+                ..Self::sample_full()
+            },
+        ]
+    }
+}
+
+/// A printer stop is still waiting for a person: a reminder, the first at 10
+/// minutes and the second at 25, before the printer lets its nozzle go cold.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrinterStopWaitingPayload {
+    /// The stop's `printer_stop_reached` event.
+    pub stop_event_id: EventId,
+    /// Which reminder this is: 1 at 10 minutes, 2 at 25.
+    pub reminder: u32,
+    /// How long the printer has waited, in whole seconds.
+    pub waited_s: i64,
+    /// What tool 0's heater reads now, in degrees Celsius; absent when the
+    /// printer reported nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_c: Option<f64>,
+    /// Whether the printer reports its nozzle target at 0 C now.
+    pub nozzle_heater_off: bool,
+    /// How long it has waited and what to do at its screen, for a person.
+    pub message: String,
+}
+
+impl EventPayload for PrinterStopWaitingPayload {
+    const KIND: &'static str = "printer_stop_waiting";
+}
+
+impl Sample for PrinterStopWaitingPayload {
+    fn sample_full() -> Self {
+        Self {
+            stop_event_id: EventId::sample_full(),
+            reminder: 1,
+            waited_s: 600,
+            nozzle_c: Some(239.6),
+            nozzle_heater_off: false,
+            message: "The printer has waited at its screen for 10 minutes since its extruder \
+                      motor stalled at layer 138 (Z 19.00 mm). Purge there until plastic flows \
+                      cleanly, clear the strings off the part, then press Continue."
+                .to_owned(),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            nozzle_c: None,
+            ..Self::sample_full()
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self {
+            reminder: 2,
+            waited_s: 1500,
+            nozzle_heater_off: true,
+            ..Self::sample_full()
+        }]
+    }
+}
+
+/// A printer stop is over: the print moved on from where it stood, or the
+/// print ended. Recorded once per stop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrinterStopEndedPayload {
+    /// The stop's `printer_stop_reached` event.
+    pub stop_event_id: EventId,
+    /// How long the printer waited, in whole seconds.
+    pub waited_s: i64,
+    /// Whether the printer reported its nozzle target at 0 C at any time
+    /// during the stop.
+    pub nozzle_heater_off: bool,
+    /// That the print is moving again and how long it waited, in one plain
+    /// sentence for a person.
+    pub message: String,
+}
+
+impl EventPayload for PrinterStopEndedPayload {
+    const KIND: &'static str = "printer_stop_ended";
+}
+
+impl Sample for PrinterStopEndedPayload {
+    fn sample_full() -> Self {
+        Self {
+            stop_event_id: EventId::sample_full(),
+            waited_s: 754,
+            nozzle_heater_off: false,
+            message: "The print is moving again after the printer waited 12 minutes.".to_owned(),
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self {
+            nozzle_heater_off: true,
+            ..Self::sample_full()
+        }]
+    }
+}
+
+/// A printer stop that is waiting now, as the status read and the supervision
+/// context state it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrinterStop {
+    /// Why the printer stopped.
+    pub cause: PrinterStopCause,
+    /// When the stop was recorded.
+    pub since: Timestamp,
+    /// What holds the print now.
+    pub held_by: PrinterStopHolder,
+    /// Whether the printer reports its nozzle target at 0 C now.
+    pub nozzle_heater_off: bool,
+}
+
+impl Sample for PrinterStop {
+    fn sample_full() -> Self {
+        Self {
+            cause: PrinterStopCause::ExtruderStall,
+            since: Timestamp::sample_full(),
+            held_by: PrinterStopHolder::PrinterScreen,
+            nozzle_heater_off: false,
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self {
+            cause: PrinterStopCause::PrinterRequest,
+            held_by: PrinterStopHolder::Octoprint,
+            nozzle_heater_off: true,
+            ..Self::sample_full()
+        }]
+    }
+}
+
 /// A print this system never saw was found in the printer's own tally.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]

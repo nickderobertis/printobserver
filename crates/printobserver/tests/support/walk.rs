@@ -435,7 +435,11 @@ fn actions(world: &World) -> Vec<Entry> {
     };
     vec![
         acting("pause", Reports::Printing, vec![]),
-        acting("resume", Reports::Paused, vec![]),
+        acting(
+            "resume",
+            Reports::Paused,
+            vec![("user_approved".to_owned(), "true".to_owned())],
+        ),
         acting("cancel", Reports::Printing, vec![]),
         acting(
             "set-feedrate-factor",

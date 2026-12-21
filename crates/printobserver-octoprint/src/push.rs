@@ -272,7 +272,8 @@ fn read_until_ended(mut socket: TcpStream, shared: &Mutex<Shared>) {
 /// A `current` message's `logs` are terminal lines; an `event` of type
 /// [`RESET_EVENT`] is a reset, and one of type [`ERROR_EVENT`] an error — the
 /// firmware's when `OctoPrint` gives [`FIRMWARE_REASON`], and otherwise
-/// carrying the reason it gave. The `history` sent on connect is the
+/// carrying the reason it gave. Each terminal line is followed by the fact
+/// [`crate::terminal`] reads from it, when it reads one. The `history` sent on connect is the
 /// past, not something the printer did now, and is read as nothing.
 #[must_use]
 pub fn pushes_of(text: &str) -> Vec<PrinterPush> {
@@ -305,13 +306,14 @@ pub fn pushes_of(text: &str) -> Vec<PrinterPush> {
         .and_then(|current| current.get("logs"))
         .and_then(serde_json::Value::as_array)
     {
-        pushes.extend(
-            logs.iter()
-                .filter_map(serde_json::Value::as_str)
-                .map(|line| PrinterPush::Log {
-                    line: line.to_owned(),
-                }),
-        );
+        for line in logs.iter().filter_map(serde_json::Value::as_str) {
+            pushes.push(PrinterPush::Log {
+                line: line.to_owned(),
+            });
+            if let Some(fact) = crate::terminal::fact_of(line) {
+                pushes.push(PrinterPush::Terminal { fact });
+            }
+        }
     }
     pushes
 }

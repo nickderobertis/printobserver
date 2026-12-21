@@ -206,6 +206,11 @@
             "reason": {
               "description": "Why the actor is asking for this.",
               "type": "string"
+            },
+            "user_approved": {
+              "description": "Whether a person approved this resume: they have looked at the\nprinter and the part and chosen to carry on. Only an operator's\nasking counts. A resume while the printer has stopped itself is\nrefused without it; every other resume reads it as nothing.",
+              "type": "boolean",
+              "x-two-valued-fact": true
             }
           },
           "required": [

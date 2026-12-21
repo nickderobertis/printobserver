@@ -25,10 +25,14 @@ mod minted;
 mod obico_api;
 #[path = "support/printer.rs"]
 mod printer;
+#[path = "support/printer_stop_fixture.rs"]
+mod printer_stop_fixture;
 #[path = "support/probes.rs"]
 mod probes;
 #[path = "support/refusing_prints.rs"]
 mod refusing_prints;
+#[path = "support/stalling_firmware.rs"]
+mod stalling_firmware;
 #[path = "support/world.rs"]
 mod world;
 
@@ -103,6 +107,8 @@ mod pairing;
 mod planned_changing;
 #[path = "journeys/printer_looking.rs"]
 mod printer_looking;
+#[path = "journeys/printer_stopping.rs"]
+mod printer_stopping;
 #[path = "journeys/reconciling.rs"]
 mod reconciling;
 #[path = "journeys/recovering.rs"]

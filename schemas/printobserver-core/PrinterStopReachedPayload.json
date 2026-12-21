@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The printer stopped a print by itself and waits at its own screen for a\nperson. Recorded once per stop, within seconds of the printer saying so.\n\nFrom this event to the stop's `printer_stop_ended`, the print is given no\ntimed supervision turn, and a pause or an adjustment is refused\n`printer_stop_waiting` to every actor.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/PrinterStopCause",
+      "description": "Why it stopped."
+    },
+    "layer": {
+      "description": "The layer it stopped in, counting the first as 1, read from the print's\nown G-code at the job's position; absent when the file could not be\nread there.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "Why it stopped and what to do at its screen, in one or two plain\nsentences for a person.",
+      "type": "string"
+    },
+    "nozzle_target_c": {
+      "description": "Tool 0's target as it stopped, in degrees Celsius; absent when the\nprinter reported none.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "z_mm": {
+      "description": "That same layer's height, in millimetres; absent when the file states\nnone for it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "cause",
+    "message"
+  ],
+  "title": "PrinterStopReachedPayload",
+  "type": "object",
+  "x-event-kind": "printer_stop_reached"
+}

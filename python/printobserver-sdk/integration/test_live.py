@@ -855,7 +855,7 @@ def step_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
     ready(client, world.print_id, "paused")
 
     # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
-    answered = client.resume(world.print_id, REASON)
+    answered = client.resume(world.print_id, REASON, False)
 
     seen = proxy.last()
     equal(seen.method, "POST", describing="`resume`")
@@ -867,6 +867,11 @@ def step_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
         sent["reason"],
         REASON,
         describing="the `reason` `resume` sent",
+    )
+    equal(
+        sent["user_approved"],
+        False,
+        describing="the `user_approved` `resume` sent",
     )
     same("resume", answered, seen.answer)
 
@@ -1526,7 +1531,7 @@ def refused_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`resume`, refused by a real supervisor's own policy."""
     try:
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
-        client.resume(world.print_id, REASON)
+        client.resume(world.print_id, REASON, False)
     except RejectedError as refused:
         truth(
             isinstance(refused.reason, dict) and "actor_may_not_request" in refused.reason,

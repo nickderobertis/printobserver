@@ -15,8 +15,8 @@ use printobserver_octoprint::push::pushes_of;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint, minted};
 use printobserver_octoprint::{OctoPrintConfig, OctoPrintPrinter};
 use printobserver_printer_api::{
-    BoxStream, PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _, PrinterPush,
-    PrinterState,
+    AxisPosition, BoxStream, PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _,
+    PrinterPush, PrinterState, TerminalFact,
 };
 use printobserver_types::serde_json::json;
 
@@ -50,11 +50,11 @@ fn next(stream: &mut BoxStream<'static, PrinterPush>) -> Option<PrinterPush> {
     }
 }
 
-/// The next push that is not a terminal line.
+/// The next push that is not a terminal line, nor the fact one stated.
 fn next_event(stream: &mut BoxStream<'static, PrinterPush>) -> Option<PrinterPush> {
     loop {
         match next(stream) {
-            Some(PrinterPush::Log { .. }) => {}
+            Some(PrinterPush::Log { .. } | PrinterPush::Terminal { .. }) => {}
             other => return other,
         }
     }
@@ -110,6 +110,81 @@ fn a_reset_and_an_error_are_pushed_and_a_dropped_socket_ends_the_stream() {
 
     standin.drops_sockets();
     assert_eq!(next_event(&mut stream), None);
+}
+
+/// Each terminal line the firmware's stop is spelt in reaches the port as the
+/// line and then the fact it states, and a line stating nothing reaches it as
+/// the line alone. The lines are synthetic, written in the wording Prusa's
+/// firmware 6.8.1 prints and `OctoPrint` 1.11.8 shows.
+#[test]
+fn terminal_lines_are_pushed_with_the_facts_they_state() {
+    let standin = ScriptedOctoPrint::start();
+    let printer = adapter(&standin);
+    let mut stream = block_on(printer.push_events()).expect("the push socket opens");
+    connected(&standin);
+    let read = [
+        (
+            "Recv: E-motor stall detected",
+            Some(TerminalFact::ExtruderStall),
+        ),
+        (
+            "Recv: echo:E-motor stall detected",
+            Some(TerminalFact::ExtruderStall),
+        ),
+        ("Recv: // action:pause", Some(TerminalFact::PauseRequested)),
+        ("Recv: // action:paused", Some(TerminalFact::PauseRequested)),
+        (
+            "Recv: // action:resume",
+            Some(TerminalFact::ResumeRequested),
+        ),
+        (
+            "Recv: // action:resumed",
+            Some(TerminalFact::ResumeRequested),
+        ),
+        ("Recv: echo:busy: processing", Some(TerminalFact::Busy)),
+        ("Recv: echo:busy: paused for user", Some(TerminalFact::Busy)),
+        (
+            "Recv: X:202.00 Y:-13.00 Z:69.20 E:0.00 Count A:0 B:0 Z:0",
+            Some(TerminalFact::Position(AxisPosition {
+                x: 202.0,
+                y: -13.0,
+                z: 69.2,
+            })),
+        ),
+        ("Send: N12 G1 X10 Y10*42", None),
+        ("Send: M600", None),
+        ("Recv: ok", None),
+        ("Recv: T:215.0 /215.0 B:85.0 /85.0", None),
+        ("Recv: // action:cancel", None),
+        ("Recv: X:nan Y:1 Z:1", None),
+        ("E-motor stall detected", None),
+    ];
+    for (line, fact) in read {
+        standin.pushes_logs(&[line]);
+        assert_eq!(
+            next(&mut stream),
+            Some(PrinterPush::Log {
+                line: line.to_owned()
+            }),
+            "{line}"
+        );
+        if let Some(fact) = fact {
+            assert_eq!(
+                next(&mut stream),
+                Some(PrinterPush::Terminal { fact }),
+                "{line}"
+            );
+        }
+    }
+    // Nothing more arrived for a line that states nothing: the next push is
+    // the next line's.
+    standin.pushes_logs(&["Recv: ok"]);
+    assert_eq!(
+        next(&mut stream),
+        Some(PrinterPush::Log {
+            line: "Recv: ok".to_owned()
+        })
+    );
 }
 
 /// An upgrade the instance refuses is an error opening the stream, and once it

@@ -50,8 +50,8 @@ use crate::filament::grams_for_length;
 use crate::kinds::{
     ActionExecutedPayload, ActionRequestedPayload, ChargePendedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, PositionFreshness, PrintEndedPayload,
-    PrintStartedPayload, PrintUntrackedPayload, SignalPosition, SpoolUnverifiedPayload,
-    system_source,
+    PrintStartedPayload, PrintUntrackedPayload, PrinterStopCause, SignalPosition,
+    SpoolUnverifiedPayload, system_source,
 };
 use crate::records::{
     ActionId, CameraCheckId, ChargeKey, ChargeMethod, ChargedFilament, FilePosition, LoadedSpool,
@@ -1228,6 +1228,11 @@ impl Supervisor {
         if print.ended_at.is_some() || self.signal_at_planned_change(print, source_kind).await? {
             return Ok(());
         }
+        // The printer has stopped for filament whether or not the change is
+        // one this print charges a spool for.
+        let job = self.read_job().await.ok();
+        self.raise_printer_stop(print, PrinterStopCause::FilamentRequest, job.as_ref())
+            .await?;
         if !self.charges_changes(print).await? {
             return Ok(());
         }

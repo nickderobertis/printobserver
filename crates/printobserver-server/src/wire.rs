@@ -90,6 +90,10 @@ pub struct ActionBody {
     // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     #[serde(default)]
     pub override_sheet_check: bool,
+    /// Whether a person approved a resume; absent, they did not.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
+    #[serde(default)]
+    pub user_approved: Option<bool>,
     /// The event an acknowledgement is about.
     #[serde(default)]
     pub event_id: Option<EventId>,
@@ -242,7 +246,11 @@ impl ActionBody {
         let duration_s = self.duration_s;
         Ok(match kind {
             ActionKind::Pause => Action::Pause { reason, actor },
-            ActionKind::Resume => Action::Resume { reason, actor },
+            ActionKind::Resume => Action::Resume {
+                user_approved: self.user_approved.unwrap_or(false),
+                reason,
+                actor,
+            },
             ActionKind::Cancel => Action::Cancel { reason, actor },
             ActionKind::StartPrint => Action::StartPrint {
                 file_name: needed(self.file_name, "file_name")?,
@@ -623,6 +631,11 @@ pub struct StatusAnswer {
     /// none or could not be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub planned_changes: Option<PlannedChanges>,
+    /// The stop the printer made by itself and waits at now, for a person at
+    /// its screen: why, since when, what holds it and whether its nozzle
+    /// heater is off; absent when none waits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub printer_stop: Option<printobserver_core::PrinterStop>,
     /// The image the print's last check was shown, when its frame was
     /// captured and why it was the whole frame; null before its first check.
     pub last_check_image: Option<crate::alignment::LastCheckImage>,
@@ -833,6 +846,7 @@ mod tests {
             override_filament_check: false,
             override_material_check: false,
             override_sheet_check: false,
+            user_approved: None,
             event_id: None,
             disposition: None,
             outcome: None,

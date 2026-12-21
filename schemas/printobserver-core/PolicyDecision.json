@@ -346,6 +346,21 @@
         }
       ]
     },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
     "PreflightSpool": {
       "additionalProperties": false,
       "description": "The spool a check judged, named beside its identifier so a reader need\nnot look it up.",
@@ -417,6 +432,26 @@
             "unknown"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
         }
       ]
     },
@@ -933,6 +968,123 @@
           },
           "required": [
             "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
           ],
           "type": "object"
         },

@@ -298,9 +298,11 @@ fn the_generated_schema_admits_the_vocabulary_and_nothing_else() {
     let validator = jsonschema::validator_for(&schema).expect("the generated schema compiles");
     let entry = action_contract();
     let admitted = entry.samples();
+    // One value per declared variant, plus the minimal feedrate change and a
+    // resume a person approved, the two optional fields' other forms.
     assert_eq!(
         admitted.len(),
-        STATED_VARIANTS.len() + 1,
+        STATED_VARIANTS.len() + 2,
         "the corpus does not carry one value per declared variant"
     );
     for value in &admitted {

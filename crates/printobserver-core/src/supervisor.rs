@@ -306,6 +306,13 @@ pub struct Supervisor {
     pub(crate) stood_at_change: Mutex<BTreeMap<PrintId, crate::planned::Stand>>,
     /// What the printer watch holds of each print's pauses.
     pub(crate) pauses: Mutex<BTreeMap<PrintId, crate::resumes::PauseMemo>>,
+    /// Each print's printer stop, while one is open.
+    pub(crate) printer_stops: Mutex<BTreeMap<PrintId, crate::printer_stop::OpenStop>>,
+    /// The prints a printer stop is being recorded for now.
+    pub(crate) stop_raising: Mutex<BTreeSet<PrintId>>,
+    /// The prints a pause asked here holds, and whether a read has found the
+    /// job pausing or paused since it was asked.
+    pub(crate) pauses_asked: Mutex<BTreeMap<PrintId, crate::printer_stop::PauseAsked>>,
 }
 
 /// One print's G-code read to one file position, and what it laid down.
@@ -393,6 +400,9 @@ impl Supervisor {
             paused_at_change: Mutex::new(BTreeMap::new()),
             stood_at_change: Mutex::new(BTreeMap::new()),
             pauses: Mutex::new(BTreeMap::new()),
+            printer_stops: Mutex::new(BTreeMap::new()),
+            stop_raising: Mutex::new(BTreeSet::new()),
+            pauses_asked: Mutex::new(BTreeMap::new()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
         std::thread::Builder::new()

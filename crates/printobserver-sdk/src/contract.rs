@@ -427,6 +427,11 @@ pub struct AgentContext {
     /// The printer's heaters now, when they could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer: Option<AgentPrinter>,
+    /// The stop the printer made by itself and waits at now, for a person at
+    /// its screen: while it waits, nothing pauses or adjusts the print, and
+    /// the print is given no scheduled check. Absent when none waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_stop: Option<PrinterStop>,
     /// This print's events newer than the one asked `since`, or its recent
     /// ones when none was named, newest first.
     pub recent_events: Vec<AgentEvent>,
@@ -1839,6 +1844,11 @@ pub struct JobSnapshot {
     /// reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_position_bytes: Option<i64>,
+    /// The pause the source is part-way into or out of, when it says it is:
+    /// a job still pausing reads `Printing` in `state`, and so does one still
+    /// resuming, and this is what tells either apart from a job printing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_transition: Option<PauseTransition>,
     /// How long the print has left, in whole seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub print_time_left_s: Option<i64>,
@@ -2167,6 +2177,19 @@ pub struct OperatorAcknowledgementPayload {
     pub acknowledged_event_id: EventId,
     /// What the operator asked for next.
     pub disposition: AcknowledgementDisposition,
+}
+
+/// A pause the source has been asked for and not yet finished taking, or one
+/// it has been asked to leave and not yet left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PauseTransition {
+    /// Asked to pause, and not yet paused: the printer is still running the
+    /// lines it had been sent.
+    #[serde(rename = "pausing")]
+    Pausing,
+    /// Asked to resume, and not yet printing again.
+    #[serde(rename = "resuming")]
+    Resuming,
 }
 
 /// The print paused under the printer, and whether resuming it is still safe.
@@ -2715,6 +2738,13 @@ pub enum PrintAction {
         actor: Actor,
         /// Why the actor is asking for this.
         reason: String,
+        /// Whether a person approved this resume: they have looked at the
+        /// printer and the part and chosen to carry on. Only an operator's
+        /// asking counts. A resume while the printer has stopped itself is
+        /// refused without it; every other resume reads it as nothing.
+        // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        user_approved: Option<bool>,
     },
     /// Cancel the print.
     #[serde(rename = "cancel")]
@@ -3110,6 +3140,119 @@ pub enum PrinterState {
     /// it.
     #[serde(rename = "unknown")]
     Unknown(String),
+}
+
+/// A printer stop that is waiting now, as the status read and the supervision
+/// context state it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrinterStop {
+    /// Why the printer stopped.
+    pub cause: PrinterStopCause,
+    /// What holds the print now.
+    pub held_by: PrinterStopHolder,
+    /// Whether the printer reports its nozzle target at 0 C now.
+    pub nozzle_heater_off: bool,
+    /// When the stop was recorded.
+    pub since: Timestamp,
+}
+
+/// Why the printer stopped a print by itself, waiting at its own screen for a
+/// person: a stop this program did not ask for and the print's G-code does
+/// not
+/// plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PrinterStopCause {
+    /// Its extruder's motor stalled: it parked the head and waits for a
+    /// person
+    /// to purge and continue.
+    #[serde(rename = "extruder_stall")]
+    ExtruderStall,
+    /// It asked for a filament change the G-code does not plan.
+    #[serde(rename = "filament_request")]
+    FilamentRequest,
+    /// It paused the print itself, with no pause asked for here and none
+    /// planned in the file.
+    #[serde(rename = "printer_request")]
+    PrinterRequest,
+}
+
+/// A printer stop is over: the print moved on from where it stood, or the
+/// print ended. Recorded once per stop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrinterStopEndedPayload {
+    /// That the print is moving again and how long it waited, in one plain
+    /// sentence for a person.
+    pub message: String,
+    /// Whether the printer reported its nozzle target at 0 C at any time
+    /// during the stop.
+    pub nozzle_heater_off: bool,
+    /// The stop's `printer_stop_reached` event.
+    pub stop_event_id: EventId,
+    /// How long the printer waited, in whole seconds.
+    pub waited_s: i64,
+}
+
+/// What holds a stopped print now, which decides what a resume may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PrinterStopHolder {
+    /// The printer's own screen, waiting inside its own command for a person
+    /// to press Continue there: a resume or a heat sent now would only queue
+    /// behind it.
+    #[serde(rename = "printer_screen")]
+    PrinterScreen,
+    /// `OctoPrint`, which says the job is paused: an operator's approved
+    /// resume is sent.
+    #[serde(rename = "octoprint")]
+    Octoprint,
+}
+
+/// The printer stopped a print by itself and waits at its own screen for a
+/// person. Recorded once per stop, within seconds of the printer saying so.
+///
+/// From this event to the stop's `printer_stop_ended`, the print is given no
+/// timed supervision turn, and a pause or an adjustment is refused
+/// `printer_stop_waiting` to every actor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrinterStopReachedPayload {
+    /// Why it stopped.
+    pub cause: PrinterStopCause,
+    /// The layer it stopped in, counting the first as 1, read from the
+    /// print's
+    /// own G-code at the job's position; absent when the file could not be
+    /// read there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<i64>,
+    /// Why it stopped and what to do at its screen, in one or two plain
+    /// sentences for a person.
+    pub message: String,
+    /// Tool 0's target as it stopped, in degrees Celsius; absent when the
+    /// printer reported none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_target_c: Option<f64>,
+    /// That same layer's height, in millimetres; absent when the file states
+    /// none for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_mm: Option<f64>,
+}
+
+/// A printer stop is still waiting for a person: a reminder, the first at 10
+/// minutes and the second at 25, before the printer lets its nozzle go cold.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrinterStopWaitingPayload {
+    /// How long it has waited and what to do at its screen, for a person.
+    pub message: String,
+    /// What tool 0's heater reads now, in degrees Celsius; absent when the
+    /// printer reported nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_c: Option<f64>,
+    /// Whether the printer reports its nozzle target at 0 C now.
+    pub nozzle_heater_off: bool,
+    /// Which reminder this is: 1 at 10 minutes, 2 at 25.
+    pub reminder: i64,
+    /// The stop's `printer_stop_reached` event.
+    pub stop_event_id: EventId,
+    /// How long the printer has waited, in whole seconds.
+    pub waited_s: i64,
 }
 
 /// What the prints read answers: every print, and the one the printer is
@@ -3657,6 +3800,49 @@ pub enum RejectionReason {
         layer: i64,
         /// That layer's height, in millimetres.
         z_mm: f64,
+    },
+    /// A pause or an adjustment was refused because the printer stopped the
+    /// print by itself and waits at its own screen for a person.
+    #[serde(rename = "printer_stop_waiting")]
+    PrinterStopWaiting {
+        /// Why the printer stopped.
+        cause: PrinterStopCause,
+        /// When the stop was recorded.
+        since: Timestamp,
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
+    },
+    /// A pause was refused because `OctoPrint` already says the job is
+    /// pausing
+    /// or paused: nothing was sent, whoever asked for the first one.
+    #[serde(rename = "pause_already_pending")]
+    PauseAlreadyPending,
+    /// A resume was refused because the printer's own screen holds the print:
+    /// it waits inside its own command, so a resume or a heat sent now would
+    /// only queue behind it, and a person continues it there.
+    #[serde(rename = "continue_at_printer")]
+    ContinueAtPrinter {
+        /// What to do at the printer's screen, in order, for a person.
+        message: String,
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
+    },
+    /// A resume was refused because `OctoPrint` is part-way into or out of a
+    /// pause, and nothing was sent.
+    #[serde(rename = "pause_state_changing")]
+    PauseStateChanging {
+        /// What to wait for, for a person.
+        message: String,
+        /// Which way it is changing.
+        state: PauseTransition,
+    },
+    /// An operator's resume was refused because the printer stopped the print
+    /// by itself and the resume does not carry the person's approval
+    /// (`user_approved`).
+    #[serde(rename = "resume_not_approved")]
+    ResumeNotApproved {
+        /// The stop's `printer_stop_reached` event.
+        stop_event_id: EventId,
     },
     /// A spool command could not be carried out.
     #[serde(rename = "spool_refused")]
@@ -4316,6 +4502,11 @@ pub struct StatusAnswer {
     /// The printer, when a snapshot could be taken.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer: Option<PrinterSnapshot>,
+    /// The stop the printer made by itself and waits at now, for a person at
+    /// its screen: why, since when, what holds it and whether its nozzle
+    /// heater is off; absent when none waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_stop: Option<PrinterStop>,
     /// The supervision session watching it, when one is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<SupervisionSession>,
@@ -4863,6 +5054,18 @@ impl EventPayloadKind for PrinterResetPayload {
     const KIND: &'static str = "printer_reset";
 }
 
+impl EventPayloadKind for PrinterStopEndedPayload {
+    const KIND: &'static str = "printer_stop_ended";
+}
+
+impl EventPayloadKind for PrinterStopReachedPayload {
+    const KIND: &'static str = "printer_stop_reached";
+}
+
+impl EventPayloadKind for PrinterStopWaitingPayload {
+    const KIND: &'static str = "printer_stop_waiting";
+}
+
 impl EventPayloadKind for RecoveryExecutedPayload {
     const KIND: &'static str = "recovery_executed";
 }
@@ -4924,7 +5127,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 50] = [
+pub const EVENT_KINDS: [&str; 53] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -4960,6 +5163,9 @@ pub const EVENT_KINDS: [&str; 50] = [
     "print_untracked",
     "printer_connection_changed",
     "printer_reset",
+    "printer_stop_ended",
+    "printer_stop_reached",
+    "printer_stop_waiting",
     "recovery_executed",
     "recovery_rejected",
     "recovery_requested",
@@ -5299,13 +5505,22 @@ impl Client {
     /// when the policy refused the action — which arrives as
     /// `ClientError::Rejected`, carrying the reason, the value asked for and
     /// the range allowed.
-    pub fn resume(&self, print_id: &str, reason: &str) -> Result<ActionAnswer, ClientError> {
+    pub fn resume(
+        &self,
+        print_id: &str,
+        reason: &str,
+        // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+        user_approved: Option<bool>,
+    ) -> Result<ActionAnswer, ClientError> {
         crate::reason_given(reason)?;
         let target = format!("/v1/prints/{print_id}/actions/resume");
         let asked: Vec<(String, String)> = Vec::new();
         let mut sending = serde_json::Map::new();
         sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
         sending.insert("reason".to_owned(), crate::as_value(&reason)?);
+        if let Some(value) = user_approved {
+            sending.insert("user_approved".to_owned(), crate::as_value(&value)?);
+        }
         let sending = Some(serde_json::Value::Object(sending));
         self.call("POST", &target, &asked, sending.as_ref())
     }

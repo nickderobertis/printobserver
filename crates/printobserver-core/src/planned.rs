@@ -178,7 +178,7 @@ pub(crate) const PAUSED_AT_CHANGE_STAND: Duration = Duration::from_secs(30);
 
 /// The file position a job read reports for a print, when the job is that
 /// print's file, printing or paused, and reports one.
-fn position_of(print: &PrintRecord, job: &JobSnapshot) -> Option<u64> {
+pub(crate) fn position_of(print: &PrintRecord, job: &JobSnapshot) -> Option<u64> {
     let running = matches!(job.state, PrinterState::Printing | PrinterState::Paused);
     let same_file = print.file_name.is_none() || job.file_name == print.file_name;
     job.file_position_bytes

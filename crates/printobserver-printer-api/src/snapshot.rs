@@ -194,6 +194,34 @@ pub struct JobSnapshot {
     /// empty when the source reported none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub filament: Vec<ToolFilament>,
+    /// The pause the source is part-way into or out of, when it says it is:
+    /// a job still pausing reads `Printing` in `state`, and so does one still
+    /// resuming, and this is what tells either apart from a job printing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_transition: Option<PauseTransition>,
+}
+
+/// A pause the source has been asked for and not yet finished taking, or one
+/// it has been asked to leave and not yet left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum PauseTransition {
+    /// Asked to pause, and not yet paused: the printer is still running the
+    /// lines it had been sent.
+    Pausing,
+    /// Asked to resume, and not yet printing again.
+    Resuming,
+}
+
+impl Sample for PauseTransition {
+    fn sample_full() -> Self {
+        Self::Pausing
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self::Resuming]
+    }
 }
 
 /// Read `PrinterSnapshot::feedrate_factor` against its declared range.
@@ -305,6 +333,7 @@ impl Sample for JobSnapshot {
             error: Some(JobError::sample_full()),
             file_position_bytes: Some(1_761_607),
             filament: vec![ToolFilament::sample_full()],
+            pause_transition: Some(PauseTransition::Pausing),
         }
     }
 
@@ -321,6 +350,7 @@ impl Sample for JobSnapshot {
             error: None,
             file_position_bytes: None,
             filament: Vec::new(),
+            pause_transition: None,
         }
     }
 }

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+  "oneOf": [
+    {
+      "const": "pausing",
+      "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+      "type": "string"
+    },
+    {
+      "const": "resuming",
+      "description": "Asked to resume, and not yet printing again.",
+      "type": "string"
+    }
+  ],
+  "title": "PauseTransition"
+}

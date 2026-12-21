@@ -4,7 +4,9 @@ At least one worked example of every operation this system serves, each a
 sequence of commands you can run in the order it is given. This document covers
 what to do before you start, the worked examples themselves, and supervising from
 outside: what a supervisor that follows a print beside printobserver's own agent
-must do at the print's milestones.
+must do at the print's milestones. If that is you, every frame you take is
+`printobserver look` with no `--print-id`: the examples below that name the print
+are printobserver's agent's, never yours.
 
 Every example below was produced by running exactly the command shown against a
 real server, and a committed check runs all of them again and refuses a document
@@ -570,6 +572,9 @@ $ echo $?
 ```
 
 ### look
+
+Supervising from outside? Your look names no print: `printobserver look`, as
+[Supervising from outside](#supervising-from-outside) shows.
 
 See the print as it is now rather than as it was when its event arrived. A look
 takes a fresh frame from the camera the supervisor is configured with, reads the
@@ -1384,6 +1389,11 @@ turn: failed
 ```
 
 ## Supervising from outside
+
+**Every frame you take is `printobserver look`, with no `--print-id`.** Never
+name the print in a look, not even with the print's identifier in front of you:
+a look naming the print is printobserver's agent's, and takes the event it is
+owed.
 
 You supervise a print from outside when you started it, or were asked to watch
 it, and follow it with `printobserver watch` beside printobserver's own agent.

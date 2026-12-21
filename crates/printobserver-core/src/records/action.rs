@@ -157,6 +157,14 @@ pub enum PrintAction {
     },
     /// Resume the print.
     Resume {
+        /// Whether a person approved this resume: they have looked at the
+        /// printer and the part and chosen to carry on. Only an operator's
+        /// asking counts. A resume while the printer has stopped itself is
+        /// refused without it; every other resume reads it as nothing.
+        // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[schemars(extend("x-two-valued-fact" = true))]
+        user_approved: bool,
         /// Why the actor is asking for this.
         reason: String,
         /// Who is asking.

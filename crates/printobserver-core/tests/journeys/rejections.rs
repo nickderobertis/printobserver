@@ -111,6 +111,7 @@ fn refuse(reason: &RejectionReason) -> Refused {
             assert_eq!(accepted.record.decision, PolicyDecision::Accepted);
             world.printer.reports_state(PrinterState::Paused);
             PrintAction::Resume {
+                user_approved: false,
                 reason: "the agent's second action, too soon".to_owned(),
                 actor: agent_actor(print.id),
             }
@@ -145,6 +146,13 @@ fn refuse(reason: &RejectionReason) -> Refused {
         }
         RejectionReason::PlannedChangeWaiting { .. } => {
             unreachable!("{reason:?} needs a print waiting at a planned change")
+        }
+        RejectionReason::PrinterStopWaiting { .. }
+        | RejectionReason::PauseAlreadyPending
+        | RejectionReason::ContinueAtPrinter { .. }
+        | RejectionReason::PauseStateChanging { .. }
+        | RejectionReason::ResumeNotApproved { .. } => {
+            unreachable!("{reason:?} is driven by the server's printer-stop journeys")
         }
     };
 
@@ -246,8 +254,13 @@ fn as_reached(stated: RejectionReason, decision: &PolicyDecision) -> RejectionRe
 /// plans, which the `planned_changes` journeys reach for every actor class and
 /// every action it refuses. `camera_check_refused` reads a camera check only a
 /// running server records, so the command-line journeys of `check-camera`
-/// drive each of its three objections against one.
-const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 10] = [
+/// drive each of its three objections against one. The five a printer stop and
+/// `OctoPrint`'s own pause make — `printer_stop_waiting`,
+/// `pause_already_pending`, `continue_at_printer`, `pause_state_changing` and
+/// `resume_not_approved` — read what the printer's terminal and `OctoPrint`'s
+/// job say, which the server's printer-stop journeys drive through the
+/// scripted `OctoPrint` and assert the refused request reaches nothing.
+const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 15] = [
     "InsufficientFilament",
     "UnverifiedSpool",
     "AnalysisUnavailable",
@@ -258,6 +271,11 @@ const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 10] = [
     "SpoolRefused",
     "PrintNotResumable",
     "PlannedChangeWaiting",
+    "PrinterStopWaiting",
+    "PauseAlreadyPending",
+    "ContinueAtPrinter",
+    "PauseStateChanging",
+    "ResumeNotApproved",
 ];
 
 /// Every rejected variant the contracts declare, each built to be reached.
@@ -496,6 +514,7 @@ fn an_agent_action_after_its_minimum_interval_is_accepted() {
         .request(
             print.id,
             PrintAction::Resume {
+                user_approved: false,
                 reason: "the agent waited its interval out".to_owned(),
                 actor: agent_actor(print.id),
             },
@@ -566,6 +585,7 @@ fn an_acknowledgement_neither_waits_on_the_interval_nor_restarts_it() {
         .request(
             print.id,
             PrintAction::Resume {
+                user_approved: false,
                 reason: "the agent waited out the interval its pause started".to_owned(),
                 actor: agent_actor(print.id),
             },

@@ -204,6 +204,7 @@ impl Supervisor {
             .request_action(
                 print_id,
                 PrintAction::Resume {
+                    user_approved: false,
                     reason,
                     actor: Actor::System,
                 },

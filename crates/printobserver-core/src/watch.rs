@@ -889,6 +889,7 @@ impl Supervisor {
                 self.watch_state().pushes.firmware_error = true;
                 Ok(())
             }
+            PrinterPush::Terminal { fact } => self.note_terminal_fact(fact).await,
             PrinterPush::Error {
                 reason: PrinterErrorReason::Other(_),
             }
@@ -934,7 +935,7 @@ impl Supervisor {
     }
 
     /// The open print this supervisor last saw running, when there is one.
-    async fn running_print(&self) -> Result<Option<PrintRecord>, CoreError> {
+    pub(crate) async fn running_print(&self) -> Result<Option<PrintRecord>, CoreError> {
         Ok(self
             .stores()
             .prints
@@ -987,6 +988,7 @@ impl Supervisor {
                 if let Some(turn) = self.follow_pauses(&print, &observed.job).await? {
                     self.watch_state().pending_turns.push(turn);
                 }
+                self.follow_printer_stop(&print, &observed.job).await?;
             }
         }
         Ok(Watched {

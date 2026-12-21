@@ -59,6 +59,7 @@ pub mod push;
 pub mod settings;
 #[cfg(feature = "standin")]
 pub mod standin;
+pub mod terminal;
 mod wire;
 
 pub use wire::error_source_of;

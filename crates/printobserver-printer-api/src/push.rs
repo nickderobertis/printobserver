@@ -38,7 +38,7 @@ pub trait Stream {
 pub type BoxStream<'a, T> = Pin<Box<dyn Stream<Item = T> + Send + 'a>>;
 
 /// One thing a printer pushed on its own.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PrinterPush {
     /// The printer reset: its firmware restarted, and every state it held —
     /// the job, the position, the heaters — is gone.
@@ -53,6 +53,36 @@ pub enum PrinterPush {
         /// The line.
         line: String,
     },
+    /// What one terminal line said the printer did, read by the adapter that
+    /// knows its source's and its firmware's wording: pushed after that
+    /// line's [`PrinterPush::Log`]. A line it reads nothing from pushes none.
+    Terminal {
+        /// What the line said.
+        fact: TerminalFact,
+    },
+}
+
+/// What one line of a printer's terminal says the printer did, in words that
+/// name no source and no firmware.
+///
+/// The adapter alone knows how a line is spelled; everything above it reads
+/// one of these. The set grows one variant at a time, as a reader needs a
+/// line kind, and a line of a kind not here is no fact at all.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TerminalFact {
+    /// The extruder's motor stalled, and the firmware stopped the print at
+    /// its own screen for a person: it parks the head, waits there, and runs
+    /// nothing it is sent until somebody continues it.
+    ExtruderStall,
+    /// The firmware asked its host to pause the print.
+    PauseRequested,
+    /// The firmware asked its host to resume the print.
+    ResumeRequested,
+    /// The firmware said it is busy, still inside a command it has not
+    /// finished, which it says again every few seconds while it waits.
+    Busy,
+    /// The firmware reported where the head is.
+    Position(AxisPosition),
 }
 
 /// What kind of error a printer pushed.
