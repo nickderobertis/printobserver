@@ -64,7 +64,10 @@ type StatedField = (&'static str, &'static str, bool);
 /// all, and its wire form is asserted where the accessors are.
 const DECLARED_FIELDS: &[(&str, &[StatedField])] = &[
     ("Adjustable", &[]),
-    ("ChamberFanMode", &[]),
+    (
+        "ChamberFanMode",
+        &[("mode", "string", true), ("percent", "number", true)],
+    ),
     ("ErrorSource", &[]),
     (
         "JobError",
