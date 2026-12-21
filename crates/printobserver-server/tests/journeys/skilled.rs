@@ -418,7 +418,7 @@ async fn the_configured_skill_is_the_system_prompt_and_the_turn_runs_beside_it()
         recorded["system_error"]
     );
     assert!(
-        prose_of(&installed_text).starts_with("# Supervising a 3D print\n"),
+        prose_of(&installed_text).starts_with("# Supervising a print\n"),
         "the installed skill's prose does not open on its title"
     );
 }

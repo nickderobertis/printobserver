@@ -2339,7 +2339,7 @@ fn the_probe_prints_the_result_of_the_run_it_asked_for() {
     let system = system_of(&with_image);
     assert!(
         system.ends_with(printobserver_oneharness::TOOL_FRAMING)
-            && system.starts_with("# Supervising a 3D print"),
+            && system.starts_with("# Supervising a print"),
         "the system text is not the skill and the tool framing:\n{system}"
     );
 

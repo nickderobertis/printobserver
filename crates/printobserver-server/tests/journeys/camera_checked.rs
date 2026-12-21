@@ -397,12 +397,13 @@ impl Drawn<'_> {
     }
 }
 
-/// That a check's note says first that the head and gantry hide the part
-/// exactly when they hide at least [`PART_HIDDEN_PERCENT`] of its layer, by
-/// the composition `drawn` of its frame: such a frame shows neither that the
-/// part is missing nor that it has not risen, and what a part off its walls
-/// means is left unsaid, there being none in view to hold against them.
-/// Answers whether it was hidden.
+/// That a check's note says first that the head and gantry may hide the part
+/// exactly when they may hide at least [`PART_HIDDEN_PERCENT`] of its layer,
+/// by the composition `drawn` of its frame: a part such a frame does not show
+/// is neither missing nor not risen, plastic in view is still judged, its
+/// colour included, and what a part off its walls means is left unsaid. It
+/// never says the part is hidden, which the head's queued moves cannot tell.
+/// Answers whether it may be hidden.
 fn told_whether_hidden(
     file: &str,
     shown: &Value,
@@ -425,9 +426,20 @@ fn told_whether_hidden(
         "{file}, {percent}% hidden: {note}"
     );
     assert_eq!(
-        note.contains("the part is hidden"),
+        note.contains("the head may hide the part"),
         hidden,
         "{file}, {percent}% hidden: {note}"
+    );
+    assert_eq!(
+        note.contains(
+            "plastic in view, in panel 2 above all, is judged as ever, its colour included"
+        ),
+        hidden,
+        "{file}, {percent}% hidden: {note}"
+    );
+    assert!(
+        !note.contains("the part is hidden"),
+        "{file}: the note never says the part is hidden: {note}"
     );
     assert_eq!(
         note.contains("has moved unless strongly shown otherwise"),

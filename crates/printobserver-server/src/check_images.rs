@@ -344,17 +344,23 @@ pub fn sheet_edges_note(reason: &WholeFrameReason, dimmed: bool) -> String {
 const CAMERA_HOLDS: &str = "the camera holds still and the drawing follows the bed, so ";
 
 /// The share of a layer's path, in whole percent, at or above which the head
-/// and gantry are said to hide the part: nearly all of it is out of view, so a
-/// frame shows too little of it to judge whether it is there or has risen.
+/// and gantry are said to be able to hide the part: nearly all of it lies
+/// where the head may stand, so a frame may show too little of it to judge
+/// whether it is there or has risen.
 pub const PART_HIDDEN_PERCENT: u8 = 90;
 
-/// What a check's note says first when the head and gantry hide the part:
-/// that the frame can show neither of the two things an agent shown a covered
-/// part otherwise reads into it, and whose word decides them.
+/// What a check's note says first when the head and gantry may hide the part:
+/// that a part the frame does not show is neither of the two things an agent
+/// shown a covered part otherwise reads into it, and whose word decides them.
+///
+/// The share is measured over every place along the queued moves the head may
+/// stand, not where the frame shows it, so the part is often in plain view: the
+/// note never says it is hidden, and says plastic in view is judged, its colour
+/// included, so a part shown plainly the wrong colour is not read as hidden.
 #[must_use]
 pub fn part_hidden_note(hidden_percent: u8) -> String {
     format!(
-        "the part is hidden: wherever along its queued moves the head stands, the head/gantry cover {hidden_percent}% of this layer, so this frame shows neither that the part is missing nor that it has not risen; only the server's own measurement can say either, and unknown is no sign of trouble; "
+        "the head may hide the part: wherever along its queued moves the head stands, the head/gantry may cover {hidden_percent}% of this layer, so a part this frame does not show is neither missing nor not risen; only the server's own measurement can say either; plastic in view, in panel 2 above all, is judged as ever, its colour included; "
     )
 }
 
