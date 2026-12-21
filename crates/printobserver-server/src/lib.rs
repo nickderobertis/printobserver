@@ -62,9 +62,9 @@ pub use alignment::{
 pub use api::{Admission, ApiState, BODY_BOUND, Caller, DRAIN_BOUND, SPOOL_RECENT_EVENTS, router};
 pub use camera_check::{CameraCheck, CameraCheckedPayload, CheckCameraQuery, UnavailableReason};
 pub use check_images::{
-    CALIBRATION_STALE, CHECK_IMAGES_DIRECTORY, COMPOSITE_NOTE, PanelImages, PlanAt, Shown,
-    UNSEEN_RISE_BOUND_MM, WHOLE_FRAME_NOTE, WholeFrameReason, WholeFrames, compose_at,
-    composite_note, panel_one_clause, whole_frame_note,
+    CALIBRATION_STALE, CHECK_IMAGES_DIRECTORY, COMPOSITE_NOTE, PART_HIDDEN_PERCENT, PanelImages,
+    PlanAt, Shown, UNSEEN_RISE_BOUND_MM, WHOLE_FRAME_NOTE, WholeFrameReason, WholeFrames,
+    compose_at, composite_note, panel_one_clause, part_hidden_note, whole_frame_note,
 };
 pub use config::{
     ASSETS_DIRECTORY, ApiCredential, ApiSection, ConfigError, ConfigField, ConfigFile,
