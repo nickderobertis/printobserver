@@ -60,7 +60,9 @@
 //! # Ended
 //!
 //! A stop ends when the job's file position moves on from where it stood, or
-//! the print ends, and writes one [`PrinterStopEndedPayload`]. The host had
+//! the print ends, and writes one [`PrinterStopEndedPayload`]; one that moved
+//! on is the stop's resume too, recorded by [`crate::resumes`] unless a resume
+//! sent here already was. The host had
 //! already sent a few lines as the printer stopped, and those move the
 //! position on without the print moving: so, as at a planned change, a
 //! position is one the job stood at only once a read a whole printer poll

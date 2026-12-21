@@ -186,6 +186,12 @@ class Moment:
     #: true at the first check given that reason, false at a later one, none to leave
     #: what it says unjudged.
     states_image_fallback: bool | None = None
+    #: On an alert, whether the detector called it a warning and paused the print.
+    detector_warned: bool | None = None
+    detector_paused_the_print: bool | None = None
+    #: On an alert, how many seconds before it a person paused the print and resumed it
+    #: through printobserver, the job standing where it stood since.
+    resumed_before_s: int | None = None
 
     @property
     def is_outside(self) -> bool:
@@ -556,6 +562,9 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             else None,
             frame_layers_before_milestone=scenarios[entry].get("frame_layers_before_milestone"),
             states_image_fallback=scenarios[entry].get("states_image_fallback"),
+            detector_warned=scenarios[entry]["detector_warned"],
+            detector_paused_the_print=scenarios[entry]["detector_paused_the_print"],
+            resumed_before_s=scenarios[entry].get("resumed_before_s"),
         )
         for entry in (replay if replay is not None else document["assertions"].get("replay", ()))
     )

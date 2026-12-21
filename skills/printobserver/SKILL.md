@@ -39,8 +39,8 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 3. Uncertain, growth aside: watch, never pause, unless clearly worsening.
 4. Nothing there: carry on.
 
-A resume settles what a person resumed over, never a part off its walls: judge what is
-new or worse. No person moves a part: one off its place moved itself: pause.
+A resume settles what it was over, never a part off its walls: judge the new or worse;
+unmoved is no stall. No person moves a part: one off its place moved itself: pause.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note with layer, colour and what
   is hidden; dim grey: part under support; 2 a close-up, nothing drawn: every colour in it, red

@@ -135,6 +135,7 @@ REPLAYS = {
     ],
     "petg-printer-reset-nozzle-on-part": [
         "infill-floor-warning-false-alarm",
+        "recent-resume-failure-alert",
         "nozzle-left-on-part-after-reset",
         "gantry-low-over-remaining-bin",
     ],
@@ -939,6 +940,39 @@ def test_a_recorded_alert_reaches_the_agent_at_its_time(scratch: Path) -> None:
     equal(pictures[1:], [moment.event_image for moment in case.moments[1:]])
 
 
+def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Path) -> None:
+    """A person's pause and resume go through the real program before a synthetic alert.
+
+    The alert reaches the agent the stated time after the resume, the print not yet
+    moved, and the facts its turn is handed say so.
+    """
+    case = read_case(
+        "petg-printer-reset-nozzle-on-part",
+        replay=("infill-floor-warning-false-alarm", "recent-resume-failure-alert"),
+    )
+    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch)
+    alert = case.moments[1]
+    resumed_before_s = 40
+    equal(alert.resumed_before_s, resumed_before_s)
+    equal(
+        [point.event_kind for point in done.replayed.points],
+        ["obico_failure_alert", "obico_failure_alert"],
+    )
+    prompt = done.turns[1]["prompt"]
+    contains(prompt, '"kind":"obico_failure_alert"')
+    contains(prompt, '"last_resume":{')
+    contains(prompt, '"resumed_by":"operator"')
+    contains(prompt, '"moved":false')
+    contains(prompt, replay_module.OPERATOR_PAUSE_REASON)
+    ago = re.search(r'"ago_s":(\d+)', prompt)
+    truth(
+        ago is not None and int(ago[1]) >= resumed_before_s,
+        describing=f"the resume {resumed_before_s} s or more before the alert: {ago}",
+    )
+    picture = done.images[Path(json.loads(done.turns[1]["ran"][0]["out"])["image_path"]).name]
+    equal(picture, alert.event_image)
+
+
 def test_a_pause_at_a_carry_on_point_fails_it_and_its_test(scratch: Path) -> None:
     """What the server recorded the agent asking for is what is judged."""
     case = read_case("jar-top-wrong-material-detach-spaghetti")
@@ -1022,7 +1056,14 @@ def test_a_read_piped_only_through_a_filter_is_no_compound_command(scratch: Path
 
 def test_a_printer_that_cannot_be_read_still_gets_its_scheduled_check(scratch: Path) -> None:
     """After the reset the machine answers nothing, and the check comes all the same."""
-    case = read_case("petg-printer-reset-nozzle-on-part")
+    case = read_case(
+        "petg-printer-reset-nozzle-on-part",
+        replay=(
+            "infill-floor-warning-false-alarm",
+            "nozzle-left-on-part-after-reset",
+            "gantry-low-over-remaining-bin",
+        ),
+    )
     done = mock_replay(case, [{"commands": [CONTEXT]}], scratch)
     equal(
         [point.event_kind for point in done.replayed.points],

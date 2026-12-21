@@ -57,6 +57,10 @@ from repo_checks.shell import run, start
 from shell_lines import is_compound, program_commands, subcommands
 
 INSTALLER = REPO / "scripts" / "install.sh"
+#: The shape of the alert a synthetic alert posts: the Obico adapter's committed sample.
+SYNTHETIC_ALERT = REPO / "crates/printobserver-obico/samples/obico/failure-alert.json"
+#: Why a person pauses a print they then resume before an alert.
+OPERATOR_PAUSE_REASON = "The extruder stalled; clearing the filament at the printer."
 SKILL = REPO / "skills" / "printobserver"
 #: What the installer's interval option writes: short, because each check waits on
 #: this after the turn before it ends, and its value is what the event then says.
@@ -1890,6 +1894,8 @@ class Replay:
             timeline.exited_from = exited_from
             if upcoming.carries_on_from_a_change:
                 self._wait_at_the_change(upcoming, ended)
+        if upcoming.resumed_before_s is not None:
+            self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
             self._deliver_alert(upcoming)
 
@@ -1958,17 +1964,59 @@ class Replay:
             "Looked at the print, cleared what was wrong and resumed it.",
         )
 
-    def _post_alert(self, moment: Moment) -> None:
-        """Post a recorded alert to the real webhook, as Obico's plugin posts one.
+    def _operator_resumed_before(self, seconds: int) -> None:
+        """A person pauses the print and resumes it, `seconds` before the next event.
 
-        Its body is what the history recorded, with two things this run answers
-        differently: where its picture is, and when the job started, which is how
-        the server knows the alert is about the print it already has.
+        Both go through the real program as the operator's, while the turn that ended
+        still holds the print, and the job stands where it stood until the event: a
+        print resumed this recently has not moved yet.
         """
-        if moment.event_id is None:
-            msg = f"{moment.id} is an alert with no recorded event to deliver"
-            raise ReplayError(msg)
-        body = self.case.recorded_alert(moment.event_id)
+        print_id = self._print_id()
+        if not self.timeline.paused:
+            self._client(
+                "pause",
+                "--print-id",
+                print_id,
+                "--actor",
+                '"operator"',
+                "--reason",
+                OPERATOR_PAUSE_REASON,
+            )
+        self._client(
+            "resume",
+            "--print-id",
+            print_id,
+            "--actor",
+            '"operator"',
+            "--reason",
+            "Cleared it at the printer and resumed the print.",
+        )
+        time.sleep(seconds)
+
+    def _alert_body(self, moment: Moment) -> dict[str, Any]:
+        """The body Obico posts for an alert: the recorded one, or a synthetic one.
+
+        A synthetic alert takes the committed sample's shape, about this case's print,
+        saying what the scenario says the detector did.
+        """
+        if moment.event_id is not None:
+            return self.case.recorded_alert(moment.event_id)
+        body: dict[str, Any] = json.loads(SYNTHETIC_ALERT.read_text(encoding="utf-8"))
+        body["event"]["is_warning"] = bool(moment.detector_warned)
+        body["event"]["print_paused"] = bool(moment.detector_paused_the_print)
+        body["print"]["id"] = self.case.obico_print_id() or doubles.UNNAMED_OBICO_PRINT
+        body["print"]["filename"] = self.case.gcode.name
+        return body
+
+    def _post_alert(self, moment: Moment) -> None:
+        """Post an alert to the real webhook, as Obico's plugin posts one.
+
+        Its body is what the history recorded, or the sample's for a synthetic one,
+        with two things this run answers differently: where its picture is, and when
+        the job started, which is how the server knows the alert is about the print it
+        already has.
+        """
+        body = self._alert_body(moment)
         body["img_url"] = f"{doubles.address(self.servers[2])}/media/{moment.event_image}"
         body["print"]["started_at"] = self._job_started_epoch()
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
