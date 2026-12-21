@@ -10,17 +10,19 @@
 //! clock the journey steps, so a 25-minute wait takes no 25 minutes.
 //!
 //! Where a journey needs the printer to behave like one stopped at its own
-//! screen, [`Bench`] does what the firmware does: it runs nothing sent while
-//! its screen holds the print, drops the nozzle target to 0 C at its heater
-//! timeout, and on Continue heats back up before it moves. It records each
-//! move it makes with the nozzle's reading and target at that moment.
+//! screen, [`Bench`] drives the stand-in firmware of
+//! `support/stalling_firmware.rs` behind the scripted `OctoPrint`: it is handed
+//! what `OctoPrint` was sent and publishes what it then reports. It queues what
+//! it is sent behind its stall screen, drops the nozzle target to 0 C at its
+//! heater timeout, and on Continue puts the target back and heats up before it
+//! moves. It records each move it makes with the nozzle's reading and target.
 //!
 //! What is asserted is what a client observes: the history, the status and
 //! context reads, the answer to each action, and what the scripted `OctoPrint`
 //! was sent.
 
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use printobserver_core::store::Stores;
@@ -40,6 +42,7 @@ use crate::printer_stop_fixture::{
     HOST_PAUSED, NOZZLE_C, PARKED, PLANNED_CHANGE_LAYER, STALL, STALL_LAYER, UNPLANNED_LAYER,
     gcode, z_of,
 };
+use crate::stalling_firmware::{Firmware, MOVE_BYTES, Phase, Sent};
 use crate::world::{OPERATOR, SECRET, document, failure_alert, presenting, set, write};
 
 /// How often these journeys' watch reads the machine.
@@ -116,11 +119,9 @@ struct Bench {
     print_id: String,
     /// `OctoPrint`'s word for the job's state, and the file position.
     job: Mutex<(String, i64)>,
-    /// What the nozzle reads now, in degrees Celsius.
-    nozzle_c: Mutex<f64>,
-    /// Every move the printer made after a stop: the nozzle's reading and its
-    /// target as it moved.
-    moves: Mutex<Vec<(f64, f64)>>,
+    /// The firmware behind the scripted `OctoPrint`, for the journeys that
+    /// drive it.
+    firmware: Mutex<Firmware>,
 }
 
 impl Bench {
@@ -157,8 +158,7 @@ impl Bench {
             gcode,
             print_id: String::new(),
             job: Mutex::new(("Printing".to_owned(), 0)),
-            nozzle_c: Mutex::new(NOZZLE_C),
-            moves: Mutex::new(Vec::new()),
+            firmware: Mutex::new(Firmware::printing(0, NOZZLE_C)),
         };
         bench.connected().await;
         let start = bench.gcode.in_layer(10, 0);
@@ -209,6 +209,7 @@ impl Bench {
     /// Have `OctoPrint` report the job in this state at this file position.
     fn reports(&self, state: &str, at: i64) {
         *self.job.lock().expect("the job is not poisoned") = (state.to_owned(), at);
+        self.firmware().position = at;
         let mut job = JobScript::printing(FILE, self.gcode.size(), at, PRINT_TIME_S);
         state.clone_into(&mut job.state);
         self.octoprint.reports(state, job);
@@ -438,63 +439,130 @@ impl Bench {
         .await;
     }
 
-    /// The extruder stalls with the job at `at`: the firmware prints the stall,
-    /// then says it waits for a person, and reports the parked head.
+    /// The extruder stalls with the job at `at`: the firmware takes what it
+    /// was sent and had not run yet behind its screen, prints the stall, then
+    /// says it waits for a person, and reports the parked head.
     async fn stalls_at(&self, at: i64) -> Value {
         self.at(at);
         self.polled(2).await;
+        {
+            let mut firmware = self.firmware();
+            self.hands_on(&mut firmware);
+            firmware.stalls();
+        }
         self.octoprint
             .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
         self.until("printer_stop_reached", 1).await.remove(0)
     }
 
+    /// The firmware behind the scripted `OctoPrint`.
+    fn firmware(&self) -> MutexGuard<'_, Firmware> {
+        self.firmware.lock().expect("the firmware is not poisoned")
+    }
+
+    /// Hand the firmware everything `OctoPrint` passed on since it last looked.
+    fn hands_on(&self, firmware: &mut Firmware) {
+        firmware.receives(
+            &self.octoprint.job_requests(),
+            self.octoprint.tool_target_requests(),
+            self.octoprint
+                .tool_targets()
+                .first()
+                .copied()
+                .unwrap_or_default(),
+            &self.octoprint.commands(),
+        );
+    }
+
+    /// Have `OctoPrint` report what the firmware is doing, and let the watch
+    /// read it.
+    async fn publishes(&self) {
+        let (state, at, target_c, nozzle_c) = {
+            let firmware = self.firmware();
+            (
+                firmware.octoprint_state(),
+                firmware.position,
+                firmware.target_c,
+                firmware.nozzle_c,
+            )
+        };
+        self.reports(state, at);
+        self.octoprint.targets(target_c, BED_C);
+        self.octoprint.tools_read(nozzle_c);
+        self.polled(2).await;
+    }
+
+    /// The firmware takes what it was sent, and `OctoPrint` reports it.
+    async fn firmware_takes(&self) {
+        {
+            let mut firmware = self.firmware();
+            self.hands_on(&mut firmware);
+        }
+        self.publishes().await;
+    }
+
+    /// The firmware takes what it was sent and runs one step of its own time.
+    async fn firmware_steps(&self) {
+        {
+            let mut firmware = self.firmware();
+            self.hands_on(&mut firmware);
+            firmware.steps();
+        }
+        self.publishes().await;
+    }
+
     /// The printer's heater timeout: it drops the nozzle target to 0 C, and
     /// the nozzle cools.
     async fn heater_times_out(&self) {
-        self.octoprint.targets(0.0, BED_C);
-        self.nozzle_reads(150.0);
-        self.polled(3).await;
+        self.firmware().heater_times_out();
+        self.publishes().await;
     }
 
-    /// The nozzle reads this temperature.
-    fn nozzle_reads(&self, celsius: f64) {
-        *self.nozzle_c.lock().expect("the nozzle is not poisoned") = celsius;
-        self.octoprint.tools_read(celsius);
-    }
-
-    /// The firmware heats the nozzle back to the print's temperature, as it
-    /// does on Continue and on a resume of its own pause, reading each step
-    /// while the job stays where it is.
-    async fn heats_back_up(&self) {
-        let at = self.position();
-        self.octoprint.targets(NOZZLE_C, BED_C);
-        for celsius in [170.0, 190.0, 205.0, NOZZLE_C] {
-            self.nozzle_reads(celsius);
-            self.polled(2).await;
-            assert_eq!(self.position(), at, "the job moved while the nozzle warmed");
+    /// A person presses Continue at the printer's stall screen.
+    async fn continue_pressed(&self) {
+        {
+            let mut firmware = self.firmware();
+            self.hands_on(&mut firmware);
+            firmware.continue_pressed();
         }
+        self.publishes().await;
     }
 
-    /// The printer prints on to `to`, recording the nozzle as it moved.
-    fn prints_on(&self, to: i64) {
-        let celsius = *self.nozzle_c.lock().expect("the nozzle is not poisoned");
-        let target = self.octoprint.reported_targets().0;
-        self.moves
-            .lock()
-            .expect("the moves are not poisoned")
-            .push((celsius, target));
-        self.at(to);
-    }
-
-    /// Every move the printer made below its nozzle's target.
-    fn moves_below_target(&self) -> Vec<(f64, f64)> {
-        self.moves
-            .lock()
-            .expect("the moves are not poisoned")
-            .iter()
-            .copied()
-            .filter(|(celsius, target)| celsius < target || *target <= 0.0)
-            .collect()
+    /// Step the firmware until it has warmed up, asserting at every step that
+    /// the job has not moved, that the nozzle only warms, and that the stop
+    /// is still open, held by `held_by`; answer how many steps it took.
+    async fn warms_up(&self, held_by: &str) -> usize {
+        let at = self.position();
+        let mut steps = 0;
+        let mut was_c = self.firmware().nozzle_c;
+        while matches!(self.firmware().phase, Phase::Reheating(_)) {
+            let [reached, _, ended] = self.stop_counts().await;
+            assert_eq!(
+                (reached, ended),
+                (1, 0),
+                "the stop closed while the nozzle warmed"
+            );
+            assert_eq!(self.status_stop().await["held_by"], json!(held_by));
+            self.firmware_steps().await;
+            steps += 1;
+            assert!(steps <= 20, "the firmware never warmed up");
+            let firmware = self.firmware();
+            assert_eq!(
+                firmware.position, at,
+                "the job moved while the nozzle warmed"
+            );
+            assert!(firmware.nozzle_c > was_c, "the nozzle did not warm");
+            assert!(
+                firmware.moves.is_empty(),
+                "the firmware moved before it was warm"
+            );
+            was_c = firmware.nozzle_c;
+        }
+        let status = self.get(&format!("/prints/{}/status", self.print_id)).await;
+        let tool = &status["printer"]["tools"][0];
+        assert_eq!(tool["actual_c"]["value"], json!(NOZZLE_C), "{status}");
+        assert_eq!(tool["target_c"]["value"], json!(NOZZLE_C), "{status}");
+        steps
     }
 
     /// Every pause and every resume `OctoPrint` was sent, by its `action`.
@@ -682,8 +750,9 @@ async fn reminders_come_at_ten_and_twenty_five_minutes_and_the_end_says_how_long
     bench.at_minute(40).await;
     assert_eq!(bench.stop_counts().await, [1, 2, 0]);
 
-    bench.heats_back_up().await;
-    bench.prints_on(at + 300);
+    bench.continue_pressed().await;
+    bench.warms_up("printer_screen").await;
+    bench.firmware_steps().await;
     let ended = bench.until("printer_stop_ended", 1).await.remove(0);
     let payload = &ended["payload"];
     assert_eq!(payload["stop_event_id"], reached["id"], "{ended}");
@@ -948,11 +1017,12 @@ async fn an_unplanned_filament_change_is_a_filament_request() {
     assert_eq!(bench.stop_counts().await, [1, 0, 0]);
 }
 
-/// (8) The whole recovery at the printer's screen: with the heater timed out,
-/// an approved operator's resume is refused `continue_at_printer`, giving the
-/// steps in order, and nothing is sent; after Continue the stop stays open
-/// while the nozzle warms, the printer makes no move below its target, and
-/// the stop ends once, as the job moves on.
+/// (8) The whole recovery at the printer's screen, against the stand-in
+/// firmware: with the heater timed out, an approved operator's resume is
+/// refused `continue_at_printer`, giving the steps in order, and nothing
+/// reaches the firmware. Continue puts its own target back, with no heat sent
+/// from here; the stop stays open while it warms without moving; it makes no
+/// move below its target; and the stop ends once, as the job moves on.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stall_is_recovered_at_the_printers_screen() {
     let bench = Bench::printing(UNREACHED).await;
@@ -979,33 +1049,77 @@ async fn a_stall_is_recovered_at_the_printers_screen() {
     })
     .collect();
     assert!(order.is_sorted(), "{message} gives the steps out of order");
+
+    // The firmware looks at what it was sent: nothing reached it.
+    bench.firmware_takes().await;
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.phase, Phase::StallScreen);
+        assert_eq!(
+            firmware.queued,
+            Vec::<Sent>::new(),
+            "something queued behind the screen"
+        );
+        assert_eq!(json!(firmware.target_c), json!(0.0));
+        assert_eq!(firmware.position, at);
+    }
     assert!(bench.pauses_and_resumes().is_empty(), "a resume was sent");
     assert_eq!(bench.octoprint.tool_target_requests(), 0, "heat was sent");
+    assert!(bench.octoprint.commands().is_empty(), "a command was sent");
 
-    // Continue is pressed: the firmware heats back up before it moves.
-    bench.heats_back_up().await;
-    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
-    bench.prints_on(at + 300);
+    // Continue is pressed: the firmware puts its own target back and warms
+    // up without moving.
+    bench.continue_pressed().await;
+    assert_eq!(json!(bench.firmware().target_c), json!(NOZZLE_C));
+    let steps = bench.warms_up("printer_screen").await;
+    assert!(steps >= 4, "the nozzle warmed in {steps} steps");
+    assert_eq!(bench.firmware().phase, Phase::Printing);
+    assert_eq!(
+        bench.position(),
+        at,
+        "the job moved while the nozzle warmed"
+    );
+
+    bench.firmware_steps().await;
+    assert_eq!(bench.position(), at + MOVE_BYTES);
     let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    assert_eq!(ended["payload"]["stop_event_id"], reached["id"], "{ended}");
     assert_eq!(
         ended["payload"]["nozzle_heater_off"],
         json!(true),
         "{ended}"
     );
-    bench.prints_on(at + 600);
+    bench.firmware_steps().await;
     bench.polled(4).await;
     assert_eq!(bench.stop_counts().await, [1, 0, 1]);
-    assert_eq!(bench.moves_below_target(), Vec::new());
+    assert_eq!(bench.status_stop().await, Value::Null);
+    let status = bench
+        .get(&format!("/prints/{}/status", bench.print_id))
+        .await;
+    assert_eq!(status["job"]["state"], json!("printing"), "{status}");
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.moves.len(), 2, "{:?}", firmware.moves);
+        assert_eq!(firmware.moves_below_target(), Vec::new());
+        assert_eq!(
+            firmware.ran,
+            Vec::<Sent>::new(),
+            "the firmware ran something sent"
+        );
+    }
     assert_eq!(bench.octoprint.tool_target_requests(), 0, "heat was sent");
     assert!(bench.pauses_and_resumes().is_empty(), "a resume was sent");
 }
 
-/// (9) A pause queued as the printer stalled holds the print once Continue is
-/// pressed, with the job unmoved: the stop stays open and `OctoPrint` holds it.
-/// An adjustment, a pause, the agent's resume and an operator's resume without
-/// approval are refused and send nothing; the approved one sends exactly one
-/// resume and no heat, the printer reheats before its first move, and the stop
-/// ends once, after the job moves on.
+/// (9) A pause queued as the printer stalled waits behind the stand-in
+/// firmware's stall screen; once Continue is pressed and the nozzle is warm,
+/// the firmware runs it and holds the print with the job unmoved: the stop
+/// stays open and `OctoPrint` holds it. The heater times out again. An
+/// adjustment, a pause, the agent's resume and an operator's resume without
+/// approval are refused and reach the firmware as nothing; the approved one
+/// sends exactly one resume and no heat, the firmware puts its own target
+/// back and reheats before its first move, and the stop ends once, after the
+/// job moves on.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
     let bench = Bench::printing(UNREACHED).await;
@@ -1013,18 +1127,32 @@ async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
     bench.at(at);
     let paused = bench.operator("pause", json!({})).await;
     assert_eq!(decided(&paused), "accepted", "{paused}");
-    bench.state("Pausing");
-    bench.stalls_at(at).await;
+    bench.firmware_takes().await;
+    assert_eq!(bench.firmware().octoprint_state(), "Pausing");
+
+    let reached = bench.stalls_at(at).await;
+    assert_eq!(bench.firmware().queued, vec![Sent::Pause]);
     assert_eq!(
         bench.status_stop().await["held_by"],
         json!("printer_screen")
     );
     bench.heater_times_out().await;
 
-    // Continue is pressed, the firmware warms up, and the queued pause runs.
-    bench.heats_back_up().await;
-    bench.state("Paused");
+    // Continue is pressed: the firmware warms up, then runs the queued pause.
+    bench.continue_pressed().await;
+    bench.warms_up("printer_screen").await;
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.phase, Phase::Paused);
+        assert_eq!(firmware.ran, vec![Sent::Pause]);
+        assert_eq!(firmware.position, at, "the job moved");
+        assert!(firmware.moves.is_empty(), "the firmware moved");
+    }
     bench.polled(3).await;
+    let status = bench
+        .get(&format!("/prints/{}/status", bench.print_id))
+        .await;
+    assert_eq!(status["job"]["state"], json!("paused"), "{status}");
     let stop = bench.status_stop().await;
     assert_eq!(stop["held_by"], json!("octoprint"), "{stop}");
     bench.heater_times_out().await;
@@ -1039,7 +1167,22 @@ async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
     assert_ne!(decided(&agent), "accepted", "{agent}");
     let unapproved = bench.operator("resume", json!({})).await;
     assert_eq!(decided(&unapproved), "resume_not_approved", "{unapproved}");
+    bench.firmware_takes().await;
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.phase, Phase::Paused);
+        assert_eq!(
+            firmware.ran,
+            vec![Sent::Pause],
+            "a refused action reached it"
+        );
+        assert_eq!(json!(firmware.target_c), json!(0.0));
+    }
     assert_eq!(bench.pauses_and_resumes(), vec!["pause".to_owned()]);
+    assert!(
+        bench.octoprint.printhead_requests().is_empty(),
+        "an adjustment was sent"
+    );
 
     let resumed = bench.operator("resume", approved()).await;
     assert_eq!(decided(&resumed), "accepted", "{resumed}");
@@ -1048,17 +1191,34 @@ async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
         vec!["pause".to_owned(), "resume".to_owned()]
     );
 
-    // The firmware takes the resume: it reheats, then prints on.
-    bench.heats_back_up().await;
-    bench.state("Printing");
-    bench.polled(3).await;
-    assert_eq!(bench.stop_counts().await, [1, 0, 0]);
-    bench.prints_on(at + 300);
-    bench.until("printer_stop_ended", 1).await;
-    bench.prints_on(at + 600);
+    // The firmware takes the resume: it puts its own target back, reheats
+    // without moving, then prints on.
+    bench.firmware_takes().await;
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.ran, vec![Sent::Pause, Sent::Resume]);
+        assert_eq!(json!(firmware.target_c), json!(NOZZLE_C));
+    }
+    assert_eq!(bench.octoprint.tool_target_requests(), 0, "heat was sent");
+    bench.warms_up("printer_screen").await;
+    assert_eq!(
+        bench.position(),
+        at,
+        "the job moved while the nozzle warmed"
+    );
+    bench.firmware_steps().await;
+    let ended = bench.until("printer_stop_ended", 1).await.remove(0);
+    assert_eq!(ended["payload"]["stop_event_id"], reached["id"], "{ended}");
+    bench.firmware_steps().await;
     bench.polled(4).await;
     assert_eq!(bench.stop_counts().await, [1, 0, 1]);
-    assert_eq!(bench.moves_below_target(), Vec::new());
+    assert_eq!(bench.status_stop().await, Value::Null);
+    {
+        let firmware = bench.firmware();
+        assert_eq!(firmware.moves.len(), 2, "{:?}", firmware.moves);
+        assert_eq!(firmware.moves_below_target(), Vec::new());
+        assert_eq!(firmware.ran, vec![Sent::Pause, Sent::Resume]);
+    }
     assert_eq!(bench.octoprint.tool_target_requests(), 0, "heat was sent");
     assert_eq!(
         bench.pauses_and_resumes(),

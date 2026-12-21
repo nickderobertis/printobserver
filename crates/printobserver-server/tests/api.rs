@@ -31,6 +31,8 @@ mod printer_stop_fixture;
 mod probes;
 #[path = "support/refusing_prints.rs"]
 mod refusing_prints;
+#[path = "support/stalling_firmware.rs"]
+mod stalling_firmware;
 #[path = "support/world.rs"]
 mod world;
 
