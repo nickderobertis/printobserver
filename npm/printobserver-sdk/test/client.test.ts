@@ -316,3 +316,18 @@ test("a recovery read whose allowance contradicts itself is unreadable", async (
     await expect(client.recoverStatus()).rejects.toBeInstanceOf(Unreadable);
   }
 });
+
+test("a detector check naming no printer Obico could number is unreadable", async () => {
+  // Obico numbers its printers from 1: the same answer naming printer 1 is
+  // read, so what is refused is the bound alone.
+  const readiness = { ready: true, printer_source: "found", reason: null, next_step: null };
+  {
+    await using host = Host.answering(200, { ...readiness, printer_id: 1 });
+    const client = new Client({ server: host.address, actor: ACTOR });
+    expect((await client.checkDetector()).printer_id).toBe(1);
+  }
+  await using host = Host.answering(200, { ...readiness, printer_id: 0 });
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  await expect(client.checkDetector()).rejects.toBeInstanceOf(Unreadable);
+});

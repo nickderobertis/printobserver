@@ -306,6 +306,7 @@ pub fn the_effect_is_confirmed_by_reading_it_back(
         "recheck-camera" => the_fresh_frame_was_kept(world, &said),
         "check-camera" => the_camera_check_was_recorded(world, one, &said),
         "check-harness" => the_check_found_no_harness_to_run(&said),
+        "check-detector" => the_check_found_no_obico_api(&said),
         recovering if recovering.starts_with("recover-") => {
             the_recovery_was_carried_out(one, &said);
         }
@@ -329,6 +330,23 @@ fn the_check_found_no_harness_to_run(said: &BTreeMap<String, String>) {
     );
     assert!(
         at(said, "next_step").contains("`printobserver check-harness` again"),
+        "{said:#?}"
+    );
+}
+
+/// A check of the failure detector's record, by a supervisor configured with
+/// no `Obico` API: no printer is known, and the next step names the settings
+/// that would read one. The server's own `detector.rs` journeys drive every
+/// other answer against a stand-in `Obico`; this holds the walk's own.
+fn the_check_found_no_obico_api(said: &BTreeMap<String, String>) {
+    assert_eq!(at(said, "ready"), "false", "{said:#?}");
+    assert_eq!(at(said, "printer_source"), "none", "{said:#?}");
+    assert!(
+        at(said, "reason").contains("No Obico API is configured"),
+        "{said:#?}"
+    );
+    assert!(
+        at(said, "next_step").contains("access_token under [obico]"),
         "{said:#?}"
     );
 }

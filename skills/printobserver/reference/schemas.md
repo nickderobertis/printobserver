@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-261 types. The set is every type any crate declares under
+264 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -15272,6 +15272,131 @@ Declared by `printobserver-core`.
 }
 ```
 
+### DetectorPrinterSource
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where the printer whose record the detector's status reads came from.",
+  "oneOf": [
+    {
+      "const": "configured",
+      "description": "`[obico] printer_id` names it.",
+      "type": "string"
+    },
+    {
+      "const": "webhook",
+      "description": "The last body `Obico`'s webhook posted named it.",
+      "type": "string"
+    },
+    {
+      "const": "found",
+      "description": "No printer was named, and it is the one printer `Obico` lists.",
+      "type": "string"
+    },
+    {
+      "const": "none",
+      "description": "No printer is known.",
+      "type": "string"
+    }
+  ],
+  "title": "DetectorPrinterSource"
+}
+```
+
+### DetectorReadiness
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$defs": {
+    "DetectorPrinterSource": {
+      "description": "Where the printer whose record the detector's status reads came from.",
+      "oneOf": [
+        {
+          "const": "configured",
+          "description": "`[obico] printer_id` names it.",
+          "type": "string"
+        },
+        {
+          "const": "webhook",
+          "description": "The last body `Obico`'s webhook posted named it.",
+          "type": "string"
+        },
+        {
+          "const": "found",
+          "description": "No printer was named, and it is the one printer `Obico` lists.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No printer is known.",
+          "type": "string"
+        }
+      ]
+    },
+    "ObicoPrinterId": {
+      "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address.",
+      "format": "int64",
+      "minimum": 1,
+      "title": "ObicoPrinterId",
+      "type": "integer"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Whether the failure detector's record is being read, which printer it is\nread of and where that printer came from, why not when it is not, and\nwhat to do about it.",
+  "properties": {
+    "next_step": {
+      "description": "What to do about it; null when it is ready.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "printer_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObicoPrinterId"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`Obico`'s own identifier for the printer whose record is read; null\nwhen none is known."
+    },
+    "printer_source": {
+      "$ref": "#/$defs/DetectorPrinterSource",
+      "description": "Where that printer came from: `configured`, `webhook`, `found`, or\n`none` when no printer is known."
+    },
+    "ready": {
+      "description": "True only when a printer is known and its record was read for this\nanswer.",
+      "type": "boolean"
+    },
+    "reason": {
+      "description": "Why it is not ready, in one plain sentence; null when it is.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "next_step",
+    "printer_id",
+    "printer_source",
+    "ready",
+    "reason"
+  ],
+  "title": "DetectorReadiness",
+  "type": "object",
+  "x-fixed-flat-answer": true
+}
+```
+
 ### DetectorStatus
 
 Declared by `printobserver-core`.
@@ -22095,6 +22220,21 @@ Declared by `printobserver-obico`.
   ],
   "title": "ObicoPrintInfo",
   "type": "object"
+}
+```
+
+### ObicoPrinterId
+
+Declared by `printobserver-obico`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Obico's own identifier for one printer: a whole number from 1, the number in its printer page's address.",
+  "format": "int64",
+  "minimum": 1,
+  "title": "ObicoPrinterId",
+  "type": "integer"
 }
 ```
 
@@ -57865,6 +58005,22 @@ Declared by `printobserver-server`.
         {
           "answer": "success",
           "type": "HarnessReadiness"
+        }
+      ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": null,
+      "method": "GET",
+      "name": "check_detector",
+      "parameters": [],
+      "path": "/v1/detector/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "DetectorReadiness"
         }
       ]
     }

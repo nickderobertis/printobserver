@@ -311,8 +311,9 @@ shared_secret = ""
 # Obico paused, and the agent adjusted and the supervisor resumed, is
 # acknowledged to Obico, which re-arms its detection for the rest of the print.
 # Give both keys or neither; the token is an OAuth2 access token from the Obico
-# instance's own administration. The printer read is the one Obico's own posts
-# name; printer_id = <the number in its Obico page's address> names it sooner.
+# instance's own administration. With one printer in Obico, that printer is
+# found and read with nothing more; printer_id = <the number in its Obico page's
+# address> is needed only when Obico has several printers, to name the one read.
 # ml_api_url is Obico's detector service, whose health check is asked during
 # every print; left out, nothing asks it.
 # [obico]

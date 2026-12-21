@@ -341,22 +341,37 @@ async fn a_detector_outage_is_recorded_once_each_way_and_read_with_its_start() {
 }
 
 /// With no detector address configured nothing checks it, and with no
-/// `Obico` printer known its record of the print is not read either: the
-/// status read answers it unchecked, saying why the record is not read, and
-/// no change is ever recorded.
+/// `Obico` printer known and none to find — this `Obico` lists none — its
+/// record of the print is not read either: the status read answers it
+/// unchecked, saying why the record is not read, and no change is ever
+/// recorded.
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_detector_address_the_detector_reads_unchecked() {
-    let web = Host::serving("application/json", br#"{"version":"1.0.0"}"#.to_vec()).await;
+    let web = Host::serving("application/json", b"[]".to_vec()).await;
     let (world, print_id) = watching(None, &web.url()).await;
-    tokio::time::sleep(Duration::from_secs(3)).await;
-
-    let health = status_health(&world, print_id).await;
+    // The reason names the count only once an observation has searched.
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    let health = loop {
+        let health = status_health(&world, print_id).await;
+        if health["scoring_unread"]
+            .as_str()
+            .is_some_and(|why| why.contains("Obico lists 0 printers"))
+        {
+            break health;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "no observation searched for a printer: {health}"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
     assert_eq!(health["status"], "unchecked", "{health}");
     assert_eq!(health["since"], Value::Null, "{health}");
     assert!(
         health["scoring_unread"]
             .as_str()
-            .is_some_and(|why| why.contains("no Obico printer is known yet")),
+            .is_some_and(|why| why.contains("no Obico printer is known")
+                && why.contains("Obico lists 0 printers")),
         "{health}"
     );
     assert!(changes(&world).await.is_empty());

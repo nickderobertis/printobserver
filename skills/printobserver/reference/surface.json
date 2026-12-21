@@ -1817,6 +1817,18 @@
       "path": "/v1/harness/check"
     },
     {
+      "answers": [
+        "success"
+      ],
+      "command": "check-detector",
+      "image_path_field": null,
+      "method": "GET",
+      "mutating": false,
+      "operation": "check_detector",
+      "options": [],
+      "path": "/v1/detector/check"
+    },
+    {
       "command": "watch",
       "operation": null,
       "options": [

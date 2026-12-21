@@ -223,6 +223,30 @@ pub struct LayerProgress {
 }
 
 impl LayerProgress {
+    /// What this layer lays that is not judged by its look yet, as a clause
+    /// for the line naming what is still to print: each bridge or overhang the
+    /// layer lays, said to be not laid yet when nothing of it is sent, and
+    /// just laid otherwise. Empty when the layer lays neither.
+    fn unjudged(&self) -> String {
+        let said: Vec<String> = [ExtrusionKind::Bridge, ExtrusionKind::Overhang]
+            .into_iter()
+            .filter_map(|kind| {
+                if self.kinds_sent.contains(&kind) {
+                    Some(format!("{} just laid", kind.short_name()))
+                } else if self.kinds_left.contains(&kind) {
+                    Some(format!("{} not laid yet", kind.short_name()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if said.is_empty() {
+            String::new()
+        } else {
+            format!("; {}: not judged by look yet", said.join(", "))
+        }
+    }
+
     /// The share of the layer's path length sent, in whole percent; 0 for a
     /// layer that lays nothing.
     #[must_use]
@@ -285,7 +309,8 @@ impl LayerFacts {
     /// The facts as three short lines of text, as a check's turn is told
     /// them of panel 1: the layer, its colour and the planned change; how
     /// far through the layer the job has sent and the kinds sent; and the
-    /// kinds still to print.
+    /// kinds still to print, saying which bridge or overhang is not laid yet
+    /// or only just laid.
     #[must_use]
     pub fn lines(&self) -> Vec<String> {
         let colour = self.expected_colour.as_deref().map_or_else(
@@ -317,7 +342,11 @@ impl LayerFacts {
                 self.progress.percent_sent(),
                 named(&self.progress.kinds_sent)
             ),
-            format!("to print, grey: {}", named(&self.progress.kinds_left)),
+            format!(
+                "to print, grey: {}{}",
+                named(&self.progress.kinds_left),
+                self.progress.unjudged()
+            ),
         ]
     }
 }

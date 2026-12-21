@@ -611,6 +611,14 @@ Whether the supervising agent's harness can run a turn right now, exactly as the
 
 Takes nothing. It answers `HarnessReadiness`: `ready`, true only when `signed_in` is not `no` and `turn` is `answered`; `harness`, the configured `supervisor.harness`; `signed_in`, `yes`, `no` or `unknown` — what the harness's own status command says, run as the server's user with the harness's sign-in directory under the state directory, and `unknown` for a harness with no status command this program knows; `turn`, `answered`, `failed` or `not_tried` — one minimal turn through the port supervision uses, in no session, bounded by `supervisor.check_turn_timeout_s`, answered only when the reply carries the expected words, and not tried when the harness says it is not signed in; `reason`, one sentence, and `next_step`, `printobserver sign-in` when a sign-in would fix it and a sentence otherwise — both `null` when it is ready. Every field is always present. A harness that cannot run is this answer rather than an error, and nothing the harness printed is in it. A supervision turn's credential is refused `403`.
 
+### check_detector
+
+Whether the failure detector's record is being read: the Obico printer found when none is named, and its record read for this answer. Needs no print; nothing is sent to the printer and nothing is recorded.
+
+`GET /v1/detector/check` — answers success.
+
+Takes nothing. It answers `DetectorReadiness`: `ready`, true only when a printer is known and its record was read just now; `printer_id`, Obico's id for that printer, `null` when none is known; `printer_source` — `configured` (`[obico] printer_id`), `webhook` (named by Obico's last post), `found` (the one printer Obico lists, archived ones left out) or `none`; `reason` and `next_step`, both `null` when it is ready. With none or several printers in Obico none is guessed: the reason gives the count, each id and name, and the setting to write. Every field is always present, and a detector that is not read is this answer rather than an error. A supervision turn's credential is refused `403`.
+
 ## The clients
 
 One entry per client this repository declares, and one entry per method that
@@ -885,6 +893,11 @@ the bed height `M114` read back while idle, and returns `CameraCheck`.
 
 `client.check_harness()` asks whether the supervising agent's harness can run a
 turn right now and returns `HarnessReadiness`.
+
+#### check_detector
+
+`client.check_detector()` asks whether the failure detector's record is being
+read right now and returns `DetectorReadiness`.
 
 #### call
 

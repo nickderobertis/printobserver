@@ -108,6 +108,7 @@ OPERATION_NAMES: tuple[str, ...] = (
     "recheck_camera",
     "check_camera",
     "check_harness",
+    "check_detector",
 )
 
 
@@ -1269,6 +1270,34 @@ DetectorHealthStatus: TypeAlias = Literal[
 ]
 
 
+# Where the printer whose record the detector's status reads came from.
+DetectorPrinterSource: TypeAlias = Literal["configured", "webhook", "found", "none"]
+
+
+class DetectorReadiness(TypedDict):
+    """`DetectorReadiness`, as the contracts declare it.
+
+    Whether the failure detector's record is being read, which printer it
+    is
+    read of and where that printer came from, why not when it is not, and
+    what to do about it.
+    """
+
+    # What to do about it; null when it is ready.
+    next_step: str | None
+    # `Obico`'s own identifier for the printer whose record is read; null
+    # when none is known.
+    printer_id: ObicoPrinterId | None
+    # Where that printer came from: `configured`, `webhook`, `found`, or
+    # `none` when no printer is known.
+    printer_source: DetectorPrinterSource
+    # True only when a printer is known and its record was read for this
+    # answer.
+    ready: bool
+    # Why it is not ready, in one plain sentence; null when it is.
+    reason: str | None
+
+
 # What a check of the failure detector's own health found.
 DetectorStatus: TypeAlias = Literal["available", "unavailable"]
 
@@ -2314,6 +2343,11 @@ ObicoNotificationType: TypeAlias = Literal[
     "heater_cooled",
     "heater_target",
 ]
+
+
+# Obico's own identifier for one printer: a whole number from 1, the number
+# in its printer page's address.
+ObicoPrinterId: TypeAlias = int
 
 
 class ObicoPrinterNotificationPayload(TypedDict):
@@ -8003,6 +8037,63 @@ SHAPES: dict[str, object] = json.loads(
    "unchecked"
   ]
  },
+ "DetectorPrinterSource": {
+  "enum": [
+   "configured",
+   "webhook",
+   "found",
+   "none"
+  ]
+ },
+ "DetectorReadiness": {
+  "struct": {
+   "fields": {
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "printer_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "ObicoPrinterId"
+      }
+     }
+    },
+    "printer_source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "DetectorPrinterSource"
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "DetectorStatus": {
   "enum": [
    "available",
@@ -9947,6 +10038,12 @@ SHAPES: dict[str, object] = json.loads(
    "heater_cooled",
    "heater_target"
   ]
+ },
+ "ObicoPrinterId": {
+  "alias": {
+   "scalar": "integer"
+  },
+  "minimum": 1
  },
  "ObicoPrinterNotificationPayload": {
   "struct": {
@@ -16439,3 +16536,22 @@ class GeneratedClient(GeneratedSurface):
         # `call` has held the answer to the type `operations.json` declares
         # for it, so this cast names that type.
         return cast(HarnessReadiness, answered)
+
+    def check_detector(self) -> DetectorReadiness:
+        """Call `check_detector` on the configured supervisor.
+
+        Raises:
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+        """
+        target = "/v1/detector/check"
+        asked: list[tuple[str, str]] = []
+        sending = None
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("GET", target, asked, sending, "DetectorReadiness")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(DetectorReadiness, answered)

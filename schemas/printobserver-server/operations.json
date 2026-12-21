@@ -2461,6 +2461,22 @@
           "type": "HarnessReadiness"
         }
       ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": null,
+      "method": "GET",
+      "name": "check_detector",
+      "parameters": [],
+      "path": "/v1/detector/check",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "DetectorReadiness"
+        }
+      ]
     }
   ],
   "version_prefix": "/v1"

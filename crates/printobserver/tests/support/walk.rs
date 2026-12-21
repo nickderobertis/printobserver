@@ -277,6 +277,9 @@ fn ordered(world: &World) -> Vec<Entry> {
         // A check of the supervising agent's harness asks nothing of the
         // machine, so it is answered wherever the machine is.
         named("check-harness", Reports::Printing, vec![]),
+        // A check of the failure detector's record asks nothing of the machine
+        // either, and needs no print.
+        named("check-detector", Reports::Printing, vec![]),
     ];
     found.extend(recovery());
     found.extend(actions(world));
