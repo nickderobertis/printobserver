@@ -1188,6 +1188,7 @@ pub enum DetectorPrinterSource {
 /// read of and where that printer came from, why not when it is not, and
 /// what to do about it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
 pub struct DetectorReadiness {
     /// What to do about it; null when it is ready.
     pub next_step: Option<String>,
@@ -2176,7 +2177,7 @@ pub enum ObicoNotificationType {
 
 /// Obico's own identifier for one printer: a whole number from 1, the number
 /// in its printer page's address.
-// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+// llmlint: ignore[invalid_states_unrepresentable, boundary_inputs_validated] See suppressions.toml.
 pub type ObicoPrinterId = i64;
 
 /// Obico sent a printer notification.

@@ -151,6 +151,9 @@ class Struct:
     fields: tuple[Field, ...] = ()
     variants: tuple[Variant, ...] = ()
     tag_field: str = ""
+    # Whether the contract fixes it as flat, independent fields that only the
+    # server holds to each other, which a client struct of them does not.
+    fixed_flat: bool = False
 
     @property
     def tagged(self) -> bool:

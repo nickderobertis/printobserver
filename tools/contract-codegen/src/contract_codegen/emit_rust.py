@@ -104,6 +104,18 @@ TWO_VALUED_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See s
 #: validated scalar type yet in any of the three clients.
 ALIAS_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml."
 
+#: The directive written above an alias of a number its schema bounds: the
+#: alias neither represents nor checks the bound, and the server's own type is
+#: what refuses a value outside it.
+BOUNDED_NUMBER_DIRECTIVE = (
+    "// llmlint: ignore[invalid_states_unrepresentable, boundary_inputs_validated] "
+    "See suppressions.toml."
+)
+
+#: The directive written above a struct the schema marks a fixed flat answer,
+#: whose independent public fields only the server holds to each other.
+FIXED_FLAT_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml."
+
 #: The directive written above a string field the schema marks
 #: `x-unchecked-text`, carrying over the declaring field's own directive.
 UNCHECKED_DIRECTIVE = "// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml."
@@ -249,7 +261,11 @@ def _declaration(declaration: Declaration) -> list[str]:
     lines = doc_lines(declaration.doc)
     match declaration:
         case Alias(name, target, _, constrained):
-            if constrained:
+            if constrained and type_name(target) != "String":
+                # A bound the alias neither holds nor checks; the declaring
+                # type's own suppressions say where it is checked instead.
+                lines.append(BOUNDED_NUMBER_DIRECTIVE)
+            elif constrained:
                 # The schema constrains the scalar, and an alias of it does
                 # not: the generator has no validated scalar type yet.
                 lines.append(ALIAS_DIRECTIVE)
@@ -287,8 +303,12 @@ def _declaration(declaration: Declaration) -> list[str]:
             lines.append("}")
         case Struct(name, _, fields, _, _) if any(entry.paired_with for entry in fields):
             lines.extend(_paired_struct(name, fields))
-        case Struct(name, _, fields, _, _):
+        case Struct(name, _, fields, _, _, fixed_flat):
             lines.append(DERIVES)
+            if fixed_flat:
+                # The contract fixes these fields flat; the declaring type's
+                # own suppression names what holds them together.
+                lines.append(FIXED_FLAT_DIRECTIVE)
             lines.append(f"pub struct {name} {{")
             for entry in fields:
                 lines.extend(_field(entry, "    "))

@@ -10,7 +10,10 @@ too; the preflight read's `sheet`, which the server validates, is typed as the
 sheet identifier itself. These hand the real reader the committed schemas and
 copies changed one way at a time, and read what the real Rust emitter made of
 each. A bounded integer's alias — `ObicoPrinterId`, a whole number from 1 —
-is a bare `i64` there too, and is written under the same directive.
+is a bare `i64` there too, and is written under a directive of its own, which
+also names the boundary rule: the server's type is what refuses an id below 1.
+A check's answer the contract fixes as flat fields — `DetectorReadiness` — is
+marked `x-fixed-flat-answer`, and its struct is written under a directive too.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from typing import Any
 from contract_codegen import emit_rust
 from contract_codegen.model import Alias, Contract, Field, Ref, Struct
 from contract_codegen.schemas import (
+    FIXED_FLAT_MARKER,
     NUMBER_CONSTRAINTS,
     SCHEMAS_DIR,
     STRING_CONSTRAINTS,
@@ -140,7 +144,7 @@ def test_a_bounded_integers_alias_is_directed_until_its_bound_is_taken_away(
     contract = load(scratch())
     equal(_alias(contract, "ObicoPrinterId").constrained, True, describing="read as bounded")
     truth(
-        _directed(emit_rust.emit(contract), declared, emit_rust.ALIAS_DIRECTIVE),
+        _directed(emit_rust.emit(contract), declared, emit_rust.BOUNDED_NUMBER_DIRECTIVE),
         describing="ObicoPrinterId's alias written under the directive",
     )
 
@@ -154,10 +158,45 @@ def test_a_bounded_integers_alias_is_directed_until_its_bound_is_taken_away(
     bare = load(copy)
     equal(_alias(bare, "ObicoPrinterId").constrained, False, describing="read as unbounded")
     equal(
-        _directed(emit_rust.emit(bare), declared, emit_rust.ALIAS_DIRECTIVE),
+        _directed(emit_rust.emit(bare), declared, emit_rust.BOUNDED_NUMBER_DIRECTIVE),
         False,
         describing="the unbounded alias written under the directive",
     )
+
+
+def test_a_fixed_flat_answer_is_directed_and_loses_it_with_its_marker(
+    scratch: Callable[[], Path],
+) -> None:
+    """A marked answer's struct is directed; unmarked, it is bare; malformed, refused."""
+    declared = "pub struct DetectorReadiness {"
+    contract = load(scratch())
+    truth(
+        _directed(emit_rust.emit(contract), declared, emit_rust.FIXED_FLAT_DIRECTIVE),
+        describing="DetectorReadiness written under the directive",
+    )
+    unmarked = "pub struct HarnessReadiness {"
+    equal(
+        _directed(emit_rust.emit(contract), unmarked, emit_rust.FIXED_FLAT_DIRECTIVE),
+        False,
+        describing="an unmarked answer written under the directive",
+    )
+
+    copy = scratch()
+    _rewritten(copy, "DetectorReadiness", lambda schema: schema.pop(FIXED_FLAT_MARKER))
+    equal(
+        _directed(emit_rust.emit(load(copy)), declared, emit_rust.FIXED_FLAT_DIRECTIVE),
+        False,
+        describing="the unmarked struct written under the directive",
+    )
+
+    copy = scratch()
+    _rewritten(copy, "DetectorReadiness", lambda schema: schema.update({FIXED_FLAT_MARKER: 1}))
+    try:
+        load(copy)
+    except ContractError as refused:
+        contains(str(refused), "`DetectorReadiness`", describing="a malformed marker's refusal")
+    else:
+        equal("a marker of 1", "refused", describing="a malformed marker")
 
 
 def test_the_manifest_sheet_is_unchecked_text_and_written_under_the_directive(

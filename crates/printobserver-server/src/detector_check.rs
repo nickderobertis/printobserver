@@ -47,7 +47,11 @@ impl From<PrinterSource> for DetectorPrinterSource {
 /// what to do about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
-#[schemars(crate = "printobserver_types::schemars", transform = every_field_is_sent)]
+#[schemars(
+    crate = "printobserver_types::schemars",
+    transform = every_field_is_sent,
+    extend("x-fixed-flat-answer" = true)
+)]
 // Its fields are private, it is made by `DetectorReadiness::ready` or
 // `DetectorReadiness::not_ready` alone, and it is only ever sent — never read —
 // so a ready answer carrying a reason, or one naming no printer, cannot be

@@ -4397,7 +4397,19 @@ reason = "The contract deliberately selects USER in this unprivileged per-user i
 rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub type ObicoPrinterId = i64;"
-reason = "Generated: the schema of `ObicoPrinterId` bounds the integer it admits (`minimum` 1), and the Rust client names it as an alias of `i64`, which does not enforce that bound. The contract generator has no validated scalar type yet in any of the three clients; the server makes the identifier only through `ObicoPrinterId::new`, which refuses a number below 1, and the alias's own documentation states the bound. `tools/contract-codegen`'s Rust emitter writes this directive above every alias of a constrained string or number, and validated client newtypes are a recorded follow-up."
+reason = "Generated: the schema of `ObicoPrinterId` bounds the integer it admits (`minimum` 1), and the Rust client names it as an alias of `i64`, which does not represent that bound; the contract generator has no validated scalar type in any of the three clients. Where the bound is held instead is the server's own `ObicoPrinterId`, which every id it answers passes through: `ObicoPrinterId::new` refuses a number below 1, so a configured `[obico] printer_id = 0` is refused at start (`crates/printobserver-server/tests/journeys/configuration.rs`) and an Obico list naming printer 0 finds nothing (`detector::a_list_obico_would_not_send_finds_no_printer`). `tools/contract-codegen`'s Rust emitter writes this directive above every alias of a bounded number, and validated client types are a drafted follow-up."
+
+[[suppression]]
+rule = "boundary_inputs_validated"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub type ObicoPrinterId = i64;"
+reason = "Generated: the clients do not enforce a schema's `minimum`, for this alias or any other, so a response's `printer_id` is read as any integer. The value is checked where it is made rather than where a client reads it: the server's own `ObicoPrinterId::new` refuses a number below 1, so a configured `[obico] printer_id = 0` is refused at start (`crates/printobserver-server/tests/journeys/configuration.rs`) and an Obico list naming printer 0 finds nothing (`detector::a_list_obico_would_not_send_finds_no_printer`); no answer this server sends can carry one. Validated readers in the three generated clients are a drafted follow-up of `tools/contract-codegen`."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub struct DetectorReadiness {"
+reason = "Generated: the task fixes `check_detector`'s answer as five flat fields — `ready`, `printer_id`, `printer_source`, `reason`, `next_step` — as the contract other clients build against, and `HarnessReadiness` is generated the same way, so the client struct carries them as independent public fields. The server alone makes the answer, through `DetectorReadiness::ready` and `DetectorReadiness::not_ready` over private fields, and never reads one; the server journeys in `crates/printobserver-server/tests/journeys/detector.rs` — `the_check_finds_the_printer_and_reads_its_record_each_time`, `the_check_refuses_to_guess_with_no_printer_or_two` and `the_check_says_when_obico_is_down_or_refuses_the_token` — show ready answers carrying a printer and null reasons, and not-ready ones carrying both a reason and a next step. The schema marks it `x-fixed-flat-answer`, which is what makes `tools/contract-codegen` write this directive; variant-shaped generated answers are a drafted follow-up."
 
 [[suppression]]
 rule = "invalid_states_unrepresentable"
@@ -4482,6 +4494,24 @@ rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub sheet: Option<String>,"
 reason = "Generated from core's `JobManifest`, whose `sheet` the schema marks `x-unchecked-text`: the start-print contract fixes it as a string, and a blank one is the same start as a missing one, refused `sheet_not_declared` with the rejected class, rather than a body the server cannot read. Core's own entry for the field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "tools/contract-codegen/src/contract_codegen/emit_rust.py"
+site = '"// llmlint: ignore[invalid_states_unrepresentable, boundary_inputs_validated] "'
+reason = "Not a directive over this file's own code: it is the text the emitter writes above every generated Rust alias of a number its schema bounds, so that the directive standing in `crates/printobserver-sdk/src/contract.rs` is regenerated rather than lost on the next `just generate-clients`. The reason is that file's entry for this rule."
+
+[[suppression]]
+rule = "boundary_inputs_validated"
+file = "tools/contract-codegen/src/contract_codegen/emit_rust.py"
+site = '"// llmlint: ignore[invalid_states_unrepresentable, boundary_inputs_validated] "'
+reason = "Not a directive over this file's own code: it is the text the emitter writes above every generated Rust alias of a number its schema bounds, so that the directive standing in `crates/printobserver-sdk/src/contract.rs` is regenerated rather than lost on the next `just generate-clients`. The reason is that file's entry for this rule."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "tools/contract-codegen/src/contract_codegen/emit_rust.py"
+site = "FIXED_FLAT_DIRECTIVE = "
+reason = "Not a directive over this file's own code: it is the text the emitter writes above a generated Rust struct the schema marks `x-fixed-flat-answer`, so that the directive standing in `crates/printobserver-sdk/src/contract.rs` is regenerated rather than lost on the next `just generate-clients`. The reason is that file's entry for this rule."
 
 [[suppression]]
 rule = "invalid_states_unrepresentable"

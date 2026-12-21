@@ -13867,7 +13867,8 @@ Declared by `printobserver-server`.
     "reason"
   ],
   "title": "DetectorReadiness",
-  "type": "object"
+  "type": "object",
+  "x-fixed-flat-answer": true
 }
 ```
 
