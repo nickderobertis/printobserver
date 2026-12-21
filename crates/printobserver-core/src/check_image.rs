@@ -319,3 +319,62 @@ impl Supervisor {
         Some(shown)
     }
 }
+
+/// How far past a planned colour change a whole frame's colour is watched
+/// rather than judged: its new layers are a thin band a whole frame shows too
+/// small to judge until they pass this height.
+pub const WHOLE_FRAME_COLOUR_WATCHED_MM: f64 = 5.0;
+
+/// What a check's image line says of colour after a planned colour change:
+/// the millimetres and layers printed since the last colour change the job
+/// has read, the colour that change loads, and whether colour is judged on
+/// this check — never on the change's own check, whose few new layers are too
+/// few to judge; on a three-panel check after it, always; and on a whole frame
+/// only once those layers pass [`WHOLE_FRAME_COLOUR_WATCHED_MM`]. Nothing
+/// before any colour change has been read, so a print that has made none is
+/// told none of it.
+#[must_use]
+pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> Option<String> {
+    let position = plan.file_position_bytes;
+    let index = &plan.index;
+    let change = index
+        .planned_changes()
+        .into_iter()
+        .filter(|change| change.kind == crate::gcode_index::PlannedChangeKind::ColorChange)
+        .take_while(|change| change.offset_bytes <= position)
+        .last()?;
+    let first = usize::try_from(change.layer).ok()?;
+    let below_mm = first
+        .checked_sub(2)
+        .and_then(|below| index.layer_z_mm(crate::toolpath::LayerRef::of_index(below)))
+        .unwrap_or(0.0);
+    let (layers, mm) = match index.layer_at(position) {
+        Some(now) if now.index() + 1 >= first => {
+            let top = index.layer_z_mm(now).unwrap_or(change.z_mm);
+            (now.index() + 2 - first, (top - below_mm).max(0.0))
+        }
+        _ => (0, 0.0),
+    };
+    let colour = change
+        .color
+        .unwrap_or_else(|| "the colour the change loads, which the file does not name".to_owned());
+    let judged = format!(
+        "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
+    );
+    let verdict = if at_change {
+        "these new layers are too few to judge, so colour is watched, not judged, on this check"
+            .to_owned()
+    } else if kind == ImageKind::WholeFrame && mm <= WHOLE_FRAME_COLOUR_WATCHED_MM {
+        format!(
+            "on a whole frame colour is watched, not judged, until the new layers pass \
+             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm"
+        )
+    } else {
+        judged
+    };
+    let layer_word = if layers == 1 { "layer" } else { "layers" };
+    Some(format!(
+        "; since the planned colour change at layer {}, {mm:.1} mm and {layers} {layer_word} have printed, planned {colour}; {verdict}",
+        change.layer
+    ))
+}

@@ -433,6 +433,7 @@ impl Supervisor {
         paused: bool,
     ) -> Look {
         let frame = event.image.clone();
+        let colour_plan = plan.clone();
         let shown = match &frame {
             Some(reference) => {
                 let captured_at = crate::check_image::captured_at_of(&event, None);
@@ -450,9 +451,17 @@ impl Supervisor {
             None => None,
         };
         let image_kind = shown.as_ref().map(crate::check_image::ShownImage::kind);
-        let (image_path, image_note, image_fallback) = shown.map_or((None, None, None), |shown| {
-            (Some(shown.path), shown.note, shown.fallback)
-        });
+        let (image_path, mut image_note, image_fallback) = shown
+            .map_or((None, None, None), |shown| {
+                (Some(shown.path), shown.note, shown.fallback)
+            });
+        // A look after a planned colour change is told, as a check is,
+        // whether colour is judged on it; a look is never the change's own.
+        if let (Some(kind), Some(plan)) = (image_kind, colour_plan.as_ref())
+            && let Some(clause) = crate::check_image::colour_clause(plan, kind, false)
+        {
+            image_note = Some(format!("{}{clause}", image_note.unwrap_or_default()));
+        }
         Look {
             event,
             arrived,

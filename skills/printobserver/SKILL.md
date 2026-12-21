@@ -65,12 +65,11 @@ yet advanced is no stall.
 ## Colour changes
 
 Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
-change, `filament_change_planned_resumed`, names the colour from its layer up. Its few new layers are too hidden to judge, however they look: watch,
-pausing on no colour. Loose filament off the part is left from the change: no defect, then or
-later, unless growing or touching the part or nozzle. New layers plainly not the
+change, `filament_change_planned_resumed`, names the colour from its layer up. The image line says whether colour is judged on this check; where watched, pause on no colour.
+Loose filament off the part is left from the change: no defect, then or
+later, unless growing or touching the part or nozzle. Where judged, new layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
-never watched; pause now, naming spool and file. On a whole frame, colour off plan is
-watched till the change's new layers pass 5 mm.
+never watched; pause now, naming spool and file.
 
 ## A detector pause
 

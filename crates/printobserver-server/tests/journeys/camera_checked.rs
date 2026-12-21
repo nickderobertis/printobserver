@@ -38,7 +38,7 @@ use crate::world::{OPERATOR, presenting};
 const INSTALLER: &str = "scripts/install.sh";
 
 /// The print the frames are of.
-const CASE: &str = "two-colour-box-2026-11-28";
+pub(crate) const CASE: &str = "two-colour-box-2026-11-28";
 
 /// The seconds between two checks.
 const INTERVAL_S: i64 = 2;
@@ -56,7 +56,7 @@ const JUDGED: [(&str, u64); 3] = [
 const LATER: u64 = 60_000;
 
 /// The calibration the 2026-11-28 frames were taken under.
-fn calibration() -> Value {
+pub(crate) fn calibration() -> Value {
     calibration_named("core-one-2026-11-27.json")
 }
 
@@ -170,7 +170,7 @@ impl<'a> Checks<'a> {
 }
 
 /// The situation a check's prompt carried.
-fn situation(seen: &Value) -> Value {
+pub(crate) fn situation(seen: &Value) -> Value {
     let (prompt, _) = handed(seen);
     block_under(&prompt, "## The situation when this turn began")
 }
@@ -242,7 +242,7 @@ async fn started_under(server: &Running, sheet: &str, camera_check: &Value) -> P
 }
 
 /// Every event of a print's history, oldest first.
-async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
+pub(crate) async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
     let body: Value = presenting(OPERATOR)
         .get(format!(
             "{}/prints/{print_id}/history?limit=1000",
@@ -260,7 +260,7 @@ async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
 }
 
 /// The payloads of one kind, oldest first.
-fn payloads(events: &[Value], kind: &str) -> Vec<Value> {
+pub(crate) fn payloads(events: &[Value], kind: &str) -> Vec<Value> {
     events
         .iter()
         .filter(|event| event["kind"] == kind)
@@ -279,7 +279,11 @@ fn shift_of(check: &Value) -> [f64; 2] {
 
 /// The server over a journey's state, its camera answering `frames` in turn,
 /// a check due every `interval_s` seconds.
-async fn serving(journey: &Journey, frames: Vec<Vec<u8>>, interval_s: i64) -> (Running, Camera) {
+pub(crate) async fn serving(
+    journey: &Journey,
+    frames: Vec<Vec<u8>>,
+    interval_s: i64,
+) -> (Running, Camera) {
     serving_under(journey, calibration(), frames, interval_s).await
 }
 
@@ -305,7 +309,7 @@ async fn serving_under(
 /// and start the print naming each check `starting` picks of those made, on
 /// `sheet`, with no check of the print due; then stop that server, the job
 /// left at `position`. Answers the checks and the print.
-async fn checked_and_started(
+pub(crate) async fn checked_and_started(
     journey: &Journey,
     sheet: &str,
     empty: Vec<Vec<u8>>,

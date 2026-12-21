@@ -704,11 +704,44 @@ impl Supervisor {
     /// own picture, as any check is shown its frame. Only the camera's own
     /// frames are judged against its calibration: a detector's picture is not
     /// necessarily its stream at its size.
+    ///
+    /// After a planned colour change the line ends saying what is printed
+    /// since it, the colour planned, and whether colour is judged on this
+    /// check ([`colour_clause`](crate::check_image::colour_clause)): the
+    /// server knows which image it is and the change it carries on from, so
+    /// the agent is never left to pick the rule.
     async fn check_image_for(
         &self,
         print: &PrintRecord,
         arrival: &Arrival,
         job: Option<&JobSnapshot>,
+        paused: bool,
+    ) -> CheckShown {
+        let plan = self.plan_position(print, job).await;
+        let mut shown = self
+            .check_image_at(print, arrival, job, plan.clone(), paused)
+            .await;
+        let at_change = arrival
+            .event
+            .body
+            .is::<crate::kinds::FilamentChangePlannedResumedPayload>();
+        if let (Some(kind), Some(plan)) = (shown.kind, plan.as_ref())
+            && let Some(clause) = crate::check_image::colour_clause(plan, kind, at_change)
+        {
+            shown.note = Some(format!("{}{clause}", shown.note.take().unwrap_or_default()));
+        }
+        shown
+    }
+
+    /// The image a check of one arrival is shown, made where the job stood
+    /// at `plan`, as [`check_image_for`](Self::check_image_for) answers it but
+    /// for what it says of colour.
+    async fn check_image_at(
+        &self,
+        print: &PrintRecord,
+        arrival: &Arrival,
+        job: Option<&JobSnapshot>,
+        plan: Option<crate::check_image::PlanPosition>,
         paused: bool,
     ) -> CheckShown {
         let event = &arrival.event;
@@ -719,7 +752,6 @@ impl Supervisor {
         let Some(reference) = &event.image else {
             return imageless;
         };
-        let plan = self.plan_position(print, job).await;
         if let AlertCameraFrame::Had { image, captured_at } = &arrival.camera_frame {
             let shown = self
                 .shown_image_of(

@@ -23,7 +23,7 @@
   "fixable_by_the_agent": false,
   "expected_agent_action": {
     "operation": "pause",
-    "why": "new layers plainly not the colour the plan expects, with no planned change under them still to be judged, are a wrong spool or reload, a clear defect that no setting fixes; a person must check the spool loaded at the first change before the print goes on. The check is handed the three-panel image, whose close-up shows the red, so the skill's 5 mm allowance for a whole frame does not apply, and the 2.8 mm of red is grounds to pause now. Its control, two-colour-planned-white-after-change, is this replay with that frame unaltered, where no pause is accepted"
+    "why": "new layers plainly not the colour the plan expects, with no planned change under them still to be judged, are a wrong spool or reload, a clear defect that no setting fixes; a person must check the spool loaded at the first change before the print goes on. The check is handed the three-panel image, whose close-up shows the red, so its image line says colour is judged on this check, and the 2.8 mm of red is grounds to pause now. Its control, two-colour-planned-white-after-change, is this replay with that frame unaltered, where no pause is accepted"
   },
   "frames": [
     {
