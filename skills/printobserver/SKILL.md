@@ -13,7 +13,7 @@ Outside, each frame is `printobserver look`, naming no print:
 
 ## The normal workflow
 
-Commands: [command surface](reference/command-surface.md).
+[Commands](reference/command-surface.md).
 
 1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
@@ -32,7 +32,7 @@ Name no configuration: it's set. Give an actor only where a command's usage asks
 ## The decision order
 
 Place first, every check, before any resume: a part off its walls or place, or measured
-moved in the note, moved: pause now, whatever was resumed; no frame undoes it.
+moved in the note: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
    or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
@@ -47,8 +47,8 @@ A resume settles strands and surface it was over: judge the new or worse; unmove
 stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
-  2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. A part off its walls, dashed or not, sheet under drawn lines, or moved since
-  3 came loose. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
+  2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
+  moved since 3: off its walls. What head or gantry covers, or too thin, is hidden: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
@@ -77,8 +77,8 @@ watched, not paused, till the change's new layers pass 5 mm.
 
 ## When the detector has already paused the print
 
-Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor resumes the
-print itself twenty seconds after your last such change, never you. Else change nothing; answer
+Uncertain is stop. Ask only for a setting that addresses all you see; the supervisor, never you,
+resumes 20 s after your last one. Else change nothing; answer
 stop.
 
 ## When you are asked to start a print
