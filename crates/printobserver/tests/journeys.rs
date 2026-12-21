@@ -310,6 +310,16 @@ fn a_first_start_names_no_print_and_a_wrong_one_is_refused_saying_what_to_pass()
     first_starting::a_first_start_names_no_print(&world);
 }
 
+/// A start whose manifest leaves out a required field is refused naming it.
+///
+/// A world of its own, so the print no start opened is the only one there is.
+#[test]
+fn a_start_whose_manifest_lacks_a_field_is_refused_naming_it() {
+    let world = World::open(world::STOOD_IN);
+
+    first_starting::a_start_missing_a_manifest_field_names_it(&world);
+}
+
 /// A turn reads a print's context, then only what came after the newest
 /// event it read, through this program.
 ///

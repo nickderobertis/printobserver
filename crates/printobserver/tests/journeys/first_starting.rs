@@ -24,7 +24,13 @@ const REASON: &str = "the camera's frame shows a clear bed and the sheet the fil
 /// start is refused for nothing but what the journey asks about.
 fn start(world: &World, print: Option<&str>) -> crate::traced::Ran {
     let file = world.printable_file();
-    let manifest = manifest_of("start-print", 1.3, &file).to_string();
+    start_under(world, print, &manifest_of("start-print", 1.3, &file))
+}
+
+/// A start of this world's printable file under `manifest`.
+fn start_under(world: &World, print: Option<&str>, manifest: &Value) -> crate::traced::Ran {
+    let file = world.printable_file();
+    let manifest = manifest.to_string();
     let mut asked = vec!["start-print"];
     if let Some(print) = print {
         asked.extend(["--print-id", print]);
@@ -85,5 +91,40 @@ pub fn a_first_start_names_no_print(world: &World) {
     assert_eq!(
         listed["active"], print,
         "the print the start answered is not the one `prints` lists: {listed:#}"
+    );
+}
+
+/// A start whose manifest leaves out a field a manifest must carry is refused,
+/// and what this program prints names that field, so whoever asked can send
+/// the start again whole rather than read the supervisor as broken.
+pub fn a_start_missing_a_manifest_field_names_it(world: &World) {
+    world.wants(Reports::Operational);
+    let mut manifest = manifest_of("start-print", 1.3, &world.printable_file());
+    let fields = manifest
+        .as_object_mut()
+        .unwrap_or_else(|| panic!("a manifest is a document"));
+    for left_out in ["slicer_profile", "allowed", "metadata"] {
+        fields.remove(left_out);
+    }
+
+    let refused = start_under(world, None, &manifest);
+    assert_ne!(
+        refused.code,
+        Some(0),
+        "a start with half a manifest went ahead"
+    );
+    let said = refused.said();
+    assert!(
+        said.contains("slicer_profile"),
+        "a start whose manifest lacks `slicer_profile` was refused without naming it: {said}"
+    );
+    assert!(
+        !said.contains("cannot read"),
+        "the refusal of a start missing a manifest field reached the program unreadable: {said}"
+    );
+    let listed = running::read(world, &["prints"]);
+    assert!(
+        listed["active"].is_null(),
+        "a refused start left a print open: {listed:#}"
     );
 }

@@ -45,7 +45,6 @@ fn document(relative: &str) -> String {
 fn spoken(seconds: u64) -> &'static str {
     match seconds {
         20 => "twenty seconds",
-        90 => "a minute and a half",
         other => panic!(
             "the skill says {other} seconds in words: spell it here and rewrite the skill's \
              sentence to it"
@@ -59,10 +58,7 @@ fn every_stated_look_wait_is_the_cores_limit() {
     let limit = u64::from(MAX_LOOK_WAIT_S);
     let figure = format!("at most {MAX_LOOK_WAIT_S}");
     for (relative, passage) in [
-        (
-            "SKILL.md",
-            format!("can wait up to {} first", spoken(limit)),
-        ),
+        ("SKILL.md", format!("may wait up to {limit} s;")),
         ("reference/api-and-clients.md", figure.clone()),
         ("reference/command-surface.md", figure.clone()),
         (
