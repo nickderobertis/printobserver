@@ -418,6 +418,29 @@ fn told_whether_hidden(
     hidden
 }
 
+/// That the print `print_id` recorded the first-layer judgements of the first
+/// two judged frames, and that it started naming the camera check `check`.
+async fn first_layer_judged_under(server: &Running, print_id: PrintId, check: &Value) {
+    let events = history(server, print_id).await;
+    let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")
+        .iter()
+        .map(|payload| {
+            payload["frame_sha256"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    for (file, _) in &JUDGED[..2] {
+        assert!(
+            judged.contains(&sha256(&frame(CASE, file))),
+            "{file}'s first-layer judgement is still recorded: {judged:#?}"
+        );
+    }
+    let started = payloads(&events, "print_started");
+    assert_eq!(started[0]["camera_check"], check["id"], "{started:#?}");
+}
+
 /// A print started naming an aligned check of its sheet is shown the
 /// three-panel image through that check's correction at each of the checks
 /// v0.17.0 showed the plain frame at, the first-layer judgements that found the
@@ -488,24 +511,7 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
         hidden.contains(&true),
         "the head hides the small box at a check: {hidden:?}"
     );
-    let events = history(&server, print_id).await;
-    let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")
-        .iter()
-        .map(|payload| {
-            payload["frame_sha256"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned()
-        })
-        .collect();
-    for (file, _) in &JUDGED[..2] {
-        assert!(
-            judged.contains(&sha256(&frame(CASE, file))),
-            "{file}'s first-layer judgement is still recorded: {judged:#?}"
-        );
-    }
-    let started = payloads(&events, "print_started");
-    assert_eq!(started[0]["camera_check"], check["id"], "{started:#?}");
+    first_layer_judged_under(&server, print_id, &check).await;
 
     let seen = checks.next(LATER).await;
     let shown = situation(&seen);

@@ -745,7 +745,8 @@ async fn the_recorded_reports_give_the_chamber_and_heatbreak_their_fields() {
 }
 
 /// A target `OctoPrint` drops is warned about as it is dropped, naming the
-/// setting and the whole command that sends it again; that command fails
+/// setting and the whole command that sends it again, and that warning hands
+/// the agent a turn before the clock moves; that command fails
 /// while the setting is off, sends the target once it is on, and the warning
 /// clears once.
 #[tokio::test(flavor = "multi_thread")]
@@ -766,7 +767,13 @@ async fn a_dropped_chamber_target_warns_at_once_and_its_command_sends_it_once_th
     );
     assert!(message.contains(&command), "{message}");
     assert!(!message.contains("..."), "{message}");
+    assert_eq!(bench.clock.stepped_s(), 0, "warned before the clock moved");
     bench.turn_on(&warned["id"]).await;
+    assert_eq!(
+        bench.clock.stepped_s(),
+        0,
+        "the warning itself handed the agent a turn, the clock unmoved"
+    );
     let context = bench.context().await;
     assert_eq!(context["heat_warnings"], json!(["target_not_sent"]));
     assert_eq!(context["chamber"]["target_sent"], json!(false));
