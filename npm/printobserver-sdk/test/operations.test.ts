@@ -59,7 +59,7 @@ test("prints sends what it declares and answers what the server sent", async () 
 
 test("status sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"detector": {"probe_failure": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "status": "scoring_nothing_flagged"}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "last_check_image": {"at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "three_panel"}, "planned_changes": {"changes": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "index": 7, "kind": "color_change", "layer": 7, "offset_bytes": 7, "z_mm": 1.5}], "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "segments": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "filament_mm": 1.5, "segment": 7}], "waiting": 7}, "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ended_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job_print_time_s": 7, "job_started_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}], "opened_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "provider_print_id": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "session": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "created_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}',
+    '{"detector": {"probe_failure": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "status": "scoring_nothing_flagged"}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "last_check_image": {"at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "three_panel"}, "planned_changes": {"changes": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "index": 7, "kind": "color_change", "layer": 7, "offset_bytes": 7, "z_mm": 1.5}], "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "segments": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "filament_mm": 1.5, "segment": 7}], "waiting": 7}, "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ended_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job_print_time_s": 7, "job_started_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}], "opened_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "provider_print_id": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "session": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "created_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -75,7 +75,7 @@ test("status sends what it declares and answers what the server sent", async () 
 
 test("context sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"context": {"bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "detector": "scoring_nothing_flagged", "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+    '{"context": {"bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "chamber": {"actual_c": 1.5, "fan": {"mode": "automatic"}, "target_c": 1.5, "target_sent": true}, "detector": "scoring_nothing_flagged", "heat_warnings": ["target_not_sent"], "heatbreak": {"actual_c": 1.5, "target_c": 1.5}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -169,7 +169,7 @@ test("manifest_get sends what it declares and answers what the server sent", asy
 
 test("look sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}',
+    '{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -185,7 +185,7 @@ test("look sends what it declares and answers what the server sent", async () =>
 
 test("printer_look sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}',
+    '{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -1096,6 +1096,170 @@ test("set_fan_percent makes no request when the reason is empty", async () => {
     let refused: unknown;
     try {
       await client.setFanPercent("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", 7);
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+});
+
+test("restore_chamber sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "accepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.restoreChamber(
+    "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+    "a generated walk is asking",
+  );
+
+  const received = host.received();
+  expect(received.method).toBe("POST");
+  expect(received.target).toBe(
+    "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/restore_chamber",
+  );
+  expect(JSON.parse(received.body)).toEqual(
+    JSON.parse(
+      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "a generated walk is asking"}',
+    ),
+  );
+  expect(answered).toEqual(answer);
+});
+
+test("restore_chamber surfaces the policy's own refusal", async () => {
+  const refusal = JSON.parse(
+    '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}, "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}',
+  );
+  await using host = Host.answering(409, refusal);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  let refused: unknown;
+  try {
+    await client.restoreChamber(
+      "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+      "a generated walk is asking",
+    );
+  } catch (raised) {
+    refused = raised;
+  }
+
+  expect(refused).toBeInstanceOf(Rejected);
+  if (!(refused instanceof Rejected)) {
+    throw new Error("`restore_chamber`: the refusal did not arrive as a rejection");
+  }
+  const rejection = refused;
+  expect(rejection.requested).toBe(1.5);
+  expect(rejection.allowed).toEqual({ min: 0.5, max: 1.25 });
+  expect(rejection.reason).toHaveProperty("out_of_bounds");
+  expect(rejection.answer).toEqual(refusal);
+});
+
+test("restore_chamber makes no request when the reason is empty", async () => {
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.restoreChamber("0198f0a1-2b3c-7d4e-8f90-123456789abc", "");
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.restoreChamber("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ");
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+});
+
+test("set_chamber_fan sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "accepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.setChamberFan(
+    "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+    1.5,
+    "a generated walk is asking",
+    7,
+  );
+
+  const received = host.received();
+  expect(received.method).toBe("POST");
+  expect(received.target).toBe(
+    "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/set_chamber_fan",
+  );
+  expect(JSON.parse(received.body)).toEqual(
+    JSON.parse(
+      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "duration_s": 7, "percent": 1.5, "reason": "a generated walk is asking"}',
+    ),
+  );
+  expect(answered).toEqual(answer);
+});
+
+test("set_chamber_fan surfaces the policy's own refusal", async () => {
+  const refusal = JSON.parse(
+    '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}, "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}',
+  );
+  await using host = Host.answering(409, refusal);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  let refused: unknown;
+  try {
+    await client.setChamberFan(
+      "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+      1.5,
+      "a generated walk is asking",
+      7,
+    );
+  } catch (raised) {
+    refused = raised;
+  }
+
+  expect(refused).toBeInstanceOf(Rejected);
+  if (!(refused instanceof Rejected)) {
+    throw new Error("`set_chamber_fan`: the refusal did not arrive as a rejection");
+  }
+  const rejection = refused;
+  expect(rejection.requested).toBe(1.5);
+  expect(rejection.allowed).toEqual({ min: 0.5, max: 1.25 });
+  expect(rejection.reason).toHaveProperty("out_of_bounds");
+  expect(rejection.answer).toEqual(refusal);
+});
+
+test("set_chamber_fan makes no request when the reason is empty", async () => {
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.setChamberFan("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "", 7);
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.setChamberFan("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", 7);
     } catch (raised) {
       refused = raised;
     }

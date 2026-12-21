@@ -87,6 +87,8 @@ OPERATION_NAMES: tuple[str, ...] = (
     "set_tool_target_c",
     "set_bed_target_c",
     "set_fan_percent",
+    "restore_chamber",
+    "set_chamber_fan",
     "acknowledge_failure",
     "close_print",
     "register_spool",
@@ -179,6 +181,8 @@ ActionKind: TypeAlias = Literal[
     "set_tool_target_c",
     "set_bed_target_c",
     "set_fan_percent",
+    "restore_chamber",
+    "set_chamber_fan",
     "acknowledge_failure",
     "close_print",
     "register_spool",
@@ -345,7 +349,8 @@ class AgentContext(TypedDict):
     case decides anything by it: the print's file, provider and times; the
     printer's and the job's own states (the print states it once); every
     heater's
-    offset, the chamber and the time they were read; the printer's
+    offset and the time they were read (the chamber and the heatbreak are
+    stated once, beside them, as `chamber` and `heatbreak`); the printer's
     reported
     feedrate, flowrate and fan (the slicer's plan states the flow and fan
     in
@@ -370,9 +375,20 @@ class AgentContext(TypedDict):
 
     # The limits in force, so that the agent can see them before it asks.
     bounds: EffectiveBounds
+    # The chamber: its reading (`null` when it reported none in the last
+    # minute), its standing target (`null` when nobody set one), whether the
+    # printer received that target, and how its fans run. Absent only while
+    # the printer has reported no chamber and no target stands for one.
+    chamber: NotRequired[ChamberFacts | None]
     # What the failure detector's status is for this print: whether it is
     # scoring the print and has flagged it, or what it is otherwise.
     detector: DetectorHealthStatus
+    # The cause of every chamber or heatbreak warning standing now.
+    heat_warnings: NotRequired[list[ChamberHeatCause]]
+    # The heatbreak: its reading (`null` when it reported none in the last
+    # minute) and its target. Absent only while the printer has reported
+    # none.
+    heatbreak: NotRequired[HeatbreakFacts | None]
     # The interventions still active.
     interventions: list[Intervention]
     # The error the job stopped on, when it stopped on one.
@@ -905,6 +921,92 @@ class CameraViewRefitPayload(TypedDict):
     frame_sha256: str
     # The correction now in force.
     view_correction: ViewCorrection
+
+
+class ChamberFacts(TypedDict):
+    """`ChamberFacts`, as the contracts declare it.
+
+    The chamber as a print's supervision holds it: what it reads, the
+    target
+    standing for it, whether the printer received that target, and how its
+    fans run.
+
+    Every field is always written: a reading absent from the last minute
+    is
+    `null`, as is a target nobody set.
+    """
+
+    # The temperature it reads, in degrees Celsius; `null` when it has not
+    # reported one in the last minute.
+    actual_c: float | None
+    # How its fans run, as the last command the printer received says.
+    fan: ChamberFanMode
+    # The standing target, in degrees Celsius, whether or not the printer
+    # received it; `null` when nobody set one.
+    target_c: float | None
+    # Whether the printer received the standing target. Both values are
+    # real: a target the host dropped was never sent to the printer.
+    target_sent: bool
+
+
+class ChamberFanModePercent(TypedDict):
+    """The `percent` arm of `ChamberFanMode`.
+
+    Held at a speed.
+    """
+
+    mode: Literal["percent"]
+    # The speed, in percent of full.
+    percent: float
+
+
+# How the chamber's fans run.
+ChamberFanMode: TypeAlias = ChamberFanModePercent | Literal["automatic"]
+
+
+# Why the chamber or the heatbreak is warned about.
+ChamberHeatCause: TypeAlias = Literal["target_not_sent", "chamber_hot", "heatbreak_hot"]
+
+
+class ChamberHeatClearedPayload(TypedDict):
+    """`ChamberHeatClearedPayload`, as the contracts declare it.
+
+    A cause a `ChamberHeatWarningPayload` named has ended.
+    """
+
+    # The cause that ended.
+    cause: ChamberHeatCause
+    # That it ended, in one plain sentence.
+    message: str
+
+
+class ChamberHeatWarningPayload(TypedDict):
+    """`ChamberHeatWarningPayload`, as the contracts declare it.
+
+    The chamber or the heatbreak needs a person's attention: written once
+    per
+    cause until it clears, and each gives the print's agent a turn at
+    once.
+    """
+
+    # Why.
+    cause: ChamberHeatCause
+    # The chamber's temperature as it was warned about, in degrees Celsius;
+    # absent when it read none in the last minute.
+    chamber_actual_c: NotRequired[float | None]
+    # The heatbreak's temperature, likewise.
+    heatbreak_actual_c: NotRequired[float | None]
+    # The heatbreak's own target, as it last reported it.
+    heatbreak_target_c: NotRequired[float | None]
+    # What is wrong and how to put it right, for a person, in plain
+    # sentences.
+    message: str
+    # The chamber's standing target, in degrees Celsius; absent when nobody
+    # set one.
+    target_c: NotRequired[float | None]
+    # Whether the printer received that target. Both values are real: a
+    # target the host dropped was never sent.
+    target_sent: bool
 
 
 class ChargeKeyPrint(TypedDict):
@@ -1551,6 +1653,22 @@ HarnessSignedIn: TypeAlias = Literal["yes", "no", "unknown"]
 
 # What became of the check's one turn.
 HarnessTurn: TypeAlias = Literal["answered", "failed", "not_tried"]
+
+
+class HeatbreakFacts(TypedDict):
+    """`HeatbreakFacts`, as the contracts declare it.
+
+    The heatbreak as a print's supervision holds it: what it reads and its
+    target, each in degrees Celsius. Both fields are always written: a
+    reading
+    absent from the last minute is `null`.
+    """
+
+    # The temperature it reads; `null` when it has not reported one in the
+    # last minute.
+    actual_c: float | None
+    # Its target, as it last reported it.
+    target_c: float | None
 
 
 class HeatedTool(TypedDict):
@@ -2912,6 +3030,41 @@ class PrintActionSetFanPercent(TypedDict):
     reason: str
 
 
+class PrintActionRestoreChamber(TypedDict):
+    """The `restore_chamber` arm of `PrintAction`.
+
+    Send the chamber's standing target and fan mode to the printer again:
+    a person's own target and fan speed where one of theirs went through
+    `OctoPrint` after the file's, and otherwise the file's own target with
+    the fans handed back to the firmware. It takes no value: nothing it
+    sends is one the asker chose.
+    """
+
+    action: Literal["restore_chamber"]
+    # Who is asking.
+    actor: Actor
+    # Why the actor is asking for this.
+    reason: str
+
+
+class PrintActionSetChamberFan(TypedDict):
+    """The `set_chamber_fan` arm of `PrintAction`.
+
+    Hold the chamber's fans at a percentage. Bounded, it puts back the fan
+    mode that stood before it when it expires.
+    """
+
+    action: Literal["set_chamber_fan"]
+    # Who is asking.
+    actor: Actor
+    # How long the change stands for, in whole seconds.
+    duration_s: NotRequired[int | None]
+    # The percentage asked for.
+    percent: float
+    # Why the actor is asking for this.
+    reason: str
+
+
 class PrintActionAcknowledgeFailure(TypedDict):
     """The `acknowledge_failure` arm of `PrintAction`.
 
@@ -2957,6 +3110,8 @@ PrintAction: TypeAlias = (
     | PrintActionSetToolTargetC
     | PrintActionSetBedTargetC
     | PrintActionSetFanPercent
+    | PrintActionRestoreChamber
+    | PrintActionSetChamberFan
     | PrintActionAcknowledgeFailure
     | PrintActionClosePrint
 )
@@ -3180,7 +3335,9 @@ class PrinterSnapshot(TypedDict):
 
     # The bed heater, when the printer reports one.
     bed: NotRequired[HeaterSnapshot | None]
-    # The chamber heater, when the printer reports one.
+    # The chamber, when the printer reports it or a target was sent for
+    # it: its temperature as last reported within the last minute, and the
+    # target last sent to it.
     chamber: NotRequired[HeaterSnapshot | None]
     # The state the printer is in.
     connection: PrinterState
@@ -3190,6 +3347,10 @@ class PrinterSnapshot(TypedDict):
     feedrate_factor: NotRequired[Reported | None]
     # The flowrate multiplier, where one means one hundred percent.
     flowrate_factor: NotRequired[Reported | None]
+    # The heatbreak — the cooled part of the print head between the heater
+    # and the cold side — when the printer reported it within the last
+    # minute: its temperature and its target.
+    heatbreak: NotRequired[HeaterSnapshot | None]
     # The instant this observation was taken.
     observed_at: Timestamp
     # The tool heaters, indexed by tool number.
@@ -5506,6 +5667,8 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "camera_retry": CameraRetryPayload,
     "camera_view_judged": CameraViewJudgedPayload,
     "camera_view_refit": CameraViewRefitPayload,
+    "chamber_heat_cleared": ChamberHeatClearedPayload,
+    "chamber_heat_warning": ChamberHeatWarningPayload,
     "charge_pended": ChargePendedPayload,
     "check_image_changed": CheckImageChangedPayload,
     "detector_health_changed": DetectorHealthChangedPayload,
@@ -5616,6 +5779,18 @@ def payload_of(
 def payload_of(
     event: EventRecord, kind: Literal["camera_view_refit"]
 ) -> CameraViewRefitPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["chamber_heat_cleared"]
+) -> ChamberHeatClearedPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["chamber_heat_warning"]
+) -> ChamberHeatWarningPayload | None: ...
 
 
 @overload
@@ -5998,6 +6173,8 @@ SHAPES: dict[str, object] = json.loads(
    "set_tool_target_c",
    "set_bed_target_c",
    "set_fan_percent",
+   "restore_chamber",
+   "set_chamber_fan",
    "acknowledge_failure",
    "close_print",
    "register_spool",
@@ -6281,11 +6458,39 @@ SHAPES: dict[str, object] = json.loads(
       "ref": "EffectiveBounds"
      }
     },
+    "chamber": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ChamberFacts"
+      }
+     }
+    },
     "detector": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "DetectorHealthStatus"
+     }
+    },
+    "heat_warnings": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "ChamberHeatCause"
+      },
+      "non_empty": false
+     }
+    },
+    "heatbreak": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeatbreakFacts"
+      }
      }
     },
     "interventions": {
@@ -7262,6 +7467,165 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "ref": "ViewCorrection"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberFacts": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "fan": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberFanMode"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_sent": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberFanMode": {
+  "union": {
+   "tag_field": "mode",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "percent": {
+     "fields": {
+      "percent": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
+  }
+ },
+ "ChamberHeatCause": {
+  "enum": [
+   "target_not_sent",
+   "chamber_hot",
+   "heatbreak_hot"
+  ]
+ },
+ "ChamberHeatClearedPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberHeatCause"
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberHeatWarningPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberHeatCause"
+     }
+    },
+    "chamber_actual_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heatbreak_actual_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heatbreak_target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_sent": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
      }
     }
    },
@@ -8373,6 +8737,32 @@ SHAPES: dict[str, object] = json.loads(
    "failed",
    "not_tried"
   ]
+ },
+ "HeatbreakFacts": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
  },
  "HeatedTool": {
   "struct": {
@@ -10612,6 +11002,26 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": false
     },
+    "restore_chamber": {
+     "fields": {
+      "actor": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Actor"
+       }
+      },
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "resume": {
      "fields": {
       "actor": {
@@ -10669,6 +11079,42 @@ SHAPES: dict[str, object] = json.loads(
        "required": true,
        "shape": {
         "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "set_chamber_fan": {
+     "fields": {
+      "actor": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Actor"
+       }
+      },
+      "duration_s": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "nullable": {
+         "scalar": "integer"
+        }
+       }
+      },
+      "percent": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      },
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
        }
       }
      },
@@ -11313,6 +11759,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "ref": "Reported"
+      }
+     }
+    },
+    "heatbreak": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeaterSnapshot"
       }
      }
     },
@@ -15378,6 +15833,63 @@ class GeneratedClient(GeneratedSurface):
         """
         reason_given(reason)
         target = f"/v1/prints/{print_id}/actions/set_fan_percent"
+        asked: list[tuple[str, str]] = []
+        sending: dict[str, object] = {}
+        sending["actor"] = self.actor
+        if duration_s is not None:
+            sending["duration_s"] = duration_s
+        sending["percent"] = percent
+        sending["reason"] = reason
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("POST", target, asked, sending, "ActionAnswer")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(ActionAnswer, answered)
+
+    def restore_chamber(self, print_id: PrintId, reason: str) -> ActionAnswer:
+        """Call `restore_chamber` on the configured supervisor.
+
+        Raises:
+            NoReasonError: If the reason is absent or is nothing but
+                whitespace.
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+            RejectedError: If the policy refused the action. It carries
+                the reason, the value asked for and the range allowed.
+        """
+        reason_given(reason)
+        target = f"/v1/prints/{print_id}/actions/restore_chamber"
+        asked: list[tuple[str, str]] = []
+        sending: dict[str, object] = {}
+        sending["actor"] = self.actor
+        sending["reason"] = reason
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("POST", target, asked, sending, "ActionAnswer")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(ActionAnswer, answered)
+
+    def set_chamber_fan(
+        self, print_id: PrintId, percent: float, reason: str, duration_s: int | None = None
+    ) -> ActionAnswer:
+        """Call `set_chamber_fan` on the configured supervisor.
+
+        Raises:
+            NoReasonError: If the reason is absent or is nothing but
+                whitespace.
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+            RejectedError: If the policy refused the action. It carries
+                the reason, the value asked for and the range allowed.
+        """
+        reason_given(reason)
+        target = f"/v1/prints/{print_id}/actions/set_chamber_fan"
         asked: list[tuple[str, str]] = []
         sending: dict[str, object] = {}
         sending["actor"] = self.actor

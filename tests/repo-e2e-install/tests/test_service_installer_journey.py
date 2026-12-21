@@ -75,6 +75,13 @@ class Ran:
         """Where the configuration goes beneath the root."""
         return self.root / "etc" / "printobserver" / "config.toml"
 
+    def safety(self) -> dict[str, object]:
+        """The configuration's `[safety]` table, as the server's TOML reader reads it."""
+        written = tomllib.loads(self.configuration.read_text(encoding="utf-8"))
+        table = written.get("safety")
+        truth(isinstance(table, dict), describing="the configuration to carry `[safety]`")
+        return table if isinstance(table, dict) else {}
+
     def supervisor(self) -> dict[str, object]:
         """The configuration's `[supervisor]` table, as the server's TOML reader reads it."""
         written = tomllib.loads(self.configuration.read_text(encoding="utf-8"))
@@ -207,3 +214,38 @@ def test_an_observation_interval_option_with_no_value_is_refused_naming_it(
 
     failing(result, naming=f"{INTERVAL} takes a number of seconds")
     truth(not root.exists(), describing="nothing to have been placed")
+
+
+def test_the_configuration_grants_both_chamber_actions_to_the_agent_and_the_operator(
+    installer: Callable[..., Ran],
+) -> None:
+    """The agent and the operator may restore the chamber and hold its fans at a speed.
+
+    The system may hold them at a speed too, which is how a bounded speed's
+    expiry puts back a speed held before it, and the fans' speed is bounded at
+    0 to 100 percent.
+    """
+    ran = installer()
+
+    passing((ran.code, ran.said), describing="the installer")
+    safety = ran.safety()
+    actions = safety.get("actions")
+    truth(isinstance(actions, dict), describing=f"`[safety.actions]` in {safety}")
+    granted = actions if isinstance(actions, dict) else {}
+    for actor in ("operator", "agent"):
+        for action in ("restore_chamber", "set_chamber_fan"):
+            truth(
+                action in granted.get(actor, []),
+                describing=f"`{action}` granted to the {actor}: {granted.get(actor)}",
+            )
+    truth(
+        "set_chamber_fan" in granted.get("system", []),
+        describing=f"`set_chamber_fan` granted to the system: {granted.get('system')}",
+    )
+    equal(
+        safety.get("allowed", {}).get("chamber_fan")
+        if isinstance(safety.get("allowed"), dict)
+        else None,
+        {"min": 0.0, "max": 100.0},
+        describing="the chamber fans' bound",
+    )

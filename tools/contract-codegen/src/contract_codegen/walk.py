@@ -303,6 +303,10 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     Ordered("set_fan_percent", "printing"),
     Ordered("set_tool_target_c", "printing"),
     Ordered("set_bed_target_c", "printing"),
+    # The chamber's two actions while printing: with no chamber command read
+    # for the print, restoring hands the fans back to the firmware.
+    Ordered("set_chamber_fan", "printing"),
+    Ordered("restore_chamber", "printing"),
     Ordered("acknowledge_failure", ""),
     Ordered("pause", "printing"),
     # Last of the actions that move the machine, so the walk leaves it
@@ -371,6 +375,7 @@ LIVE_VALUES: dict[tuple[str, str], str] = {
     ("set_feedrate_factor", "factor"): "1.1",
     ("set_flowrate_factor", "factor"): "1.0",
     ("set_fan_percent", "percent"): "50.0",
+    ("set_chamber_fan", "percent"): "40.0",
     ("set_tool_target_c", "tool"): "0",
     ("set_tool_target_c", "target_c"): "210.0",
     ("set_bed_target_c", "target_c"): "60.0",
