@@ -337,6 +337,25 @@ struct Drawn<'a> {
 }
 
 impl Drawn<'_> {
+    /// The check image of `frame` at `position`, split where the job stands
+    /// in `OctoPrint`'s copy.
+    fn expected(
+        &self,
+        position: u64,
+        frame: &[u8],
+        earlier: Option<(&[u8], Timestamp)>,
+    ) -> printobserver_panels::CheckImage {
+        expected_check(
+            self.spool,
+            position,
+            frame,
+            earlier,
+            self.url,
+            self.calibration,
+            self.correction,
+        )
+    }
+
     /// That the check handed `image` of `frame` at `position` is drawn through
     /// the camera check's correction and split where the job stands in
     /// `OctoPrint`'s copy; answers whether the slicer's local copy would have
@@ -451,32 +470,21 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
     let mut previous: Option<(Vec<u8>, Timestamp)> = None;
     let mut told_apart = 0;
     let mut hidden = Vec::new();
+    let drawn = Drawn {
+        spool: &index,
+        local: &local,
+        url: &url,
+        calibration: &calibrated,
+        correction: Some(shift_of(&check)),
+    };
     for (at, (file, position)) in JUDGED.iter().enumerate() {
         let seen = checks.next(*position).await;
         let shown = situation(&seen);
         assert_eq!(shown["image_kind"], "three_panel", "{file}: {shown:#}");
         let (_, image) = handed(&seen);
         let earlier = previous.as_ref().map(|(bytes, at)| (bytes.as_slice(), *at));
-        hidden.push(told_whether_hidden(
-            file,
-            &shown,
-            &expected_check(
-                &index,
-                *position,
-                &frames[at],
-                earlier,
-                &url,
-                &calibrated,
-                Some(shift_of(&check)),
-            ),
-        ));
-        let drawn = Drawn {
-            spool: &index,
-            local: &local,
-            url: &url,
-            calibration: &calibrated,
-            correction: Some(shift_of(&check)),
-        };
+        let expected = drawn.expected(*position, &frames[at], earlier);
+        hidden.push(told_whether_hidden(file, &shown, &expected));
         told_apart += usize::from(drawn.holds(file, *position, &image, &frames[at], earlier));
         previous = Some((frames[at].clone(), captured_at(&seen)));
     }
