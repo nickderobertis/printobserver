@@ -86,8 +86,8 @@ profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
 short oval; a pattern without them is texture. Not a hairline scratch, sheet
 lines, logo, pegs, holes, the connector, its cable, nor glare: lit sheet, where a
-part still shows an edge or shadow. Sheet behind something a part could sit on
-is hidden and stops a start; a rim out of frame, under a beam or head does not,
+part still shows an edge or shadow. Sheet the image line calls hidden stops a
+start; a rim thinner than a part out of frame, under a beam or head does not,
 nor excuses what's on it. Not starting, ask nothing; tell a person what stops it, where; start if told
 it's fine. Never set an override.
 

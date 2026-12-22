@@ -1575,15 +1575,30 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
 /// gantry's lit belt taken in with it — finds the sheet but not its whole
 /// outline: panel 1 is the frame with
 /// nothing dimmed, so the sheet the gantry leaves in view on its far side is
-/// shown as brightly as the rest, and the note says why.
+/// shown as brightly as the rest, and the note says sheet a part could sit on
+/// is hidden, so the frame cannot show the bed clear.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_look_at_a_sheet_partly_behind_the_gantry_dims_nothing_and_says_so() {
     for file in [
         "partial-smooth-pei-20261031-164529.jpg",
         "partial-textured-20261031-162215.jpg",
+        "partial-textured-20261008-140612.jpg",
     ] {
         looks_at_the_printer("bed-and-sheet-check", file, false).await;
     }
+}
+
+/// A look at the printer of a clear textured sheet blown to white by glare
+/// beside the connector finds its whole outline, and its line says only what
+/// lies on the sheet counts and nothing of sheet hidden: glare is lit sheet.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_a_clear_sheet_under_glare_calls_none_of_it_hidden() {
+    looks_at_the_printer(
+        "bed-and-sheet-check",
+        "clear-textured-20261010-061436.jpg",
+        true,
+    )
+    .await;
 }
 
 /// Take a look at the printer whose camera serves one recorded frame, through
@@ -1595,7 +1610,7 @@ async fn looks_at_the_printer(case: &str, file: &str, dimmed: bool) {
     let ending = if dimmed {
         "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"
     } else {
-        "; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed"
+        "; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed"
     };
     let whole = image::load_from_memory(&shot)
         .expect("the frame decodes")

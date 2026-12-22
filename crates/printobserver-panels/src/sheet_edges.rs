@@ -332,7 +332,7 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
     } else {
         (
             whole,
-            "1 THE WHOLE FRAME, nothing dimmed: the sheet's whole outline was not found",
+            "1 THE WHOLE FRAME, nothing dimmed: sheet a part could sit on is hidden",
         )
     };
     image::imageops::replace(&mut image, &whole, 0, i64::from(BAND_HEIGHT));

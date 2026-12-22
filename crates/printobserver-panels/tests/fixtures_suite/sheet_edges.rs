@@ -210,12 +210,15 @@ fn is_the_frame_as_found(what: &str, edges: &SheetEdges, source: &RgbImage) {
 /// brightly as the rest. On the first frame the lit part's edge along the
 /// gantry shows no step to the sheet; on the second the gantry's lit belt is
 /// taken in with the band of sheet before it, every edge then showing a step,
-/// and the outline is a band three times as long as it is wide.
+/// and the outline is a band three times as long as it is wide. On the third
+/// the gantry's beam crosses the sheet's middle, which a start was once taken
+/// over as a beam over a rim.
 #[test]
 fn a_sheet_partly_behind_the_gantry_is_shown_with_nothing_dimmed() {
     for file in [
         "partial-smooth-pei-20261031-164529.jpg",
         "partial-textured-20261031-162215.jpg",
+        "partial-textured-20261008-140612.jpg",
     ] {
         let edges = made("bed-and-sheet-check", file, None);
         assert!(
@@ -224,6 +227,20 @@ fn a_sheet_partly_behind_the_gantry_is_shown_with_nothing_dimmed() {
         );
         is_the_frame_as_found(file, &edges, &decoded("bed-and-sheet-check", file));
     }
+}
+
+/// A clear textured sheet whose lower right is blown to white by glare beside
+/// the connector shows its whole outline: glare is lit sheet, and hides none of
+/// it, so panel 1 is dimmed beyond it as beyond any whole sheet.
+#[test]
+fn a_clear_sheet_under_glare_shows_its_whole_outline() {
+    let file = "clear-textured-20261010-061436.jpg";
+    let edges = made("bed-and-sheet-check", file, None);
+    assert!(
+        edges.outline_whole,
+        "{file}: its whole outline is not found"
+    );
+    is_the_frame_as_found(file, &edges, &decoded("bed-and-sheet-check", file));
 }
 
 /// A strand on the frame's side panel beside a clear sheet lies beyond the

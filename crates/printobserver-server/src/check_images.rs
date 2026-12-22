@@ -333,9 +333,11 @@ pub const DIMMED_CLAUSE: &str = "; panel 1 is dimmed beyond the sheet and its cl
 
 /// What the line of a look at the printer ends with when a sheet was found but
 /// not its whole outline — part of it behind the gantry, say — and panel 1 is
-/// dimmed nowhere.
-pub const NOT_WHOLE_CLAUSE: &str =
-    "; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed";
+/// dimmed nowhere. It says outright that sheet is hidden: an agent left to
+/// weigh a beam across the sheet against a beam over its rim once started a
+/// print over sheet the gantry hid. Over every recorded start frame the whole
+/// outline is found on each clear bed and on no part-hidden one.
+pub const NOT_WHOLE_CLAUSE: &str = "; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed";
 
 /// The line saying a look at the printer was shown the whole frame over a
 /// close-up of the sheet's edges and clips, and whether panel 1 is dimmed

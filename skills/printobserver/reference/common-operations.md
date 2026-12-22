@@ -659,7 +659,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_print
 image_fallback.message: no print is named, so there is no planned toolpath to draw on it
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
 image_path: STATE_DIR/check-images/4f-4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4-1280x720-undimmed-sheet-edges.jpg
 job.completion.out_of_range: false
 job.completion.value: 0.42
@@ -1490,7 +1490,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_print
 image_fallback.message: no print is named, so there is no planned toolpath to draw on it
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so nothing in panel 1 is dimmed
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
 image_path: STATE_DIR/check-images/4f-4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4-1280x720-undimmed-sheet-edges.jpg
 ```
 
