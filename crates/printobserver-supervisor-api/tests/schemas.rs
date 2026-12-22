@@ -487,6 +487,7 @@ fn the_image_vocabulary_round_trips_and_spells_its_codes_in_snake_case() {
             "frame_mismatch",
             "paused",
             "refused",
+            "bed_lowered",
         ]
         .map(Value::from)
     );

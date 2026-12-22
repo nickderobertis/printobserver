@@ -286,8 +286,17 @@ impl Supervisor {
         } else {
             None
         };
+        let bed_lowered_mm = self.bed_lowered_at(plan.as_ref());
         Ok(self
-            .answered(event, arrived, printer, job, detector_paused, plan, paused)
+            .answered(
+                event,
+                arrived,
+                printer,
+                job,
+                detector_paused,
+                plan,
+                (paused, bed_lowered_mm),
+            )
             .await)
     }
 
@@ -317,7 +326,7 @@ impl Supervisor {
             .as_ref()
             .is_some_and(|taken| taken.connection == PrinterState::Paused);
         Ok(self
-            .answered(event, Vec::new(), printer, job, false, None, paused)
+            .answered(event, Vec::new(), printer, job, false, None, (paused, None))
             .await)
     }
 
@@ -430,7 +439,7 @@ impl Supervisor {
         job: Option<JobSnapshot>,
         detector_paused: bool,
         plan: Option<crate::check_image::PlanPosition>,
-        paused: bool,
+        (paused, bed_lowered_mm): (bool, Option<f64>),
     ) -> Look {
         let frame = event.image.clone();
         let colour_plan = plan.clone();
@@ -445,6 +454,7 @@ impl Supervisor {
                     plan,
                     true,
                     paused,
+                    bed_lowered_mm,
                 )
                 .await
             }

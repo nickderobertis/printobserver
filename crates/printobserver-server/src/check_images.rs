@@ -36,7 +36,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use printobserver_core::check_image::PlanPosition;
-use printobserver_core::{CheckImageRequest, CheckImages, GcodeIndex, ImageUse, ShownImage};
+use printobserver_core::{
+    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, ShownImage,
+};
 use printobserver_panels::growth::MIN_RISE_MM;
 use printobserver_panels::{
     CameraCalibration, CheckImage, CheckImageInputs, ComposeError, GrowthInputs, SheetEdgesInputs,
@@ -198,6 +200,9 @@ pub enum WholeFrameReason {
     Paused,
     /// The composer refused this frame.
     Refused(ComposeError),
+    /// The printer reports its bed this many millimetres below the plan's
+    /// height, more than [`LOWERED_OVER_MM`](printobserver_core::LOWERED_OVER_MM).
+    BedLowered(f64),
 }
 
 impl WholeFrameReason {
@@ -228,6 +233,7 @@ impl WholeFrameReason {
             Self::CalibrationStale => WholeFrameReasonCode::CalibrationStale,
             Self::Paused => WholeFrameReasonCode::Paused,
             Self::Refused(_) => WholeFrameReasonCode::Refused,
+            Self::BedLowered(_) => WholeFrameReasonCode::BedLowered,
         }
     }
 }
@@ -279,6 +285,10 @@ impl core::fmt::Display for WholeFrameReason {
                 "the printer reports the print paused, so its bed may stand off the plan's height and nothing is drawn",
             ),
             Self::Refused(error) => error.fmt(formatter),
+            Self::BedLowered(lowered_mm) => write!(
+                formatter,
+                "the bed stands {lowered_mm:.0} mm below the plan's height, lowered as the printer lowers it while it waits stopped or paused, which is expected while it waits; the part looks lower and smaller for it, not because the camera moved, and no plan is drawn at a height the bed is not at"
+            ),
         }
     }
 }
@@ -696,6 +706,23 @@ fn refusal_under_check(judged: &Judged) -> Result<(), WholeFrameReason> {
     }
 }
 
+/// What one judged frame's landmarks say of the camera: in place where they
+/// stand within tolerance of the calibration, or of the camera check the print
+/// started under; moved where they stand beyond it, or beyond the correction
+/// in force; and nothing where too few were found, or the frame is not the
+/// calibration's, to tell.
+fn camera_view_of(judged: &Judged) -> Option<CameraView> {
+    if judged.rejected.is_some() {
+        return Some(CameraView::Moved);
+    }
+    match judged.view.as_ref()?.0 {
+        ViewOutcome::Unshifted => Some(CameraView::InPlace),
+        ViewOutcome::Refit if judged.camera_check.is_some() => Some(CameraView::InPlace),
+        ViewOutcome::Refit | ViewOutcome::ViewRefitRejected => Some(CameraView::Moved),
+        ViewOutcome::LandmarksNotFound | ViewOutcome::FrameMismatch => None,
+    }
+}
+
 /// One judged frame whose image is chosen.
 #[derive(Debug, Clone, Copy)]
 pub struct Shown<'a> {
@@ -709,6 +736,9 @@ pub struct Shown<'a> {
     pub plan: Option<&'a PlanPosition>,
     /// Whether the printer reported the print paused.
     pub paused: bool,
+    /// How far below the plan's height the printer reported its bed, when it
+    /// is lowered.
+    pub bed_lowered_mm: Option<f64>,
 }
 
 /// Every check's image, the three-panel one where it can be trusted and the
@@ -934,6 +964,9 @@ impl PanelImages {
         let Some(url) = self.camera_snapshot_url.as_deref() else {
             return Ok(Err(WholeFrameReason::NoStream));
         };
+        if let Some(lowered_mm) = shown.bed_lowered_mm {
+            return Ok(Err(WholeFrameReason::BedLowered(lowered_mm)));
+        }
         if shown.paused {
             return Ok(Err(WholeFrameReason::Paused));
         }
@@ -1113,11 +1146,16 @@ impl CheckImages for PanelImages {
             self.alignments.adopt_camera_check(print_id, record);
         }
         // A check taken while the printer reports the print paused is not
-        // judged: its bed is lowered off the plan's height.
+        // judged: its bed is lowered off the plan's height. One whose bed the
+        // printer reports lowered while it says the print is printing — its
+        // own stop — is judged for its camera's landmarks alone, which the
+        // bed's height does not move, and never for its first layer.
+        let lowered = request.bed_lowered_mm.is_some();
         let judged = if request.paused {
             None
         } else {
-            let alignment = if request.made_for == ImageUse::Check && request.own_camera {
+            let alignment = if request.made_for == ImageUse::Check && request.own_camera && !lowered
+            {
                 AlignmentJudging::WhilePending
             } else {
                 AlignmentJudging::Never
@@ -1144,14 +1182,18 @@ impl CheckImages for PanelImages {
             made_for: request.made_for,
             plan: request.plan.as_ref(),
             paused: request.paused,
+            bed_lowered_mm: request.bed_lowered_mm,
         };
         let mut image = self.image_of(print_id, &shown, judged.as_ref())?;
+        image.camera_view = judged.as_ref().and_then(camera_view_of);
         image.records = judged.map(|judged| judged.records).unwrap_or_default();
         // Only the camera's own frame is a later check's panel 3 or the
         // reference its growth is measured from: a detector's picture need be
         // neither the calibration's size nor its stream, and the composer
-        // refuses a previous frame of another size than the current one.
-        if request.made_for == ImageUse::Check && request.own_camera {
+        // refuses a previous frame of another size than the current one. A
+        // frame of a lowered bed is neither: the part stands off the plan's
+        // height in it.
+        if request.made_for == ImageUse::Check && request.own_camera && !lowered {
             self.alignments.record_check(
                 print_id,
                 &PreviousCheck {

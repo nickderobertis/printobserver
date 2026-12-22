@@ -17,9 +17,31 @@
       "additionalProperties": false,
       "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset and the time they were read (the chamber and the heatbreak are\nstated once, beside them, as `chamber` and `heatbreak`); the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status — since when,\nand why — which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
       "properties": {
+        "bed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BedFacts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The bed's height as the printer last reported it (`z_mm`), the plan's\nheight at the job's position (`expected_z_mm`) and, when it stands more\nthan 5 mm below that, how far (`lowered_mm`): a printer stopped or\npaused lowers it, so the part looks lower and smaller while the camera\nhas not moved. Absent while no position report stands."
+        },
         "bounds": {
           "$ref": "#/$defs/EffectiveBounds",
           "description": "The limits in force, so that the agent can see them before it asks."
+        },
+        "camera_view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the check's frame shows the camera `in_place` or `moved`, by\nits landmarks: the one fact that says the camera moved. Absent when the\nserver could not judge it."
         },
         "chamber": {
           "anyOf": [
@@ -461,6 +483,52 @@
         }
       },
       "type": "object"
+    },
+    "BedFacts": {
+      "additionalProperties": false,
+      "description": "The bed's height as a print's supervision holds it, in millimetres.",
+      "properties": {
+        "expected_z_mm": {
+          "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lowered_mm": {
+          "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "z_mm": {
+          "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "z_mm"
+      ],
+      "type": "object"
+    },
+    "CameraView": {
+      "description": "What the server judged of a check's frame against the camera's landmarks.",
+      "oneOf": [
+        {
+          "const": "in_place",
+          "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+          "type": "string"
+        },
+        {
+          "const": "moved",
+          "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+          "type": "string"
+        }
+      ]
     },
     "ChamberFacts": {
       "additionalProperties": false,

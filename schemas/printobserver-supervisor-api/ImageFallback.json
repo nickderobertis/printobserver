@@ -87,6 +87,11 @@
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }

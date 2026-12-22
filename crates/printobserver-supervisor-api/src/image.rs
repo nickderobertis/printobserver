@@ -69,6 +69,10 @@ pub enum WholeFrameReasonCode {
     Paused,
     /// The composer refused the frame for another reason.
     Refused,
+    /// The printer reports its bed lowered more than 5 mm below the plan's
+    /// height, as it lowers it while it waits stopped or paused: the plan is
+    /// not drawn at a height the bed is not at.
+    BedLowered,
 }
 
 /// Why a check or a look was shown the whole frame.
@@ -131,6 +135,7 @@ impl Sample for WholeFrameReasonCode {
             Self::FrameMismatch,
             Self::Paused,
             Self::Refused,
+            Self::BedLowered,
         ]
     }
 }

@@ -18,7 +18,8 @@
 //! written plate is held, so the held plate is outside it while the read
 //! buffer and the built index are inside. The facts a turn is handed are then
 //! rendered at the layer naming the most extrusion types, with every chamber
-//! and heatbreak field written and a chamber target warning standing, through
+//! and heatbreak field written and a chamber target warning standing, and the
+//! bed's three heights and the camera's verdict written at their longest, through
 //! the code that fills a turn's prompt (`printobserver_types::shown`, after
 //! `printobserver_core::context::turn_facts`), and the bytes the counted facts
 //! take there are converted to tokens at the ratio the `spike-check-costs`
@@ -44,8 +45,8 @@ use cpu_time::ThreadTime;
 use peak_alloc::PeakAlloc;
 use printobserver_core::context::turn_facts;
 use printobserver_core::{
-    ChamberFacts, ChamberHeatCause, GcodeIndex, HeatbreakFacts, IndexBuilder, PlanMismatch,
-    PrintContext, Rise,
+    BedFacts, CameraView, ChamberFacts, ChamberHeatCause, GcodeIndex, HeatbreakFacts, IndexBuilder,
+    PlanMismatch, PrintContext, Rise,
 };
 use printobserver_printer_api::{ChamberFanMode, GcodeSink as _};
 use printobserver_types::contract::Sample;
@@ -91,9 +92,10 @@ const LONG_PLATE: [(&str, f64); 6] = [
 /// its height, the extrusion types, the final height, the slicer's time left,
 /// the flow factor and fan speed in force, the objects with their bed areas,
 /// the height risen since an earlier frame and the settings the plan says are
-/// wrong; every field of the chamber and of the heatbreak; and the standing
-/// warnings' causes.
-const COUNTED_FACTS: [&str; 18] = [
+/// wrong; every field of the chamber and of the heatbreak; the standing
+/// warnings' causes; the bed's reported height, the plan's height and how far
+/// below it the bed stands; and the camera's verdict.
+const COUNTED_FACTS: [&str; 22] = [
     "slicer.layer",
     "slicer.z_mm",
     "slicer.types",
@@ -112,11 +114,15 @@ const COUNTED_FACTS: [&str; 18] = [
     "heatbreak.actual_c",
     "heatbreak.target_c",
     "heat_warnings",
+    "bed.z_mm",
+    "bed.expected_z_mm",
+    "bed.lowered_mm",
+    "camera_view",
 ];
 
 /// The facts counted whole: every field of each is counted, so its key and
 /// its braces are what the facts add too.
-const COUNTED_OBJECTS: [&str; 2] = ["chamber", "heatbreak"];
+const COUNTED_OBJECTS: [&str; 3] = ["chamber", "heatbreak", "bed"];
 
 /// How many objects the long plate labels: eight guards and eight pads.
 const OBJECTS: usize = 16;
@@ -262,7 +268,8 @@ fn without(facts: &Value, fact: &str) -> Option<String> {
 
 /// The facts the workload names: the slicer's plan at the layer naming the
 /// most types, every chamber and heatbreak field written, a chamber target
-/// the printer never received, and that warning standing.
+/// the printer never received, that warning standing, and the bed lowered
+/// below the plan's height with the camera judged in place.
 fn workload_context(index: &GcodeIndex) -> (PrintContext, Option<usize>, usize, usize) {
     let (most_types, position) = index.busiest_layer().expect("the plate plans layers");
     let plan = index.plan_at(position);
@@ -306,6 +313,21 @@ fn workload_context(index: &GcodeIndex) -> (PrintContext, Option<usize>, usize, 
         target_c: Some(36.0),
     });
     context.heat_warnings = vec![ChamberHeatCause::TargetNotSent];
+    // The bed parked below the layer measured, every height written to the
+    // hundredth, and the longer of the camera's two verdicts.
+    let hundredths = (context
+        .slicer
+        .as_ref()
+        .and_then(|plan| plan.z_mm)
+        .expect("the layer measured has a height")
+        * 100.0)
+        .round()
+        + 1.0;
+    context.bed = Some(BedFacts::at(
+        (hundredths + 4_999.0) / 100.0,
+        Some(hundredths / 100.0),
+    ));
+    context.camera_view = Some(CameraView::InPlace);
     (context, layer, most_types, objects)
 }
 

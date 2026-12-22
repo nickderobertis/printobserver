@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the server judged of a check's frame against the camera's landmarks.",
+  "oneOf": [
+    {
+      "const": "in_place",
+      "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+      "type": "string"
+    },
+    {
+      "const": "moved",
+      "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+      "type": "string"
+    }
+  ],
+  "title": "CameraView"
+}

@@ -15,6 +15,7 @@
 //! this domain's to collect: a domain that adds a fact a turn should see edits
 //! this crate and regenerates the clients, and nothing central.
 
+use crate::bed::{BedFacts, CameraView};
 use crate::chamber::{ChamberFacts, ChamberHeatCause, HeatbreakFacts};
 use crate::gcode_index::{
     BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
@@ -88,6 +89,15 @@ pub struct PrintContext {
     /// has recorded none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_resume: Option<LastResume>,
+    /// The bed's height as the printer last reported it, the plan's height at
+    /// the job's position and how far below it the bed stands; absent while no
+    /// position report stands ([`crate::bed`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bed: Option<BedFacts>,
+    /// What the server judged of the check's frame against the camera's
+    /// landmarks; absent when it judged none, as for a read outside a check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_view: Option<CameraView>,
 }
 
 impl Sample for PrintContext {
@@ -111,6 +121,8 @@ impl Sample for PrintContext {
                 ChamberHeatCause::ChamberHot,
             ],
             last_resume: Some(LastResume::sample_full()),
+            bed: Some(BedFacts::sample_full()),
+            camera_view: Some(CameraView::sample_full()),
         }
     }
 
@@ -131,6 +143,8 @@ impl Sample for PrintContext {
             heatbreak: None,
             heat_warnings: Vec::new(),
             last_resume: None,
+            bed: None,
+            camera_view: None,
         }
     }
 }
@@ -243,6 +257,18 @@ pub struct AgentContext {
     /// whether its file position has advanced since. Absent when none is recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_resume: Option<LastResume>,
+    /// The bed's height as the printer last reported it (`z_mm`), the plan's
+    /// height at the job's position (`expected_z_mm`) and, when it stands more
+    /// than 5 mm below that, how far (`lowered_mm`): a printer stopped or
+    /// paused lowers it, so the part looks lower and smaller while the camera
+    /// has not moved. Absent while no position report stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bed: Option<BedFacts>,
+    /// Whether the check's frame shows the camera `in_place` or `moved`, by
+    /// its landmarks: the one fact that says the camera moved. Absent when the
+    /// server could not judge it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_view: Option<CameraView>,
 }
 
 /// One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]
@@ -503,6 +529,8 @@ impl PrintContext {
             heatbreak: self.heatbreak.clone(),
             heat_warnings: self.heat_warnings.clone(),
             last_resume: self.last_resume.clone(),
+            bed: self.bed.clone(),
+            camera_view: self.camera_view,
         }
     }
 }

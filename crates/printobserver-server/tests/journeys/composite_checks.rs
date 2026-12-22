@@ -67,13 +67,13 @@ pub(crate) const FILE: &str = "jar-top.gcode";
 const PATIENCE: Duration = Duration::from_secs(90);
 
 /// The recorded case the frames are of.
-const PETG: &str = "jar-top-petg-healthy";
+pub(crate) const PETG: &str = "jar-top-petg-healthy";
 
 /// Its healthy first layer, which the alignment is decided on.
-const FIRST_LAYER: &str = "agent-007-obs-121230-p01.3.jpg";
+pub(crate) const FIRST_LAYER: &str = "agent-007-obs-121230-p01.3.jpg";
 
 /// Three later frames of it, each a different picture.
-const FRAMES: [&str; 3] = [
+pub(crate) const FRAMES: [&str; 3] = [
     "agent-018-obs-123246-p24.5.jpg",
     "agent-027-obs-124858-p38.9.jpg",
     "agent-028-obs-125100-p39.7.jpg",
@@ -142,7 +142,7 @@ pub(crate) fn index_of(bytes: &[u8], spool: &Path) -> GcodeIndex {
 }
 
 /// A file position inside the first layer at or above `z`.
-fn position_at(index: &GcodeIndex, bytes: usize, z: f64) -> u64 {
+pub(crate) fn position_at(index: &GcodeIndex, bytes: usize, z: f64) -> u64 {
     let size = u64::try_from(bytes).expect("a size");
     (0..size)
         .step_by(500)
@@ -158,7 +158,7 @@ fn position_at(index: &GcodeIndex, bytes: usize, z: f64) -> u64 {
 
 /// A file position at or past `from` whose layer lays the part itself, or
 /// whose layer lays its supports alone, as `part` asks.
-fn position_laying(index: &GcodeIndex, bytes: usize, from: u64, part: bool) -> u64 {
+pub(crate) fn position_laying(index: &GcodeIndex, bytes: usize, from: u64, part: bool) -> u64 {
     let size = u64::try_from(bytes).expect("a size");
     (from..size)
         .step_by(997)
@@ -193,7 +193,7 @@ fn moved_calibration(calibration: &Value) -> Value {
 
 /// A frame moved `by` pixels right, its uncovered edge black: what a camera
 /// knocked out of place shows, inside every landmark's search radius.
-fn shifted(bytes: &[u8], by: u32) -> Vec<u8> {
+pub(crate) fn shifted(bytes: &[u8], by: u32) -> Vec<u8> {
     let source = image::load_from_memory(bytes).expect("a frame").to_rgb8();
     let moved = image::RgbImage::from_fn(source.width(), source.height(), |x, y| {
         if x < by {
@@ -2333,9 +2333,11 @@ async fn measured_finding_resumes_once_the_printers_own_stop_has_ended() {
         assert!(tokio::time::Instant::now() < deadline, "the stop ends");
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    let before = read_handed(&runs[1])
+    // The stop's frame, its bed parked below the plan's height, is no frame a
+    // later check is measured against: the check before the stop is.
+    let before = read_handed(&runs[0])
         .frame_captured_at
-        .expect("the stop's check says when its frame was captured");
+        .expect("the check before the stop says when its frame was captured");
     alert(&started.server, &detector.url()).await;
     let runs = journey.runs(2 + FINDING_REFUSALS).await;
     let found = moved_finding(before);

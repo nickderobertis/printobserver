@@ -40,7 +40,7 @@ use crate::composite_checks::{
     slice,
 };
 use crate::lean_checks::handed;
-use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, RECORDED_STALL};
 
 /// The installer whose template the journeys run.
 const INSTALLER: &str = "scripts/install.sh";
@@ -336,13 +336,15 @@ async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
 }
 
 /// An alert at the printer's own stop is handed no measured finding, though
-/// `OctoPrint` goes on saying the print is printing and its check is drawn
-/// and measured as any other: the firmware has parked the head and lowered the
-/// bed off the plan's height, so the frame shows the funnel's walls on bare
-/// sheet where the frame before had it — measured as a part off its place —
-/// where nothing moved, and the stop holds the print without a pause from
-/// anybody. The check before the stop, over the sound funnel, is told nothing
-/// of a finding either.
+/// `OctoPrint` goes on saying the print is printing: the firmware has parked
+/// the head and lowered the bed 50 mm off the plan's height, as the recorded
+/// position reports say, so the frame shows the funnel's walls on bare sheet
+/// where the frame before had it where nothing moved, and the stop holds the
+/// print without a pause from anybody. Its check is told the bed's height
+/// beside the plan's, the camera in place, and is shown the whole frame for
+/// the lowered bed rather than the plan drawn at a height the bed is not at.
+/// The check before the stop, over the sound funnel, is told nothing of a
+/// finding either.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_alert_at_the_printers_own_stop_is_handed_no_measured_finding() {
     let bytes = slice(SLICE);
@@ -391,9 +393,8 @@ async fn an_alert_at_the_printers_own_stop_is_handed_no_measured_finding() {
     // The extruder stalls: the firmware parks the head and lowers the bed at
     // its own screen, the job still reading `Printing`.
     job_at(&journey, bytes.len(), parked.position, false);
-    journey
-        .octoprint
-        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    journey.octoprint.pushes_logs(&RECORDED_STALL);
+    journey.octoprint.pushes_logs(&[BUSY_PAUSED_FOR_USER]);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     while payloads(&history(&server, print_id).await, "printer_stop_reached").is_empty() {
         assert!(
@@ -406,8 +407,17 @@ async fn an_alert_at_the_printers_own_stop_is_handed_no_measured_finding() {
     alert(&server, &detector.url()).await;
     let runs = journey.runs(2).await;
     let shown = situation(&runs[1]);
-    assert_eq!(shown["image_kind"], "three_panel", "{shown:#}");
+    assert_eq!(shown["image_kind"], "whole_frame", "{shown:#}");
+    assert_eq!(shown["image_fallback"]["code"], "bed_lowered", "{shown:#}");
     assert_eq!(shown["printer_state"], "printing", "{shown:#}");
+    let (prompt, _) = handed(&runs[1]);
+    let facts = block_under(&prompt, "## The print's facts");
+    assert_eq!(
+        facts["bed"],
+        json!({ "z_mm": 69.0, "expected_z_mm": parked.z_mm, "lowered_mm": 50.0 }),
+        "{facts:#}"
+    );
+    assert_eq!(facts["camera_view"], "in_place", "{facts:#}");
     assert_eq!(
         measured_section(&runs[1]),
         None,
