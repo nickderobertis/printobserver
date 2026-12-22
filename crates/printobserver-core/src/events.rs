@@ -546,8 +546,12 @@ impl Supervisor {
         // abandoned, because dropping what was opened revokes too.
         let opened = self.open_turn(print.id, image_path.is_some());
         self.forget_acknowledged_by_turn(print.id);
-        let running = situation.printer_state == Some(PrinterState::Printing);
-        let access = self.stop_aware(print.id, opened.access());
+        // A print the printer holds at its own stop is stopped already, though
+        // `OctoPrint` may go on saying `Printing`: a `stop` there asks for no
+        // pause, which would stop it again once a person continues it.
+        let held_by_printer = self.printer_stop_open(print.id);
+        let running = situation.printer_state == Some(PrinterState::Printing) && !held_by_printer;
+        let access = self.stop_aware(print.id, opened.access(), held_by_printer);
         let turn = self
             .agent()
             .run_turn(
@@ -956,11 +960,13 @@ impl Supervisor {
 
     /// A turn's issuer that also says whether the turn asked to stop its print
     /// and whether a pause or cancel was carried out, each forgotten first so
-    /// the turn starts with neither.
+    /// the turn starts with neither, and whether the printer held the print at
+    /// its own stop when the turn began.
     fn stop_aware(
         &self,
         print_id: PrintId,
         inner: std::sync::Arc<dyn printobserver_supervisor_api::TurnAccess>,
+        held_by_printer: bool,
     ) -> std::sync::Arc<StopAware> {
         self.forget_stop_asked(print_id);
         self.forget_stop_carried_out(print_id);
@@ -969,6 +975,7 @@ impl Supervisor {
             print_id,
             stops: std::sync::Arc::clone(&self.stopped_by_turn),
             carried_out: std::sync::Arc::clone(&self.stop_carried_out_by_turn),
+            held_by_printer,
         })
     }
 
@@ -1439,6 +1446,8 @@ struct StopAware {
     stops: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
     /// The prints whose running turn has had a pause or cancel carried out.
     carried_out: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
+    /// Whether the printer held the print at its own stop when the turn began.
+    held_by_printer: bool,
 }
 
 impl printobserver_supervisor_api::TurnAccess for StopAware {
@@ -1462,6 +1471,10 @@ impl printobserver_supervisor_api::TurnAccess for StopAware {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(&self.print_id)
+    }
+
+    fn printer_holds_the_print(&self) -> bool {
+        self.held_by_printer
     }
 }
 
