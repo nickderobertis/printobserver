@@ -3,21 +3,26 @@
 //!
 //! The print is the PETG funnel of `tests/real-prints/petg-funnel-stalls-and-hairs`:
 //! its extruder stalled twice, the firmware parked the head and lowered the bed
-//! each time, a person resumed it, and hairs grew over its sloped top. Its
-//! frames are plain copies in `printobserver-panels`' fixtures and its slice the
-//! core's plain copy of the file it printed, so every file position is the
-//! print's own. The server is the real composition over the scripted
-//! `OctoPrint` and a scripted camera, as the composite-check journeys run it,
-//! configured with `core-one-2026-11-29.json`, the calibration the case names.
+//! each time, a person resumed it, and hairs grew over its sloped top. What
+//! each frame is — its layer, its height, and whether the head was parked — and
+//! the calibration it is drawn through are read from the case's own
+//! `case.json`, and where each was taken from the frames' manifest in
+//! `printobserver-panels`' fixtures, which holds every position to the frame's
+//! recorded progress through the file. The frames are plain copies there, and
+//! the slice the core's plain copy of the file it printed, so every file
+//! position is the print's own. The server is the real composition over the
+//! scripted `OctoPrint` and a scripted camera, as the composite-check journeys
+//! run it.
 //!
-//! The recording kept no frame of the first layer, so the alignment is decided
-//! as the operator's recheck of the camera decides it, on the case's first
-//! frame at its own position; each check is then held open while the journey
-//! moves the job to the next frame's recorded position, so every check reads
-//! exactly the frame and position the case records. A frame of the head parked
-//! at the printer's own stop shows the bed lowered off the plan's height, so it
-//! is checked while the printer reports the print paused, and shown the whole
-//! frame for it.
+//! The recording kept no frame of the first layer, and the operator's recheck
+//! of the camera on its first kept frame, far above that layer, leaves the
+//! alignment pending: so the journey writes the passed verdict the case records
+//! in its place, as the real-print replay does. Each check is then held open
+//! while the journey moves the job to the next frame's recorded position, so
+//! every check reads exactly the frame and position the case records. A frame
+//! of the head parked at the printer's own stop shows the bed lowered off the
+//! plan's height, so it is checked while the printer reports the print paused,
+//! and shown the whole frame for it.
 
 use core::time::Duration;
 use std::path::PathBuf;
@@ -48,91 +53,82 @@ const SLICE: &str = "petg-funnel.gcode";
 /// held again before the next one starts.
 const INTERVAL_S: i64 = 2;
 
-/// One kept frame: its file, the position the case records it at, the layer
-/// and height the plan has there, and whether the head was parked at the
+/// The most a G-code line of the slice holds, which a recorded position may
+/// stand from its progress through the file.
+const LONGEST_LINE: f64 = 256.0;
+
+/// One kept frame: its file, the position it was taken at, the layer and
+/// height the case records there, and whether the head was parked at the
 /// printer's own stop, its bed lowered off that height.
 struct Kept {
-    file: &'static str,
+    file: String,
     position: u64,
-    layer: usize,
+    layer: u64,
     z_mm: f64,
     parked: bool,
 }
 
-/// Every frame the case keeps, in the order they were taken, at the position
-/// `tests/real-prints/petg-funnel-stalls-and-hairs/case.json` records each.
-const KEPT: [Kept; 8] = [
-    Kept {
-        file: "01-sound.jpg",
-        position: 3_655_190,
-        layer: 137,
-        z_mm: 18.98,
-        parked: false,
-    },
-    Kept {
-        file: "02-head-parked.jpg",
-        position: 3_691_111,
-        layer: 138,
-        z_mm: 19.0,
-        parked: true,
-    },
-    Kept {
-        file: "03-resumed-after-stall.jpg",
-        position: 3_742_013,
-        layer: 140,
-        z_mm: 19.38,
-        parked: false,
-    },
-    Kept {
-        file: "04-first-hairs.jpg",
-        position: 4_340_337,
-        layer: 164,
-        z_mm: 22.58,
-        parked: false,
-    },
-    Kept {
-        file: "05-hairs-head-parked.jpg",
-        position: 4_563_097,
-        layer: 172,
-        z_mm: 23.6,
-        parked: true,
-    },
-    Kept {
-        file: "06-hairs-steady.jpg",
-        position: 4_766_017,
-        layer: 180,
-        z_mm: 24.6,
-        parked: false,
-    },
-    Kept {
-        file: "07-hairs-denser.jpg",
-        position: 5_555_317,
-        layer: 206,
-        z_mm: 28.4,
-        parked: false,
-    },
-    Kept {
-        file: "08-hairs-heavy.jpg",
-        position: 5_655_248,
-        layer: 209,
-        z_mm: 29.0,
-        parked: false,
-    },
-];
+/// The repository's root.
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
 
-/// The layers the print's plan lays.
-const LAYERS: usize = 212;
-
-/// The calibration the case names.
-fn calibration() -> Value {
+/// One committed JSON document, from the repository's root.
+fn document(relative: &str) -> Value {
     printobserver_types::serde_json::from_slice(
-        &std::fs::read(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../tests/real-prints/cameras/core-one-2026-11-29.json"),
-        )
-        .expect("the committed calibration"),
+        &std::fs::read(root().join(relative)).unwrap_or_else(|error| panic!("{relative}: {error}")),
     )
-    .expect("JSON")
+    .unwrap_or_else(|error| panic!("{relative}: {error}"))
+}
+
+/// The case's own record.
+fn case() -> Value {
+    document(&format!("tests/real-prints/{CASE}/case.json"))
+}
+
+/// Every frame the case keeps, in the order they were taken: what the case
+/// records of each, and the position the frames' manifest records it at, held
+/// to the frame's recorded progress through a file of `size` bytes.
+fn kept(size: usize) -> Vec<Kept> {
+    let manifest = document("crates/printobserver-panels/tests/fixtures/frames.json");
+    let size = f64::from(u32::try_from(size).expect("a slice under 4 GB"));
+    case()["frames"]
+        .as_array()
+        .expect("the case's frames")
+        .iter()
+        .map(|recorded| {
+            let file = recorded["file"].as_str().expect("a file").to_owned();
+            let entry = manifest["frames"]
+                .as_array()
+                .expect("the manifest's frames")
+                .iter()
+                .find(|entry| entry["case"] == CASE && entry["file"] == file.as_str())
+                .unwrap_or_else(|| panic!("the manifest copies {file}"));
+            let position = entry["file_position_bytes"].as_u64().expect("a position");
+            let progress = recorded["progress_pct"].as_f64().expect("a progress");
+            let at = f64::from(u32::try_from(position).expect("a position under 4 GB"));
+            assert!(
+                (progress / 100.0 * size - at).abs() <= LONGEST_LINE,
+                "{file}: position {position} is not its progress {progress}% through the file"
+            );
+            Kept {
+                position,
+                layer: recorded["layer"].as_u64().expect("a layer"),
+                z_mm: recorded["z_mm"].as_f64().expect("a height"),
+                parked: recorded.get("not_at_print_height").is_some(),
+                file,
+            }
+        })
+        .collect()
+}
+
+/// The calibration the case names, relative to its own directory.
+fn calibration() -> Value {
+    let named = case()["camera_calibration"]
+        .as_str()
+        .expect("the case names a calibration")
+        .to_owned();
+    document(&format!("tests/real-prints/{CASE}/{named}"))
 }
 
 /// The job at `position`, printing, or paused there.
@@ -158,10 +154,10 @@ fn situation(seen: &Value) -> Value {
 }
 
 /// Serve the print's checks, the camera answering every kept frame in turn.
-async fn serving(journey: &Journey) -> (Running, ScriptedHost) {
+async fn serving(journey: &Journey, kept: &[Kept]) -> (Running, ScriptedHost) {
     let host = ScriptedHost::answering(
-        KEPT.iter()
-            .map(|kept| Scripted::frame(frame(CASE, kept.file)))
+        kept.iter()
+            .map(|kept| Scripted::frame(frame(CASE, &kept.file)))
             .collect(),
     )
     .await;
@@ -177,17 +173,7 @@ async fn serving(journey: &Journey) -> (Running, ScriptedHost) {
 /// What the case records of its alignment in place of a first-layer frame,
 /// read from its `case.json`: the offset of the passed verdict the replay writes.
 fn recorded_alignment_offset() -> f64 {
-    let case: Value = printobserver_types::serde_json::from_slice(
-        &std::fs::read(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../tests/real-prints")
-                .join(CASE)
-                .join("case.json"),
-        )
-        .expect("the case's record"),
-    )
-    .expect("JSON");
-    case["no_first_layer_frame"]["offset_px"]
+    case()["no_first_layer_frame"]["offset_px"]
         .as_f64()
         .expect("the case records its alignment")
 }
@@ -196,7 +182,7 @@ fn recorded_alignment_offset() -> f64 {
 /// three-panel image at the frame's recorded layer and height, or, for the
 /// head parked off the plan's height, the whole frame because the print is
 /// paused, told at the first such check and named no more after it.
-fn held_to_its_record(kept: &Kept, shown: &Value, told_paused: &mut bool) {
+fn held_to_its_record(kept: &Kept, layers: usize, shown: &Value, told_paused: &mut bool) {
     let note = shown["image"].as_str().unwrap_or_default();
     if kept.parked {
         assert_eq!(
@@ -232,7 +218,7 @@ fn held_to_its_record(kept: &Kept, shown: &Value, told_paused: &mut bool) {
         );
         assert!(
             note.contains(&format!(
-                "panel 1: layer {}/{LAYERS}, Z {:.2} mm",
+                "panel 1: layer {}/{layers}, Z {:.2} mm",
                 kept.layer, kept.z_mm
             )),
             "{} is drawn at layer {} (Z {}): {note}",
@@ -279,26 +265,32 @@ fn write_the_recorded_alignment(journey: &Journey, print_id: PrintId) {
 #[tokio::test(flavor = "multi_thread")]
 async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
     let bytes = slice(SLICE);
-    let journey = Journey::new(INSTALLER, &bytes, KEPT[0].position);
+    let kept = kept(bytes.len());
+    let layers = bytes
+        .split(|byte| *byte == b'\n')
+        .filter(|line| *line == b";LAYER_CHANGE")
+        .count();
+    let first = &kept[0];
+    let journey = Journey::new(INSTALLER, &bytes, first.position);
     let (print_id, verdict) = aligned(
         &journey,
         &calibration(),
-        frame(CASE, KEPT[0].file),
-        KEPT[0].position,
+        frame(CASE, &first.file),
+        first.position,
     )
     .await;
     assert_eq!(
         verdict,
         PrintAlignment::Pending,
         "a frame at layer {} is no frame to find the first layer on",
-        KEPT[0].layer
+        first.layer
     );
     write_the_recorded_alignment(&journey, print_id);
 
     let hold = journey.root.path().join("hold");
     std::fs::write(&hold, b"").expect("the hold is writable");
-    job_at(&journey, bytes.len(), KEPT[0].position, false);
-    let (server, _camera) = serving(&journey).await;
+    job_at(&journey, bytes.len(), first.position, false);
+    let (server, _camera) = serving(&journey, &kept).await;
     assert_eq!(adopted(&server).await, print_id);
     assert!(
         matches!(
@@ -309,8 +301,8 @@ async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
         server.print_alignment(print_id)
     );
     let mut told_paused = false;
-    for (count, kept) in KEPT.iter().enumerate() {
-        job_at(&journey, bytes.len(), kept.position, kept.parked);
+    for (count, one) in kept.iter().enumerate() {
+        job_at(&journey, bytes.len(), one.position, one.parked);
         if count > 0 {
             std::fs::remove_file(&hold).expect("the hold is removable");
             tokio::time::sleep(Duration::from_millis(400)).await;
@@ -318,7 +310,7 @@ async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
         }
         let seen = journey.runs(count + 1).await;
         let shown = situation(&seen[count]);
-        held_to_its_record(kept, &shown, &mut told_paused);
+        held_to_its_record(one, layers, &shown, &mut told_paused);
     }
     let _ = std::fs::remove_file(&hold);
 
@@ -329,10 +321,10 @@ async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
         .iter()
         .map(|view| view["frame_sha256"].as_str().unwrap_or_default().to_owned())
         .collect();
-    let drawn: std::collections::BTreeSet<String> = KEPT
+    let drawn: std::collections::BTreeSet<String> = kept
         .iter()
-        .filter(|kept| !kept.parked)
-        .map(|kept| sha256(&frame(CASE, kept.file)))
+        .filter(|one| !one.parked)
+        .map(|one| sha256(&frame(CASE, &one.file)))
         .collect();
     assert_eq!(judged, drawn, "{views:#?}");
     for view in &views {
