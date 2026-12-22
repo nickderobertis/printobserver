@@ -354,6 +354,49 @@ async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
     events
 }
 
+/// The print's history once `count` of its checks have been answered.
+async fn answered(server: &Running, print_id: PrintId, count: usize) -> Vec<Value> {
+    for _ in 0..300 {
+        let events = history(server, print_id).await;
+        if payloads(&events, "agent_assessment").len() >= count {
+            return events;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{count} checks were never answered");
+}
+
+/// Hold what the person reads of each answered check — the record its
+/// answer became — to the whole frame's reason, told once, whatever the
+/// agent wrote: the first check given a code carries that code and the
+/// message its turn was given, word for word, and a later check given the
+/// same code carries none. A code changing mid-print is told at its own
+/// first check, and the code that held before it is told no more on return.
+fn the_person_is_told_each_reason_once(
+    events: &[Value],
+    situations: &[&Value],
+    codes: &[Option<&str>],
+) {
+    let recorded = payloads(events, "agent_assessment");
+    assert!(recorded.len() >= situations.len(), "{recorded:#?}");
+    for ((record, situation), code) in recorded.iter().zip(situations).zip(codes) {
+        let fallback = &record["check_image"]["fallback"];
+        match code {
+            Some(code) => {
+                assert_eq!(fallback["code"], *code, "{record}");
+                assert_eq!(fallback, &situation["image_fallback"], "{record}");
+                assert!(
+                    fallback["message"]
+                        .as_str()
+                        .is_some_and(|message| !message.is_empty()),
+                    "{record}"
+                );
+            }
+            None => assert_eq!(fallback, &Value::Null, "told already: {record}"),
+        }
+    }
+}
+
 /// The payloads of one kind, oldest first.
 fn payloads(events: &[Value], kind: &str) -> Vec<Value> {
     events
@@ -754,6 +797,17 @@ async fn a_camera_moved_again_is_refused_until_a_fresh_correction_is_taken() {
     );
     let events = history(server, print_id).await;
     checks.release();
+    the_person_is_told_each_reason_once(
+        &answered(server, print_id, 5).await,
+        &[&first, &rejected, &covered, &refound_at, &after],
+        &[
+            Some("calibration_stale"),
+            Some("view_refit_rejected"),
+            Some("alignment_inconclusive"),
+            None,
+            None,
+        ],
+    );
 
     let views = payloads(&events, "camera_view_judged");
     let outcomes: Vec<&Value> = views.iter().map(|view| &view["outcome"]).collect();
