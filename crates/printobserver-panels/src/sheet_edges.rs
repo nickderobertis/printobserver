@@ -31,8 +31,8 @@
 //! 3. Panel 3 is each of the sheet's four corners, where its clips stand, as
 //!    the frame shows it — not unrolled, nothing turned — enlarged
 //!    [`CORNER_MAGNIFICATION`] times over the whole frame's scale and never to
-//!    less than [`CORNER_MIN_FRAME_SCALE`] times the frame's own size, two to
-//!    a row. A pale strand by a clip differs from the sheet by a few grey
+//!    less than [`CORNER_MIN_FRAME_SCALE`] times the frame's own size, in one
+//!    row, the image kept within [`SHOWN_UNSCALED_HEIGHT`]. A pale strand by a clip differs from the sheet by a few grey
 //!    levels and no hue, less than a clear sheet varies by, so nothing compared
 //!    can mark it; seen this close it is a band with edges along the rim,
 //!    where a clear sheet shows only its own printed marks. Each view reaches
@@ -71,9 +71,19 @@ pub const CORNER_MAGNIFICATION: f64 = 4.0;
 /// the frame's size.
 pub const CORNER_MIN_FRAME_SCALE: f64 = 3.0;
 
-/// Each corner's view in panel 3, in image pixels: two to a row of the whole
-/// frame's width.
-pub const CORNER_VIEW_SIZE: [u32; 2] = [634, 400];
+/// Each corner's view in panel 3 is this wide, in image pixels: four to a row
+/// of the whole frame's width.
+pub const CORNER_VIEW_WIDTH: u32 = 311;
+
+/// The tallest and shortest a corner's view is, in image pixels: as tall as the
+/// image has room for under [`SHOWN_UNSCALED_HEIGHT`], within these.
+pub const CORNER_VIEW_HEIGHTS: [u32; 2] = [311, 430];
+
+/// The tallest the image is made: the long side the supervising agent's
+/// harness shows an image at without scaling it down. Claude Code's file read
+/// shows a 1280x2396 image at 1068x2000, which would undo a sixth of every
+/// panel's enlargement.
+pub const SHOWN_UNSCALED_HEIGHT: u32 = 2000;
 
 /// Where in its view a corner pointing straight out of one side is placed, as a
 /// share of the view from that side: the rest reaches into the sheet.
@@ -477,7 +487,7 @@ fn draw_corners(image: &mut RgbImage, frame: &RgbImage, edges: &SheetEdges) {
             signed(y - ROW_LABEL_HEIGHT + 3),
             15.0,
             &if view.at_the_border {
-                format!("{} corner, where the sheet leaves the frame", view.name)
+                format!("{}, frame edge", view.name)
             } else {
                 format!("{} corner", view.name)
             },
@@ -509,8 +519,8 @@ fn magnification_label(times: f64) -> String {
     }
 }
 
-/// Each of the outline's four corners in a view of its own, two to a row from
-/// `top`, the upper two first: the view cut around the corner at `scale` image
+/// Each of the outline's four corners in a view of its own, in one row from
+/// `top`, left to right: the view cut around the corner at `scale` image
 /// pixels per frame pixel, reaching from the corner into the sheet.
 fn corner_views(
     outline: &[[f64; 2]],
@@ -524,15 +534,14 @@ fn corner_views(
     let middle = outline.iter().fold([0.0, 0.0], |sum, point| {
         [sum[0] + point[0] / count, sum[1] + point[1] / count]
     });
-    let [width, height] = CORNER_VIEW_SIZE;
+    let width = CORNER_VIEW_WIDTH;
+    let height = SHOWN_UNSCALED_HEIGHT
+        .saturating_sub(top + ROW_LABEL_HEIGHT + GAP_PX)
+        .clamp(CORNER_VIEW_HEIGHTS[0], CORNER_VIEW_HEIGHTS[1]);
     let span = [f64::from(width) / scale, f64::from(height) / scale];
-    // The upper two in the first row and the lower two in the second, each
-    // row left to right, as they lie in the frame.
+    // Left to right, as they lie in the frame.
     let mut found = corners(outline).map(|at| outline[at]);
-    found.sort_by(|a, b| a[1].total_cmp(&b[1]));
-    for row in found.chunks_mut(2) {
-        row.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    }
+    found.sort_by(|a, b| a[0].total_cmp(&b[0]));
     found
         .iter()
         .enumerate()
@@ -551,10 +560,7 @@ fn corner_views(
                 || corner[1] < margin
                 || corner[0] > f64::from(size[0]) - margin
                 || corner[1] > f64::from(size[1]) - margin;
-            let (column, row) = (
-                u32::try_from(index % 2).unwrap_or(0),
-                u32::try_from(index / 2).unwrap_or(0),
-            );
+            let column = u32::try_from(index).unwrap_or(0);
             CornerView {
                 name: facing(&[[away[0], away[1]]]),
                 at_the_border,
@@ -562,7 +568,7 @@ fn corner_views(
                 origin,
                 rect: [
                     column * (width + GAP_PX),
-                    top + row * (ROW_LABEL_HEIGHT + height + GAP_PX) + ROW_LABEL_HEIGHT,
+                    top + ROW_LABEL_HEIGHT,
                     width,
                     height,
                 ],

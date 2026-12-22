@@ -14,7 +14,8 @@
 
 use image::RgbImage;
 use printobserver_panels::{
-    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges, sheet_edges::DIMMED,
+    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges,
+    sheet_edges::{DIMMED, SHOWN_UNSCALED_HEIGHT},
 };
 
 use crate::support::{decoded, frame, root};
@@ -97,6 +98,11 @@ fn holds_the_shape(what: &str, edges: &SheetEdges, frame_width: u32) {
         edges.close_up_scale / edges.whole_scale
     );
     assert!(edges.height <= MAX_LONG_EDGE, "{what}: {}", edges.height);
+    assert!(
+        edges.height <= SHOWN_UNSCALED_HEIGHT,
+        "{what}: {} tall, which the agent's harness shows scaled down",
+        edges.height
+    );
     let tokens = edges.width.div_ceil(28) * edges.height.div_ceil(28);
     assert!(tokens <= MAX_IMAGE_TOKENS, "{what}: {tokens} image tokens");
     assert!(!edges.pieces.is_empty(), "{what}: no close-up");
@@ -481,6 +487,24 @@ fn panel_3_shows_each_corner_of_the_sheet_enlarged_at_least_three_times() {
             "{what}: panel 3 is {} grey levels off the frame",
             off / count
         );
+    }
+}
+
+/// The bed-and-sheet frames' pictures, a part-hidden sheet's among them, are
+/// held to the same shape, within the height the agent's harness shows an
+/// image unscaled.
+#[test]
+fn every_bed_and_sheet_picture_holds_the_shape() {
+    for file in [
+        "clear-smooth-pei-20261007-075606.jpg",
+        "clear-textured-20261010-061436.jpg",
+        "partial-smooth-pei-20261031-164529.jpg",
+        "partial-textured-20261008-140612.jpg",
+        "partial-textured-20261031-162215.jpg",
+    ] {
+        let edges = made("bed-and-sheet-check", file, None);
+        let width = decoded("bed-and-sheet-check", file).width();
+        holds_the_shape(file, &edges, width);
     }
 }
 
