@@ -44,6 +44,10 @@
 //!   The filament each stretch between changes feeds is the net of its
 //!   extrusion moves, counted as `OctoPrint`'s own reader counts what a print
 //!   fed, so a stretch's length is what the spool feeding it is charged.
+//! * `M141 S<c>`, `M191 S<c>` and `M191 R<c>` set the chamber's target, and
+//!   `M106 P3` and `M107 P3` its fans: each is kept, in file order, up to
+//!   [`CHAMBER_COMMAND_LIMIT`] of them, which is how a chamber command the
+//!   printer is sent is told to be the file's own rather than a person's.
 //!
 //! Everything else is a move or nothing to this reader: `G0`–`G3` with
 //! `G90`/`G91`, `M82`/`M83`, `G92` and `G28` are followed so that what laid
@@ -83,7 +87,7 @@ use core::task::{Context, Poll, Waker};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use printobserver_printer_api::GcodeSink;
+use printobserver_printer_api::{ChamberCommand, ChamberFanMode, GcodeSink};
 use printobserver_types::contract::Sample;
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
@@ -146,6 +150,9 @@ const NOT_THE_PART: &str = "Custom";
 
 /// What `M106` sets the fan to with no `S` word, and what full speed is.
 const FAN_FULL: f64 = 255.0;
+
+/// The fan number a Prusa firmware's chamber fans answer to.
+const CHAMBER_FAN: f64 = 3.0;
 
 /// The longest chord an arc's toolpath is cut into, in millimetres.
 const CHORD_MM: f64 = 0.5;
@@ -255,7 +262,14 @@ pub struct GcodeIndex {
     first_colour: Option<String>,
     /// The net filament the whole file feeds, in millimetres.
     extruded_mm: f64,
+    /// The chamber commands the file sends, in file order.
+    chamber: Vec<ChamberCommand>,
 }
+
+/// The most chamber commands one file's index keeps: a slice sets its chamber
+/// at its start and its end, and a file sending more is not one whose every
+/// command is worth holding.
+pub const CHAMBER_COMMAND_LIMIT: usize = 64;
 
 /// One planned change as the index holds it.
 #[derive(Debug, Clone, PartialEq)]
@@ -339,6 +353,14 @@ impl GcodeIndex {
                 .sum::<usize>()
             + self.change_minutes.capacity() * core::mem::size_of::<Mark<i64>>()
             + self.first_colour.as_ref().map_or(0, String::capacity)
+            + self.chamber.capacity() * core::mem::size_of::<ChamberCommand>()
+    }
+
+    /// Every chamber command the file sends, in file order: its targets and
+    /// its fan modes, up to [`CHAMBER_COMMAND_LIMIT`] of them.
+    #[must_use]
+    pub fn chamber_commands(&self) -> &[ChamberCommand] {
+        &self.chamber
     }
 
     /// Every change the file plans, in file order: none for a file that plans
@@ -1039,6 +1061,31 @@ pub struct PlannedChange {
     pub color: Option<String>,
 }
 
+impl PlannedChange {
+    /// The change named whole, as a person reads it and an agent is to quote
+    /// it: `planned colour change 2, at layer 40, to #000000`, numbered from 1
+    /// in file order. Its number, layer and colour are one phrase so an answer
+    /// never pairs the number with another layer: replayed, an agent given
+    /// them apart named the second change of the two-colour print `at layer
+    /// 45`, the layer then printing.
+    #[must_use]
+    pub fn named(&self) -> String {
+        let number = self.index.saturating_add(1);
+        match self.kind {
+            PlannedChangeKind::ColorChange => format!(
+                "planned colour change {number}, at layer {}, to {}",
+                self.layer,
+                self.color
+                    .as_deref()
+                    .unwrap_or("a colour the file does not name")
+            ),
+            PlannedChangeKind::Pause => {
+                format!("planned pause {number}, at layer {}", self.layer)
+            }
+        }
+    }
+}
+
 /// One stretch of the print between its planned changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
@@ -1395,6 +1442,8 @@ pub struct IndexBuilder {
     /// How many layers had begun when material was last laid: the layer being
     /// read has laid material when it equals the layers begun.
     laid_in_layers: usize,
+    /// The chamber commands so far.
+    chamber: Vec<ChamberCommand>,
 }
 
 /// A planned change as the reader has seen it so far: its layer is settled
@@ -1591,6 +1640,7 @@ impl IndexBuilder {
             change_minutes: self.change_minutes,
             first_colour: self.first_colour,
             extruded_mm: self.extruded_mm,
+            chamber: self.chamber,
             layers: self.layers,
             type_names: self.type_names,
             labelled_types: self.labelled_types,
@@ -1671,6 +1721,7 @@ impl IndexBuilder {
             ('M', Some(221)) => self.flow_factor(&words[1..]),
             ('M', Some(106)) => self.fan_speed(&words[1..], Fan::Set),
             ('M', Some(107)) => self.fan_speed(&words[1..], Fan::Off),
+            ('M', Some(code @ (141 | 191))) => self.chamber_target(code, &words[1..]),
             ('M', Some(486)) => self.object(raw, &words[1..]),
             ('M', Some(600)) => self.planned(PlannedChangeKind::ColorChange),
             ('M', Some(601)) => self.planned(PlannedChangeKind::Pause),
@@ -1947,8 +1998,41 @@ impl IndexBuilder {
         }
     }
 
-    /// `M106 S<speed>` or `M107`: the part-cooling fan, in percent.
+    /// `M141 S<c>`, or `M191 S<c>` or `R<c>`: the chamber's target.
+    fn chamber_target(&mut self, code: u32, words: &[Word]) {
+        let target =
+            number(words, 'S').or_else(|| (code == 191).then(|| number(words, 'R')).flatten());
+        if let Some(target_c) = target {
+            self.keep_chamber(ChamberCommand::Target { target_c });
+        }
+    }
+
+    /// Keep one chamber command, up to [`CHAMBER_COMMAND_LIMIT`] of them.
+    fn keep_chamber(&mut self, command: ChamberCommand) {
+        if self.chamber.len() < CHAMBER_COMMAND_LIMIT {
+            self.chamber.push(command);
+        }
+    }
+
+    /// `M106 S<speed>` or `M107`: the part-cooling fan, in percent; with
+    /// `P3`, the chamber's fans, `R` handing them back to the firmware.
     fn fan_speed(&mut self, words: &[Word], command: Fan) {
+        if number(words, 'P') == Some(CHAMBER_FAN) {
+            let mode = match command {
+                Fan::Off => ChamberFanMode::Percent { percent: 0.0 },
+                Fan::Set if words.iter().any(|word| char::from(word.letter) == 'R') => {
+                    ChamberFanMode::Automatic
+                }
+                Fan::Set => {
+                    let speed = number(words, 'S').unwrap_or(FAN_FULL);
+                    ChamberFanMode::Percent {
+                        percent: (speed.clamp(0.0, FAN_FULL) / FAN_FULL * 100.0).round(),
+                    }
+                }
+            };
+            self.keep_chamber(ChamberCommand::Fans { mode });
+            return;
+        }
         if number(words, 'P').is_some_and(|fan| fan != 0.0) {
             return;
         }

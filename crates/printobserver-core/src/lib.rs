@@ -52,6 +52,7 @@ pub mod actions;
 pub mod block_on;
 pub mod bounds;
 pub mod camera_check;
+pub mod chamber;
 pub mod check_image;
 pub mod clock;
 pub mod closing;
@@ -91,6 +92,11 @@ pub use accounting::{ChargeRule, UNTRACKED_REASON, charge_rule};
 pub use actions::{ActionOutcome, reported_value};
 pub use block_on::block_on;
 pub use bounds::{Bounds, effective_bounds};
+pub use chamber::{
+    CHAMBER_HOT_OVER_C, ChamberFacts, ChamberHeatCause, ChamberHeatClearedPayload,
+    ChamberHeatWarningPayload, HEATBREAK_HOT_OVER_C, HOT_FOR, HeatbreakFacts, READING_FRESH_FOR,
+    RESEND_REASON, SENT_WAIT, resend_command,
+};
 pub use check_image::{
     CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, PlanPosition,
     ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM, WHOLE_FRAME_WASTE_CLAUSE,

@@ -1,5 +1,5 @@
 //! The types this port declares into the schema set — the three snapshots,
-//! the closed set of adjustables, and the facts
+//! the closed set of adjustables, how a chamber's fans run, and the facts
 //! of a file, the filament it uses and what it printed — each with its
 //! canonical values.
 //!
@@ -8,8 +8,8 @@
 //! at its boundary — so the two read one list rather than each keeping its own.
 
 use printobserver_printer_api::{
-    Adjustable, ErrorSource, FileFacts, FilePrint, Footprint, HeaterSnapshot, JobError,
-    JobSnapshot, PauseTransition, PrintedExtent, PrinterSnapshot, ToolFilament,
+    Adjustable, ChamberFanMode, ErrorSource, FileFacts, FilePrint, Footprint, HeaterSnapshot,
+    JobError, JobSnapshot, PauseTransition, PrintedExtent, PrinterSnapshot, ToolFilament,
 };
 use printobserver_types::contract::TypeContract;
 
@@ -17,6 +17,7 @@ use printobserver_types::contract::TypeContract;
 pub fn declared() -> Vec<TypeContract> {
     vec![
         TypeContract::of::<Adjustable>("Adjustable"),
+        TypeContract::of::<ChamberFanMode>("ChamberFanMode"),
         TypeContract::of::<ErrorSource>("ErrorSource"),
         TypeContract::of::<FileFacts>("FileFacts"),
         TypeContract::of::<FilePrint>("FilePrint"),

@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-263 types. The set is every type any crate declares under
+269 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -520,6 +520,16 @@ Declared by `printobserver-server`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -691,7 +701,7 @@ Declared by `printobserver-server`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -984,7 +994,7 @@ Declared by `printobserver-server`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -1522,6 +1532,68 @@ Declared by `printobserver-server`.
           "properties": {
             "action": {
               "const": "set_fan_percent",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "duration_s": {
+              "description": "How long the change stands for, in whole seconds.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "The percentage asked for.",
+              "format": "double",
+              "type": "number"
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "percent",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+          "properties": {
+            "action": {
+              "const": "restore_chamber",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+          "properties": {
+            "action": {
+              "const": "set_chamber_fan",
               "type": "string"
             },
             "actor": {
@@ -3066,6 +3138,16 @@ Declared by `printobserver-core`.
       "type": "string"
     },
     {
+      "const": "restore_chamber",
+      "description": "Send the chamber's standing target and fan mode again.",
+      "type": "string"
+    },
+    {
+      "const": "set_chamber_fan",
+      "description": "Hold the chamber's fans at a percentage.",
+      "type": "string"
+    },
+    {
       "const": "acknowledge_failure",
       "description": "Acknowledge a failure event.",
       "type": "string"
@@ -3185,6 +3267,16 @@ Declared by `printobserver-core`.
         {
           "const": "set_fan_percent",
           "description": "Set the fan percentage.",
+          "type": "string"
+        },
+        {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
           "type": "string"
         },
         {
@@ -3308,7 +3400,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -3466,7 +3558,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -4004,6 +4096,68 @@ Declared by `printobserver-core`.
           "properties": {
             "action": {
               "const": "set_fan_percent",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "duration_s": {
+              "description": "How long the change stands for, in whole seconds.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "The percentage asked for.",
+              "format": "double",
+              "type": "number"
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "percent",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+          "properties": {
+            "action": {
+              "const": "restore_chamber",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+          "properties": {
+            "action": {
+              "const": "set_chamber_fan",
               "type": "string"
             },
             "actor": {
@@ -5502,6 +5656,16 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -5560,7 +5724,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -7214,7 +7378,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -7573,6 +7737,68 @@ Declared by `printobserver-core`.
           "properties": {
             "action": {
               "const": "set_fan_percent",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "duration_s": {
+              "description": "How long the change stands for, in whole seconds.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "The percentage asked for.",
+              "format": "double",
+              "type": "number"
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "percent",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+          "properties": {
+            "action": {
+              "const": "restore_chamber",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+          "properties": {
+            "action": {
+              "const": "set_chamber_fan",
               "type": "string"
             },
             "actor": {
@@ -7882,7 +8108,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -8275,6 +8501,68 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
+          "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+          "properties": {
+            "action": {
+              "const": "restore_chamber",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+          "properties": {
+            "action": {
+              "const": "set_chamber_fan",
+              "type": "string"
+            },
+            "actor": {
+              "$ref": "#/$defs/Actor",
+              "description": "Who is asking."
+            },
+            "duration_s": {
+              "description": "How long the change stands for, in whole seconds.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "percent": {
+              "description": "The percentage asked for.",
+              "format": "double",
+              "type": "number"
+            },
+            "reason": {
+              "description": "Why the actor is asking for this.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "percent",
+            "reason",
+            "actor"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Acknowledge a failure event, with a disposition.",
           "properties": {
             "action": {
@@ -8525,7 +8813,7 @@ Declared by `printobserver-printer-api`.
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One thing an adjustment may change.",
-  "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+  "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
   "title": "Adjustable",
   "type": "string"
 }
@@ -8964,7 +9252,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -9271,6 +9559,103 @@ Declared by `printobserver-core`.
       },
       "type": "object"
     },
+    "ChamberFacts": {
+      "additionalProperties": false,
+      "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fan": {
+          "$ref": "#/$defs/ChamberFanMode",
+          "description": "How its fans run, as the last command the printer received says."
+        },
+        "target_c": {
+          "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_sent": {
+          "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        }
+      },
+      "required": [
+        "target_sent",
+        "fan",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
+    },
     "DetectorHealthStatus": {
       "description": "The failure detector's status, as the status and context reads answer it.",
       "oneOf": [
@@ -9309,7 +9694,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each adjustable may be set to, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -9348,6 +9733,33 @@ Declared by `printobserver-core`.
       "pattern": "^[a-z][a-z0-9_]*$",
       "title": "EventKind",
       "type": "string"
+    },
+    "HeatbreakFacts": {
+      "additionalProperties": false,
+      "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_c": {
+          "description": "Its target, as it last reported it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
     },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
@@ -9883,15 +10295,44 @@ Declared by `printobserver-core`.
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset, the chamber and the time they were read; the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
+  "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset and the time they were read (the chamber and the heatbreak are\nstated once, beside them, as `chamber` and `heatbreak`); the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
   "properties": {
     "bounds": {
       "$ref": "#/$defs/EffectiveBounds",
       "description": "The limits in force, so that the agent can see them before it asks."
     },
+    "chamber": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChamberFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The chamber: its reading (`null` when it reported none in the last\nminute), its standing target (`null` when nobody set one), whether the\nprinter received that target, and how its fans run. Absent only while\nthe printer has reported no chamber and no target stands for one."
+    },
     "detector": {
       "$ref": "#/$defs/DetectorHealthStatus",
       "description": "What the failure detector's status is for this print: whether it is\nscoring the print and has flagged it, or what it is otherwise."
+    },
+    "heat_warnings": {
+      "description": "The cause of every chamber or heatbreak warning standing now.",
+      "items": {
+        "$ref": "#/$defs/ChamberHeatCause"
+      },
+      "type": "array"
+    },
+    "heatbreak": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeatbreakFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The heatbreak: its reading (`null` when it reported none in the last\nminute) and its target. Absent only while the printer has reported\nnone."
     },
     "interventions": {
       "description": "The interventions still active.",
@@ -12496,6 +12937,311 @@ Declared by `printobserver-server`.
 }
 ```
 
+### ChamberFacts
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+  "properties": {
+    "actual_c": {
+      "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "fan": {
+      "$ref": "#/$defs/ChamberFanMode",
+      "description": "How its fans run, as the last command the printer received says."
+    },
+    "target_c": {
+      "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_sent": {
+      "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    }
+  },
+  "required": [
+    "target_sent",
+    "fan",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "ChamberFacts",
+  "type": "object"
+}
+```
+
+### ChamberFanMode
+
+Declared by `printobserver-printer-api`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the chamber's fans run.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+      "properties": {
+        "mode": {
+          "const": "automatic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "Held at a speed.",
+      "properties": {
+        "mode": {
+          "const": "percent",
+          "type": "string"
+        },
+        "percent": {
+          "description": "The speed, in percent of full.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mode",
+        "percent"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "ChamberFanMode"
+}
+```
+
+### ChamberHeatCause
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Why the chamber or the heatbreak is warned about.",
+  "oneOf": [
+    {
+      "const": "target_not_sent",
+      "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+      "type": "string"
+    },
+    {
+      "const": "chamber_hot",
+      "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+      "type": "string"
+    },
+    {
+      "const": "heatbreak_hot",
+      "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+      "type": "string"
+    }
+  ],
+  "title": "ChamberHeatCause"
+}
+```
+
+### ChamberHeatClearedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A cause a [`ChamberHeatWarningPayload`] named has ended.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/ChamberHeatCause",
+      "description": "The cause that ended."
+    },
+    "message": {
+      "description": "That it ended, in one plain sentence.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cause",
+    "message"
+  ],
+  "title": "ChamberHeatClearedPayload",
+  "type": "object",
+  "x-event-kind": "chamber_heat_cleared"
+}
+```
+
+### ChamberHeatWarningPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The chamber or the heatbreak needs a person's attention: written once per\ncause until it clears, and each gives the print's agent a turn at once.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/ChamberHeatCause",
+      "description": "Why."
+    },
+    "chamber_actual_c": {
+      "description": "The chamber's temperature as it was warned about, in degrees Celsius;\nabsent when it read none in the last minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heatbreak_actual_c": {
+      "description": "The heatbreak's temperature, likewise.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heatbreak_target_c": {
+      "description": "The heatbreak's own target, as it last reported it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "What is wrong and how to put it right, for a person, in plain\nsentences.",
+      "type": "string"
+    },
+    "target_c": {
+      "description": "The chamber's standing target, in degrees Celsius; absent when nobody\nset one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_sent": {
+      "description": "Whether the printer received that target. Both values are real: a\ntarget the host dropped was never sent.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    }
+  },
+  "required": [
+    "cause",
+    "target_sent",
+    "message"
+  ],
+  "title": "ChamberHeatWarningPayload",
+  "type": "object",
+  "x-event-kind": "chamber_heat_warning"
+}
+```
+
 ### ChargeKey
 
 Declared by `printobserver-core`.
@@ -13236,21 +13982,50 @@ Declared by `printobserver-server`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
     "AgentContext": {
       "additionalProperties": false,
-      "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset, the chamber and the time they were read; the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
+      "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset and the time they were read (the chamber and the heatbreak are\nstated once, beside them, as `chamber` and `heatbreak`); the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
       "properties": {
         "bounds": {
           "$ref": "#/$defs/EffectiveBounds",
           "description": "The limits in force, so that the agent can see them before it asks."
         },
+        "chamber": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChamberFacts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chamber: its reading (`null` when it reported none in the last\nminute), its standing target (`null` when nobody set one), whether the\nprinter received that target, and how its fans run. Absent only while\nthe printer has reported no chamber and no target stands for one."
+        },
         "detector": {
           "$ref": "#/$defs/DetectorHealthStatus",
           "description": "What the failure detector's status is for this print: whether it is\nscoring the print and has flagged it, or what it is otherwise."
+        },
+        "heat_warnings": {
+          "description": "The cause of every chamber or heatbreak warning standing now.",
+          "items": {
+            "$ref": "#/$defs/ChamberHeatCause"
+          },
+          "type": "array"
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeatbreakFacts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak: its reading (`null` when it reported none in the last\nminute) and its target. Absent only while the printer has reported\nnone."
         },
         "interventions": {
           "description": "The interventions still active.",
@@ -13660,6 +14435,103 @@ Declared by `printobserver-server`.
       },
       "type": "object"
     },
+    "ChamberFacts": {
+      "additionalProperties": false,
+      "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fan": {
+          "$ref": "#/$defs/ChamberFanMode",
+          "description": "How its fans run, as the last command the printer received says."
+        },
+        "target_c": {
+          "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_sent": {
+          "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        }
+      },
+      "required": [
+        "target_sent",
+        "fan",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
+    },
     "DetectorHealthStatus": {
       "description": "The failure detector's status, as the status and context reads answer it.",
       "oneOf": [
@@ -13698,7 +14570,7 @@ Declared by `printobserver-server`.
           "additionalProperties": false,
           "description": "The range each adjustable may be set to, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -13737,6 +14609,33 @@ Declared by `printobserver-server`.
       "pattern": "^[a-z][a-z0-9_]*$",
       "title": "EventKind",
       "type": "string"
+    },
+    "HeatbreakFacts": {
+      "additionalProperties": false,
+      "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_c": {
+          "description": "Its target, as it last reported it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
     },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
@@ -15000,7 +15899,7 @@ Declared by `printobserver-core`.
       "additionalProperties": false,
       "description": "The range each adjustable may be set to, inclusive.",
       "patternProperties": {
-        "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+        "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
           "$ref": "#/$defs/Range"
         }
       },
@@ -17227,6 +18126,42 @@ Declared by `printobserver-server`.
 }
 ```
 
+### HeatbreakFacts
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+  "properties": {
+    "actual_c": {
+      "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_c": {
+      "description": "Its target, as it last reported it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "actual_c",
+    "target_c"
+  ],
+  "title": "HeatbreakFacts",
+  "type": "object"
+}
+```
+
 ### HeatedTool
 
 Declared by `printobserver-core`.
@@ -18022,7 +18957,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -18194,7 +19129,7 @@ Declared by `printobserver-core`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -18516,7 +19451,7 @@ Declared by `printobserver-core`.
       "additionalProperties": false,
       "description": "The range each named adjustable may take, inclusive.",
       "patternProperties": {
-        "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+        "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
           "$ref": "#/$defs/Range"
         }
       },
@@ -19658,7 +20593,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -19696,6 +20631,17 @@ Declared by `printobserver-core`.
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak \u2014 the cooled part of the print head between the heater\nand the cold side \u2014 when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
@@ -20044,7 +20990,7 @@ Declared by `printobserver-server`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -20063,7 +21009,7 @@ Declared by `printobserver-server`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -20243,7 +21189,7 @@ Declared by `printobserver-core`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -22533,7 +23479,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -22571,6 +23517,17 @@ Declared by `printobserver-core`.
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak \u2014 the cooled part of the print head between the heater\nand the cold side \u2014 when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
@@ -23190,6 +24147,16 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -23248,7 +24215,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -30052,7 +31019,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -30520,6 +31487,68 @@ Declared by `printobserver-core`.
     },
     {
       "additionalProperties": false,
+      "description": "Send the chamber's standing target and fan mode to the printer again:\na person's own target and fan speed where one of theirs went through\n`OctoPrint` after the file's, and otherwise the file's own target with\nthe fans handed back to the firmware. It takes no value: nothing it\nsends is one the asker chose.",
+      "properties": {
+        "action": {
+          "const": "restore_chamber",
+          "type": "string"
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who is asking."
+        },
+        "reason": {
+          "description": "Why the actor is asking for this.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "reason",
+        "actor"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "Hold the chamber's fans at a percentage. Bounded, it puts back the fan\nmode that stood before it when it expires.",
+      "properties": {
+        "action": {
+          "const": "set_chamber_fan",
+          "type": "string"
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who is asking."
+        },
+        "duration_s": {
+          "description": "How long the change stands for, in whole seconds.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "percent": {
+          "description": "The percentage asked for.",
+          "format": "double",
+          "type": "number"
+        },
+        "reason": {
+          "description": "Why the actor is asking for this.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "percent",
+        "reason",
+        "actor"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
       "description": "Acknowledge a failure event, with a disposition.",
       "properties": {
         "action": {
@@ -30769,7 +31798,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -30779,6 +31808,103 @@ Declared by `printobserver-core`.
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "CameraCheckId",
       "type": "string"
+    },
+    "ChamberFacts": {
+      "additionalProperties": false,
+      "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fan": {
+          "$ref": "#/$defs/ChamberFanMode",
+          "description": "How its fans run, as the last command the printer received says."
+        },
+        "target_c": {
+          "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_sent": {
+          "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        }
+      },
+      "required": [
+        "target_sent",
+        "fan",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 \u00b0C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 \u00b0C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
     },
     "DetectorHealth": {
       "description": "The failure detector's status, and since when it has been so: `since` is `null` exactly while the status is `unchecked`. Evidence that the detector is scoring the print comes before its health check.",
@@ -30905,7 +32031,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each adjustable may be set to, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -31014,6 +32140,33 @@ Declared by `printobserver-core`.
       "description": "Where an event came from, as the bare string the domain that raised it declares for itself.",
       "title": "EventSource",
       "type": "string"
+    },
+    "HeatbreakFacts": {
+      "additionalProperties": false,
+      "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_c": {
+          "description": "Its target, as it last reported it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
     },
     "HeaterSnapshot": {
       "additionalProperties": false,
@@ -31250,7 +32403,7 @@ Declared by `printobserver-core`.
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -31739,7 +32892,7 @@ Declared by `printobserver-core`.
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -31777,6 +32930,17 @@ Declared by `printobserver-core`.
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak \u2014 the cooled part of the print head between the heater\nand the cold side \u2014 when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
@@ -32266,6 +33430,17 @@ Declared by `printobserver-core`.
       "$ref": "#/$defs/EffectiveBounds",
       "description": "The limits in force, so that the agent can see them before it asks."
     },
+    "chamber": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChamberFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The chamber: what it reads, its standing target, whether the printer\nreceived that target, and how its fans run. Absent only while the\nprinter has reported no chamber and no target stands for one."
+    },
     "detector": {
       "$ref": "#/$defs/DetectorHealth",
       "default": {
@@ -32273,6 +33448,24 @@ Declared by `printobserver-core`.
         "status": "unchecked"
       },
       "description": "The failure detector's health, and since when it has been so."
+    },
+    "heat_warnings": {
+      "description": "The cause of every chamber or heatbreak warning standing now; empty\nwhile none stands.",
+      "items": {
+        "$ref": "#/$defs/ChamberHeatCause"
+      },
+      "type": "array"
+    },
+    "heatbreak": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeatbreakFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The heatbreak: what it reads and its target. Absent only while the\nprinter has reported none."
     },
     "interventions": {
       "description": "The interventions still active.",
@@ -32665,7 +33858,7 @@ Declared by `printobserver-core`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -34647,7 +35840,7 @@ Declared by `printobserver-printer-api`.
           "type": "null"
         }
       ],
-      "description": "The chamber heater, when the printer reports one."
+      "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
     },
     "connection": {
       "$ref": "#/$defs/PrinterState",
@@ -34685,6 +35878,17 @@ Declared by `printobserver-printer-api`.
         }
       ],
       "description": "The flowrate multiplier, where one means one hundred percent."
+    },
+    "heatbreak": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeaterSnapshot"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The heatbreak \u2014 the cooled part of the print head between the heater\nand the cold side \u2014 when the printer reported it within the last\nminute: its temperature and its target."
     },
     "observed_at": {
       "$ref": "#/$defs/Timestamp",
@@ -35097,7 +36301,7 @@ Declared by `printobserver-server`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -39639,6 +40843,16 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -39697,7 +40911,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -41435,6 +42649,16 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -41516,7 +42740,7 @@ Declared by `printobserver-core`.
       "additionalProperties": false,
       "description": "The range each adjustable may be set to, inclusive.",
       "patternProperties": {
-        "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+        "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
           "$ref": "#/$defs/Range"
         }
       },
@@ -43875,6 +45099,16 @@ Declared by `printobserver-server`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -43933,7 +45167,7 @@ Declared by `printobserver-server`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -45868,6 +47102,16 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -45964,7 +47208,7 @@ Declared by `printobserver-core`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -50333,7 +51577,7 @@ Declared by `printobserver-server`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -50489,7 +51733,7 @@ Declared by `printobserver-server`.
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -50679,7 +51923,7 @@ Declared by `printobserver-server`.
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -51479,7 +52723,7 @@ Declared by `printobserver-server`.
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -51517,6 +52761,17 @@ Declared by `printobserver-server`.
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak \u2014 the cooled part of the print head between the heater\nand the cold side \u2014 when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
@@ -56086,6 +57341,139 @@ Declared by `printobserver-server`.
         }
       ],
       "path": "/v1/prints/{print_id}/actions/set_fan_percent",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "ActionAnswer"
+        },
+        {
+          "answer": "rejected",
+          "type": "ActionAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
+      "effect": "mutating:restore_chamber",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "restore_chamber",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "path",
+          "name": "print_id",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        },
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor",
+            "description": "Who is asking."
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "reason",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "description": "Why the actor is asking for this.",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/v1/prints/{print_id}/actions/restore_chamber",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "ActionAnswer"
+        },
+        {
+          "answer": "rejected",
+          "type": "ActionAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
+      "effect": "mutating:set_chamber_fan",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "set_chamber_fan",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "path",
+          "name": "print_id",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        },
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor",
+            "description": "Who is asking."
+          }
+        },
+        {
+          "kind": "integer",
+          "located": "body",
+          "name": "duration_s",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "description": "How long the change stands for, in whole seconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "percent",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "description": "The percentage asked for.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "reason",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "description": "Why the actor is asking for this.",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/v1/prints/{print_id}/actions/set_chamber_fan",
       "responses": [
         {
           "answer": "success",

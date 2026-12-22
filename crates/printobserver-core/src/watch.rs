@@ -615,7 +615,7 @@ pub(crate) struct WatchState {
 
 impl WatchState {
     /// Whether the push channel is anything but open now.
-    const fn channel_is_down(&self) -> bool {
+    pub(crate) const fn channel_is_down(&self) -> bool {
         !matches!(self.channel, Channel::Open)
     }
 }
@@ -1094,6 +1094,16 @@ impl Supervisor {
         self.claim_after_end(print_id, ended).await
     }
 
+    /// Claim one print's agent a turn on one event, or hand the event to the
+    /// turn already running for it: the next watch round runs the turn.
+    pub(crate) async fn claim_turn_on(
+        &self,
+        print_id: PrintId,
+        event: EventRecord,
+    ) -> Result<(), CoreError> {
+        self.claim_after_end(print_id, event).await
+    }
+
     /// Claim one ended print's agent a turn on one event about its end, or
     /// hand the event to the turn already running for it.
     async fn claim_after_end(
@@ -1332,31 +1342,23 @@ pub(crate) fn concerns_its_end(kind: &EventKind) -> bool {
     .contains(&kind.as_str())
 }
 
-/// What a print carrying on from a planned change says: which change, numbered
-/// from 1 as a person counts them, which colour is now expected, from which
-/// layer, and what came before it.
+/// What a print carrying on from a planned change says: the change named
+/// whole ([`PlannedChange::named`](crate::gcode_index::PlannedChange::named)),
+/// to be quoted as given, the height its new layers start at, and the colour
+/// before it.
 fn resumed_noticed(resumed: &crate::kinds::FilamentChangePlannedResumedPayload) -> String {
-    let named = |colour: Option<&str>| {
-        colour.map_or_else(
-            || "a colour the file does not name".to_owned(),
-            str::to_owned,
-        )
-    };
     let change = &resumed.change;
-    let what = match change.kind {
-        crate::gcode_index::PlannedChangeKind::ColorChange => "colour change",
-        crate::gcode_index::PlannedChangeKind::Pause => "pause",
-    };
     format!(
-        "{}: the print carried on from planned {what} {} after waiting {} s; the expected colour \
-         is {} from layer {} (Z {} mm) up, and the colour before it was {}",
+        "{}: the print carried on from {} after waiting {} s, quoted so, never by the layer \
+         printing now; its new layers start at Z {} mm, and the colour before it was {}",
         crate::kinds::FilamentChangePlannedResumedPayload::KIND,
-        change.index.saturating_add(1),
+        change.named(),
         resumed.waited_s,
-        named(change.color.as_deref()),
-        change.layer,
         change.z_mm,
-        named(resumed.previous_color.as_deref()),
+        resumed
+            .previous_color
+            .as_deref()
+            .unwrap_or("a colour the file does not name"),
     )
 }
 

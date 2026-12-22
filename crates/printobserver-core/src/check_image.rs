@@ -432,28 +432,32 @@ pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> O
         }
         _ => (0, 0.0),
     };
+    let named = change.named();
     let colour = change
         .color
         .unwrap_or_else(|| "the colour the change loads, which the file does not name".to_owned());
     let judged = format!(
         "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
     );
+    // Replayed, a turn told colour is not judged still described the new
+    // layers' colour, wrongly; where it is not judged, the answer names none.
     let verdict = if at_change {
         "these new layers are too few to judge, so colour is not judged on this check: \
-         answer disposition watch, whatever the colour looks, pausing on no colour"
+         answer disposition watch, whatever the colour looks, pausing on no colour and \
+         naming no colour for them"
             .to_owned()
     } else if kind == ImageKind::WholeFrame && mm <= WHOLE_FRAME_COLOUR_WATCHED_MM {
         format!(
             "on a whole frame colour is not judged until the new layers pass \
              {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: answer disposition watch, whatever the \
-             colour looks, pausing on no colour"
+             colour looks, pausing on no colour and naming no colour for them"
         )
     } else {
         judged
     };
     let layer_word = if layers == 1 { "layer" } else { "layers" };
     Some(format!(
-        "; since the planned colour change at layer {}, {mm:.1} mm and {layers} {layer_word} have printed, planned {colour}; {verdict}",
-        change.layer
+        "; since {named}, quoted so, never by the layer printing now, {mm:.1} mm and {layers} \
+         {layer_word} have printed; {verdict}"
     ))
 }

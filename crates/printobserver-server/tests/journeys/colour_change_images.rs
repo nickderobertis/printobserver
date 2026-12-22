@@ -55,10 +55,10 @@ const FRAMES: [&str; 3] = [
 ];
 
 /// What the change's own check is told: too few new layers to judge.
-const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is not judged on this check: answer disposition watch, whatever the colour looks, pausing on no colour";
+const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is not judged on this check: answer disposition watch, whatever the colour looks, pausing on no colour and naming no colour for them";
 
 /// What a whole frame within 5 mm of the change is told.
-const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged until the new layers pass 5 mm: answer disposition watch, whatever the colour looks, pausing on no colour";
+const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged until the new layers pass 5 mm: answer disposition watch, whatever the colour looks, pausing on no colour and naming no colour for them";
 
 /// What every three-panel check is told of panel 2.
 const PANEL_TWO_SAID: &str =
@@ -71,12 +71,19 @@ fn judged(colour: &str) -> String {
     )
 }
 
-/// What every line after a change says first: the change's layer, what has
-/// printed since it, and the colour it plans.
-fn printed_since(layer: u32, mm: &str, layers: u32, colour: &str) -> String {
+/// The change numbered `number`, starting `layer` and loading `colour`,
+/// named whole, as a check is told to quote it.
+fn change_named(number: u32, layer: u32, colour: &str) -> String {
+    format!("planned colour change {number}, at layer {layer}, to {colour}")
+}
+
+/// What every line after a change says first: the change named whole, to be
+/// quoted so, and what has printed since it.
+fn printed_since(number: u32, layer: u32, mm: &str, layers: u32, colour: &str) -> String {
     format!(
-        "; since the planned colour change at layer {layer}, {mm} mm and {layers} layers have \
-         printed, planned {colour}; "
+        "; since {}, quoted so, never by the layer printing now, {mm} mm and {layers} layers \
+         have printed; ",
+        change_named(number, layer, colour)
     )
 }
 
@@ -191,7 +198,7 @@ fn event_kind(seen: &Value) -> Value {
 /// whether colour is judged.
 fn told_nothing_of_colour(line: &str) {
     for said in [
-        "since the planned colour change",
+        "since planned colour change",
         "colour is judged",
         "colour is not judged",
         "disposition watch",
@@ -265,9 +272,20 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     assert!(
         line.ends_with(&format!(
             "{}{WATCHED_AT_CHANGE}{CHANGE_WASTE_CLAUSE}",
-            printed_since(40, "1.0", 5, "#000000")
+            printed_since(2, 40, "1.0", 5, "#000000")
         )),
         "the change's own check, panel 3 from before the change: {line}"
+    );
+    let noticed = situation(&own)["noticed"]
+        .as_str()
+        .expect("the change's own check says what was noticed")
+        .to_owned();
+    assert!(
+        noticed.contains(&format!(
+            "carried on from {} after waiting",
+            change_named(2, 40, "#000000")
+        )),
+        "the change is named whole, never pairing its number with the layer printing now: {noticed}"
     );
 
     let later = checks.next(66_000).await;
@@ -277,7 +295,7 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     assert!(
         line.ends_with(&format!(
             "{}{}{CHANGE_WASTE_CLAUSE}",
-            printed_since(40, "1.6", 8, "#000000"),
+            printed_since(2, 40, "1.6", 8, "#000000"),
             judged("#000000")
         )),
         "a later three-panel check, panel 3 the change's own check: {line}"
@@ -290,7 +308,7 @@ async fn a_three_panel_check_after_a_colour_change_is_told_colour_is_judged_but_
     assert!(
         line.ends_with(&format!(
             "{}{}",
-            printed_since(40, "2.4", 12, "#000000"),
+            printed_since(2, 40, "2.4", 12, "#000000"),
             judged("#000000")
         )),
         "a three-panel check whose panel 3 is later than the change's own: {line}"
@@ -337,7 +355,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
     assert!(
         line.ends_with(&format!(
             "{}{WATCHED_AT_CHANGE}{WHOLE_FRAME_WASTE_CLAUSE}",
-            printed_since(20, "1.0", 5, "#FFFFFF")
+            printed_since(1, 20, "1.0", 5, "#FFFFFF")
         )),
         "the change's own check: {line}"
     );
@@ -352,7 +370,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
     assert!(
         line.ends_with(&format!(
             "{}{WATCHED_ON_WHOLE_FRAME}{WHOLE_FRAME_WASTE_CLAUSE}",
-            printed_since(20, "2.8", 14, "#FFFFFF")
+            printed_since(1, 20, "2.8", 14, "#FFFFFF")
         )),
         "a whole frame within 5 mm, the check before it the change's own: {line}"
     );
@@ -363,7 +381,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
     assert!(
         line.ends_with(&format!(
             "{}{}",
-            printed_since(20, "6.2", 31, "#FFFFFF"),
+            printed_since(1, 20, "6.2", 31, "#FFFFFF"),
             judged("#FFFFFF")
         )),
         "a whole frame past 5 mm, the check before it later than the change's own: {line}"

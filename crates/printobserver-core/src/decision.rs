@@ -65,7 +65,9 @@ pub fn adjustment(action: &PrintAction) -> Option<(Adjustable, f64)> {
         }
         PrintAction::SetBedTargetC { target_c, .. } => Some((Adjustable::BedTarget, *target_c)),
         PrintAction::SetFanPercent { percent, .. } => Some((Adjustable::Fan, *percent)),
-        PrintAction::Pause { .. }
+        PrintAction::SetChamberFan { percent, .. } => Some((Adjustable::ChamberFan, *percent)),
+        PrintAction::RestoreChamber { .. }
+        | PrintAction::Pause { .. }
         | PrintAction::Resume { .. }
         | PrintAction::Cancel { .. }
         | PrintAction::StartPrint { .. }
@@ -93,7 +95,9 @@ pub fn valid_from(kind: ActionKind, state: &PrinterState) -> bool {
         | ActionKind::SetFlowrateFactor
         | ActionKind::SetToolTargetC
         | ActionKind::SetBedTargetC
-        | ActionKind::SetFanPercent => {
+        | ActionKind::SetFanPercent
+        | ActionKind::RestoreChamber
+        | ActionKind::SetChamberFan => {
             matches!(state, PrinterState::Printing | PrinterState::Paused)
         }
         ActionKind::AcknowledgeFailure

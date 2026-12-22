@@ -181,7 +181,10 @@ async fn obicos_notification_at_a_planned_change_holds_the_print_until_it_carrie
     let turns = world.agent.turns();
     assert_eq!(turns.len(), 1, "{turns:#?}");
     let noticed = turns[0].situation.noticed.clone().unwrap_or_default();
-    for named in ["planned colour change 1 ", "#FF0000", "layer 3", "#FFFFFF"] {
+    for named in [
+        "planned colour change 1, at layer 3, to #FF0000 ",
+        "#FFFFFF",
+    ] {
         assert!(noticed.contains(named), "{noticed} does not name {named}");
     }
     let shown = json!({

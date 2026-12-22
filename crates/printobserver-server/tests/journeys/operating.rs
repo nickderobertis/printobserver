@@ -23,7 +23,7 @@
 //! order rather than the operations.
 
 use printobserver_core::ActionKind;
-use printobserver_printer_api::{Adjustable, PrinterState};
+use printobserver_printer_api::{Adjustable, ChamberFanMode, PrinterState};
 use printobserver_types::{serde_json::Value, serde_json::json};
 
 use printobserver_server::{Effect, OPERATIONS, Operation};
@@ -105,7 +105,8 @@ fn asked(kind: ActionKind) -> Asked {
         | ActionKind::SetFlowrateFactor
         | ActionKind::SetToolTargetC
         | ActionKind::SetBedTargetC
-        | ActionKind::SetFanPercent => adjustment(kind),
+        | ActionKind::SetFanPercent
+        | ActionKind::SetChamberFan => adjustment(kind),
         _ => movement(kind),
     }
 }
@@ -191,6 +192,16 @@ fn movement(kind: ActionKind) -> Asked {
             adjustable: None,
             withheld: Some(ActionKind::AcknowledgeFailure),
         },
+        // With no chamber command read for the print, restoring its chamber
+        // sends no target and hands the fans back to the firmware.
+        ActionKind::RestoreChamber => Asked {
+            accepted: body(&operator, &[]),
+            rejected: body(&operator, &[]),
+            from: PrinterState::Printing,
+            call: Some(Call::ChamberFans(ChamberFanMode::Automatic)),
+            adjustable: None,
+            withheld: Some(ActionKind::RestoreChamber),
+        },
         // A close of a record the machine is not running: it ends the record
         // and asks nothing of the machine.
         ActionKind::ClosePrint => Asked {
@@ -253,6 +264,14 @@ fn adjustment(kind: ActionKind) -> Asked {
             from: PrinterState::Printing,
             call: Some(Call::Fan(80.0)),
             adjustable: Some((Adjustable::Fan, 80.0)),
+            withheld: None,
+        },
+        ActionKind::SetChamberFan => Asked {
+            accepted: body(&operator, &[("percent", json!(60.0))]),
+            rejected: body(&json!("operator"), &[("percent", json!(150.0))]),
+            from: PrinterState::Printing,
+            call: Some(Call::ChamberFans(ChamberFanMode::Percent { percent: 60.0 })),
+            adjustable: Some((Adjustable::ChamberFan, 60.0)),
             withheld: None,
         },
         _ => unreachable!("this is a movement rather than an adjustment"),

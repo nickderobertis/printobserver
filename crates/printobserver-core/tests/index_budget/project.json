@@ -12,6 +12,10 @@
         "{projectRoot}/**/*",
         "{workspaceRoot}/crates/printobserver-core/src/gcode_index.rs",
         "{workspaceRoot}/crates/printobserver-core/src/context.rs",
+        "{workspaceRoot}/crates/printobserver-core/src/chamber.rs",
+        "{workspaceRoot}/crates/printobserver-printer-api/src/chamber.rs",
+        "{workspaceRoot}/crates/printobserver-types/src/shown.rs",
+        "{workspaceRoot}/crates/printobserver-types/src/reported.rs",
         "{workspaceRoot}/crates/printobserver-oneharness/assets/turn-prompt.md",
         "sharedGlobals"
       ],

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+  "properties": {
+    "actual_c": {
+      "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_c": {
+      "description": "Its target, as it last reported it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "actual_c",
+    "target_c"
+  ],
+  "title": "HeatbreakFacts",
+  "type": "object"
+}

@@ -69,7 +69,7 @@ pub use config::{
     ApiKey, ConfigError, DEFAULT_TIMEOUT, Endpoint, FanSupport, OctoPrintConfig, REDACTED, SCHEME,
 };
 pub use convert::{
-    COMMAND_SET, FAN_PWM_PARAMETER, FAN_SET_COMMAND, fan_pwm_of_percent, fraction_of_completion,
-    percent_of_multiplier,
+    CHAMBER_FAN_AUTOMATIC_COMMAND, CHAMBER_FAN_SET_COMMAND, COMMAND_SET, FAN_PWM_PARAMETER,
+    FAN_SET_COMMAND, fan_pwm_of_percent, fraction_of_completion, percent_of_multiplier,
 };
 pub use gcode::{ExtrudedTo, Extrusion, extruded_to, printed_extent};

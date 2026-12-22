@@ -49,6 +49,8 @@ mod binding;
 #[cfg(feature = "test-responder")]
 #[path = "journeys/camera_checked.rs"]
 mod camera_checked;
+#[path = "journeys/chamber.rs"]
+mod chamber;
 #[path = "journeys/checking.rs"]
 mod checking;
 #[path = "journeys/coherent_ledger.rs"]

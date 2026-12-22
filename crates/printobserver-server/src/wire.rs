@@ -292,6 +292,13 @@ impl ActionBody {
                 reason,
                 actor,
             },
+            ActionKind::RestoreChamber => Action::RestoreChamber { reason, actor },
+            ActionKind::SetChamberFan => Action::SetChamberFan {
+                percent: needed(self.percent, "percent")?,
+                duration_s,
+                reason,
+                actor,
+            },
             ActionKind::AcknowledgeFailure => Action::AcknowledgeFailure {
                 event_id: needed(self.event_id, "event_id")?,
                 disposition: needed(self.disposition, "disposition")?,
@@ -867,6 +874,7 @@ mod tests {
             (ActionKind::SetToolTargetC, "tool"),
             (ActionKind::SetBedTargetC, "target_c"),
             (ActionKind::SetFanPercent, "percent"),
+            (ActionKind::SetChamberFan, "percent"),
             (ActionKind::AcknowledgeFailure, "event_id"),
             (ActionKind::ClosePrint, "outcome"),
         ];

@@ -87,17 +87,20 @@ agent_min_interval_s = 0
 feedrate = {{ min = 0.5, max = 1.5 }}
 flowrate = {{ min = 0.9, max = 1.1 }}
 fan = {{ min = 0.0, max = 100.0 }}
+chamber_fan = {{ min = 0.0, max = 100.0 }}
 bed_target = {{ min = 0.0, max = 110.0 }}
 "tool_target:0" = {{ min = 0.0, max = 260.0 }}
 
 [safety.actions]
 operator = ["pause", "resume", "cancel", "start_print", "set_feedrate_factor",
             "set_flowrate_factor", "set_tool_target_c", "set_bed_target_c",
-            "set_fan_percent", "acknowledge_failure", "close_print", "register_spool",
-            "load_spool", "unload_spool", "adjust_spool", "retire_spool"]
-agent = ["pause", "set_feedrate_factor", "set_fan_percent"]
+            "set_fan_percent", "restore_chamber", "set_chamber_fan", "acknowledge_failure",
+            "close_print", "register_spool", "load_spool", "unload_spool", "adjust_spool",
+            "retire_spool"]
+agent = ["pause", "set_feedrate_factor", "set_fan_percent", "restore_chamber",
+         "set_chamber_fan"]
 system = ["set_feedrate_factor", "set_flowrate_factor", "set_tool_target_c",
-          "set_bed_target_c", "set_fan_percent"]
+          "set_bed_target_c", "set_fan_percent", "set_chamber_fan"]
 "#,
         // A TOML string rather than the path spliced between quotes: a Windows
         // path's separators are escapes inside a basic string.

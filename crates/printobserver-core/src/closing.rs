@@ -142,6 +142,7 @@ impl Supervisor {
         let closing = closing_reason(reason);
         self.forget_detector_pause(print_id);
         self.forget_pauses(print_id);
+        self.forget_chamber(print_id);
         let last_position = self.stores().filament.file_position(print_id).await?;
         let ended = self.draft_of(
             Some(print_id),

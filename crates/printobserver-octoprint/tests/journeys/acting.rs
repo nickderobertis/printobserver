@@ -7,10 +7,11 @@
 //! be escaped into its path segment.
 
 use printobserver_octoprint::{
-    COMMAND_SET, FAN_PWM_PARAMETER, FAN_SET_COMMAND, FanSupport, OctoPrintConfig, OctoPrintPrinter,
-    fan_pwm_of_percent, fraction_of_completion, percent_of_multiplier,
+    CHAMBER_FAN_AUTOMATIC_COMMAND, CHAMBER_FAN_SET_COMMAND, COMMAND_SET, FAN_PWM_PARAMETER,
+    FAN_SET_COMMAND, FanSupport, OctoPrintConfig, OctoPrintPrinter, fan_pwm_of_percent,
+    fraction_of_completion, percent_of_multiplier,
 };
-use printobserver_printer_api::Adjustable;
+use printobserver_printer_api::{Adjustable, ChamberFanMode};
 use printobserver_printer_api::{PrinterError, PrinterPort as _};
 use printobserver_types::FileName;
 use serde_json::json;
@@ -240,6 +241,53 @@ fn a_bed_target_goes_to_the_bed_endpoint() {
     assert_eq!(request.json(), json!({"command": "target", "target": 60.0}));
 }
 
+/// The chamber's target goes to the chamber endpoint, whose answer is the
+/// instance's own: a refusal there is an answer rather than silence.
+#[test]
+fn a_chamber_target_goes_to_the_chamber_endpoint() {
+    let (stub, printer) = accepting();
+
+    block_on(printer.set_chamber_target_c(35.0)).expect("the target is accepted");
+
+    let request = stub.only_request();
+    assert_eq!(request.path, "/api/printer/chamber");
+    assert_eq!(request.json(), json!({"command": "target", "target": 35.0}));
+}
+
+/// The chamber's fans are this crate's own two commands: a held speed carrying
+/// a duty and no text, and the return to the firmware's control carrying
+/// nothing.
+#[test]
+fn the_chamber_fans_are_this_crate_s_own_commands() {
+    let (stub, printer) = accepting();
+
+    block_on(printer.set_chamber_fan(ChamberFanMode::Percent { percent: 50.0 }))
+        .expect("the speed is accepted");
+    block_on(printer.set_chamber_fan(ChamberFanMode::Automatic)).expect("the mode is accepted");
+
+    let requests = stub.requests();
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        assert_eq!(request.path, "/api/printer/command");
+        let command = request.json()["command"]
+            .as_str()
+            .expect("a command")
+            .to_owned();
+        assert!(
+            COMMAND_SET.contains(&command.as_str()),
+            "{command:?} is not one of {COMMAND_SET:?}"
+        );
+    }
+    assert_eq!(
+        requests[0].json(),
+        json!({"command": CHAMBER_FAN_SET_COMMAND, "parameters": {FAN_PWM_PARAMETER: 128}})
+    );
+    assert_eq!(
+        requests[1].json(),
+        json!({"command": CHAMBER_FAN_AUTOMATIC_COMMAND})
+    );
+}
+
 /// The fan is one of this crate's own commands, carrying a duty and no text.
 #[test]
 fn the_fan_is_one_of_this_crate_s_own_commands_carrying_a_duty() {
@@ -355,14 +403,30 @@ fn the_fan_conversion_scales_onto_the_duty_range() {
     assert_eq!(fan_pwm_of_percent(f64::NAN), 0);
 }
 
-/// The fan command names its own parameter, so the number is never in the text.
+/// Each fan command names its own parameter, so the number is never in the
+/// text, and the chamber fans' return to the firmware carries no number.
 #[test]
 fn the_fan_command_carries_its_number_in_a_named_parameter() {
+    for command in [FAN_SET_COMMAND, CHAMBER_FAN_SET_COMMAND] {
+        assert!(
+            command.contains(&format!("%({FAN_PWM_PARAMETER})s")),
+            "{command}"
+        );
+    }
     assert!(
-        FAN_SET_COMMAND.contains(&format!("%({FAN_PWM_PARAMETER})s")),
-        "{FAN_SET_COMMAND}"
+        !CHAMBER_FAN_AUTOMATIC_COMMAND
+            .chars()
+            .any(|character| character == '%'),
+        "{CHAMBER_FAN_AUTOMATIC_COMMAND}"
     );
-    assert_eq!(COMMAND_SET, [FAN_SET_COMMAND]);
+    assert_eq!(
+        COMMAND_SET,
+        [
+            FAN_SET_COMMAND,
+            CHAMBER_FAN_SET_COMMAND,
+            CHAMBER_FAN_AUTOMATIC_COMMAND
+        ]
+    );
 }
 
 /// One request with every digit removed, which is everything a caller must not

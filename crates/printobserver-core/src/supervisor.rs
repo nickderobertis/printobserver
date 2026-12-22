@@ -47,8 +47,8 @@ use crate::records::{
     PrintAction, RecoveryDecision, RecoveryRejection, ZTrust,
 };
 use printobserver_printer_api::{
-    AxisPosition, FileFacts, JobSnapshot, PrintedExtent, PrinterCommand, PrinterError, PrinterPort,
-    PrinterSnapshot, ToolFilament,
+    AxisPosition, ChamberCommand, ChamberFanMode, FileFacts, JobSnapshot, PrintedExtent,
+    PrinterCommand, PrinterError, PrinterPort, PrinterSnapshot, ToolFilament,
 };
 use printobserver_supervisor_api::SupervisorPort;
 use printobserver_types::{EventPayload as _, EventRecord, FileName, PrintId, Timestamp};
@@ -173,6 +173,14 @@ pub(crate) enum Decided {
         /// The calls it makes, in order, or the refusal it met.
         calls: Result<Vec<PortCall>, RecoveryRejection>,
     },
+    /// A bounded chamber fan speed's expiry handing the fans back to the
+    /// firmware, which no percentage spells: the policy the speed passed has
+    /// nothing to bound in it, and its intervention records what became of
+    /// it.
+    ChamberFansBack {
+        /// The print the speed was held on.
+        print_id: PrintId,
+    },
 }
 
 /// What the chokepoint answers for what reached it.
@@ -182,6 +190,9 @@ pub(crate) enum IssuedAs {
     Action(Issued),
     /// A recovery.
     Recovery(RecoveryIssued),
+    /// The chamber fans handed back to the firmware, and what the printer made
+    /// of it.
+    ChamberFansBack(Result<(), PrinterError>),
 }
 
 /// What became of one recovery request.
@@ -320,6 +331,9 @@ pub struct Supervisor {
     /// The prints a pause asked here holds, and whether a read has found the
     /// job pausing or paused since it was asked.
     pub(crate) pauses_asked: Mutex<BTreeMap<PrintId, crate::printer_stop::PauseAsked>>,
+    /// What the printer said of its chamber and heatbreak, and each print's
+    /// standing chamber settings and warnings.
+    pub(crate) chamber: Mutex<crate::chamber::ChamberWatch>,
 }
 
 /// One print's G-code read to one file position, and what it laid down.
@@ -412,6 +426,7 @@ impl Supervisor {
             printer_stops: Mutex::new(BTreeMap::new()),
             stop_raising: Mutex::new(BTreeSet::new()),
             pauses_asked: Mutex::new(BTreeMap::new()),
+            chamber: Mutex::new(crate::chamber::ChamberWatch::default()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
         std::thread::Builder::new()
@@ -683,8 +698,15 @@ impl Supervisor {
     ///
     /// A read rather than an action: it changes nothing at the machine, so it
     /// takes no policy decision and is outside the chokepoint's rule.
+    ///
+    /// What the printer said of its chamber and heatbreak on its push channel
+    /// is read into the snapshot here ([`crate::chamber`]), so every read
+    /// states them alike.
     pub(crate) async fn read_snapshot(&self) -> Result<PrinterSnapshot, PrinterError> {
-        self.printer.snapshot().await
+        self.printer
+            .snapshot()
+            .await
+            .map(|snapshot| self.with_chamber(snapshot))
     }
 
     /// Read the job the printer reports it is running.
@@ -781,6 +803,9 @@ impl Supervisor {
     /// recorded as [`ExecutionOutcome::Failed`] and answered in [`Issued`], so
     /// that a caller sees a request that was made and refused rather than a
     /// request that never happened.
+    // Why: `suppressions.toml`, which is where this repository keeps the reason
+    // for every suppression standing in the tree.
+    #[expect(clippy::too_many_lines)]
     pub(crate) async fn issue_decided_action(
         &self,
         decided: Decided,
@@ -825,6 +850,16 @@ impl Supervisor {
                     .recovery_settled(*requested, requested_event, decision)
                     .await
                     .map(IssuedAs::Recovery);
+            }
+            Decided::ChamberFansBack { print_id } => {
+                let mode = ChamberFanMode::Automatic;
+                let command = ChamberCommand::Fans { mode };
+                let ticket = self.await_chamber_command(command, ActorClass::System);
+                let answered = self.printer.set_chamber_fan(mode).await;
+                return Ok(IssuedAs::ChamberFansBack(
+                    self.chamber_command_sent(ticket, &command, answered, print_id)
+                        .await,
+                ));
             }
         };
         // A close is asked of the record it names, which may have ended or may
@@ -871,6 +906,29 @@ impl Supervisor {
             PrintAction::SetFanPercent { percent, .. } => {
                 self.printer.set_fan_percent(*percent).await
             }
+            // Each chamber command is done once the host's terminal shows it
+            // going out, and failed when it shows it dropped
+            // ([`crate::chamber`]).
+            PrintAction::RestoreChamber { actor, .. }
+            | PrintAction::SetChamberFan { actor, .. } => {
+                let mut executed = Ok(());
+                for command in self.chamber_commands_of(&request.action, record.print_id) {
+                    let ticket = self.await_chamber_command(command, actor.class());
+                    let answered = match command {
+                        ChamberCommand::Target { target_c } => {
+                            self.printer.set_chamber_target_c(target_c).await
+                        }
+                        ChamberCommand::Fans { mode } => self.printer.set_chamber_fan(mode).await,
+                    };
+                    executed = self
+                        .chamber_command_sent(ticket, &command, answered, record.print_id)
+                        .await;
+                    if executed.is_err() {
+                        break;
+                    }
+                }
+                executed
+            }
             // Acknowledging a failure is a decision about the print written into
             // its record, and asks nothing of the machine whatever the
             // disposition. Stopping a print is cancelling it, which the policy
@@ -912,9 +970,11 @@ impl Supervisor {
             IssuedAs::Action(issued) => Ok(issued),
             // The chokepoint answers each request in its own kind, so this is
             // a chokepoint that has come apart from its callers.
-            IssuedAs::Recovery(_) => Err(CoreError::Unrepresentable {
-                detail: "a print action was answered as a recovery".to_owned(),
-            }),
+            IssuedAs::Recovery(_) | IssuedAs::ChamberFansBack(_) => {
+                Err(CoreError::Unrepresentable {
+                    detail: "a print action was answered as a recovery".to_owned(),
+                })
+            }
         }
     }
 }

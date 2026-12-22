@@ -6,12 +6,17 @@
 //! payload — so the layer above can tell "the machine will not" from "the
 //! machine is not there" from "this key is wrong".
 //!
-//! One of them is recorded rather than produced, and the record says why:
+//! Two of them are recorded rather than produced, and the record says why.
 //! `PrinterError::Malformed` is what this port answers a body it cannot read,
 //! and a healthy `OctoPrint` answers JSON to every read this port makes. There
 //! is nothing to ask it that produces one. It is produced against a server that
 //! answers something else, in the deterministic tier's `failing` journey, which
-//! drives the same client over the same socket.
+//! drives the same client over the same socket. `PrinterError::NotSent` is not
+//! this port's answer at all: the supervisor decides it, above the port, from
+//! what `OctoPrint`'s terminal showed of a command the port's request was
+//! accepted for. The one chamber request `OctoPrint` would drop, a target
+//! without a heated chamber, its chamber endpoint refuses with a conflict
+//! instead, which the acting walk proves.
 
 use printobserver_printer_api::Adjustable;
 use printobserver_printer_api::{PrinterError, PrinterPort as _};
@@ -127,17 +132,30 @@ fn unsupported(instance: &Scripted) {
     );
 }
 
-/// The one variant this target cannot produce, and the reason it cannot.
+/// The variants this target cannot produce, and the reason each cannot.
 fn recorded_as_unproducible_against_this_target() {
-    let recorded = [(
-        PrinterError::Malformed {
-            detail: String::new(),
-        },
-        "a healthy OctoPrint answers JSON to every read this port makes, so there is \
-         nothing to ask it that produces an unreadable body; it is produced against a \
-         server that answers something else, over the same client and the same socket, \
-         in the deterministic tier's `journeys/failing.rs`",
-    )];
+    let recorded = [
+        (
+            PrinterError::Malformed {
+                detail: String::new(),
+            },
+            "a healthy OctoPrint answers JSON to every read this port makes, so there is \
+             nothing to ask it that produces an unreadable body; it is produced against a \
+             server that answers something else, over the same client and the same socket, \
+             in the deterministic tier's `journeys/failing.rs`",
+        ),
+        (
+            PrinterError::NotSent {
+                detail: String::new(),
+            },
+            "this port never answers it: the supervisor in printobserver-core decides it from \
+             what OctoPrint's terminal shows of a chamber command the port's request was \
+             accepted for, and the one chamber request OctoPrint drops, a target with no \
+             heated chamber, its chamber endpoint refuses with a conflict instead, which \
+             `live/acting.rs` proves; it is produced through the real server in \
+             printobserver-server's `journeys/chamber.rs`",
+        ),
+    ];
     for (variant, reason) in recorded {
         assert!(
             !reason.is_empty(),

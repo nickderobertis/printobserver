@@ -1029,6 +1029,84 @@ fn step_set_bed_target_c(client: &Client, world: &supervisor::Supervisor, proxy:
     live::same("set_bed_target_c", &answered, &seen.answer);
 }
 
+/// `set_chamber_fan`, answered by a real supervisor.
+fn step_set_chamber_fan(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "printing");
+
+    let answered = client
+        .set_chamber_fan(&world.print_id, 40.0, REASON, Some(60))
+        .expect("`set_chamber_fan` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "POST", "`set_chamber_fan`");
+    assert_eq!(
+        seen.target,
+        format!(
+            "/v1/prints/{print_id}/actions/set_chamber_fan",
+            print_id = world.print_id
+        ),
+        "`set_chamber_fan`"
+    );
+    assert_eq!(seen.status, 200, "`set_chamber_fan`");
+    let sent: serde_json::Value =
+        serde_json::from_str(&seen.body).expect("the supervisor received a document");
+    assert_eq!(
+        sent["actor"],
+        serde_json::json!("operator"),
+        "`set_chamber_fan`"
+    );
+    assert_eq!(
+        sent["duration_s"],
+        serde_json::to_value(60).expect("a value renders"),
+        "`set_chamber_fan` sent another `duration_s`"
+    );
+    assert_eq!(
+        sent["percent"],
+        serde_json::to_value(40.0).expect("a value renders"),
+        "`set_chamber_fan` sent another `percent`"
+    );
+    assert_eq!(
+        sent["reason"],
+        serde_json::to_value(REASON).expect("a value renders"),
+        "`set_chamber_fan` sent another `reason`"
+    );
+    live::same("set_chamber_fan", &answered, &seen.answer);
+}
+
+/// `restore_chamber`, answered by a real supervisor.
+fn step_restore_chamber(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "printing");
+
+    let answered = client
+        .restore_chamber(&world.print_id, REASON)
+        .expect("`restore_chamber` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "POST", "`restore_chamber`");
+    assert_eq!(
+        seen.target,
+        format!(
+            "/v1/prints/{print_id}/actions/restore_chamber",
+            print_id = world.print_id
+        ),
+        "`restore_chamber`"
+    );
+    assert_eq!(seen.status, 200, "`restore_chamber`");
+    let sent: serde_json::Value =
+        serde_json::from_str(&seen.body).expect("the supervisor received a document");
+    assert_eq!(
+        sent["actor"],
+        serde_json::json!("operator"),
+        "`restore_chamber`"
+    );
+    assert_eq!(
+        sent["reason"],
+        serde_json::to_value(REASON).expect("a value renders"),
+        "`restore_chamber` sent another `reason`"
+    );
+    live::same("restore_chamber", &answered, &seen.answer);
+}
+
 /// `acknowledge_failure`, answered by a real supervisor.
 fn step_acknowledge_failure(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "");
@@ -1831,6 +1909,44 @@ fn refused_set_bed_target_c(client: &Client, world: &supervisor::Supervisor, pro
     live::same("set_bed_target_c", &rejection.answer, &seen.answer);
 }
 
+/// `set_chamber_fan`, refused by a real supervisor's own policy.
+fn refused_set_chamber_fan(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    let refused = client
+        .set_chamber_fan(&world.print_id, 40.0, REASON, Some(60))
+        .expect_err("`set_chamber_fan` is refused for an actor granted nothing");
+
+    let ClientError::Rejected(rejection) = refused else {
+        panic!("`set_chamber_fan`: the refusal did not arrive as a rejection");
+    };
+    assert!(
+        matches!(rejection.reason, RejectionReason::ActorMayNotRequest { .. }),
+        "`set_chamber_fan` was refused for something other than the grant: {:?}",
+        rejection.reason
+    );
+    let seen = proxy.last();
+    assert_eq!(seen.status, 409, "`set_chamber_fan`");
+    live::same("set_chamber_fan", &rejection.answer, &seen.answer);
+}
+
+/// `restore_chamber`, refused by a real supervisor's own policy.
+fn refused_restore_chamber(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    let refused = client
+        .restore_chamber(&world.print_id, REASON)
+        .expect_err("`restore_chamber` is refused for an actor granted nothing");
+
+    let ClientError::Rejected(rejection) = refused else {
+        panic!("`restore_chamber`: the refusal did not arrive as a rejection");
+    };
+    assert!(
+        matches!(rejection.reason, RejectionReason::ActorMayNotRequest { .. }),
+        "`restore_chamber` was refused for something other than the grant: {:?}",
+        rejection.reason
+    );
+    let seen = proxy.last();
+    assert_eq!(seen.status, 409, "`restore_chamber`");
+    live::same("restore_chamber", &rejection.answer, &seen.answer);
+}
+
 /// `acknowledge_failure`, refused by a real supervisor's own policy.
 fn refused_acknowledge_failure(
     client: &Client,
@@ -2079,6 +2195,8 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_set_fan_percent(&client, &world, &proxy);
     step_set_tool_target_c(&client, &world, &proxy);
     step_set_bed_target_c(&client, &world, &proxy);
+    step_set_chamber_fan(&client, &world, &proxy);
+    step_restore_chamber(&client, &world, &proxy);
     step_acknowledge_failure(&client, &world, &proxy);
     step_pause(&client, &world, &proxy);
     step_resume(&client, &world, &proxy);
@@ -2094,7 +2212,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 43, "every call went through the proxy");
+    assert!(proxy.calls() >= 45, "every call went through the proxy");
     standing.stop();
 }
 
@@ -2129,6 +2247,8 @@ fn every_action_is_refused_as_a_typed_rejection_by_a_real_supervisor() {
     refused_set_fan_percent(&client, &world, &proxy);
     refused_set_tool_target_c(&client, &world, &proxy);
     refused_set_bed_target_c(&client, &world, &proxy);
+    refused_set_chamber_fan(&client, &world, &proxy);
+    refused_restore_chamber(&client, &world, &proxy);
     refused_acknowledge_failure(&client, &world, &proxy);
     refused_pause(&client, &world, &proxy);
     refused_resume(&client, &world, &proxy);

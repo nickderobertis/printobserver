@@ -21,7 +21,8 @@
 //! reply [`PrinterPort::read_position`] reads off a push socket of its own.
 //! Acting is `POST` to `/api/job`, `/api/printer/printhead` — the feedrate
 //! factor, and every move and home `PrinterCommand` names — `/api/printer/tool`,
-//! `/api/printer/bed` and — for the fan alone — `/api/printer/command`. Every
+//! `/api/printer/bed`, `/api/printer/chamber` and — for the part-cooling fan and
+//! the chamber's fans alone — `/api/printer/command`. Every
 //! acting endpoint answers `204 No Content` on success, so what happened is read
 //! from the status rather than from a body.
 //!
@@ -65,7 +66,8 @@ use core::fmt::Write as _;
 use core::ops::ControlFlow;
 
 use printobserver_printer_api::{
-    Adjustable, AxisPosition, FileFacts, GcodeSink, HomeAxes, PrintedExtent, ToolFilament,
+    Adjustable, AxisPosition, ChamberFanMode, FileFacts, GcodeSink, HomeAxes, PrintedExtent,
+    ToolFilament,
 };
 use printobserver_printer_api::{
     BoxFuture, BoxStream, JobSnapshot, PrinterCommand, PrinterError, PrinterPort, PrinterPush,
@@ -76,7 +78,8 @@ use serde_json::json;
 
 use crate::config::{FanSupport, OctoPrintConfig};
 use crate::convert::{
-    FAN_PWM_PARAMETER, FAN_SET_COMMAND, fan_pwm_of_percent, percent_of_multiplier,
+    CHAMBER_FAN_AUTOMATIC_COMMAND, CHAMBER_FAN_SET_COMMAND, FAN_PWM_PARAMETER, FAN_SET_COMMAND,
+    fan_pwm_of_percent, percent_of_multiplier,
 };
 use crate::gcode::ExtrudedTo;
 use crate::http::{self, Method, Response, Sink, Tailed, Transport};
@@ -102,6 +105,9 @@ const PRINTHEAD_PATH: &str = "/api/printer/printhead";
 const TOOL_PATH: &str = "/api/printer/tool";
 /// Acting on the bed.
 const BED_PATH: &str = "/api/printer/bed";
+/// Acting on the chamber: its target, which `OctoPrint` refuses with `409`
+/// while its printer profile says the printer has no heated chamber.
+const CHAMBER_PATH: &str = "/api/printer/chamber";
 /// Sending one of this crate's own commands, which is how the fan is reached.
 const COMMAND_PATH: &str = "/api/printer/command";
 /// Selecting, and reading, a file of the instance's own storage.
@@ -523,6 +529,24 @@ impl OctoPrintPrinter {
         )
         .map(|_| ())
     }
+
+    /// Send the chamber fans' command: one of this crate's own two, the held
+    /// speed carrying a duty and nothing else.
+    fn command_chamber_fan(&self, mode: ChamberFanMode) -> Result<(), PrinterError> {
+        let body = match mode {
+            ChamberFanMode::Automatic => json!({ "command": CHAMBER_FAN_AUTOMATIC_COMMAND }),
+            ChamberFanMode::Percent { percent } => {
+                let mut parameters = serde_json::Map::new();
+                parameters.insert(
+                    FAN_PWM_PARAMETER.to_owned(),
+                    json!(fan_pwm_of_percent(percent)),
+                );
+                json!({ "command": CHAMBER_FAN_SET_COMMAND, "parameters": parameters })
+            }
+        };
+        self.request(Method::Post, COMMAND_PATH, Some(body))
+            .map(|_| ())
+    }
 }
 
 /// The one line sent as a line: asking where the head is.
@@ -722,6 +746,21 @@ impl PrinterPort for OctoPrintPrinter {
 
     fn set_fan_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
         Box::pin(async move { self.command_fan(percent) })
+    }
+
+    fn set_chamber_target_c(&self, target_c: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
+        Box::pin(async move {
+            self.request(
+                Method::Post,
+                CHAMBER_PATH,
+                Some(json!({ "command": "target", "target": target_c })),
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn set_chamber_fan(&self, mode: ChamberFanMode) -> BoxFuture<'_, Result<(), PrinterError>> {
+        Box::pin(async move { self.command_chamber_fan(mode) })
     }
 
     fn file_facts(&self, file_name: FileName) -> BoxFuture<'_, Result<FileFacts, PrinterError>> {

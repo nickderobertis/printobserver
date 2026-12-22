@@ -9,7 +9,7 @@
     },
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -19,6 +19,103 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "CameraCheckId",
       "type": "string"
+    },
+    "ChamberFacts": {
+      "additionalProperties": false,
+      "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fan": {
+          "$ref": "#/$defs/ChamberFanMode",
+          "description": "How its fans run, as the last command the printer received says."
+        },
+        "target_c": {
+          "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_sent": {
+          "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        }
+      },
+      "required": [
+        "target_sent",
+        "fan",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 °C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 °C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
     },
     "DetectorHealth": {
       "description": "The failure detector's status, and since when it has been so: `since` is `null` exactly while the status is `unchecked`. Evidence that the detector is scoring the print comes before its health check.",
@@ -145,7 +242,7 @@
           "additionalProperties": false,
           "description": "The range each adjustable may be set to, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -254,6 +351,33 @@
       "description": "Where an event came from, as the bare string the domain that raised it declares for itself.",
       "title": "EventSource",
       "type": "string"
+    },
+    "HeatbreakFacts": {
+      "additionalProperties": false,
+      "description": "The heatbreak as a print's supervision holds it: what it reads and its\ntarget, each in degrees Celsius. Both fields are always written: a reading\nabsent from the last minute is `null`.",
+      "properties": {
+        "actual_c": {
+          "description": "The temperature it reads; `null` when it has not reported one in the\nlast minute.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target_c": {
+          "description": "Its target, as it last reported it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
     },
     "HeaterSnapshot": {
       "additionalProperties": false,
@@ -490,7 +614,7 @@
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },
@@ -979,7 +1103,7 @@
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -1017,6 +1141,17 @@
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak — the cooled part of the print head between the heater\nand the cold side — when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
@@ -1506,6 +1641,17 @@
       "$ref": "#/$defs/EffectiveBounds",
       "description": "The limits in force, so that the agent can see them before it asks."
     },
+    "chamber": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChamberFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The chamber: what it reads, its standing target, whether the printer\nreceived that target, and how its fans run. Absent only while the\nprinter has reported no chamber and no target stands for one."
+    },
     "detector": {
       "$ref": "#/$defs/DetectorHealth",
       "default": {
@@ -1513,6 +1659,24 @@
         "status": "unchecked"
       },
       "description": "The failure detector's health, and since when it has been so."
+    },
+    "heat_warnings": {
+      "description": "The cause of every chamber or heatbreak warning standing now; empty\nwhile none stands.",
+      "items": {
+        "$ref": "#/$defs/ChamberHeatCause"
+      },
+      "type": "array"
+    },
+    "heatbreak": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeatbreakFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The heatbreak: what it reads and its target. Absent only while the\nprinter has reported none."
     },
     "interventions": {
       "description": "The interventions still active.",

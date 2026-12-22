@@ -98,6 +98,11 @@ fn walk_the_printer(instance: &Scripted) {
     );
     assert_eq!(snapshot.chamber, None);
 
+    // `heatbreak` — no endpoint `OctoPrint` answers names one: the firmware's
+    // own temperature report is the one place it is stated, so a read of the
+    // instance alone carries none.
+    assert_eq!(snapshot.heatbreak, None);
+
     // `feedrate_factor`, `flowrate_factor`, `fan_percent` — not reported by any
     // endpoint this port reads, so absent.
     for absent in ["feedrate", "flowrate", "fan"] {

@@ -451,6 +451,9 @@ impl PrinterPayload {
             tools: tools_of(&self.temperature),
             bed: heater_of(self.temperature.get("bed")),
             chamber: heater_of(self.temperature.get("chamber")),
+            // `OctoPrint` reads no heatbreak; the firmware's own report, on
+            // the push socket's terminal, is the one place it is stated.
+            heatbreak: None,
             // `GET /api/printer` reports no applied factor and no fan setting,
             // so these three are absent against this source, always.
             feedrate_factor: None,
@@ -609,6 +612,7 @@ impl ConnectionPayload {
             tools: Vec::new(),
             bed: None,
             chamber: None,
+            heatbreak: None,
             feedrate_factor: None,
             flowrate_factor: None,
             fan_percent: None,

@@ -274,9 +274,10 @@ fn the_fields_with_no_corresponding_member_have_none_to_be_confused_with() {
             "flowrate",
             "bed_target",
             "fan",
+            "chamber_fan",
             "tool_target:-?[0-9]+"
         ],
-        "the vocabulary is not the five members the contract states"
+        "the vocabulary is not the six members the contract states"
     );
     for absent in MEMBERS_THAT_DO_NOT_EXIST {
         assert!(

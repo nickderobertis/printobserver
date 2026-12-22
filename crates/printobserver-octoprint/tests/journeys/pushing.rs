@@ -15,8 +15,9 @@ use printobserver_octoprint::push::pushes_of;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint, minted};
 use printobserver_octoprint::{OctoPrintConfig, OctoPrintPrinter};
 use printobserver_printer_api::{
-    AxisPosition, BoxStream, PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _,
-    PrinterPush, PrinterState, TerminalFact,
+    AxisPosition, BoxStream, ChamberCommand, ChamberFanMode, CommandSent, HeaterReading,
+    PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _, PrinterPush, PrinterState,
+    TemperatureReport, TerminalFact,
 };
 use printobserver_types::serde_json::json;
 
@@ -118,11 +119,7 @@ fn a_reset_and_an_error_are_pushed_and_a_dropped_socket_ends_the_stream() {
 /// firmware 6.8.1 prints and `OctoPrint` 1.11.8 shows.
 #[test]
 fn terminal_lines_are_pushed_with_the_facts_they_state() {
-    let standin = ScriptedOctoPrint::start();
-    let printer = adapter(&standin);
-    let mut stream = block_on(printer.push_events()).expect("the push socket opens");
-    connected(&standin);
-    let read = [
+    each_pushed_with_its_fact(vec![
         (
             "Recv: E-motor stall detected",
             Some(TerminalFact::ExtruderStall),
@@ -158,7 +155,112 @@ fn terminal_lines_are_pushed_with_the_facts_they_state() {
         ("Recv: // action:cancel", None),
         ("Recv: X:nan Y:1 Z:1", None),
         ("E-motor stall detected", None),
-    ];
+    ]);
+}
+
+/// Each temperature report naming the chamber or the heatbreak, and each
+/// chamber command `OctoPrint` shows sent or dropped, reaches the port as the
+/// line and then the fact it states; a report naming neither, and every other
+/// command, reaches it as the line alone. The lines are synthetic, written in
+/// the wording Prusa's firmware 6.8.1 prints and `OctoPrint` 1.11.8 shows.
+#[test]
+fn temperature_and_chamber_lines_are_pushed_with_the_facts_they_state() {
+    each_pushed_with_its_fact(vec![
+        (
+            "Recv:  T:215.02/215.00 B:60.10/60.00 X:41.25/36.00 A:40.00/0.00 @:90 B@:40 \
+             C@:32.50 HBR@:255",
+            Some(TerminalFact::Temperatures(TemperatureReport {
+                chamber_actual_c: Some(32.5),
+                heatbreak: Some(HeaterReading {
+                    actual_c: 41.25,
+                    target_c: 36.0,
+                }),
+            })),
+        ),
+        (
+            "Recv: ok T:215.0/215.0 B:60.0/60.0 X:37.5/36.0",
+            Some(TerminalFact::Temperatures(TemperatureReport {
+                chamber_actual_c: None,
+                heatbreak: Some(HeaterReading {
+                    actual_c: 37.5,
+                    target_c: 36.0,
+                }),
+            })),
+        ),
+        (
+            "Recv: T:215.0/215.0 B:60.0/60.0 C@:30.25",
+            Some(TerminalFact::Temperatures(TemperatureReport {
+                chamber_actual_c: Some(30.25),
+                heatbreak: None,
+            })),
+        ),
+        (
+            "Send: N1234 M141 S35*91",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Target { target_c: 35.0 },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M191 R40",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Target { target_c: 40.0 },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M106 P3 R",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Fans {
+                    mode: ChamberFanMode::Automatic,
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M106 P3 S128",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Fans {
+                    mode: ChamberFanMode::Percent { percent: 50.0 },
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: N88 M107 P3*12",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Fans {
+                    mode: ChamberFanMode::Percent { percent: 0.0 },
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Warn: Not sending \"M141 S35\", printer profile has no heated chamber",
+            Some(TerminalFact::Chamber {
+                command: ChamberCommand::Target { target_c: 35.0 },
+                sent: CommandSent::Dropped {
+                    why: "printer profile has no heated chamber".to_owned(),
+                },
+            }),
+        ),
+        ("Send: M106 S128", None),
+        ("Send: M140 S60", None),
+        (
+            "Warn: Not sending \"M140 S60\", printer profile has no heated bed",
+            None,
+        ),
+        ("Recv: X:50.00/36.00 Y:1.00 Z:1.00", None),
+    ]);
+}
+
+/// Push each line, and read back the line and then the fact it states — or
+/// nothing more, for a line stating nothing.
+fn each_pushed_with_its_fact(read: Vec<(&str, Option<TerminalFact>)>) {
+    let standin = ScriptedOctoPrint::start();
+    let printer = adapter(&standin);
+    let mut stream = block_on(printer.push_events()).expect("the push socket opens");
+    connected(&standin);
     for (line, fact) in read {
         standin.pushes_logs(&[line]);
         assert_eq!(
@@ -184,6 +286,71 @@ fn terminal_lines_are_pushed_with_the_facts_they_state() {
         Some(PrinterPush::Log {
             line: "Recv: ok".to_owned()
         })
+    );
+}
+
+/// A chamber target sent while the printer profile says there is no heated
+/// chamber is refused by the chamber endpoint, and one the file sends is shown
+/// dropped; with the setting on, both go out and the target is reported with
+/// no reading beside it, as `OctoPrint` 1.11.8 reports this printer's chamber.
+#[test]
+fn a_chamber_target_is_dropped_without_a_heated_chamber_and_sent_with_one() {
+    let standin = ScriptedOctoPrint::start();
+    let printer = adapter(&standin);
+    let mut stream = block_on(printer.push_events()).expect("the push socket opens");
+    connected(&standin);
+    let terminal = |stream: &mut BoxStream<'static, PrinterPush>| loop {
+        if let Some(PrinterPush::Terminal { fact }) = next(stream) {
+            return fact;
+        }
+    };
+
+    let refused = block_on(printer.set_chamber_target_c(35.0)).expect_err("no heated chamber");
+    assert!(
+        matches!(&refused, PrinterError::StateConflict { detail } if detail.contains("heated chamber")),
+        "{refused:?}"
+    );
+    standin.sends_from_file(&["M141 S35"]);
+    assert_eq!(
+        terminal(&mut stream),
+        TerminalFact::Chamber {
+            command: ChamberCommand::Target { target_c: 35.0 },
+            sent: CommandSent::Dropped {
+                why: "printer profile has no heated chamber".to_owned()
+            },
+        }
+    );
+    assert!(standin.printer_received().is_empty());
+
+    standin.has_heated_chamber(true);
+    block_on(printer.set_chamber_target_c(35.0)).expect("the target is sent");
+    assert_eq!(
+        terminal(&mut stream),
+        TerminalFact::Chamber {
+            command: ChamberCommand::Target { target_c: 35.0 },
+            sent: CommandSent::Sent,
+        }
+    );
+    block_on(printer.set_chamber_fan(ChamberFanMode::Automatic)).expect("the fans are sent");
+    assert_eq!(
+        terminal(&mut stream),
+        TerminalFact::Chamber {
+            command: ChamberCommand::Fans {
+                mode: ChamberFanMode::Automatic
+            },
+            sent: CommandSent::Sent,
+        }
+    );
+    assert_eq!(standin.printer_received(), vec!["M141 S35", "M106 P3 R"]);
+    let chamber = block_on(printer.snapshot())
+        .expect("a snapshot")
+        .chamber
+        .expect("the chamber is reported");
+    assert_eq!(chamber.actual_c, None);
+    assert_eq!(
+        chamber.target_c.map(|target| target.value()),
+        Some(35.0),
+        "the target sent is the one reported"
     );
 }
 

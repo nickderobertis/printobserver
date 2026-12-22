@@ -1130,6 +1130,7 @@ impl Supervisor {
             .slicer_plan(print, job.as_ref(), &interventions)
             .await?;
         let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
+        let (chamber, heatbreak, heat_warnings) = self.chamber_facts(print.id);
         let last_resume = self.last_resume(print, job.as_ref());
         Ok(PrintContext {
             print: print.clone(),
@@ -1143,6 +1144,9 @@ impl Supervisor {
             detector: self.detector_health_for(print.id),
             slicer,
             printer_stop,
+            chamber,
+            heatbreak,
+            heat_warnings,
             last_resume,
         })
     }

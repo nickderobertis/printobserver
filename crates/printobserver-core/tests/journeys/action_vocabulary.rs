@@ -13,7 +13,7 @@ use printobserver_core::{
     AcknowledgementDisposition, ActionKind, Actor, ActorClass, ExecutionOutcome, PolicyDecision,
     PrintAction, PrintOutcome, RejectionReason, SafetyEnvelope,
 };
-use printobserver_printer_api::{Adjustable, PrinterState};
+use printobserver_printer_api::{Adjustable, ChamberFanMode, PrinterState};
 use printobserver_types::{EventId, FileName};
 
 use crate::journal::Call;
@@ -64,6 +64,13 @@ pub(crate) fn action_for(kind: ActionKind, actor: Actor) -> PrintAction {
         },
         ActionKind::SetBedTargetC => PrintAction::SetBedTargetC {
             target_c: 65.0,
+            duration_s: Some(DURATION_S),
+            reason,
+            actor,
+        },
+        ActionKind::RestoreChamber => PrintAction::RestoreChamber { reason, actor },
+        ActionKind::SetChamberFan => PrintAction::SetChamberFan {
+            percent: 60.0,
             duration_s: Some(DURATION_S),
             reason,
             actor,
@@ -145,6 +152,10 @@ pub(crate) fn expected_call(kind: ActionKind) -> Option<Call> {
         ActionKind::SetToolTargetC => Call::SetToolTargetC(0, 220.0),
         ActionKind::SetBedTargetC => Call::SetBedTargetC(65.0),
         ActionKind::SetFanPercent => Call::SetFanPercent(80.0),
+        // With no chamber command read for the print, restoring sends no
+        // target and hands the fans back to the firmware.
+        ActionKind::RestoreChamber => Call::SetChamberFan(ChamberFanMode::Automatic),
+        ActionKind::SetChamberFan => Call::SetChamberFan(ChamberFanMode::Percent { percent: 60.0 }),
     })
 }
 

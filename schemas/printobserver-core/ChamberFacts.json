@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "ChamberFanMode": {
+      "description": "How the chamber's fans run.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+          "properties": {
+            "mode": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Held at a speed.",
+          "properties": {
+            "mode": {
+              "const": "percent",
+              "type": "string"
+            },
+            "percent": {
+              "description": "The speed, in percent of full.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The chamber as a print's supervision holds it: what it reads, the target\nstanding for it, whether the printer received that target, and how its\nfans run.\n\nEvery field is always written: a reading absent from the last minute is\n`null`, as is a target nobody set.",
+  "properties": {
+    "actual_c": {
+      "description": "The temperature it reads, in degrees Celsius; `null` when it has not\nreported one in the last minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "fan": {
+      "$ref": "#/$defs/ChamberFanMode",
+      "description": "How its fans run, as the last command the printer received says."
+    },
+    "target_c": {
+      "description": "The standing target, in degrees Celsius, whether or not the printer\nreceived it; `null` when nobody set one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_sent": {
+      "description": "Whether the printer received the standing target. Both values are\nreal: a target the host dropped was never sent to the printer.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    }
+  },
+  "required": [
+    "target_sent",
+    "fan",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "ChamberFacts",
+  "type": "object"
+}

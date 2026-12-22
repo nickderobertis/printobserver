@@ -229,6 +229,9 @@ pub struct CoreConfig {
     /// layer's toolpath is read back without reading the file again; absent,
     /// nothing is spooled and no toolpath can be read.
     pub gcode_spool_dir: Option<std::path::PathBuf>,
+    /// How long a chamber command the host's endpoint took is waited on to
+    /// show going out or dropped on its terminal ([`crate::chamber`]).
+    pub chamber_sent_wait: Duration,
 }
 
 impl CoreConfig {
@@ -251,6 +254,7 @@ impl CoreConfig {
             recovery: None,
             recovery_grants: crate::records::RecoveryGrants::default(),
             gcode_spool_dir: None,
+            chamber_sent_wait: crate::chamber::SENT_WAIT,
         }
     }
 

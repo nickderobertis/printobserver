@@ -62,7 +62,7 @@ fn prints_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `status` sends what it declares and answers what the server sent.
 #[test]
 fn status_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"detector": {"probe_failure": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "status": "scoring_nothing_flagged"}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "last_check_image": {"at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "three_panel"}, "planned_changes": {"changes": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "index": 7, "kind": "color_change", "layer": 7, "offset_bytes": 7, "z_mm": 1.5}], "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "segments": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "filament_mm": 1.5, "segment": 7}], "waiting": 7}, "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ended_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job_print_time_s": 7, "job_started_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}], "opened_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "provider_print_id": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "session": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "created_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}"#)
+    let answer: Value = serde_json::from_str(r#"{"detector": {"probe_failure": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "status": "scoring_nothing_flagged"}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "last_check_image": {"at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "three_panel"}, "planned_changes": {"changes": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "index": 7, "kind": "color_change", "layer": 7, "offset_bytes": 7, "z_mm": 1.5}], "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "segments": [{"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "filament_mm": 1.5, "segment": 7}], "waiting": 7}, "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ended_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job_print_time_s": 7, "job_started_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "narrowings": [{"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied": {"max": 1.5, "min": 1.5}, "requested": {"max": 1.5, "min": 1.5}}], "opened_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "provider_print_id": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "session": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "created_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
@@ -88,7 +88,7 @@ fn status_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `context` sends what it declares and answers what the server sent.
 #[test]
 fn context_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"context": {"bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "detector": "scoring_nothing_flagged", "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "last_resume": {"ago_s": 7, "file_position_advanced": true, "resumed_by": "operator", "resumed_over": {"event_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#)
+    let answer: Value = serde_json::from_str(r#"{"context": {"bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "chamber": {"actual_c": 1.5, "fan": {"mode": "automatic"}, "target_c": 1.5, "target_sent": true}, "detector": "scoring_nothing_flagged", "heat_warnings": ["target_not_sent"], "heatbreak": {"actual_c": 1.5, "target_c": 1.5}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "last_resume": {"ago_s": 7, "file_position_advanced": true, "resumed_by": "operator", "resumed_over": {"event_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
@@ -230,7 +230,7 @@ fn manifest_get_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `look` sends what it declares and answers what the server sent.
 #[test]
 fn look_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}"#)
+    let answer: Value = serde_json::from_str(r#"{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
@@ -256,7 +256,7 @@ fn look_sends_what_it_declares_and_answers_what_the_server_sent() {
 /// `printer_look` sends what it declares and answers what the server sent.
 #[test]
 fn printer_look_sends_what_it_declares_and_answers_what_the_server_sent() {
-    let answer: Value = serde_json::from_str(r#"{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}"#)
+    let answer: Value = serde_json::from_str(r#"{"arrived": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "detector_paused": true, "event": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "kind": "action_executed", "payload": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "intervention_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "raw": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "source": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "frame": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_fallback": {"code": "no_print", "message": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "image_kind": "three_panel", "image_note": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "job": {"completion": {"out_of_range": true, "value": 1.5}, "error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "estimated_print_time_s": 7, "filament": [{"length_mm": 1.5, "tool": 7, "volume_cm3": 1.5}], "file_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_origin": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "file_position_bytes": 7, "pause_transition": "pausing", "print_time_left_s": 7, "print_time_s": 7, "size_bytes": 7, "state": "operational"}, "printer": {"bed": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "chamber": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "connection": "operational", "fan_percent": {"out_of_range": true, "value": 1.5}, "feedrate_factor": {"out_of_range": true, "value": 1.5}, "flowrate_factor": {"out_of_range": true, "value": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "target_c": {"out_of_range": true, "value": 1.5}}]}}"#)
         .expect("a generated answer is a document");
     let host = Host::answering(200, &answer.to_string());
     let client = Client::new(host.address(), actor());
@@ -1211,6 +1211,180 @@ fn set_fan_percent_makes_no_request_when_the_reason_is_empty() {
 
     let refused = client
         .set_fan_percent("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", Some(7))
+        .expect_err("a call with no reason is refused");
+
+    assert!(matches!(refused, ClientError::NoReason));
+    assert_eq!(host.requests(), 0, "this call reached the server");
+}
+
+/// `restore_chamber` sends what it declares and answers what the server sent.
+#[test]
+fn restore_chamber_sends_what_it_declares_and_answers_what_the_server_sent() {
+    let answer: Value = serde_json::from_str(r#"{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "accepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}"#)
+        .expect("a generated answer is a document");
+    let host = Host::answering(200, &answer.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let answered = client
+        .restore_chamber(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+            "a generated walk is asking",
+        )
+        .expect("`restore_chamber` is answered");
+
+    let received = host.received();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/restore_chamber"
+    );
+    let sent: Value = serde_json::from_str(r#"{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "a generated walk is asking"}"#)
+        .expect("a generated body is a document");
+    assert_eq!(
+        serde_json::from_str::<Value>(&received.body).expect("a body"),
+        sent,
+        "this call sent something other than what its operation declares"
+    );
+    assert_eq!(
+        serde_json::to_value(&answered).expect("an answer is a document"),
+        answer,
+        "this call answered something other than what the server sent"
+    );
+}
+
+/// `restore_chamber` surfaces the policy's own refusal, typed.
+#[test]
+fn restore_chamber_surfaces_the_policys_own_refusal() {
+    let refusal: Value = serde_json::from_str(r#"{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}, "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}"#)
+        .expect("a generated refusal is a document");
+    let host = Host::answering(409, &refusal.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let refused = client
+        .restore_chamber(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+            "a generated walk is asking",
+        )
+        .expect_err("`restore_chamber` is refused");
+
+    let ClientError::Rejected(rejection) = refused else {
+        panic!("the policy's refusal did not arrive as one");
+    };
+    assert_eq!(rejection.requested, Some(1.5));
+    assert_eq!(
+        rejection
+            .allowed
+            .as_ref()
+            .map(|range| (range.min, range.max)),
+        Some((0.5, 1.25))
+    );
+    assert!(matches!(
+        rejection.reason,
+        RejectionReason::OutOfBounds { .. }
+    ));
+    assert_eq!(
+        serde_json::to_value(&rejection.answer).expect("an answer renders"),
+        refusal
+    );
+}
+
+/// `restore_chamber` makes no request at all when the reason is empty.
+#[test]
+fn restore_chamber_makes_no_request_when_the_reason_is_empty() {
+    let host = Host::answering(200, "{}");
+    let client = Client::new(host.address(), actor());
+
+    let refused = client
+        .restore_chamber("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ")
+        .expect_err("a call with no reason is refused");
+
+    assert!(matches!(refused, ClientError::NoReason));
+    assert_eq!(host.requests(), 0, "this call reached the server");
+}
+
+/// `set_chamber_fan` sends what it declares and answers what the server sent.
+#[test]
+fn set_chamber_fan_sends_what_it_declares_and_answers_what_the_server_sent() {
+    let answer: Value = serde_json::from_str(r#"{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "accepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}"#)
+        .expect("a generated answer is a document");
+    let host = Host::answering(200, &answer.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let answered = client
+        .set_chamber_fan(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+            1.5,
+            "a generated walk is asking",
+            Some(7),
+        )
+        .expect("`set_chamber_fan` is answered");
+
+    let received = host.received();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/set_chamber_fan"
+    );
+    let sent: Value = serde_json::from_str(r#"{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "duration_s": 7, "percent": 1.5, "reason": "a generated walk is asking"}"#)
+        .expect("a generated body is a document");
+    assert_eq!(
+        serde_json::from_str::<Value>(&received.body).expect("a body"),
+        sent,
+        "this call sent something other than what its operation declares"
+    );
+    assert_eq!(
+        serde_json::to_value(&answered).expect("an answer is a document"),
+        answer,
+        "this call answered something other than what the server sent"
+    );
+}
+
+/// `set_chamber_fan` surfaces the policy's own refusal, typed.
+#[test]
+fn set_chamber_fan_surfaces_the_policys_own_refusal() {
+    let refusal: Value = serde_json::from_str(r#"{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}, "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "request": {"action": {"action": "pause", "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}"#)
+        .expect("a generated refusal is a document");
+    let host = Host::answering(409, &refusal.to_string());
+    let client = Client::new(host.address(), actor());
+
+    let refused = client
+        .set_chamber_fan(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+            1.5,
+            "a generated walk is asking",
+            Some(7),
+        )
+        .expect_err("`set_chamber_fan` is refused");
+
+    let ClientError::Rejected(rejection) = refused else {
+        panic!("the policy's refusal did not arrive as one");
+    };
+    assert_eq!(rejection.requested, Some(1.5));
+    assert_eq!(
+        rejection
+            .allowed
+            .as_ref()
+            .map(|range| (range.min, range.max)),
+        Some((0.5, 1.25))
+    );
+    assert!(matches!(
+        rejection.reason,
+        RejectionReason::OutOfBounds { .. }
+    ));
+    assert_eq!(
+        serde_json::to_value(&rejection.answer).expect("an answer renders"),
+        refusal
+    );
+}
+
+/// `set_chamber_fan` makes no request at all when the reason is empty.
+#[test]
+fn set_chamber_fan_makes_no_request_when_the_reason_is_empty() {
+    let host = Host::answering(200, "{}");
+    let client = Client::new(host.address(), actor());
+
+    let refused = client
+        .set_chamber_fan("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", Some(7))
         .expect_err("a call with no reason is refused");
 
     assert!(matches!(refused, ClientError::NoReason));

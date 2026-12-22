@@ -552,6 +552,40 @@ async function stepSetBedTargetC(client: Client, proxy: Recording) {
   same("set_bed_target_c", answered, seen.answer);
 }
 
+/** `set_chamber_fan`, answered by a real supervisor. */
+async function stepSetChamberFan(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "printing");
+
+  const answered = await client.setChamberFan(world.print_id, 40.0, REASON, 60);
+
+  const seen = proxy.last();
+  expect(seen.method).toBe("POST");
+  expect(seen.target).toBe(`/v1/prints/${world.print_id}/actions/set_chamber_fan`);
+  expect(seen.status).toBe(200);
+  const sent = JSON.parse(seen.body);
+  expect(sent.actor).toBe("operator");
+  expect(sent.duration_s).toEqual(60);
+  expect(sent.percent).toEqual(40.0);
+  expect(sent.reason).toEqual(REASON);
+  same("set_chamber_fan", answered, seen.answer);
+}
+
+/** `restore_chamber`, answered by a real supervisor. */
+async function stepRestoreChamber(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "printing");
+
+  const answered = await client.restoreChamber(world.print_id, REASON);
+
+  const seen = proxy.last();
+  expect(seen.method).toBe("POST");
+  expect(seen.target).toBe(`/v1/prints/${world.print_id}/actions/restore_chamber`);
+  expect(seen.status).toBe(200);
+  const sent = JSON.parse(seen.body);
+  expect(sent.actor).toBe("operator");
+  expect(sent.reason).toEqual(REASON);
+  same("restore_chamber", answered, seen.answer);
+}
+
 /** `acknowledge_failure`, answered by a real supervisor. */
 async function stepAcknowledgeFailure(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "");
@@ -849,6 +883,8 @@ test("every method is answered by a real supervisor", async () => {
   await stepSetFanPercent(client, proxy);
   await stepSetToolTargetC(client, proxy);
   await stepSetBedTargetC(client, proxy);
+  await stepSetChamberFan(client, proxy);
+  await stepRestoreChamber(client, proxy);
   await stepAcknowledgeFailure(client, proxy);
   await stepPause(client, proxy);
   await stepResume(client, proxy);
@@ -864,7 +900,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepRetireSpool(client, proxy);
   await stepPrints(client, proxy);
 
-  expect(proxy.calls()).toBeGreaterThanOrEqual(43);
+  expect(proxy.calls()).toBeGreaterThanOrEqual(45);
 }, 900_000);
 
 /** `cancel`, refused by a real supervisor's own policy. */
@@ -1077,6 +1113,38 @@ async function refusedSetBedTargetC(client: Client, proxy: Recording) {
   same("set_bed_target_c", refused.answer, seen.answer);
 }
 
+/** `set_chamber_fan`, refused by a real supervisor's own policy. */
+async function refusedSetChamberFan(client: Client, proxy: Recording) {
+  const refused = await client
+    .setChamberFan(world.print_id, 40.0, REASON, 60)
+    .catch((raised: unknown) => raised);
+
+  expect(refused).toBeInstanceOf(Rejected);
+  if (!(refused instanceof Rejected)) {
+    throw new Error("`set_chamber_fan`: the refusal did not arrive as a rejection");
+  }
+  expect(refused.reason).toHaveProperty("actor_may_not_request");
+  const seen = proxy.last();
+  expect(seen.status).toBe(409);
+  same("set_chamber_fan", refused.answer, seen.answer);
+}
+
+/** `restore_chamber`, refused by a real supervisor's own policy. */
+async function refusedRestoreChamber(client: Client, proxy: Recording) {
+  const refused = await client
+    .restoreChamber(world.print_id, REASON)
+    .catch((raised: unknown) => raised);
+
+  expect(refused).toBeInstanceOf(Rejected);
+  if (!(refused instanceof Rejected)) {
+    throw new Error("`restore_chamber`: the refusal did not arrive as a rejection");
+  }
+  expect(refused.reason).toHaveProperty("actor_may_not_request");
+  const seen = proxy.last();
+  expect(seen.status).toBe(409);
+  same("restore_chamber", refused.answer, seen.answer);
+}
+
 /** `acknowledge_failure`, refused by a real supervisor's own policy. */
 async function refusedAcknowledgeFailure(client: Client, proxy: Recording) {
   const refused = await client
@@ -1273,6 +1341,8 @@ test("every action is refused as a typed rejection by a real supervisor", async 
     await refusedSetFanPercent(client, proxy);
     await refusedSetToolTargetC(client, proxy);
     await refusedSetBedTargetC(client, proxy);
+    await refusedSetChamberFan(client, proxy);
+    await refusedRestoreChamber(client, proxy);
     await refusedAcknowledgeFailure(client, proxy);
     await refusedPause(client, proxy);
     await refusedResume(client, proxy);

@@ -424,6 +424,8 @@ agent_min_interval_s = 30
 feedrate = { min = 0.5, max = 1.5 }
 flowrate = { min = 0.9, max = 1.1 }
 fan = { min = 0.0, max = 100.0 }
+# The chamber's fans, held at a speed by set_chamber_fan.
+chamber_fan = { min = 0.0, max = 100.0 }
 bed_target = { min = 0.0, max = 110.0 }
 "tool_target:0" = { min = 0.0, max = 260.0 }
 
@@ -431,16 +433,21 @@ bed_target = { min = 0.0, max = 110.0 }
 # unloading, correcting and retiring a spool) and closing a print record left
 # open are the operator's, and the agent is granted none of them: a
 # configuration granting the agent close_print is refused at start.
+# restore_chamber sends the chamber's standing target and fan mode again, and
+# set_chamber_fan holds the chamber's fans at a speed; a configuration granting
+# neither refuses both.
 [safety.actions]
 operator = ["pause", "resume", "cancel", "start_print", "set_feedrate_factor",
             "set_flowrate_factor", "set_tool_target_c", "set_bed_target_c",
-            "set_fan_percent", "acknowledge_failure", "close_print",
-            "register_spool", "load_spool", "unload_spool", "adjust_spool",
-            "retire_spool"]
+            "set_fan_percent", "restore_chamber", "set_chamber_fan",
+            "acknowledge_failure", "close_print", "register_spool", "load_spool",
+            "unload_spool", "adjust_spool", "retire_spool"]
 agent = ["pause", "set_feedrate_factor", "set_flowrate_factor",
-         "set_fan_percent", "acknowledge_failure"]
+         "set_fan_percent", "restore_chamber", "set_chamber_fan",
+         "acknowledge_failure"]
 system = ["resume", "set_feedrate_factor", "set_flowrate_factor",
-          "set_tool_target_c", "set_bed_target_c", "set_fan_percent"]
+          "set_tool_target_c", "set_bed_target_c", "set_fan_percent",
+          "set_chamber_fan"]
 CONFIG
     # llmlint: ignore[changed_behavior_has_e2e] New config mode failure: The file was just created by this user in a validated writable directory; failure here requires a filesystem failure or concurrent replacement. Real directory/write refusals and manager recovery are covered, without replacing the filesystem tools.
     chmod 0600 "$RUNTIME_CONFIG" || die "$RUNTIME_CONFIG could not be made private" "Run chmod 0600 on this file as its owner, then retry."

@@ -1,7 +1,7 @@
 //! The closed set of things an adjustment may change.
 //!
 //! This is the printer domain's vocabulary: each member names what one of
-//! the port's setters — [`set_feedrate_factor`] and the four beside it —
+//! the port's setters — [`set_feedrate_factor`] and the five beside it —
 //! changes on the machine, and it is what a manifest, an envelope and a
 //! bounded intervention name a bound by. It is declared beside the port whose
 //! methods it is the vocabulary of, so that a printer that gains an adjustable
@@ -27,7 +27,7 @@ const TOOL_TARGET: &str = "tool_target";
 /// Serialized as a string rather than an object, because this is the key type
 /// of the manifest's, the envelope's and the effective bounds' maps, and a JSON
 /// object key is a string. The spellings are `feedrate`, `flowrate`,
-/// `bed_target`, `fan`, and `tool_target:<number>`.
+/// `bed_target`, `fan`, `chamber_fan`, and `tool_target:<number>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Adjustable {
     /// The feedrate factor.
@@ -43,6 +43,8 @@ pub enum Adjustable {
     BedTarget,
     /// The part-cooling fan.
     Fan,
+    /// The chamber's fans, held at a speed in percent.
+    ChamberFan,
 }
 
 /// Why a string is no adjustable.
@@ -76,6 +78,7 @@ impl fmt::Display for Adjustable {
             Self::ToolTarget { tool } => write!(formatter, "{TOOL_TARGET}:{tool}"),
             Self::BedTarget => formatter.write_str("bed_target"),
             Self::Fan => formatter.write_str("fan"),
+            Self::ChamberFan => formatter.write_str("chamber_fan"),
         }
     }
 }
@@ -89,6 +92,7 @@ impl FromStr for Adjustable {
             "flowrate" => return Ok(Self::Flowrate),
             "bed_target" => return Ok(Self::BedTarget),
             "fan" => return Ok(Self::Fan),
+            "chamber_fan" => return Ok(Self::ChamberFan),
             _ => {}
         }
         let Some(number) = text.strip_prefix(concat!("tool_target", ":")) else {
@@ -128,7 +132,7 @@ impl JsonSchema for Adjustable {
             "type": "string",
             "title": "Adjustable",
             "description": "One thing an adjustment may change.",
-            "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$"
+            "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$"
         })
     }
 }

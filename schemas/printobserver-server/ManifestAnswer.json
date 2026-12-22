@@ -2,7 +2,7 @@
   "$defs": {
     "Adjustable": {
       "description": "One thing an adjustment may change.",
-      "pattern": "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
       "title": "Adjustable",
       "type": "string"
     },
@@ -21,7 +21,7 @@
           "additionalProperties": false,
           "description": "The range each named adjustable may take, inclusive.",
           "patternProperties": {
-            "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+            "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
               "$ref": "#/$defs/Range"
             }
           },

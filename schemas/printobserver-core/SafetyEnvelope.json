@@ -49,6 +49,16 @@
           "type": "string"
         },
         {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
           "const": "acknowledge_failure",
           "description": "Acknowledge a failure event.",
           "type": "string"
@@ -130,7 +140,7 @@
       "additionalProperties": false,
       "description": "The range each adjustable may be set to, inclusive.",
       "patternProperties": {
-        "^(feedrate|flowrate|bed_target|fan|tool_target:-?[0-9]+)$": {
+        "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$": {
           "$ref": "#/$defs/Range"
         }
       },

@@ -116,6 +116,10 @@ pub enum PrinterMethod {
     SetBedTargetC,
     /// `set_fan_percent`.
     SetFanPercent,
+    /// `set_chamber_target_c`.
+    SetChamberTargetC,
+    /// `set_chamber_fan`.
+    SetChamberFan,
     /// `file_facts`.
     FileFacts,
     /// `filament_types`.
@@ -138,7 +142,7 @@ pub enum PrinterMethod {
 
 impl PrinterMethod {
     /// Every method the printer port declares.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::Snapshot,
         Self::Job,
         Self::Start,
@@ -150,6 +154,8 @@ impl PrinterMethod {
         Self::SetToolTargetC,
         Self::SetBedTargetC,
         Self::SetFanPercent,
+        Self::SetChamberTargetC,
+        Self::SetChamberFan,
         Self::FileFacts,
         Self::FilamentTypes,
         Self::PrintedFiles,
@@ -176,6 +182,8 @@ impl PrinterMethod {
             Self::SetToolTargetC => "set_tool_target_c",
             Self::SetBedTargetC => "set_bed_target_c",
             Self::SetFanPercent => "set_fan_percent",
+            Self::SetChamberTargetC => "set_chamber_target_c",
+            Self::SetChamberFan => "set_chamber_fan",
             Self::FileFacts => "file_facts",
             Self::FilamentTypes => "filament_types",
             Self::PrintedFiles => "printed_files",
@@ -215,6 +223,9 @@ pub struct FakePrinter {
     /// The file every whole-file read was asked for, in order — counted apart
     /// from the journal, which records the calls a policy rules on.
     gcode_reads: Mutex<Vec<String>>,
+    /// The supervisor each chamber command it takes is shown going out to,
+    /// as a host's terminal shows it on the push channel.
+    echo: Mutex<Option<std::sync::Weak<printobserver_core::Supervisor>>>,
 }
 
 /// The material a file no test declared otherwise was sliced for: the one
@@ -235,6 +246,7 @@ impl FakePrinter {
             sliced: Mutex::new(BTreeMap::new()),
             gcode: Mutex::new(BTreeMap::new()),
             gcode_reads: Mutex::new(Vec::new()),
+            echo: Mutex::new(None),
         }
     }
 
@@ -377,6 +389,38 @@ impl FakePrinter {
         self.journal.spend_licence(method.name());
         self.induced(method).map_or(Ok(()), Err)
     }
+
+    /// Show every chamber command this printer takes going out to `core`, as
+    /// a host's terminal shows one on the push channel.
+    pub fn echoes_chamber_commands_to(&self, core: &Arc<printobserver_core::Supervisor>) {
+        *self.echo.lock().expect("the printer holds") = Some(Arc::downgrade(core));
+    }
+
+    /// Take one chamber command, showing it going out when it was taken.
+    fn chamber(
+        &self,
+        method: PrinterMethod,
+        call: Call,
+        command: printobserver_printer_api::ChamberCommand,
+    ) -> Result<(), PrinterError> {
+        let answer = self.act(method, call);
+        let echo = self
+            .echo
+            .lock()
+            .expect("the printer holds")
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade);
+        if let (Ok(()), Some(core)) = (&answer, echo) {
+            let fact = printobserver_printer_api::TerminalFact::Chamber {
+                command,
+                sent: printobserver_printer_api::CommandSent::Sent,
+            };
+            let _ = printobserver_core::block_on(
+                core.note_push(printobserver_printer_api::PrinterPush::Terminal { fact }),
+            );
+        }
+        answer
+    }
 }
 
 impl PrinterPort for FakePrinter {
@@ -492,6 +536,27 @@ impl PrinterPort for FakePrinter {
 
     fn set_fan_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
         let answer = self.act(PrinterMethod::SetFanPercent, Call::SetFanPercent(percent));
+        Box::pin(async move { answer })
+    }
+
+    fn set_chamber_target_c(&self, target_c: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
+        let answer = self.chamber(
+            PrinterMethod::SetChamberTargetC,
+            Call::SetChamberTargetC(target_c),
+            printobserver_printer_api::ChamberCommand::Target { target_c },
+        );
+        Box::pin(async move { answer })
+    }
+
+    fn set_chamber_fan(
+        &self,
+        mode: printobserver_printer_api::ChamberFanMode,
+    ) -> BoxFuture<'_, Result<(), PrinterError>> {
+        let answer = self.chamber(
+            PrinterMethod::SetChamberFan,
+            Call::SetChamberFan(mode),
+            printobserver_printer_api::ChamberCommand::Fans { mode },
+        );
         Box::pin(async move { answer })
     }
 
@@ -2282,6 +2347,7 @@ pub fn printer_snapshot(state: PrinterState) -> PrinterSnapshot {
         tools: vec![heater(215.0)],
         bed: Some(heater(60.0)),
         chamber: None,
+        heatbreak: None,
         feedrate_factor: Some(Reported::new(1.0, FEEDRATE_FACTOR_RANGE)),
         flowrate_factor: Some(Reported::new(1.0, FLOWRATE_FACTOR_RANGE)),
         fan_percent: Some(Reported::new(40.0, FAN_PERCENT_RANGE)),

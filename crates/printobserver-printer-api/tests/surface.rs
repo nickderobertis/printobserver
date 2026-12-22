@@ -95,6 +95,16 @@ fn printer_port_declares_exactly_the_stated_methods() {
             "BoxFuture<'_,Result<(),PrinterError>>",
         ),
         method(
+            "set_chamber_target_c",
+            &[("target_c", "f64")],
+            "BoxFuture<'_,Result<(),PrinterError>>",
+        ),
+        method(
+            "set_chamber_fan",
+            &[("mode", "ChamberFanMode")],
+            "BoxFuture<'_,Result<(),PrinterError>>",
+        ),
+        method(
             "file_facts",
             &[("file_name", "FileName")],
             "BoxFuture<'_,Result<FileFacts,PrinterError>>",
@@ -154,6 +164,7 @@ fn printer_error_carries_exactly_the_stated_variants() {
         variant("StateConflict", &[("detail", "String")]),
         variant("Unsupported", &[("adjustable", "Adjustable")]),
         variant("Malformed", &[("detail", "String")]),
+        variant("NotSent", &[("detail", "String")]),
     ];
     assert_eq!(enum_variants(&source, "PrinterError"), expected);
 }

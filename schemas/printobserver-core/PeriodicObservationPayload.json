@@ -221,7 +221,7 @@
               "type": "null"
             }
           ],
-          "description": "The chamber heater, when the printer reports one."
+          "description": "The chamber, when the printer reports it or a target was sent for\nit: its temperature as last reported within the last minute, and the\ntarget last sent to it."
         },
         "connection": {
           "$ref": "#/$defs/PrinterState",
@@ -259,6 +259,17 @@
             }
           ],
           "description": "The flowrate multiplier, where one means one hundred percent."
+        },
+        "heatbreak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeaterSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The heatbreak — the cooled part of the print head between the heater\nand the cold side — when the printer reported it within the last\nminute: its temperature and its target."
         },
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
