@@ -2245,9 +2245,12 @@ class Replay:
             events = self._events()
             self._carry_on_once_reached(events)
             ended = self._turns_ended(events)
-            if self.timeline.finished and ended >= wanted:
-                return
             harness_exits = sum(1 for harness_run in self.runs if harness_run.ended_at)
+            # A scheduled check the server fires between two events is a turn too,
+            # and counts among those ended: the last event's own turn may still be
+            # running then, and stopping the server would cut its answer off.
+            if self.timeline.finished and ended >= wanted and harness_exits == len(self.runs):
+                return
             # llmlint: ignore[changed_behavior_has_e2e] See suppressions.toml.
             if ended > harness_exits:
                 said = self.bin / "launcher.log"
