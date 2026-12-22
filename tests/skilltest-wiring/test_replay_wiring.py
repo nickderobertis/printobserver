@@ -1601,6 +1601,12 @@ def _looked(done: Scripted) -> list[Looked]:
     return seen
 
 
+def _received_apart(looked: list[Looked]) -> timedelta:
+    """How long after the first look the second was received, to the second."""
+    first, second = (datetime.fromisoformat(look.received_at) for look in looked[:2])
+    return second - first
+
+
 def _offsets_at(done: Scripted, looked: list[Looked]) -> list[timedelta]:
     """The clock's offset from real time at the job read each look answered.
 
@@ -1630,8 +1636,13 @@ def test_a_looks_wait_passes_on_the_replays_clock_and_hands_the_agent_the_same(
     It passes at once, and hands the agent exactly what waiting it out in real
     time hands it.
 
-    The frame, its capture time and the wait are compared whole, and the look's
-    received time to the second. The job's position is read off the replay's
+    The frame, its capture time and the wait are compared whole: what the
+    replay decides. The looks' received times are not compared between the two
+    runs, because the real-time run stamps its second look when the host gets
+    to it, which is the wait and however long a loaded host then takes. What is
+    held instead is the wait itself: the jumped run's second look is received
+    exactly the wait after its first, and the real-time run's no sooner than
+    that. The job's position is read off the replay's
     clock some milliseconds after the frame is fetched, and those milliseconds
     are the host's, which no two runs share, so the two runs' positions are not
     compared. What says the job stood where waiting it out puts it is the clock
@@ -1655,8 +1666,17 @@ def test_a_looks_wait_passes_on_the_replays_clock_and_hands_the_agent_the_same(
     jumped_s = time.monotonic() - jumped_at
     looked, expected = _looked(jumped), _looked(real)
     equal(
-        [replace(look, file_position_bytes=0) for look in looked],
-        [replace(look, file_position_bytes=0) for look in expected],
+        [replace(look, file_position_bytes=0, received_at="") for look in looked],
+        [replace(look, file_position_bytes=0, received_at="") for look in expected],
+    )
+    truth(
+        expected[0].received_at >= looked[0].received_at,
+        describing="the real-time replay's first look to come no sooner than the jumped one's",
+    )
+    equal(_received_apart(looked), timedelta(seconds=LOOK_WAIT_S))
+    truth(
+        _received_apart(expected) >= timedelta(seconds=LOOK_WAIT_S),
+        describing="the real-time replay's second look to wait its whole wait",
     )
     equal(expected[0].frame, expected[1].frame)
     for runs in (looked, expected):
