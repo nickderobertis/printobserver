@@ -47,7 +47,7 @@ included, with nothing new or worse seen, is no pause; a position not yet advanc
 2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
 moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
 A whole frame is no defect, nor a bed lowered at a stop or pause; only the facts say the camera moved.
-- **The plan** sets shape and place, not quality; the frame shows layers below: a support,
+- **The plan** sets shape and place, not quality; the frame shows layers below: a brim, skirt, support,
 bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
 Rough, porous or strung plastic is a defect, planned or not, in close-up; an unlaid or
 just-laid bridge or overhang isn't judged yet.
@@ -99,6 +99,6 @@ pipe, redirection, `cd` or usage listing; rewrite a refused one.
 
 Beyond what you may ask: pause, naming what a person must check.
 
-[Commands](reference/command-surface.md), [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
-[schemas](reference/schemas.md), [architecture](reference/architecture.md),
+[CLI](reference/command-surface.md), [API](reference/api-and-clients.md), [policy](reference/intervention-policy.md),
+[schemas](reference/schemas.md), [design](reference/architecture.md),
 [testing](reference/testing.md).
