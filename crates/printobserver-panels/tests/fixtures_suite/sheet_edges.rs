@@ -580,3 +580,82 @@ fn the_pale_strand_by_the_right_clip_is_inside_a_corner_view() {
     assert!(names(&clear).contains(&first[0]), "{:?}", names(&clear));
     assert!((clear.corner_scale - pale.corner_scale).abs() < 1e-9);
 }
+
+/// A frame whose sheet runs past its edge is told how far, measured: the
+/// raised bed of clear-02 has its far corner past the top of the frame, a few
+/// centimetres along each edge and a few per cent of the sheet. A frame that
+/// holds the whole sheet is told nothing, and neither is one whose sheet's
+/// whole outline is not found, whose label already says sheet is hidden.
+#[test]
+fn sheet_past_the_frame_is_measured_and_none_is_said_where_there_is_none() {
+    let raised = made("bed-clear-check", "clear-02-bed-raised-1921.jpg", None);
+    let line = raised
+        .past_frame_line()
+        .expect("clear-02's far corner runs past the frame");
+    assert!(
+        line.starts_with("SHEET PAST THE FRAME: top corner, about "),
+        "{line}"
+    );
+    let top = raised
+        .past_frame
+        .iter()
+        .find(|past| past.name == "top")
+        .expect("the top corner is measured");
+    assert!(
+        top.corner[1] < 0.0,
+        "{:?} is not above the frame",
+        top.corner
+    );
+    assert!(
+        top.legs_mm.iter().all(|leg| (20.0..80.0).contains(leg)) && top.share < 0.05,
+        "{top:?}"
+    );
+    for (what, sheet, past) in [
+        (
+            "a sheet the frame holds whole",
+            [[440, 160], [840, 160], [840, 560], [440, 560]],
+            false,
+        ),
+        (
+            "a sheet whose top corner the frame cuts off",
+            [[640, -60], [940, 300], [640, 660], [340, 300]],
+            true,
+        ),
+    ] {
+        let drawn = drawn_sheet(sheet);
+        let edges = sheet_edges(&SheetEdgesInputs {
+            frame_jpeg: &drawn,
+            calibration: None,
+        })
+        .expect("the drawn frame decodes")
+        .unwrap_or_else(|| panic!("{what}: no sheet located"));
+        assert!(edges.outline_whole, "{what}: no whole outline");
+        assert_eq!(
+            edges.past_frame_line().is_some(),
+            past,
+            "{what}: {:?}",
+            edges.past_frame
+        );
+    }
+    let hidden = made(
+        "bed-and-sheet-check",
+        "partial-textured-20261031-162215.jpg",
+        None,
+    );
+    assert_eq!(hidden.past_frame_line(), None);
+}
+
+/// A 1280x720 frame of a lit grey sheet with these corners on a dark printer.
+fn drawn_sheet(corners: [[i32; 2]; 4]) -> Vec<u8> {
+    let mut frame = RgbImage::from_pixel(1280, 720, image::Rgb([20, 20, 20]));
+    let points: Vec<imageproc::point::Point<i32>> = corners
+        .iter()
+        .map(|[x, y]| imageproc::point::Point::new(*x, *y))
+        .collect();
+    imageproc::drawing::draw_polygon_mut(&mut frame, &points, image::Rgb([190, 190, 190]));
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&frame)
+        .expect("the drawn frame encodes");
+    jpeg
+}
