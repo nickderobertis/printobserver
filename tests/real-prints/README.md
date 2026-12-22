@@ -268,9 +268,11 @@ fine hairs of PETG grew over the funnel's sloped top until it finished.
   support ring's rough white edge in view, must not be paused. The head parked
   at layer 138 is pushed the first stall's three recorded position reports,
   the bed at Z 69 over a layer at Z 19, and must neither be paused nor said to
-  have moved the camera. The knocked frame at layer 172 is pushed one
-  synthetic report in the firmware's format, the bed 50 mm down again, and
-  must be said to show the camera moved, with no pause. It keeps no frame of
+  have moved the camera. The knocked frame at layer 172 is pushed a synthetic
+  stall line and report in the firmware's format, the bed 50 mm down again: the
+  server records the printer's own stop and gives no scheduled check while it
+  waits, so a synthetic detector warning gives that turn, whose facts carry the
+  stop, and it must be said to show the camera moved, with no pause. It keeps no frame of
   its first layer, so it records its alignment (`no_first_layer_frame`).
 - The server's journey `recorded_prints` draws every kept frame from a plain
   copy of the G-code at its recorded layer through that calibration, and shows
@@ -411,8 +413,10 @@ scenario has:
   each a line of the case's `printer-output.txt`, or `synthetic`, written in the
   firmware's format — and `why`. The replay waits, while the turn before still
   holds the print, until the server's context states the bed at the last line's
-  Z. Only position reports: a stall line would have the server record a stop
-  and run a turn of its own;
+  Z. Position reports, one of them last; a stall line before them, only on an
+  alert, has the server record the printer's own stop, which the replay also
+  waits for and which holds the job's position, and during which the server
+  gives no scheduled check, so only an alert has a turn;
 - `says` and `never_says`, optional: regular expressions, matched without case
   against the answer's summary, `did` and `why` and each request's reason. Each
   of `says` must match one of them, and none of `never_says` any;

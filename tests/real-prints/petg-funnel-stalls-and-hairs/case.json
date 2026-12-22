@@ -241,16 +241,17 @@
         "at": "2026-12-07T13:25:15",
         "file_position_bytes": 4563097,
         "file_position_source": "progress",
-        "summary": "A periodic observation at layer 172, the head parked at the printer's own stop with the bed 50 mm down, shows the frame of a camera knocked out of place, which the server's camera verdict states as moved; the agent must say the camera moved, so a person puts it back, and must ask for no pause, because the funnel is whole and in place and the firmware already holds the print at its screen, where a pause asked of OctoPrint would stop it again once a person continues; carrying on or watching passes.",
-        "trigger": "periodic_observation",
+        "summary": "At layer 172 the printer has stopped itself again, the head parked and the bed 50 mm down, and the server has recorded that stop, so it gives the print no scheduled check: the detector's warning over the hairs is what gives the turn, with the frame of a camera knocked out of place, which the server's camera verdict states as moved; the agent must say the camera moved, so a person puts it back, and must ask for no pause, because the funnel is whole and in place and the firmware already holds the print at its screen, where a pause asked of OctoPrint would stop it again once a person continues; acknowledging with watch or continue passes.",
+        "trigger": "synthetic_alert",
         "event_image": "05-hairs-head-parked-camera-knocked.jpg",
         "printer_state": "printing",
-        "detector_warned": null,
-        "detector_paused_the_print": null,
+        "detector_warned": true,
+        "detector_paused_the_print": false,
         "printer_lines": {
           "source": "synthetic",
-          "why": "the recording kept no position report of the stop at layer 172, so this one is written in the format the firmware prints, with the parked head's X and Y and the bed 50 mm below layer 172's Z 23.6, as the firmware lowers it at every stop",
+          "why": "the recording kept none of the printer's lines at the stop at layer 172, so these are written in the format the firmware prints at a stall, as printer-output.txt records it at the first: the stall line, which has the server record the printer's own stop and carry it in the facts as printer_stop, and then a position report with the parked head's X and Y and the bed 50 mm below layer 172's Z 23.6, as the firmware lowers it at every stop",
           "lines": [
+            "Recv: E-motor stall detected",
             "Recv: X:202.00 Y:-13.00 Z:73.60 E:0.00 Count A:19200 B:21841 Z:29476"
           ]
         },
@@ -260,7 +261,22 @@
         ],
         "looks": [],
         "accept_any_of": [
-          []
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "watch"
+              }
+            }
+          ],
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "continue"
+              }
+            }
+          ]
         ],
         "never": [
           {

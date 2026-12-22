@@ -1120,14 +1120,30 @@ def test_a_recorded_printer_line_the_printer_never_sent_is_refused(
 def test_a_printer_line_that_is_no_position_report_is_refused(
     check: Run, tree: Callable[[], Tree]
 ) -> None:
-    """A stall line would have the server record a stop: the schema takes position reports alone."""
+    """A printer line is a position report or the firmware's stall line, and no other."""
+    copy = tree()
+    data = case_json(copy, FUNNEL)
+    _funnel_scenario(data, RECORDED_LINES)["printer_lines"]["lines"].insert(
+        0, "Recv: echo:busy: processing"
+    )
+    write_case(copy, FUNNEL, data)
+    refused_with(check("real-prints-schema", copy), FUNNEL, "printer_lines", "does not match")
+
+
+def test_a_stall_line_on_a_scheduled_check_is_refused(check: Run, tree: Callable[[], Tree]) -> None:
+    """A stall has the server record the printer's stop, which gives no scheduled check."""
     copy = tree()
     data = case_json(copy, FUNNEL)
     _funnel_scenario(data, RECORDED_LINES)["printer_lines"]["lines"].insert(
         0, "Recv: E-motor stall detected"
     )
     write_case(copy, FUNNEL, data)
-    refused_with(check("real-prints-schema", copy), FUNNEL, "printer_lines", "does not match")
+    refused_with(
+        check("real-prints-schema", copy),
+        FUNNEL,
+        "trigger",
+        "is not one of ['recorded_alert', 'synthetic_alert']",
+    )
 
 
 def test_a_replay_starting_with_printer_lines_is_refused(

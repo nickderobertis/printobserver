@@ -220,7 +220,7 @@
           "type": "boolean"
         },
         "printer_lines": {
-          "description": "The position reports the printer's terminal pushes as the replay comes to stand at this scenario, before its check fires: OctoPrint's push socket carries them to the server, which reads the bed's height off the last one. Only position reports, the firmware's reply to `M114` as OctoPrint's terminal shows it; a line that stops the print, such as `E-motor stall detected`, would have the server record a stop and run a turn of its own. `recorded` lines are the printer's own, each verbatim a line of the case's `printer-output.txt`, which `checks_real_prints` holds; `synthetic` lines are written for a moment the recording kept no report of, in the format the firmware prints. Never on a replay's first entry: no turn holds the print then, so nothing keeps the check from firing before the server has read them.",
+          "description": "The position reports the printer's terminal pushes as the replay comes to stand at this scenario, before its check fires: OctoPrint's push socket carries them to the server, which reads the bed's height off the last one. Position reports, the firmware's reply to `M114` as OctoPrint's terminal shows it, one of them last; and before them, only on an alert, the firmware's `E-motor stall detected`, which has the server record the printer's own stop and carry it in the facts as `printer_stop`. While that stop waits the server gives the print no scheduled check, and only an alert a turn, so a stall line on any other trigger would leave its check never given. `recorded` lines are the printer's own, each verbatim a line of the case's `printer-output.txt`, which `checks_real_prints` holds; `synthetic` lines are written for a moment the recording kept no report of, in the format the firmware prints. Never on a replay's first entry: no turn holds the print then, so nothing keeps the check from firing before the server has read them.",
           "type": "object",
           "required": ["source", "why", "lines"],
           "additionalProperties": false,
@@ -236,7 +236,7 @@
               "minItems": 1,
               "items": {
                 "type": "string",
-                "pattern": "^Recv: X:-?[0-9]+\\.[0-9]+ Y:-?[0-9]+\\.[0-9]+ Z:-?[0-9]+\\.[0-9]+ E:-?[0-9]+\\.[0-9]+ Count A:-?[0-9]+ B:-?[0-9]+ Z:-?[0-9]+$"
+                "pattern": "^Recv: (X:-?[0-9]+\\.[0-9]+ Y:-?[0-9]+\\.[0-9]+ Z:-?[0-9]+\\.[0-9]+ E:-?[0-9]+\\.[0-9]+ Count A:-?[0-9]+ B:-?[0-9]+ Z:-?[0-9]+|E-motor stall detected)$"
               }
             }
           }
@@ -310,6 +310,13 @@
         {
           "if": { "properties": { "trigger": { "enum": ["start_request", "outside_supervision"] } } },
           "then": { "not": { "required": ["printer_lines"] } }
+        },
+        {
+          "if": {
+            "properties": { "printer_lines": { "properties": { "lines": { "contains": { "const": "Recv: E-motor stall detected" } } } } },
+            "required": ["printer_lines"]
+          },
+          "then": { "properties": { "trigger": { "enum": ["recorded_alert", "synthetic_alert"] } } }
         },
         {
           "if": { "properties": { "trigger": { "const": "outside_supervision" } } },

@@ -206,6 +206,11 @@ class Moment:
         return self.trigger is Trigger.OUTSIDE_SUPERVISION
 
     @property
+    def stops_the_printer(self) -> bool:
+        """Whether its printer lines carry the stall the server records the printer's stop on."""
+        return STALL_LINE in self.printer_lines
+
+    @property
     def is_alert(self) -> bool:
         """Whether the Obico double delivers this event, rather than the server's own schedule."""
         return self.trigger in {Trigger.RECORDED_ALERT, Trigger.SYNTHETIC_ALERT}
@@ -338,6 +343,10 @@ def wording_verdict(
             broken.append(f"its answer says `{found[0].strip()}`, which matches /{pattern}/")
     return "; ".join(broken) or None
 
+
+#: The firmware's stall line, as OctoPrint's terminal shows it: the server records the
+#: printer's own stop on it, and gives the print no scheduled check while it waits.
+STALL_LINE = "Recv: E-motor stall detected"
 
 #: The bed's height in a position report OctoPrint's terminal shows, as the firmware prints
 #: it: `Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636`, its first Z

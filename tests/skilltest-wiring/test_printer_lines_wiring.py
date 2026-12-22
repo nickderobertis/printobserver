@@ -2,9 +2,12 @@
 
 `petg-funnel-stalls-and-hairs` pushes the printer's position reports as its replay
 stands at its two checks of the parked head: the first stall's three recorded ones,
-the bed at Z 69, and one synthetic one, the bed at Z 73.6. They reach the real
-server over the OctoPrint double's push socket, which its real adapter opens, and
-the replay goes on only once the server's own context states the bed there. The
+the bed at Z 69, and, at the knocked camera, a synthetic stall line and one position
+report, the bed at Z 73.6. They reach the real server over the OctoPrint double's
+push socket, which its real adapter opens, and the replay goes on only once the
+server's own context states the bed there, and the printer's own stop where a stall
+line was pushed: that stop gives the print no scheduled check, so the detector's
+alert is what gives the knocked check its turn. The
 case's G-code is the core crate's plain copy, held to the sha256 the case records,
 so the server measures the bed against the plan and shows each check the whole frame
 for the lowered bed, as it would live. No case's LFS bytes are read: every frame is
@@ -27,7 +30,7 @@ from typing import Any
 
 import doubles
 import pytest
-from cases import CASES, REPO, read_case, reported_z_mm, wording_verdict
+from cases import CASES, REPO, STALL_LINE, read_case, reported_z_mm, wording_verdict
 from mock_turn import Seen
 from replay import Replay, ReplayError
 from repo_checks.expect import contains, equal, truth
@@ -81,7 +84,10 @@ def test_the_case_pushes_recorded_and_synthetic_position_reports() -> None:
     equal(len(parked.printer_lines), 3)
     truth(all(line in output for line in parked.printer_lines), describing="recorded lines")
     equal([reported_z_mm(line) for line in parked.printer_lines], [69.0, 69.0, 69.0])
-    equal([reported_z_mm(line) for line in knocked.printer_lines], [73.6])
+    equal(knocked.printer_lines[0], STALL_LINE)
+    equal([reported_z_mm(line) for line in knocked.printer_lines[1:]], [73.6])
+    truth(knocked.stops_the_printer and knocked.is_alert, describing="the knocked check")
+    truth(not parked.stops_the_printer, describing="the parked check to record no stop")
     equal(moments["sound-surface-at-layer-137"].printer_lines, ())
     truth(read_case(FUNNEL).pushes_printer_lines, describing="the case to push lines")
     truth(
@@ -123,10 +129,15 @@ def _plain_slice() -> bytes:
     return held
 
 
+def _context_of(seen: Seen) -> dict[str, Any]:
+    """The context the context read of one scripted turn stated."""
+    read = next(entry for entry in seen["ran"] if entry["words"][1] == "context")
+    return json.loads(read["out"])["context"]
+
+
 def _bed_of(seen: Seen) -> object:
     """The bed the context read of one scripted turn stated."""
-    read = next(entry for entry in seen["ran"] if entry["words"][1] == "context")
-    return json.loads(read["out"])["context"].get("bed")
+    return _context_of(seen).get("bed")
 
 
 def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
@@ -135,10 +146,12 @@ def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
     """Each parked check reads the bed its lines put it at, and is shown the frame for it.
 
     The first check comes before any line, so its context states no bed. Each parked
-    check's prompt then states the bed 50 mm below the plan, the first shown the whole
-    frame for it and its record telling the person so, the second told already; an
-    answer saying the camera is in place there, and that it moved at the knocked frame,
-    passes. The same checks with their words swapped fail on those words alone.
+    check's prompt then states the bed 50 mm below the plan, each shown the whole frame
+    for it; an answer saying the camera is in place there, and that it moved at the
+    knocked frame, passes. The knocked check's stall line has the server record the
+    printer's own stop, which its context carries and the first parked check's does
+    not, and the detector's alert gives it the turn the stop withholds from a schedule.
+    The same checks with their words swapped fail on those words alone.
     """
     case = read_case(FUNNEL)
     done = mock_replay(
@@ -150,7 +163,12 @@ def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
                 "keeps_prompt": True,
             },
             {"commands": [CONTEXT], "summary": CAMERA_IN_PLACE[0], "keeps_prompt": True},
-            {"commands": [CONTEXT], "summary": CAMERA_MOVED[0], "keeps_prompt": True},
+            {
+                "commands": [CONTEXT],
+                "summary": CAMERA_MOVED[0],
+                "disposition": "watch",
+                "keeps_prompt": True,
+            },
         ],
         tmp_path,
         gcode=_plain_slice(),
@@ -167,6 +185,10 @@ def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
         {"z_mm": 73.6, "expected_z_mm": 23.6, "lowered_mm": 50.0},
         describing="the bed at the stop at layer 172",
     )
+    equal(_context_of(done.turns[1]).get("printer_stop"), None, describing="the parked stop")
+    stop = _context_of(done.turns[2]).get("printer_stop") or {}
+    equal(stop.get("cause"), "extruder_stall", describing=f"the knocked check's stop {stop}")
+    contains(done.turns[2]["prompt"], '"kind":"obico_failure_alert"')
     _, parked, knocked = done.replayed.points
     equal(parked.image_fallback_code, "bed_lowered")
     equal(knocked.image_fallback_code, "bed_lowered")

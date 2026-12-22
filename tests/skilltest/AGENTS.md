@@ -26,8 +26,9 @@ The rules the real-print suite is held to, and why.
   over the OctoPrint double's push socket, and the replay goes on only once the
   server's context states the bed at the last line's Z. Only a case pushing lines
   accepts the socket, so every other case's server reads its push channel down,
-  as before. Position reports alone: a stall line makes the server record a stop
-  and run a turn of its own, which breaks the one turn per entry.
+  as before. A stall line makes the server record the printer's own stop, which
+  gives no scheduled check while it waits: so it goes only on an alert, before a
+  position report, and the replay waits for the stop too and holds the job there.
 - **What a turn did is read from where Claude Code keeps it,** its one result
   document and the session transcript under its configuration directory. A live
   test fails a turn reporting no usage, models or commands, so a move of either

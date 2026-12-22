@@ -792,14 +792,16 @@ class Timeline:
         """The job's file position at an instant, by default the replay's current time.
 
         The event's own until a look has been taken, and short of the next event's;
-        where the job passed its first layer while it stands there.
+        where the job passed its first layer while it stands there. An event whose
+        printer lines stop the printer holds the job at its own: the firmware parked
+        the head and runs nothing until a person continues at its screen.
         """
         if self.passing is not None:
             return self.passing.position
         if self.waiting_at is not None:
             return self.waiting_at
         low = self.moment.file_position_bytes
-        if not self.looked:
+        if not self.looked or self.moment.stops_the_printer:
             return low
         following = self.case.moments[self.index + 1 :]
         later = self.case.next_recorded_after(self.moment.at)

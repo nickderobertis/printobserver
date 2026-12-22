@@ -1975,12 +1975,13 @@ class Replay:
             self._deliver_alert(upcoming)
 
     def _push_the_printers_lines(self, moment: Moment) -> None:
-        """Push an event's printer lines, and wait until the server has read the bed off them.
+        """Push an event's printer lines, and wait until the server has read them.
 
-        Called while the turn that ended still holds the print, so no scheduled check can
-        fire before the server's own context says the bed stands where the last line puts
-        it. A line the server never took fails the replay naming the event, rather than
-        leaving its check to read a bed nobody reported.
+        Called while the turn that ended still holds the print, so no check can fire
+        before the server's own context says the bed stands where the last line puts
+        it, and, where a line is the printer's stall, that the printer's own stop
+        waits. A line the server never took fails the replay naming the event, rather
+        than leaving its check to read a bed nobody reported or a stop nobody recorded.
         """
         terminal = self.timeline.terminal
         wanted = len(terminal.sent) + len(moment.printer_lines)
@@ -1990,20 +1991,26 @@ class Replay:
         if not terminal.wait_sent(wanted, PUSH_DEADLINE_S):
             msg = f"the server opened no push socket for {moment.id}'s printer lines"
             raise ReplayError(msg)
-        bed: object = None
+        context: dict[str, Any] = {}
         while time.monotonic() <= deadline:
-            bed = self._bed()
-            if isinstance(bed, dict) and bed.get("z_mm") == z_mm:
+            context = self._context()
+            bed = context.get("bed")
+            read = isinstance(bed, dict) and bed.get("z_mm") == z_mm
+            if read and (context.get("printer_stop") is not None or not moment.stops_the_printer):
                 return
             time.sleep(POLL_S / 5)
-        msg = f"the server read no bed at Z {z_mm} off {moment.id}'s printer lines: it has {bed}"
+        msg = (
+            f"the server read no bed at Z {z_mm}"
+            f"{' and recorded no stop' if moment.stops_the_printer else ''} off {moment.id}'s "
+            f"printer lines: it has bed {context.get('bed')}, stop {context.get('printer_stop')}"
+        )
         raise ReplayError(msg)
 
-    def _bed(self) -> object:
-        """The bed as the print's context states it now, or nothing where it states none."""
+    def _context(self) -> dict[str, Any]:
+        """The print's context as the server states it now, or nothing where it states none."""
         answered = json.loads(self._client("context", "--print-id", self._print_id()))
         context = answered.get("context") if isinstance(answered, dict) else None
-        return context.get("bed") if isinstance(context, dict) else None
+        return context if isinstance(context, dict) else {}
 
     def _let_the_watch_read_it_moved(self) -> None:
         """Stand a job a person resumed at the alert's position until the watch has read it.
