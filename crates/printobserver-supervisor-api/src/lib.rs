@@ -4,7 +4,7 @@
 //! running one supervision turn and for closing a session, the two shapes those
 //! methods carry, that port's own error type, the assessment vocabulary a turn
 //! answers with ([`assessment`]), which image a check was shown and why
-//! ([`image`]), the session a turn opens or continues
+//! ([`image`]), what the server measured on its frame ([`finding`]), the session a turn opens or continues
 //! ([`session`]), the credential each run of a turn is issued ([`access`]),
 //! and the two event kinds a session's opening and closing are written down
 //! under.
@@ -27,6 +27,7 @@
 
 pub mod access;
 pub mod assessment;
+pub mod finding;
 pub mod image;
 pub mod session;
 
@@ -42,6 +43,7 @@ use printobserver_types::{EventPayload, EventRecord, PrintId, PrinterState, Time
 
 pub use access::{CREDENTIAL_ENV, SERVER_ENV, TurnAccess, TurnPass, TurnSession};
 pub use assessment::{AgentAssessment, Confidence, Disposition};
+pub use finding::{MeasuredFinding, MeasuredFindingKind};
 pub use image::{ImageFallback, ImageKind, WholeFrameReasonCode};
 pub use session::{SessionPhase, SupervisionSession};
 
@@ -91,6 +93,12 @@ pub struct TurnRequest {
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
 #[schemars(crate = "printobserver_types::schemars")]
 pub struct TurnSituation {
+    /// What the server measured on the frame of this turn's image that says
+    /// the print is not going as planned, written first so it is read before
+    /// anything else; absent when no measurement found such a thing, and at
+    /// the printer's own stop, whose frame shows the bed lowered off the plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_finding: Option<MeasuredFinding>,
     /// The printer's state when the turn began, in the printer contract's own
     /// vocabulary — a state it does not name as `{"unknown": "<the printer's
     /// word>"}` — null when the printer could not be read.
@@ -139,6 +147,7 @@ pub struct TurnSituation {
 impl Sample for TurnSituation {
     fn sample_full() -> Self {
         Self {
+            measured_finding: Some(MeasuredFinding::sample_full()),
             printer_state: Some(PrinterState::Paused),
             detector_warned: Some(false),
             detector_paused_the_print: Some(true),

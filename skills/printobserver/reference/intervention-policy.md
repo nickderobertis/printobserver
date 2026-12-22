@@ -7,8 +7,8 @@ command, how a bounded intervention is restored, what expiry does when no prior 
 to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, planned and
-unplanned filament changes, stops the printer makes by itself, and the
-chamber and the heatbreak.
+unplanned filament changes, stops the printer makes by itself, the
+chamber and the heatbreak, and a finding the server measured.
 
 Every claim here is stated against the thing it describes: the fields a
 rejection carries are the fields the contracts' rejection type declares, the
@@ -600,3 +600,46 @@ its target. `OctoPrint` 1.11.8 parses neither, so printobserver reads both off
 Heat that nobody can see is heat nobody can fix. A hot chamber or heatbreak
 may explain stringing, curled overhang edges or a scuffed surface; when one
 is warned of, putting its cooling back comes before pausing.
+
+## A finding the server measured
+
+On every check shown the three-panel image the server measures two things on
+the frame against an earlier check's: whether the parts this layer lays have
+risen since the newest check frame at least 3 mm lower in the plan, and whether
+this layer's walls in view lie on bare sheet where the previous check's frame
+had the part. When either finds the print is not going as planned, the turn is
+given it first, under its own heading `Measured by the server: not for the eye
+to overrule`, apart from and ahead of the image's line. It says which it found
+(`the parts have stopped growing` or `the part has moved off its place`), what
+was measured, the frame it was measured against by its capture time, and that
+nothing the image seems to show overrules it. A check with neither is told
+nothing of a finding, and neither is one while the printer's own stop waits:
+its firmware has parked the head and lowered the bed off the plan's height,
+so the frame cannot be measured against the plan, though `OctoPrint` may still
+say `Printing`. Once the stop ends, as the job moves on, every check is measured
+and handed its finding again.
+
+While such a finding stands for the turn's frame and the print is printing:
+
+- **An answer is taken** once a pause or cancel asked for in that turn has been
+  carried out, that is taken by policy and done by the printer, whatever the
+  answer's disposition.
+- **An escalating answer is taken** at once, and reaches a person as every
+  escalation does, in the print's history.
+- **Every other answer is refused**, in the same session, naming the finding
+  and the disposition given: `continue`, `watch` and `stop` alike, the first
+  time and every time after. A pause or cancel that policy refused, or that the
+  printer's server failed, does not count: asking is not enough here.
+- **After the third refused answer** the turn ends. Its recorded answer is made
+  an escalation by the server, its `why` beginning `printobserver escalated
+  this to a person` and naming the finding, so a person is told once.
+  printobserver never pauses the print by itself.
+
+`crates/printobserver-oneharness/tests/supervision/measured_finding.rs` drives
+every one of these, both findings and each disposition, and the server's
+`measured_finding` journeys in
+`crates/printobserver-server/tests/journeys/composite_checks.rs` drive both
+findings from recorded frames through to the escalation in the print's
+history, and a check after the printer's own stop has ended to its finding;
+`recorded_prints.rs` beside it drives an alert at the printer's own stop, over
+a recorded frame of the head parked, to no finding.

@@ -14,7 +14,8 @@
 
 use image::RgbImage;
 use printobserver_panels::{
-    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges, sheet_edges::DIMMED,
+    CameraCalibration, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges,
+    sheet_edges::{DIMMED, SHOWN_UNSCALED_HEIGHT},
 };
 
 use crate::support::{decoded, frame, root};
@@ -97,6 +98,11 @@ fn holds_the_shape(what: &str, edges: &SheetEdges, frame_width: u32) {
         edges.close_up_scale / edges.whole_scale
     );
     assert!(edges.height <= MAX_LONG_EDGE, "{what}: {}", edges.height);
+    assert!(
+        edges.height <= SHOWN_UNSCALED_HEIGHT,
+        "{what}: {} tall, which the agent's harness shows scaled down",
+        edges.height
+    );
     let tokens = edges.width.div_ceil(28) * edges.height.div_ceil(28);
     assert!(tokens <= MAX_IMAGE_TOKENS, "{what}: {tokens} image tokens");
     assert!(!edges.pieces.is_empty(), "{what}: no close-up");
@@ -373,4 +379,243 @@ fn no_sheet_no_close_up_and_a_moved_camera_is_not_trusted() {
     .expect("the moved frame decodes")
     .expect("the sheet is located in the moved frame itself");
     assert_eq!(edges.located_by, LocatedBy::Frame);
+}
+
+/// Where the whitened strand by the right clip lies on the frame derived from
+/// clear-04: the polygon its case records the whitening inside, `1082,190
+/// 1095,195 1068,252 1062,264 1050,262 1054,246`, read along its middle.
+const PALE_STRAND: [[f64; 2]; 3] = [[1086.0, 196.0], [1072.0, 226.0], [1058.0, 256.0]];
+
+/// Panel 3 shows each of the sheet's corners the frame shows, none on its
+/// border, as the frame shows it, at
+/// four times panel 1's scale and never under three times the frame's own,
+/// on every frame a sheet is located in: the start-check frames, the frame
+/// whose purge strand was whitened, and the empty sheets through their
+/// calibration and without it.
+#[test]
+fn panel_3_shows_each_corner_of_the_sheet_enlarged_at_least_three_times() {
+    let calibration = calibration();
+    let mut every: Vec<(String, SheetEdges, u32)> = START_CHECK_FRAMES
+        .iter()
+        .chain(&["recolour-clear-04-white-purge-strand-2044.jpg"])
+        .map(|file| {
+            (
+                (*file).to_owned(),
+                made("bed-clear-check", file, None),
+                1280,
+            )
+        })
+        .collect();
+    for sheet in ["smooth-pei", "textured-pei"] {
+        for z in [2, 30, 150] {
+            let file = format!("{sheet}-z{z:03}.jpg");
+            every.push((
+                format!("{file} calibrated"),
+                made("empty-sheets", &file, Some(&calibration)),
+                1920,
+            ));
+            every.push((file.clone(), made("empty-sheets", &file, None), 1920));
+        }
+    }
+    for (what, edges, frame_width) in &every {
+        holds_the_shape(what, edges, *frame_width);
+        assert!(
+            (1..=4).contains(&edges.corners.len()),
+            "{what}: {} corners",
+            edges.corners.len()
+        );
+        assert!(
+            edges.corner_scale >= 3.0 - 1e-9
+                && edges.corner_scale >= 4.0 * edges.whole_scale - 1e-9,
+            "{what}: panel 3 at {} frame pixels a pixel",
+            edges.corner_scale
+        );
+        let image = image_of(edges);
+        let below_the_close_up = edges
+            .pieces
+            .iter()
+            .map(|piece| piece.rect[1] + piece.rect[3])
+            .max()
+            .unwrap_or(0);
+        for view in &edges.corners {
+            let [x, y, w, h] = view.rect;
+            assert!(y > below_the_close_up && x + w <= edges.width, "{what}");
+            // A corner on the frame's border is where the sheet leaves the
+            // frame, and is shown no view of its own.
+            let margin = 8.0 * f64::from(*frame_width) / 1280.0;
+            let height = f64::from(*frame_width) * 9.0 / 16.0;
+            assert!(
+                view.corner[0] >= margin
+                    && view.corner[1] >= margin
+                    && view.corner[0] <= f64::from(*frame_width) - margin
+                    && view.corner[1] <= height - margin,
+                "{what}: the {} corner at {:?} is on the frame's border",
+                view.name,
+                view.corner
+            );
+            assert!(y + h <= edges.height, "{what}");
+            // The corner itself is in its view, and the view is the frame
+            // there: the pixel showing the corner is the frame's own colour.
+            let shown =
+                [0, 1].map(|axis| (view.corner[axis] - view.origin[axis]) * edges.corner_scale);
+            assert!(
+                shown[0] > 0.0
+                    && shown[1] > 0.0
+                    && shown[0] < f64::from(w)
+                    && shown[1] < f64::from(h),
+                "{what}: the {} corner is outside its view at {shown:?}",
+                view.name
+            );
+        }
+        let source = match what.split(' ').next() {
+            Some(file) if *frame_width == 1280 => decoded("bed-clear-check", file),
+            Some(file) => decoded("empty-sheets", file),
+            None => unreachable!(),
+        };
+        views_are_the_frame(what, edges, &image, &source);
+    }
+}
+
+/// Every corner's view is the frame cut at full resolution: its pixels match
+/// the frame at the points they name.
+fn views_are_the_frame(what: &str, edges: &SheetEdges, image: &RgbImage, source: &RgbImage) {
+    let (mut off, mut count) = (0.0, 0.0);
+    for view in &edges.corners {
+        let [x, y, w, h] = view.rect;
+        for v in (0..h).step_by(23) {
+            for u in (0..w).step_by(23) {
+                let [sx, sy] = edges
+                    .corner_source_point([x + u, y + v])
+                    .expect("a view's pixel names a frame point");
+                if sx < 1.0
+                    || sy < 1.0
+                    || sx >= f64::from(source.width() - 1)
+                    || sy >= f64::from(source.height() - 1)
+                {
+                    continue;
+                }
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a point inside the frame, checked just above"
+                )]
+                let at = [sx as u32, sy as u32];
+                off += (grey(image, [x + u, y + v]) - grey(source, at)).abs();
+                count += 1.0;
+            }
+        }
+    }
+    assert!(
+        count > 0.0 && off / count < 12.0,
+        "{what}: panel 3 is {} grey levels off the frame",
+        off / count
+    );
+}
+
+/// The bed-and-sheet frames' pictures, a part-hidden sheet's among them, are
+/// held to the same shape, within the height the agent's harness shows an
+/// image unscaled.
+#[test]
+fn every_bed_and_sheet_picture_holds_the_shape() {
+    for file in [
+        "clear-smooth-pei-20261007-075606.jpg",
+        "clear-textured-20261010-061436.jpg",
+        "partial-smooth-pei-20261031-164529.jpg",
+        "partial-textured-20261008-140612.jpg",
+        "partial-textured-20261031-162215.jpg",
+    ] {
+        let edges = made("bed-and-sheet-check", file, None);
+        let width = decoded("bed-and-sheet-check", file).width();
+        holds_the_shape(file, &edges, width);
+    }
+}
+
+/// The pale strand by the right clip — whitened, so it differs from the sheet
+/// by a few grey levels — lies inside the upper-right corner's view, which
+/// shows it at least three times its size in the frame; on clear-02's clear
+/// bed the same corner is shown just as close.
+#[test]
+fn the_pale_strand_by_the_right_clip_is_inside_a_corner_view() {
+    let pale = made(
+        "bed-clear-check",
+        "recolour-clear-04-white-purge-strand-2044.jpg",
+        None,
+    );
+    let holding = |point: [f64; 2]| -> Vec<&'static str> {
+        pale.corners
+            .iter()
+            .filter(|view| {
+                let [_, _, w, h] = view.rect;
+                let at = [0, 1].map(|axis| (point[axis] - view.origin[axis]) * pale.corner_scale);
+                at[0] >= 0.0 && at[1] >= 0.0 && at[0] < f64::from(w) && at[1] < f64::from(h)
+            })
+            .map(|view| view.name)
+            .collect()
+    };
+    // The whole strand is in one view, the right-hand corner's at the clip.
+    let first = holding(PALE_STRAND[0]);
+    assert_eq!(first.len(), 1, "{first:?}");
+    for point in PALE_STRAND {
+        assert_eq!(holding(point), first, "{point:?}");
+    }
+    let view = pale
+        .corners
+        .iter()
+        .find(|view| view.name == first[0])
+        .expect("the view is there");
+    assert!(
+        view.corner[0] > 1000.0 && view.corner[1] < 260.0,
+        "{:?} is not the corner by the right clip",
+        view.corner
+    );
+    assert!(pale.corner_scale >= 3.0, "{}", pale.corner_scale);
+    let clear = made("bed-clear-check", "clear-02-bed-raised-1921.jpg", None);
+    let names = |edges: &SheetEdges| {
+        edges
+            .corners
+            .iter()
+            .map(|view| view.name)
+            .collect::<Vec<_>>()
+    };
+    assert!(names(&clear).contains(&first[0]), "{:?}", names(&clear));
+    assert!((clear.corner_scale - pale.corner_scale).abs() < 1e-9);
+}
+
+/// A frame narrower than the whole frame's width is shown at its own width,
+/// and panel 3's views fit inside it: the replays' 320x180 stand-in frame once
+/// made every look at the printer fail, its views laid out 1280 wide.
+#[test]
+fn a_frame_narrower_than_the_whole_frames_width_lays_panel_3_out_inside_it() {
+    let small = image::imageops::resize(
+        &decoded(
+            "bed-clear-check",
+            "clear-04-heating-before-first-layer-2044.jpg",
+        ),
+        320,
+        180,
+        image::imageops::FilterType::Triangle,
+    );
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&small)
+        .expect("the small frame encodes");
+    let edges = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &jpeg,
+        calibration: None,
+    })
+    .expect("the small frame decodes")
+    .expect("the sheet is located in the small frame");
+    assert_eq!(edges.width, 320);
+    assert!(!edges.corners.is_empty());
+    for view in &edges.corners {
+        let [x, y, w, h] = view.rect;
+        assert!(
+            x + w <= edges.width && y + h <= edges.height,
+            "{:?} is outside the {}x{} image",
+            view.rect,
+            edges.width,
+            edges.height
+        );
+    }
+    assert_eq!(image_of(&edges).dimensions(), (edges.width, edges.height));
 }

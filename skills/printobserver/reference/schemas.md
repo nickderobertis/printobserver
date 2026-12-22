@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-269 types. The set is every type any crate declares under
+271 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -21777,6 +21777,86 @@ Declared by `printobserver-core`.
     }
   ],
   "title": "MaterialResult"
+}
+```
+
+### MeasuredFinding
+
+Declared by `printobserver-supervisor-api`.
+
+```json
+{
+  "$defs": {
+    "MeasuredFindingKind": {
+      "description": "Which measurement spoke.",
+      "oneOf": [
+        {
+          "const": "stopped_growing",
+          "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+          "type": "string"
+        },
+        {
+          "const": "part_moved",
+          "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+          "type": "string"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One measurement on a check's frame that found the print is not going as\nplanned.",
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/MeasuredFindingKind",
+      "description": "Which measurement spoke."
+    },
+    "measured_against": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When the earlier check frame this one was measured against was\ncaptured."
+    },
+    "says": {
+      "description": "What was measured, against which frame, and that the eye does not\noverrule it, in one sentence for the agent and a person.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "measured_against",
+    "says"
+  ],
+  "title": "MeasuredFinding",
+  "type": "object"
+}
+```
+
+### MeasuredFindingKind
+
+Declared by `printobserver-supervisor-api`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Which measurement spoke.",
+  "oneOf": [
+    {
+      "const": "stopped_growing",
+      "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+      "type": "string"
+    },
+    {
+      "const": "part_moved",
+      "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+      "type": "string"
+    }
+  ],
+  "title": "MeasuredFindingKind"
 }
 ```
 
@@ -54166,6 +54246,45 @@ Declared by `printobserver-supervisor-api`.
       ],
       "type": "object"
     },
+    "MeasuredFinding": {
+      "additionalProperties": false,
+      "description": "One measurement on a check's frame that found the print is not going as\nplanned.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/MeasuredFindingKind",
+          "description": "Which measurement spoke."
+        },
+        "measured_against": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the earlier check frame this one was measured against was\ncaptured."
+        },
+        "says": {
+          "description": "What was measured, against which frame, and that the eye does not\noverrule it, in one sentence for the agent and a person.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "measured_against",
+        "says"
+      ],
+      "type": "object"
+    },
+    "MeasuredFindingKind": {
+      "description": "Which measurement spoke.",
+      "oneOf": [
+        {
+          "const": "stopped_growing",
+          "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+          "type": "string"
+        },
+        {
+          "const": "part_moved",
+          "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+          "type": "string"
+        }
+      ]
+    },
     "PrintId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one print.",
       "format": "uuid",
@@ -54300,6 +54419,17 @@ Declared by `printobserver-supervisor-api`.
             }
           ],
           "description": "Which image is attached to the prompt; absent when none is."
+        },
+        "measured_finding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasuredFinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing, and at\nthe printer's own stop, whose frame shows the bed lowered off the plan."
         },
         "noticed": {
           "default": null,
@@ -54618,6 +54748,45 @@ Declared by `printobserver-supervisor-api`.
       ],
       "type": "object"
     },
+    "MeasuredFinding": {
+      "additionalProperties": false,
+      "description": "One measurement on a check's frame that found the print is not going as\nplanned.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/MeasuredFindingKind",
+          "description": "Which measurement spoke."
+        },
+        "measured_against": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When the earlier check frame this one was measured against was\ncaptured."
+        },
+        "says": {
+          "description": "What was measured, against which frame, and that the eye does not\noverrule it, in one sentence for the agent and a person.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "measured_against",
+        "says"
+      ],
+      "type": "object"
+    },
+    "MeasuredFindingKind": {
+      "description": "Which measurement spoke.",
+      "oneOf": [
+        {
+          "const": "stopped_growing",
+          "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+          "type": "string"
+        },
+        {
+          "const": "part_moved",
+          "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+          "type": "string"
+        }
+      ]
+    },
     "PrintId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one print.",
       "format": "uuid",
@@ -54843,6 +55012,17 @@ Declared by `printobserver-supervisor-api`.
         }
       ],
       "description": "Which image is attached to the prompt; absent when none is."
+    },
+    "measured_finding": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MeasuredFinding"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing, and at\nthe printer's own stop, whose frame shows the bed lowered off the plan."
     },
     "noticed": {
       "default": null,

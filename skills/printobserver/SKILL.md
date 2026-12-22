@@ -27,8 +27,8 @@ Name no configuration. Give an actor only where a command's usage asks who.
 
 ## Deciding
 
-Place first, every check: a part in view off its walls or place, or the image note's
-measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
+Place first, every check: a part in view off its walls or place, or any finding
+measured, no other fact saying so: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
    or overhang a later check sees sag or curl, chamber on heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
@@ -40,7 +40,7 @@ measured `it has moved`, no other fact saying so: pause now, whatever was resume
    watched to see it grow.
 4. Nothing there: carry on.
 
-A resume means a person looked at the reason it was over: that again, strands or surface
+A resume on record means a person looked at the reason it was over: that again, strands or surface
 included, with nothing new or worse seen, is no pause; a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
@@ -79,15 +79,15 @@ stop.
 
 ## Starting a print
 
-Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
+Check each edge and clip in panels 2-3; nothing enlarges them. Start only on a clear
 bed of the right sheet, naming its label: textured-pei, bronze or gold;
 smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
-short oval; a pattern without them is texture. Not a hairline scratch, sheet
+short oval; a pattern without them is texture. Not a hairline scratch, even curled, sheet
 lines, logo, pegs, holes, the connector, its cable, nor glare: lit sheet, where a
 part still shows an edge or shadow. Sheet the image line calls hidden stops a
-start; a rim thinner than a part out of frame, under a beam or head does not,
+start; a corner out of frame, a rim thinner than a part there or under beam or head does not,
 nor excuses what's on it. Not starting, ask nothing; tell a person what stops it, where; start if told
 it's fine. Never set an override.
 

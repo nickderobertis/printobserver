@@ -30,6 +30,9 @@ use printobserver_core::{GcodeIndex, IndexBuilder};
 use printobserver_obico::{ObicoVision, ObicoVisionConfig};
 use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
+use printobserver_oneharness::{
+    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, finding_refusal,
+};
 use printobserver_panels::compose::IMAGE_HEIGHT;
 use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::sheet_edges::DIMMED;
@@ -38,10 +41,11 @@ use printobserver_panels::{
     compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
-use printobserver_server::check_images::{moved_note, not_grown_note};
+use printobserver_server::check_images::{NO_EARLIER_FRAME, moved_finding, not_grown_finding};
 use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
+use printobserver_supervisor_api::MeasuredFinding;
 use printobserver_types::serde_json::{Value, json};
 use printobserver_types::{PrintId, Timestamp};
 use sha2::Digest as _;
@@ -53,6 +57,7 @@ use crate::lean_checks::{
     Requests, answering, configured, copy_tree, handed, is_the_whole_frame_scaled, marked_frame,
     marked_frame_of, scripted_agent,
 };
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 use crate::world::{OPERATOR, SECRET, committed_skill, presenting};
 
 /// The file the scripted instance runs.
@@ -621,7 +626,7 @@ async fn decided(server: &Running, print_id: PrintId) -> PrintAlignment {
 
 /// Post one failure alert about the running job, its frame the camera's, as
 /// Obico does.
-async fn alert(server: &Running, camera_url: &str) {
+pub(crate) async fn alert(server: &Running, camera_url: &str) {
     let mut alert = crate::world::failure_alert(4211, camera_url);
     alert["print"]["filename"] = json!(FILE);
     let status = reqwest::Client::new()
@@ -795,7 +800,7 @@ async fn scheduled_check_and_look(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
-             the part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+             the part with nothing drawn, so any colour in it is plastic, {NO_EARLIER_FRAME}; the camera holds still and the \
              drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
              strongly shown otherwise; no later frame undoes that{said}"
         ),
@@ -1081,7 +1086,7 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             format!(
                 "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
                  {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-                 part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+                 part with nothing drawn, so any colour in it is plastic, {NO_EARLIER_FRAME}; the camera holds still and the \
                  drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
                  unless strongly shown otherwise; no later frame undoes that{said}; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"
@@ -1693,6 +1698,150 @@ async fn looks_at_the_printer(case: &str, file: &str, dimmed: bool) {
     }
 }
 
+/// Where the whitened strand by the right clip lies on the frame its case
+/// derives from clear-04, along the middle of the polygon its case records the
+/// whitening inside.
+const PALE_STRAND: [[f64; 2]; 3] = [[1086.0, 196.0], [1072.0, 226.0], [1058.0, 256.0]];
+
+/// The bed picture a start request's turn is handed — a look at the printer,
+/// naming no print — shows each of the sheet's corners as the frame shows it
+/// in panel 3, at least three times its size in the camera frame, and its line
+/// says so. On the frame whose purge strand by the right clip was whitened,
+/// the strand lies inside the corner view by that clip, and the picture's
+/// pixels there are the frame's own; the recorded clear bed is shown the same
+/// views.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_bed_picture_shows_each_corner_of_the_sheet_enlarged_with_the_pale_strand_in_view() {
+    let pale = "recolour-clear-04-white-purge-strand-2044.jpg";
+    let clear = "clear-02-bed-raised-1921.jpg";
+    let (pale_located, pale_shown, pale_source) = bed_picture(pale).await;
+    let (clear_located, clear_shown, _) = bed_picture(clear).await;
+    for (file, located, shown) in [
+        (pale, &pale_located, &pale_shown),
+        (clear, &clear_located, &clear_shown),
+    ] {
+        assert!(!located.corners.is_empty(), "{file}");
+        assert!(
+            located.corner_scale >= 3.0,
+            "{file}: panel 3 at {}",
+            located.corner_scale
+        );
+        assert_eq!(
+            shown.dimensions(),
+            (located.width, located.height),
+            "{file}: the served picture is not the bed picture"
+        );
+    }
+    let names = |located: &printobserver_panels::SheetEdges| {
+        located
+            .corners
+            .iter()
+            .map(|view| (view.name, view.rect))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&pale_located), names(&clear_located));
+    let views: Vec<_> = PALE_STRAND
+        .iter()
+        .map(|point| {
+            let holding: Vec<_> = pale_located
+                .corners
+                .iter()
+                .filter(|view| {
+                    let [_, _, w, h] = view.rect;
+                    let at = [0, 1]
+                        .map(|axis| (point[axis] - view.origin[axis]) * pale_located.corner_scale);
+                    at[0] >= 0.0 && at[1] >= 0.0 && at[0] < f64::from(w) && at[1] < f64::from(h)
+                })
+                .collect();
+            assert_eq!(holding.len(), 1, "{point:?} is in {} views", holding.len());
+            let view = holding[0];
+            assert!(
+                view.corner[0] > 1000.0 && view.corner[1] < 260.0,
+                "{point:?} is in the view of the corner at {:?}, not the one by the right clip",
+                view.corner
+            );
+            // The picture shows the frame there: the strand's own pale grey.
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a point inside the view, checked just above"
+            )]
+            let at = [0, 1].map(|axis| {
+                view.rect[axis]
+                    + ((point[axis] - view.origin[axis]) * pale_located.corner_scale) as u32
+            });
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a recorded point inside the frame"
+            )]
+            let frame = f64::from(pale_source.get_pixel(point[0] as u32, point[1] as u32).0[0]);
+            let picture = f64::from(pale_shown.get_pixel(at[0], at[1]).0[0]);
+            assert!(
+                (picture - frame).abs() < 24.0,
+                "{point:?}: the picture shows {picture} where the frame shows {frame}"
+            );
+            view.name
+        })
+        .collect();
+    assert!(views.windows(2).all(|pair| pair[0] == pair[1]), "{views:?}");
+}
+
+/// Take a look at the printer whose camera serves one recorded start-check
+/// frame, and answer the bed picture as the panels crate locates it, the
+/// picture the server served, and the frame; its line is held to saying what
+/// panel 3 is.
+async fn bed_picture(
+    file: &str,
+) -> (
+    printobserver_panels::SheetEdges,
+    image::GrayImage,
+    image::GrayImage,
+) {
+    let bytes = slice("jar-top-petg.gcode");
+    let shot = frame("bed-clear-check", file);
+    let located = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &shot,
+        calibration: None,
+    })
+    .expect("the frame decodes")
+    .expect("the sheet is located in the frame");
+    let journey = Journey::new(INSTALLERS[0], &bytes, 0);
+    journey.octoprint.reports("Operational", JobScript::idle());
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![Scripted::frame(shot.clone())]).await,
+        calibration: Some(committed()),
+        snapshot: true,
+    };
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    let look: Value = presenting(OPERATOR)
+        .get(format!("{}/look", started.server.base_url()))
+        .send()
+        .await
+        .expect("the server answers")
+        .json()
+        .await
+        .expect("JSON");
+    let note = look["image_note"].as_str().unwrap_or_default();
+    assert!(
+        note.contains(
+            "; panel 3 under that is each of the sheet's corners the frame shows, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame"
+        ),
+        "{file}: {look}"
+    );
+    let shown = image::load_from_memory(
+        &std::fs::read(look["image_path"].as_str().expect("a path"))
+            .expect("the look's image is readable"),
+    )
+    .expect("the look's image decodes")
+    .to_luma8();
+    started.server.stop().await;
+    let source = image::load_from_memory(&shot)
+        .expect("the frame decodes")
+        .to_luma8();
+    (located, shown, source)
+}
+
 /// Wait until a condition holds.
 async fn until(what: &str, mut condition: impl FnMut() -> bool) {
     let deadline = tokio::time::Instant::now() + PATIENCE;
@@ -1815,14 +1964,151 @@ async fn a_lost_previous_frame_empties_panel_3_and_the_record_goes_with_the_prin
     restarted.server.stop().await;
 }
 
+/// The measured finding's section of one run's prompt — what follows its
+/// heading up to the event — or nothing when the run was handed none.
+pub(crate) fn measured_section(seen: &Value) -> Option<String> {
+    let (prompt, _) = handed(seen);
+    let (before, after) = prompt.split_once(MEASURED_HEADING)?;
+    let (section, _) = after
+        .split_once("## The event")
+        .unwrap_or_else(|| panic!("the finding is not ahead of the event:\n{prompt}"));
+    assert!(
+        !before.contains("## The event") && !before.contains("## The situation"),
+        "the finding is not the prompt's first section:\n{prompt}"
+    );
+    Some(section.trim().to_owned())
+}
+
+/// Assert that the second check's turn was handed `found` first, apart from
+/// its image's line, and that each answer it gave carrying on past it was
+/// refused naming it until the server escalated it to a person, which the
+/// print's history holds as that turn's answer: the turn's runs are the
+/// journey's second to fourth.
+async fn handed_first_then_refused_until_escalated(
+    journey: &Journey,
+    server: &Running,
+    print_id: PrintId,
+    found: &MeasuredFinding,
+) {
+    let runs = journey.runs(1 + FINDING_REFUSALS).await;
+    let second = read_handed(&runs[1]);
+    assert_eq!(
+        measured_section(&runs[1]).as_deref(),
+        Some(format!("{}: {}.", found.kind.name(), found.says).as_str()),
+        "the check is handed the finding first, naming the frame it was measured against"
+    );
+    assert!(
+        found
+            .says
+            .contains("nothing the image seems to show overrules it"),
+        "{}",
+        found.says
+    );
+    assert!(
+        !second.note.contains(&found.says) && !second.note.contains("measured by the server"),
+        "the image's line carries the finding as well: {}",
+        second.note
+    );
+    for run in &runs[2..=FINDING_REFUSALS] {
+        assert_eq!(
+            stdin_text(run),
+            finding_refusal(found, "continue"),
+            "an answer carrying on past the finding is refused naming it"
+        );
+    }
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    let answered = loop {
+        let answered = history_of(server, print_id, "agent_assessment").await;
+        if answered.len() >= 2 {
+            break answered;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the second turn's answer was never written down"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    let escalation = &answered[1]["payload"]["assessment"];
+    assert_eq!(escalation["escalating"], true, "{escalation}");
+    let why = escalation["why"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(SERVER_ESCALATED) && why.contains(&found.says),
+        "the person is told of the finding by the server: {why}"
+    );
+    assert_eq!(
+        answered[0]["payload"]["assessment"]["escalating"], false,
+        "the first check, with no finding, was taken as answered"
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        journey.seen().len(),
+        1 + FINDING_REFUSALS,
+        "the turn went on after its third refusal"
+    );
+    let requested = history_of(server, print_id, "action_requested").await;
+    assert!(
+        !requested.iter().any(|event| {
+            matches!(
+                event["payload"]["action"]["action"].as_str(),
+                Some("pause" | "cancel")
+            )
+        }),
+        "a pause or cancel was asked for though nobody asked for one: {requested:?}"
+    );
+}
+
+/// The text one run's harness was handed: a run handed an image is handed a
+/// stream-json frame carrying it, and one handed none its text alone.
+fn stdin_text(seen: &Value) -> String {
+    let stdin = seen["stdin"]
+        .as_str()
+        .expect("the harness was handed input");
+    let framed = stdin
+        .lines()
+        .next()
+        .and_then(|line| printobserver_types::serde_json::from_str::<Value>(line).ok())
+        .and_then(|frame| {
+            frame["message"]["content"]
+                .as_array()?
+                .iter()
+                .find_map(|block| block["text"].as_str().map(str::to_owned))
+        });
+    framed.unwrap_or_else(|| stdin.trim_end().to_owned())
+}
+
+/// One kind of event in a print's history, oldest first.
+async fn history_of(server: &Running, print_id: PrintId, kind: &str) -> Vec<Value> {
+    let body: Value = presenting(OPERATOR)
+        .get(format!(
+            "{}/prints/{print_id}/history?limit=1000",
+            server.base_url()
+        ))
+        .send()
+        .await
+        .expect("the server answers")
+        .json()
+        .await
+        .expect("JSON");
+    let mut found: Vec<Value> = body["events"]
+        .as_array()
+        .expect("a history answers its events")
+        .iter()
+        .filter(|event| event["kind"] == json!(kind))
+        .cloned()
+        .collect();
+    found.reverse();
+    found
+}
+
 /// A check whose frame shows the parts this layer lays where an earlier
 /// check's frame at least 3 mm lower in the plan had them, carried down with
-/// the bed, is told they have not risen as planned, naming that check's frame;
-/// the check that frame was taken at, with no frame that far below it, is told
-/// nothing of growth; and the frames and heights checks are measured from go
-/// with the print.
+/// the bed, is handed that measured finding first, apart from its image's
+/// line, naming that check's frame, and its every answer carrying on is
+/// refused until the server escalates it to a person; the check that frame was
+/// taken at, with no frame that far below it, is told nothing of a finding;
+/// and the frames and heights checks are measured from go with the print.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_check_over_parts_that_stopped_growing_is_told_so() {
+async fn measured_finding_a_check_over_parts_that_stopped_growing_is_handed_it_first() {
     let bytes = slice("air-print-plate-three-layers.gcode");
     let calibration = committed_1280x720();
     let installer = INSTALLERS[0];
@@ -1859,9 +2145,12 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
     assert_eq!(adopted(&started.server).await, print_id);
 
     alert(&started.server, &detector.url()).await;
-    let first = read_handed(&journey.runs(1).await[0]);
+    let runs = journey.runs(1).await;
+    let first = read_handed(&runs[0]);
     assert!(
-        first.note.starts_with("the three-panel check image") && !first.note.contains("measured"),
+        first.note.starts_with("the three-panel check image")
+            && !first.note.contains("measured")
+            && measured_section(&runs[0]).is_none(),
         "the first check, with no frame 3 mm below it, is told nothing of growth: {}",
         first.note
     );
@@ -1871,12 +2160,13 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
 
     journey.at(stopped);
     alert(&started.server, &detector.url()).await;
-    let second = read_handed(&journey.runs(2).await[1]);
-    assert!(
-        second.note.contains(&not_grown_note(first_at, 5.0)),
-        "the check at Z 5.8 is told the parts have not risen since the frame at Z 0.8: {}",
-        second.note
-    );
+    handed_first_then_refused_until_escalated(
+        &journey,
+        &started.server,
+        print_id,
+        &not_grown_finding(first_at, 5.0),
+    )
+    .await;
 
     let record = journey
         .root
@@ -1898,11 +2188,13 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
 const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
 
 /// A check whose frame shows this layer's walls over bare sheet where the
-/// previous check's frame had the jar top is told the part is off its walls,
-/// its place empty, naming that check's frame; the check before it, over the
-/// part in its place, is told nothing of the part's place.
+/// previous check's frame had the jar top is handed first, apart from its
+/// image's line, the measured finding that the part is off its walls, its
+/// place empty, naming that check's frame, and its every answer carrying on
+/// is refused until the server escalates it to a person; the check before it,
+/// over the part in its place, is told nothing of a finding.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
+async fn measured_finding_a_check_over_a_part_pushed_off_its_walls_is_handed_it_first() {
     let bytes = slice("jar-top-brim.gcode");
     let calibration = committed();
     let installer = INSTALLERS[0];
@@ -1940,10 +2232,12 @@ async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
     assert_eq!(adopted(&started.server).await, print_id);
 
     alert(&started.server, &detector.url()).await;
-    let first = read_handed(&journey.runs(1).await[0]);
+    let runs = journey.runs(1).await;
+    let first = read_handed(&runs[0]);
     assert!(
         first.note.starts_with("the three-panel check image")
-            && !first.note.contains("its place is empty"),
+            && !first.note.contains("its place is empty")
+            && measured_section(&runs[0]).is_none(),
         "the check over the part in its place is told nothing of its place: {}",
         first.note
     );
@@ -1953,12 +2247,110 @@ async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
 
     journey.at(moved);
     alert(&started.server, &detector.url()).await;
-    let second = read_handed(&journey.runs(2).await[1]);
+    handed_first_then_refused_until_escalated(
+        &journey,
+        &started.server,
+        print_id,
+        &moved_finding(first_at),
+    )
+    .await;
+    started.server.stop().await;
+}
+
+/// Measuring resumes once the printer's own stop ends: an alert at the stop
+/// is handed no finding, and once the job has moved on from where it stopped,
+/// the next check, whose frame shows the jar top pushed off its walls, is
+/// handed that finding first and its answer carrying on is refused naming it.
+#[tokio::test(flavor = "multi_thread")]
+async fn measured_finding_resumes_once_the_printers_own_stop_has_ended() {
+    let bytes = slice("jar-top-brim.gcode");
+    let calibration = committed();
+    let installer = INSTALLERS[0];
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(&bytes, &spool.path().join("index.gcode"));
+    // The positions the print recorded for each frame
+    // (`crates/printobserver-panels/tests/fixtures/frames.json`); the stop
+    // stands more than a host's sent lines before the moved frame's.
+    let (in_place, moved) = (1_609_341, 1_889_117);
+    let stopped = moved - 2 * printobserver_core::PLANNED_CHANGE_REACH_BYTES;
+    let journey = Journey::new(installer, &bytes, position_at(&index, bytes.len(), 1.8));
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+        position_at(&index, bytes.len(), 1.8),
+    )
+    .await;
     assert!(
-        second.note.contains(&moved_note(first_at)),
-        "the check over the walls left bare is told the part moved since the frame before: {}",
-        second.note
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "the jar top's first layers pass: {verdict:?}"
     );
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-026-obs-193913-p40.2.jpg")),
+        ])
+        .await,
+        calibration: Some(calibration.clone()),
+        snapshot: true,
+    };
+    let detector =
+        ScriptedHost::answering(vec![Scripted::frame(marked_frame_of(DETECTOR_PICTURE))]).await;
+    journey.at(in_place);
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(1).await;
+    assert_eq!(measured_section(&runs[0]), None, "the part in its place");
+
+    // The extruder stalls; OctoPrint goes on saying `Printing`.
+    journey.at(stopped);
+    journey
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let reached = || history_of(&started.server, print_id, "printer_stop_reached");
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    while reached().await.is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the stop is recorded"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(2).await;
+    assert_eq!(measured_section(&runs[1]), None, "an alert at the stop");
+
+    // A person continues at the printer, and the job moves on past the stop.
+    journey.at(moved);
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    while history_of(&started.server, print_id, "printer_stop_ended")
+        .await
+        .is_empty()
+    {
+        assert!(tokio::time::Instant::now() < deadline, "the stop ends");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let before = read_handed(&runs[1])
+        .frame_captured_at
+        .expect("the stop's check says when its frame was captured");
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(2 + FINDING_REFUSALS).await;
+    let found = moved_finding(before);
+    assert_eq!(
+        measured_section(&runs[2]).as_deref(),
+        Some(format!("{}: {}.", found.kind.name(), found.says).as_str()),
+        "the check after the stop is handed the moved finding first"
+    );
+    for run in &runs[3..] {
+        assert_eq!(
+            stdin_text(run),
+            finding_refusal(&found, "continue"),
+            "an answer carrying on past it is refused naming it"
+        );
+    }
     started.server.stop().await;
 }
 

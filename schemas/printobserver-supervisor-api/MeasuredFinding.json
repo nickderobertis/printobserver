@@ -1,0 +1,49 @@
+{
+  "$defs": {
+    "MeasuredFindingKind": {
+      "description": "Which measurement spoke.",
+      "oneOf": [
+        {
+          "const": "stopped_growing",
+          "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+          "type": "string"
+        },
+        {
+          "const": "part_moved",
+          "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+          "type": "string"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One measurement on a check's frame that found the print is not going as\nplanned.",
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/MeasuredFindingKind",
+      "description": "Which measurement spoke."
+    },
+    "measured_against": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When the earlier check frame this one was measured against was\ncaptured."
+    },
+    "says": {
+      "description": "What was measured, against which frame, and that the eye does not\noverrule it, in one sentence for the agent and a person.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "measured_against",
+    "says"
+  ],
+  "title": "MeasuredFinding",
+  "type": "object"
+}

@@ -36,9 +36,11 @@ use printobserver_types::serde_json::{Value, json};
 use crate::camera_checked::{history, payloads};
 use crate::camera_host::{Scripted, ScriptedHost};
 use crate::composite_checks::{
-    Camera, FILE, Journey, adopted, aligned, block_under, frame, sha256, slice,
+    Camera, FILE, Journey, adopted, alert, aligned, block_under, frame, measured_section, sha256,
+    slice,
 };
 use crate::lean_checks::handed;
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 
 /// The installer whose template the journeys run.
 const INSTALLER: &str = "scripts/install.sh";
@@ -330,5 +332,87 @@ async fn each_kept_frame_of_the_funnel_is_drawn_at_its_recorded_layer() {
     for view in &views {
         assert_eq!(view["outcome"], "unshifted", "{view:#}");
     }
+    server.stop().await;
+}
+
+/// An alert at the printer's own stop is handed no measured finding, though
+/// `OctoPrint` goes on saying the print is printing and its check is drawn
+/// and measured as any other: the firmware has parked the head and lowered the
+/// bed off the plan's height, so the frame shows the funnel's walls on bare
+/// sheet where the frame before had it — measured as a part off its place —
+/// where nothing moved, and the stop holds the print without a pause from
+/// anybody. The check before the stop, over the sound funnel, is told nothing
+/// of a finding either.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_alert_at_the_printers_own_stop_is_handed_no_measured_finding() {
+    let bytes = slice(SLICE);
+    let kept = kept(bytes.len());
+    let (sound, parked) = (&kept[0], &kept[1]);
+    assert!(
+        !sound.parked && parked.parked,
+        "{} is sound and {} parked",
+        sound.file,
+        parked.file
+    );
+    let journey = Journey::new(INSTALLER, &bytes, sound.position);
+    let (print_id, _) = aligned(
+        &journey,
+        &calibration(),
+        frame(CASE, &sound.file),
+        sound.position,
+    )
+    .await;
+    write_the_recorded_alignment(&journey, print_id);
+    job_at(&journey, bytes.len(), sound.position, false);
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![
+            Scripted::frame(frame(CASE, &sound.file)),
+            Scripted::frame(frame(CASE, &parked.file)),
+        ])
+        .await,
+        calibration: Some(calibration()),
+        snapshot: true,
+    };
+    // Each alert's check is composed of the camera's own frame, the next of
+    // the script, whatever the detector's picture is.
+    let detector = ScriptedHost::answering(vec![Scripted::frame(frame(CASE, &sound.file))]).await;
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    let server = started.server;
+    assert_eq!(adopted(&server).await, print_id);
+
+    alert(&server, &detector.url()).await;
+    let runs = journey.runs(1).await;
+    assert_eq!(
+        measured_section(&runs[0]),
+        None,
+        "the check over the sound funnel is told nothing of a finding"
+    );
+
+    // The extruder stalls: the firmware parks the head and lowers the bed at
+    // its own screen, the job still reading `Printing`.
+    job_at(&journey, bytes.len(), parked.position, false);
+    journey
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while payloads(&history(&server, print_id).await, "printer_stop_reached").is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the printer's own stop is recorded"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    alert(&server, &detector.url()).await;
+    let runs = journey.runs(2).await;
+    let shown = situation(&runs[1]);
+    assert_eq!(shown["image_kind"], "three_panel", "{shown:#}");
+    assert_eq!(shown["printer_state"], "printing", "{shown:#}");
+    assert_eq!(
+        measured_section(&runs[1]),
+        None,
+        "the check at the printer's own stop is handed no measured finding: {shown:#}"
+    );
+    assert_eq!(shown.get("measured_finding"), None, "{shown:#}");
     server.stop().await;
 }

@@ -1,4 +1,4 @@
-//! The committed prompt template, and the six slots one turn fills.
+//! The committed prompt template, and the seven slots one turn fills.
 //!
 //! The template is the whole of what a prompt may say. This module fills its
 //! slots and composes nothing beside them, which is why a rule about what the
@@ -23,8 +23,18 @@ pub const ACTOR_SLOT: &str = "{{actor}}";
 /// The slot the usage of each command the turn may run is written into.
 pub const COMMANDS_SLOT: &str = "{{commands}}";
 
+/// The slot the server's measured finding is written into, ahead of
+/// everything else the turn is given: a section of its own when a finding
+/// stands, and nothing at all when none does.
+pub const MEASURED_SLOT: &str = "{{measured}}";
+
+/// The heading a measured finding is written under, saying that it decides
+/// the matter rather than the eye.
+pub const MEASURED_HEADING: &str = "## Measured by the server: not for the eye to overrule";
+
 /// Every slot the template declares, and there is no other.
-pub const SLOTS: [&str; 6] = [
+pub const SLOTS: [&str; 7] = [
+    MEASURED_SLOT,
     EVENT_SLOT,
     SITUATION_SLOT,
     FACTS_SLOT,
@@ -65,6 +75,25 @@ impl fmt::Display for TemplateError {
 }
 
 impl core::error::Error for TemplateError {}
+
+/// What one turn writes into each of the template's slots.
+#[derive(Debug, Clone, Copy)]
+pub struct Filling<'a> {
+    /// The server's measured finding's section, or nothing.
+    pub measured: &'a str,
+    /// The triggering event.
+    pub event: &'a str,
+    /// The situation.
+    pub situation: &'a str,
+    /// The print's facts.
+    pub facts: &'a str,
+    /// The context command.
+    pub context_command: &'a str,
+    /// The actor the agent names itself by.
+    pub actor: &'a str,
+    /// The usage lines of the commands the turn may run.
+    pub commands: &'a str,
+}
 
 /// The committed template, read once and filled per turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,31 +137,24 @@ impl PromptTemplate {
         Ok(Self { segments, order })
     }
 
-    /// The prompt for one turn: this template, with its six slots filled and
+    /// The prompt for one turn: this template, with its seven slots filled and
     /// nothing else.
     ///
     /// Every slot is filled in one pass over the template's own segments, so
     /// text a filling happens to carry is never read back as a slot.
     #[must_use]
-    pub fn fill(
-        &self,
-        event: &str,
-        situation: &str,
-        facts: &str,
-        context_command: &str,
-        actor: &str,
-        commands: &str,
-    ) -> String {
+    pub fn fill(&self, filling: &Filling<'_>) -> String {
         let mut filled = String::new();
         for (index, segment) in self.segments.iter().enumerate() {
             filled.push_str(segment);
             match self.order.get(index) {
-                Some(&EVENT_SLOT) => filled.push_str(event),
-                Some(&SITUATION_SLOT) => filled.push_str(situation),
-                Some(&FACTS_SLOT) => filled.push_str(facts),
-                Some(&CONTEXT_COMMAND_SLOT) => filled.push_str(context_command),
-                Some(&ACTOR_SLOT) => filled.push_str(actor),
-                Some(&COMMANDS_SLOT) => filled.push_str(commands),
+                Some(&MEASURED_SLOT) => filled.push_str(filling.measured),
+                Some(&EVENT_SLOT) => filled.push_str(filling.event),
+                Some(&SITUATION_SLOT) => filled.push_str(filling.situation),
+                Some(&FACTS_SLOT) => filled.push_str(filling.facts),
+                Some(&CONTEXT_COMMAND_SLOT) => filled.push_str(filling.context_command),
+                Some(&ACTOR_SLOT) => filled.push_str(filling.actor),
+                Some(&COMMANDS_SLOT) => filled.push_str(filling.commands),
                 Some(_) | None => {}
             }
         }

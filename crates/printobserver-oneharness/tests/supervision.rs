@@ -22,6 +22,8 @@ mod failures;
 mod launching;
 #[path = "supervision/lean.rs"]
 mod lean;
+#[path = "supervision/measured_finding.rs"]
+mod measured_finding;
 #[path = "supervision/permissions.rs"]
 mod permissions;
 #[path = "supervision/prompting.rs"]

@@ -1,7 +1,7 @@
 # One supervision turn
 
 Any camera image is attached; `image` says which and why.
-
+{{measured}}
 ## The event
 
 ```json

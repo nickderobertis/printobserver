@@ -95,6 +95,7 @@ from replay import (
     program,
     refuse_a_pointer,
     service_config,
+    unanswered_alerts,
 )
 from replay import Secrets as Minted
 from replay import TestRecord as RecordedTest
@@ -251,6 +252,9 @@ START_REPLAYS = {
     ],
 }
 CONTEXT = ["printobserver", "context", "--print-id", "{print}", "--json"]
+#: How long a picture the test slows takes to arrive: inside the server's five-second
+#: fetch timeout, and nearly the replay's whole five-second observation interval.
+SLOW_PICTURE_S = 4
 #: The status read, which states the job whole where the agent's context does not.
 STATUS = ["printobserver", "status", "--print-id", "{print}", "--json"]
 LOOK = ["printobserver", "look", "--print-id", "{print}", "--json"]
@@ -307,6 +311,8 @@ class Scripted:
     images: dict[str, str]
     #: Every read of the job the stood-in instance answered, in order.
     job_reads: list[doubles.JobRead] = dataclasses.field(default_factory=list)
+    #: When the server stored each picture, by where it came from, on its own clock.
+    stored: dict[str, str] = dataclasses.field(default_factory=dict)
 
     def seen_frame(self, turn: int, look: int) -> str:
         """The frame the `look`th scripted look of one turn answered."""
@@ -374,10 +380,11 @@ def mock_replay(
             if path.is_file()
         }
         job_reads = list(replay.timeline.job_reads)
+        stored = replay.stored_pictures()
     finally:
         replay.clean_up()
     seen = (scratch / "seen.jsonl").read_text(encoding="utf-8").splitlines()
-    return Scripted(replayed, [json.loads(line) for line in seen], images, job_reads)
+    return Scripted(replayed, [json.loads(line) for line in seen], images, job_reads, stored)
 
 
 @pytest.fixture
@@ -979,6 +986,48 @@ def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Pat
     equal(picture, alert.event_image)
 
 
+def test_an_alert_after_a_persons_resume_is_the_next_turns_event_however_slow_its_picture(
+    scratch: Path,
+) -> None:
+    """An alert posted as the turn before it ends is handed to the next turn, not queued.
+
+    The server writes the alert down before it fetches and stores its picture, and
+    hands it over only after: the replay holds the ended turn until then, so neither
+    the look the person's resume owes nor a scheduled check takes the print first,
+    however long the picture takes to arrive.
+    """
+    case = read_case(
+        "petg-clip-detach-and-stringing-web",
+        replay=("detector-paused-for-nest", "warning-after-resume"),
+    )
+    slow = case.moments[1].event_image
+    asked: list[str] = []
+
+    def slowly(name: str) -> bytes:
+        # The alert's own picture, and the camera's frame asked for right after it,
+        # each arrive inside the server's fetch timeout and together take longer than
+        # its scheduled check's interval, so a check left free to fire meanwhile would.
+        if slow in asked[-1:] or name == slow:
+            time.sleep(SLOW_PICTURE_S)
+        asked.append(name)
+        return stamped(name)
+
+    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch, picture=slowly)
+    equal(
+        [point.event_kind for point in done.replayed.points],
+        ["obico_failure_alert", "obico_failure_alert"],
+    )
+    contains(done.turns[1]["prompt"], '"kind":"obico_failure_alert"')
+    # What makes it so whatever else is due: the turn before it ended only once the
+    # server had stored the alert's picture, after which it hands the alert over at once.
+    (stored_at,) = [at for url, at in done.stored.items() if url.endswith(f"/{slow}")]
+    ended_at = done.replayed.ledger["turns"][0].get("ran_at", "")
+    truth(
+        replay_module._utc_instant(stored_at) <= replay_module._utc_instant(ended_at),
+        describing=f"the alert's picture stored at {stored_at}, before the turn ending {ended_at}",
+    )
+
+
 def test_a_pause_at_a_carry_on_point_fails_it_and_its_test(scratch: Path) -> None:
     """What the server recorded the agent asking for is what is judged."""
     case = read_case("jar-top-wrong-material-detach-spaghetti")
@@ -1174,6 +1223,37 @@ def test_a_turns_assessment_is_attributed_to_its_own_decision_point(scratch: Pat
         [point.assessment["summary"] for point in done.replayed.points if point.assessment],
         summaries,
     )
+
+
+def test_a_replay_waits_for_an_alert_queued_behind_a_check_that_ended() -> None:
+    """An alert handed to a check's turn is still owed its own turn once that check ends.
+
+    The history the server kept on a host where the alert was written down after a
+    resume's look had claimed the print: the look's turn ended, answering the look,
+    and the alert's own turn was still having its check made, no harness started,
+    when a replay counting ended turns alone stopped the server.
+    """
+
+    def event(identifier: str, kind: str, payload: dict[str, Any]) -> HistoryEvent:
+        return {
+            "id": identifier,
+            "kind": kind,
+            "received_at": "2026-10-09T21:09:21.533303862Z",
+            "payload": payload,
+        }
+
+    alert = event("alert", "obico_failure_alert", {})
+    look = event("look", "periodic_observation", {})
+    look_answered = event("look-answer", "agent_assessment", {"check_image": {"event_id": "look"}})
+    alert_answered = event(
+        "alert-answer", "agent_assessment", {"check_image": {"event_id": "alert"}}
+    )
+    alert_failed = event(
+        "alert-failure", "port_failure", {"site": "supervision_turn", "event_id": "alert"}
+    )
+    equal(unanswered_alerts([alert, look, look_answered], ["alert"]), ["alert"])
+    equal(unanswered_alerts([alert, look, look_answered, alert_answered], ["alert"]), [])
+    equal(unanswered_alerts([alert, look, look_answered, alert_failed], ["alert"]), [])
 
 
 def test_an_answer_belongs_to_the_turn_whose_event_it_names_when_the_clock_steps_back() -> None:

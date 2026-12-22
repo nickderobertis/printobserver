@@ -90,6 +90,9 @@ pub struct ShownImage {
     /// three-panel image showing one; none for an empty panel 3 or a whole
     /// frame.
     pub earlier_captured_at: Option<Timestamp>,
+    /// What the server measured on the frame that says the print is not going
+    /// as planned: handed to a check's turn first, apart from the note.
+    pub finding: Option<printobserver_supervisor_api::MeasuredFinding>,
     /// What was judged of the frame making the image, each to be appended to
     /// the request's print's history in this order. Each names the stored
     /// frame it was made on.
@@ -106,6 +109,7 @@ impl ShownImage {
             composite: false,
             fallback: None,
             earlier_captured_at: None,
+            finding: None,
             records: Vec::new(),
         }
     }

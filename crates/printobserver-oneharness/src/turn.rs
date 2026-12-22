@@ -16,7 +16,7 @@ use oneharness_core::io::cancel::CancelToken;
 use oneharness_core::io::compact::{CompactRequest, compact_session};
 use oneharness_core::io::run::{RunControls, RunOutcome, RunRequest, run_supervised};
 use oneharness_core::io::runner::ProcessSupervisor;
-use printobserver_supervisor_api::AgentAssessment;
+use printobserver_supervisor_api::{AgentAssessment, MeasuredFinding};
 use printobserver_supervisor_api::{
     BoxFuture, CREDENTIAL_ENV, SERVER_ENV, SupervisorError, SupervisorPort, TurnAccess,
     TurnOutcome, TurnPass, TurnRequest, TurnSession,
@@ -29,7 +29,7 @@ use crate::config::{AgentCommand, HarnessIdentity, SupervisorConfig, TurnSeam, T
 use crate::ledger::{
     CallUsage, CompactionEnd, PrintLedger, RecordedCompaction, RecordedTurn, SessionName,
 };
-use crate::prompt::PromptTemplate;
+use crate::prompt::{Filling, MEASURED_HEADING, PromptTemplate};
 use crate::skill::skill_prose;
 
 /// The directory under the state directory `OneHarness` keeps its own session
@@ -64,6 +64,32 @@ pub const UNACTED_STOP: &str = "Refused: your answer's disposition is stop, but 
 nothing, and this print is still printing: this turn has asked for no pause. Run `printobserver \
 pause` for it now, as its usage above shows, and answer again; or answer with the disposition \
 you meant.";
+
+/// How many answers past a measured finding are refused before the turn ends
+/// and the server tells a person itself.
+pub const FINDING_REFUSALS: usize = 3;
+
+/// What an answer past a measured finding is refused with: the finding, that
+/// the eye does not overrule it, and the two things that are taken.
+#[must_use]
+pub fn finding_refusal(finding: &MeasuredFinding, disposition: &str) -> String {
+    format!(
+        "Refused: your answer's disposition is {disposition}, and the server measured on this \
+check's frame that {}: {}. No answer carrying on past it is taken, whatever its \
+disposition, stop included, while no pause or cancel has been carried out in this turn: an \
+asked one that was refused or failed does not count. Run `printobserver pause` for this print \
+now, as its usage above shows, and answer again; or, if a person must decide, answer \
+escalating.",
+        finding.kind.name(),
+        finding.says
+    )
+}
+
+/// What the answer the turn ends with says the server did, when every answer
+/// past a measured finding was refused: escalated it to a person itself.
+pub const SERVER_ESCALATED: &str = "printobserver escalated this to a person: the agent \
+answered past what the server measured, and was refused each time, with no pause or cancel \
+carried out";
 
 /// How many characters of an answer that failed validation are kept with the
 /// failure: enough to read what the agent said, bounded so a runaway answer
@@ -174,7 +200,7 @@ impl OneharnessSupervisor {
     ///
     /// Returns [`SupervisorError::Unavailable`] when either file cannot be read,
     /// when the skill opens a frontmatter block it never closes, or when the
-    /// template does not declare the six slots a turn fills.
+    /// template does not declare the seven slots a turn fills.
     pub fn open(config: SupervisorConfig) -> Result<Self, SupervisorError> {
         Self::observed(config, TurnSeam::default())
     }
@@ -549,7 +575,7 @@ impl OneharnessSupervisor {
     }
 
     /// The prompt for one turn in one session: the committed template with its
-    /// six slots filled, and nothing else.
+    /// seven slots filled, and nothing else.
     ///
     /// Built for the session the turn runs in, because the actor the agent
     /// names itself by is that session's: an agent left to guess the shape of
@@ -560,17 +586,38 @@ impl OneharnessSupervisor {
         session: &SessionName,
     ) -> Result<String, SupervisorError> {
         let event = shown_event(&request.event)?;
-        let situation = shown(&request.situation, "the turn's situation")?;
+        // The finding is the prompt's own first section rather than a field
+        // among the situation's, which are written in name order.
+        let situation = shown(
+            &printobserver_supervisor_api::TurnSituation {
+                measured_finding: None,
+                ..request.situation.clone()
+            },
+            "the turn's situation",
+        )?;
+        let measured =
+            request
+                .situation
+                .measured_finding
+                .as_ref()
+                .map_or_else(String::new, |finding| {
+                    format!(
+                        "\n{MEASURED_HEADING}\n\n{}: {}.\n",
+                        finding.kind.name(),
+                        finding.says
+                    )
+                });
         let facts = shown(&request.facts, "the print's facts")?;
         let actor = serde_json::json!({ "agent": { "session_name": session.as_str() } });
-        Ok(self.template.fill(
-            &event,
-            &situation,
-            &facts,
-            &request.context_command,
-            &actor.to_string(),
-            &self.commands_a_turn_runs(request.image_path.is_some()),
-        ))
+        Ok(self.template.fill(&Filling {
+            measured: &measured,
+            event: &event,
+            situation: &situation,
+            facts: &facts,
+            context_command: &request.context_command,
+            actor: &actor.to_string(),
+            commands: &self.commands_a_turn_runs(request.image_path.is_some()),
+        }))
     }
 
     /// The agent commands a turn may run: every configured one, less those
@@ -806,8 +853,14 @@ impl OneharnessSupervisor {
         };
 
         let mut reported = TurnReport::of(outcome.report, &session, &self.config.harness)?;
-        if self.on_claude_code() {
-            self.held_to_its_stop(request, &mut reported, access);
+        let printing =
+            request.situation.printer_state == Some(printobserver_types::PrinterState::Printing);
+        match &request.situation.measured_finding {
+            Some(finding) if printing => {
+                self.held_to_its_finding(request, finding, &mut reported, access);
+            }
+            _ if self.on_claude_code() => self.held_to_its_stop(request, &mut reported, access),
+            _ => {}
         }
         self.record(&mut ledger, print_id, &reported, started_at)
     }
@@ -851,6 +904,70 @@ impl OneharnessSupervisor {
             // A run that could not ask again leaves the answer it had, which
             // the supervisor records as a stop that stopped nothing.
             Err(_) => reported.result.calls = Some(earlier),
+        }
+    }
+
+    /// Hold every answer past a measured finding to a pause or cancel carried
+    /// out in the turn, or to an escalation: what the server measured is not
+    /// for the eye to overrule, so an answer of any disposition given without
+    /// either is refused in the same session, naming the finding, each time.
+    /// A pause or cancel asked for and refused, or failed, does not count.
+    ///
+    /// After [`FINDING_REFUSALS`] refused answers the turn ends, and its answer
+    /// is made an escalation by the server itself, saying the finding: the one
+    /// way an escalation reaches a person. The server sends the printer
+    /// nothing of its own.
+    fn held_to_its_finding(
+        &self,
+        request: &TurnRequest,
+        finding: &MeasuredFinding,
+        reported: &mut TurnReport,
+        access: &dyn TurnAccess,
+    ) {
+        let handed_image = request.image_path.is_some();
+        let mut refused = 0;
+        loop {
+            // A run the harness did not complete, or an answer the schema
+            // refused, is a failed turn as ever, written down as one.
+            if reported.result.status != Status::Ok {
+                return;
+            }
+            let Some(answer) = reported.result.structured.as_ref() else {
+                return;
+            };
+            if answer.get("escalating").and_then(Value::as_bool) == Some(true)
+                || access.stop_carried_out()
+            {
+                return;
+            }
+            refused += 1;
+            let disposition = answer
+                .get("disposition")
+                .and_then(Value::as_str)
+                .unwrap_or("none")
+                .to_owned();
+            if refused >= FINDING_REFUSALS {
+                escalated(&mut reported.result, finding);
+                return;
+            }
+            let earlier = reported.result.calls.take().unwrap_or_default();
+            let asked = self.asked_again(
+                &reported.name,
+                &finding_refusal(finding, &disposition),
+                handed_image,
+                access,
+            );
+            let Ok(answered) = asked else {
+                // A run that could not ask again leaves the answer it had,
+                // and a person is told, as after the last refusal.
+                reported.result.calls = Some(earlier);
+                escalated(&mut reported.result, finding);
+                return;
+            };
+            reported.result = answered;
+            let mut calls = earlier;
+            calls.extend(reported.result.calls.take().into_iter().flatten());
+            reported.result.calls = Some(calls);
         }
     }
 
@@ -1192,6 +1309,29 @@ fn with_answer(why: String, text: Option<&str>) -> String {
         Some(cut) => format!("{why}{ANSWER_SAID}{}{ANSWER_CUT}", &said[..cut]),
         None => format!("{why}{ANSWER_SAID}{said}"),
     }
+}
+
+/// Make an answer refused past a measured finding an escalation by the server:
+/// escalating, its `why` saying the server escalated it and the finding, the
+/// agent's own reason after them.
+fn escalated(result: &mut RunResult, finding: &MeasuredFinding) {
+    let Some(Value::Object(answer)) = result.structured.as_mut() else {
+        return;
+    };
+    let said = answer
+        .get("why")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    answer.insert("escalating".to_owned(), Value::Bool(true));
+    answer.insert(
+        "why".to_owned(),
+        Value::String(format!(
+            "{SERVER_ESCALATED}: {}: {}; the agent's own reason: {said}",
+            finding.kind.name(),
+            finding.says
+        )),
+    );
 }
 
 /// Whatever `OneHarness` refused a run for, as this port's own error.

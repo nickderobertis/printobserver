@@ -18,9 +18,9 @@
 mod schema_files;
 
 use printobserver_supervisor_api::{
-    AgentAssessment, Confidence, Disposition, ImageFallback, ImageKind, SessionPhase,
-    SupervisionSession, SupervisionSessionClosedPayload, SupervisionSessionOpenedPayload,
-    TurnOutcome, TurnRequest, TurnSituation, WholeFrameReasonCode,
+    AgentAssessment, Confidence, Disposition, ImageFallback, ImageKind, MeasuredFinding,
+    MeasuredFindingKind, SessionPhase, SupervisionSession, SupervisionSessionClosedPayload,
+    SupervisionSessionOpenedPayload, TurnOutcome, TurnRequest, TurnSituation, WholeFrameReasonCode,
 };
 use printobserver_types::contract::{Sample as _, TypeContract, schema_of};
 use printobserver_types::serde_json::{Value, json};
@@ -81,6 +81,8 @@ fn image_vocabulary() -> Vec<TypeContract> {
         TypeContract::of::<ImageKind>("ImageKind"),
         TypeContract::of::<ImageFallback>("ImageFallback"),
         TypeContract::of::<WholeFrameReasonCode>("WholeFrameReasonCode"),
+        TypeContract::of::<MeasuredFinding>("MeasuredFinding"),
+        TypeContract::of::<MeasuredFindingKind>("MeasuredFindingKind"),
     ]
 }
 
@@ -159,6 +161,7 @@ fn turn_situation_carries_exactly_the_stated_fields() {
         field("image", "string", false),
         field("image_fallback", "ImageFallback", false),
         field("image_kind", "ImageKind", false),
+        field("measured_finding", "MeasuredFinding", false),
         field("noticed", "string", false),
         field("printer_state", "PrinterState", false),
     ];
