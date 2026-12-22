@@ -27,8 +27,8 @@ Name no configuration. Give an actor only where a command's usage asks who.
 
 ## Deciding
 
-Place first, every check: a part in view off its walls or place, or the image note's
-measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
+Place first, every check: a part in view off its walls or place, or any finding
+measured, no other fact saying so: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
    or overhang a later check sees sag or curl, chamber on heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
