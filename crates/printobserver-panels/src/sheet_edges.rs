@@ -471,8 +471,13 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
 /// Panel 3: its label, and each corner's view of the frame.
 fn draw_corners(image: &mut RgbImage, frame: &RgbImage, edges: &SheetEdges) {
     if let Some(first) = edges.corners.first() {
+        // What a strand there looks like, and what does not, is written on
+        // the panel itself: a start request hands the agent this image alone,
+        // and an agent shown the pale strand at the right corner took it for
+        // the sheet's logo washed out by glare, and one told the logo, holes and
+        // glare make no such band still took it for a printed marking.
         let label = format!(
-            "3 CORNERS x{} of the sheet, where its clips stand: each as the frame shows it",
+            "3 CORNERS x{}, by the clips: a band along the rim, even pale or grainy, is a strand; print is crisp marks",
             magnification_label(edges.corner_scale / edges.whole_scale)
         );
         let band = first.rect[1] - ROW_LABEL_HEIGHT - BAND_HEIGHT;
