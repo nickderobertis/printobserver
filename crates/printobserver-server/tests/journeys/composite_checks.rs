@@ -41,7 +41,7 @@ use printobserver_panels::{
     compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
-use printobserver_server::check_images::{moved_finding, not_grown_finding};
+use printobserver_server::check_images::{NO_EARLIER_FRAME, moved_finding, not_grown_finding};
 use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
@@ -799,7 +799,7 @@ async fn scheduled_check_and_look(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
-             the part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+             the part with nothing drawn, so any colour in it is plastic, {NO_EARLIER_FRAME}; the camera holds still and the \
              drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
              strongly shown otherwise; no later frame undoes that{said}"
         ),
@@ -1085,7 +1085,7 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             format!(
                 "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
                  {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-                 part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+                 part with nothing drawn, so any colour in it is plastic, {NO_EARLIER_FRAME}; the camera holds still and the \
                  drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
                  unless strongly shown otherwise; no later frame undoes that{said}; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"

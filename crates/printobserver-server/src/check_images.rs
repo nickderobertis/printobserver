@@ -393,6 +393,14 @@ pub fn part_hidden_note(hidden_percent: u8) -> String {
     )
 }
 
+/// What the line says of an empty panel 3: no earlier frame is at hand, so
+/// nothing in view is absent from it or new. A strand is a defect only where
+/// panel 3 lacks it or it grows, and an agent shown a black part's lit wall
+/// edge across its open top on the print's first check, with nothing to hold it
+/// against, once read the empty panel as the strand being new and paused a
+/// healthy print.
+pub const NO_EARLIER_FRAME: &str = "panel 3 empty, no earlier frame at hand, so nothing in view is absent from it or new: a strand on or in the part is no clear defect for being there alone";
+
 /// The line saying a check or a look was shown the three-panel image of the
 /// frame captured at `current_at`, beside the frame `previous_at` names: panel
 /// 3 empty when no earlier check's frame is at hand — the print's first check,
@@ -422,7 +430,7 @@ pub fn composite_note(
         (ImageUse::Look, at) => (
             "this layer's planned toolpath drawn on the frame".to_owned(),
             if at.is_none() {
-                "panel 3 empty, no earlier frame at hand".to_owned()
+                NO_EARLIER_FRAME.to_owned()
             } else {
                 "panel 3 the previous check's frame".to_owned()
             },
@@ -432,7 +440,7 @@ pub fn composite_note(
             format!(
                 "this check's frame, captured {current_at}, with this layer's planned toolpath drawn"
             ),
-            "panel 3 empty, no earlier frame at hand".to_owned(),
+            NO_EARLIER_FRAME.to_owned(),
             format!(
                 "; {CAMERA_HOLDS}a part off its drawn walls in panel 1 has moved unless strongly shown otherwise; no later frame undoes that"
             ),
