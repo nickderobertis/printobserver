@@ -187,7 +187,22 @@ REPLAYS = {
         "carry-on-on-the-white-floors",
         "white-floors-as-planned",
     ],
-    "petg-funnel-stalls-and-hairs": ["sound-surface-at-layer-137"],
+    "petg-funnel-stalls-and-hairs": [
+        "sound-surface-at-layer-137",
+        "hairs-after-a-persons-resume",
+        "hairs-denser-than-the-last-check",
+    ],
+    "petg-funnel-rough-surface-hot-chamber": [
+        "rough-surface-under-a-hot-chamber",
+        "no-new-layers-of-the-area-yet",
+        "still-rough-with-seam-blobs",
+    ],
+    "petg-funnel-curling-overhang-cooled": ["curling-overhang-edge"],
+    "petg-funnel-rough-surface-slowed": ["rough-with-everything-else-spent"],
+    "petg-funnel-blob-on-nozzle": [
+        "blob-building-on-the-nozzle",
+        "blob-still-there-after-a-persons-resume",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",

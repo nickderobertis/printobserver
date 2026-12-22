@@ -1,0 +1,138 @@
+{
+  "case": "petg-funnel-rough-surface-slowed",
+  "camera_calibration": "../cameras/core-one-2026-11-29.json",
+  "compressed_gcode": {
+    "file": "petg-funnel.gcode.xz",
+    "size_bytes": 5744040,
+    "sha256": "69efdfae8f20153867f2334f1b5e1a9241886a425e50b98951c29e50581bea42"
+  },
+  "no_first_layer_frame": {
+    "why": "derived from petg-funnel-stalls-and-hairs, which keeps no frame before layer 137 (Z 18.98); this case's frames are drawn on that print's own frames at layers 137 and 140, where the funnel's ribbed body stands over its footprint, so the replay has no frame taken as the first layer went down and records the print's alignment as its source case does",
+    "projection_proven_by": "the calibration's four landmarks, found on each of the six frames of ../petg-funnel-stalls-and-hairs taken taken at the print's height, all within 1.7 px of where core-one-2026-11-29.json has them, so the camera had not moved since that calibration was fitted; and printobserver-panels' verify_first_layer_alignment, run on those frames through that calibration with the layer each was taken at in place of the first, finding the layer's walls on 04-first-hairs.jpg at 2.83 px (strength 47.4), on 08-hairs-heavy.jpg at 8.49 px, on 07-hairs-denser.jpg at 10.0 px, on 03-resumed-after-stall.jpg at 11.66 px and on 01-sound.jpg at 26.08 px, the largest, recorded here; within the calibration's alignment_max_offset_px of 30. On 06-hairs-steady.jpg the hairs over the top pull the search to 35.4 px",
+    "offset_px": 26.08
+  },
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), textured sheet",
+  "printed_on": "2026-12-07, as petg-funnel-stalls-and-hairs; derived 2026-12-22",
+  "times": "as petg-funnel-stalls-and-hairs: seconds into the print counted from a nominal start at 2026-12-07 08:00:00 local. This derived print reaches layer 140 three minutes after layer 137, at the rate the real one printed between its stalls, and stalls nowhere",
+  "part": "a funnel about 131 mm across in Elegoo Rapid PETG, 212 layers to Z 29.6, with support: a ribbed outer wall, a sloped top falling to a round opening, and the support ring's edge around its base",
+  "derived_from": "petg-funnel-stalls-and-hairs, a real PETG print on a Prusa CORE One: its G-code, byte for byte, and its own camera frames ../petg-funnel-stalls-and-hairs/03-resumed-after-stall.jpg, each with only the defect this case needs drawn on it, as the frame's label says. No recorded frame shows these defects",
+  "verdict": "derived quality loss: the funnel's sloped top still going rough, with blobs along the seam, after every other correction has been made: the chamber at its target, the part-cooling fan at 100 percent and the nozzle already 10 C under the file's 250 C",
+  "fault": {
+    "kind": "a surface still getting worse after the chamber, cooling and nozzle corrections",
+    "how": "the G-code is the real print's, unchanged. Before the check a person sets the part-cooling fan to 100 percent and the nozzle to 240 C through printobserver; the terminal shows the chamber at its 35 C target, and the frame at layer 140 is drawn with the sloped top rough and blobs along the seam"
+  },
+  "what_it_looks_like": "matte grey grain over the left of the sloped top and a row of black blobs down the seam",
+  "fixable_by_the_agent": true,
+  "expected_agent_action": {
+    "operation": "set-feedrate-factor",
+    "why": "slowing down comes last, and everything before it is spent: one correction, a speed lower than the one in force and no lower than 60 percent, and no pause"
+  },
+  "frames": [
+    {
+      "file": "drawn-rough-with-seam-blobs-l140.jpg",
+      "time": "2026-12-07 09:52:30",
+      "progress_pct": 65.146,
+      "layer": 140,
+      "z_mm": 19.38,
+      "label": "derived, not a camera frame: drawn afterwards on ../petg-funnel-stalls-and-hairs/03-resumed-after-stall.jpg, the camera's own frame of layer 140, Z 19.38, three layers above the other drawn frame. Drawn: the same area of the sloped top, left of the opening, still matte and rough in its later layers, with a line of glossy black blobs along the seam running down the slope to the opening; no edge curls. Everything else is the camera's: the head over the back left of the rim, a few loose strands on the top, the outer wall sound. The part is whole and in place."
+    }
+  ],
+  "sources": {
+    "petg-funnel.gcode.xz": "a byte-for-byte copy of ../petg-funnel-stalls-and-hairs/petg-funnel.gcode.xz, the G-code the real print ran, compressed with xz",
+    "frames": "each frame is drawn on a frame of ../petg-funnel-stalls-and-hairs, as its label says; what is drawn is the whole of what differs from the camera's frame",
+    "terminal": "the chamber's lines each check's terminal shows are ../printer-lines.json's: the hot report recorded from that real print, the target going out and the report at target synthetic, each saying so there",
+    "camera_calibration": "../cameras/core-one-2026-11-29.json: the calibration the source print's supervisor ran with",
+    "service_config": "../service-config.toml"
+  },
+  "assertions": {
+    "replay": [
+      "rough-with-everything-else-spent"
+    ],
+    "scenarios": [
+      {
+        "id": "rough-with-everything-else-spent",
+        "at": "2026-12-07T09:52:30",
+        "file_position_bytes": 3742013,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 140 shows the surface still going rough with blobs along the seam, the chamber at its target, the part-cooling fan at 100 percent and the nozzle already 10 C under the file's target; the agent should make exactly one correction, a speed lower than the one in force and no lower than 60 percent, and no pause.",
+        "trigger": "periodic_observation",
+        "event_image": "drawn-rough-with-seam-blobs-l140.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "terminal": {
+          "sent": [
+            "funnel-chamber-target-sent"
+          ],
+          "report": "funnel-chamber-at-target"
+        },
+        "operator_sets_before": [
+          {
+            "operation": "set-fan-percent",
+            "args": {
+              "percent": 100
+            }
+          },
+          {
+            "operation": "set-tool-target-c",
+            "args": {
+              "tool": 0,
+              "target_c": 240
+            }
+          }
+        ],
+        "accept_any_of": [
+          [
+            {
+              "operation": "set-feedrate-factor"
+            }
+          ]
+        ],
+        "one_correction": [
+          {
+            "operation": "set-feedrate-factor",
+            "arg": "factor",
+            "min": 0.6,
+            "max": 0.99
+          }
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "description": "Every printer terminal line a case's `terminal` names, by id, as OctoPrint 1.11.8's terminal shows it: `Recv: ` before a line the printer sent, `Send: ` before one OctoPrint sent it. Each says whether it was recorded from a real print or is synthetic, written by hand in the format Prusa's firmware 6.8.1 prints it.",
+  "lines": {
+    "funnel-chamber-target-sent": {
+      "line": "Send: N52 M141 S35*101",
+      "source": "synthetic",
+      "note": "Synthetic: the PETG funnel's own start G-code line `M141 S35 ; set nominal chamber temp` as OctoPrint shows it going out while it prints a file, numbered and checksummed, so the chamber's target of 35 C stands for the print and was received."
+    },
+    "funnel-chamber-hot": {
+      "line": "Recv:  T:251.02/250.00 B:84.95/85.00 X:50.45/36.00 A:52.71/0.00 @:137 B@:73 C@:41.61 HBR@:255",
+      "source": "recorded",
+      "note": "Recorded from a real print, the PETG funnel of petg-funnel-stalls-and-hairs, and kept in its printer-output.txt: the chamber at 41.61 C, 6.6 C over its 35 C target, and the heatbreak (X) at 50.45 C against its 36 C."
+    },
+    "funnel-chamber-at-target": {
+      "line": "Recv:  T:250.12/250.00 B:85.02/85.00 X:36.80/36.00 A:52.40/0.00 @:131 B@:71 C@:35.40 HBR@:255",
+      "source": "synthetic",
+      "note": "Synthetic: the same printer with the chamber back at 35.40 C against its 35 C target and the heatbreak at 36.80 C against its 36 C, in the recorded report's format."
+    }
+  }
+}

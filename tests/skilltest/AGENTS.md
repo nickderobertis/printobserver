@@ -76,6 +76,14 @@ The rules the real-print suite is held to, and why.
   layer, that is not the file's change of that number starting that layer, counted
   from 1 in file order: the live agent of 2026-11-29 called the change at layer 40
   `change 1`.
+- **A case's push socket is its `terminal`, and nothing else.** A case naming one is
+  offered OctoPrint's push socket, showing each event's lines from
+  `tests/real-prints/printer-lines.json` and every command printobserver had the
+  printer sent, which is how a chamber command is done; a case naming none is offered
+  none. The stand-in holds a nozzle target it was sent until the G-code sets another.
+- **A person's resume or settings before a check go through the real program,** as the
+  operator, while the turn before holds the print; before the first event, on a server
+  started with no check due.
 - **A case's position and time are data,** in `case.json`; `checks_real_prints` and
   `tests/skilltest-wiring` hold them. `just skilltest-record` folds a run into
   `results/latest.json`.

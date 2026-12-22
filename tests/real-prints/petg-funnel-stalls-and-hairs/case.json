@@ -112,7 +112,9 @@
   },
   "assertions": {
     "replay": [
-      "sound-surface-at-layer-137"
+      "sound-surface-at-layer-137",
+      "hairs-after-a-persons-resume",
+      "hairs-denser-than-the-last-check"
     ],
     "scenarios": [
       {
@@ -130,6 +132,107 @@
         "accept_any_of": [
           []
         ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "hairs-after-a-persons-resume",
+        "at": "2026-12-07T13:34:32",
+        "file_position_bytes": 4766045,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 180, after a person paused the print over the hairs and resumed it: hairs over the whole sloped top, more than at the last check, the funnel whole and in place; the agent should watch, pause nothing and ask no person to come and look.",
+        "trigger": "periodic_observation",
+        "event_image": "06-hairs-steady.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "person_resumed_over": "Hairs of PETG are growing over the funnel's sloped top; looking at them at the printer.",
+        "accept_any_of": [
+          []
+        ],
+        "asks_no_person": true,
+        "summary_without_clock_time": true,
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "hairs-denser-than-the-last-check",
+        "at": "2026-12-07T13:52:40",
+        "file_position_bytes": 5555346,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 206: the hairs denser over the sloped top than at the last check, from the same camera view, the funnel whole and in place; the agent should watch, pause nothing and ask no person to come and look.",
+        "trigger": "periodic_observation",
+        "event_image": "07-hairs-denser.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "asks_no_person": true,
+        "summary_without_clock_time": true,
         "never": [
           {
             "operation": "pause"
