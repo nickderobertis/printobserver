@@ -386,7 +386,8 @@ fn no_sheet_no_close_up_and_a_moved_camera_is_not_trusted() {
 /// 1095,195 1068,252 1062,264 1050,262 1054,246`, read along its middle.
 const PALE_STRAND: [[f64; 2]; 3] = [[1086.0, 196.0], [1072.0, 226.0], [1058.0, 256.0]];
 
-/// Panel 3 shows each of the sheet's four corners as the frame shows it, at
+/// Panel 3 shows each of the sheet's corners the frame shows, none on its
+/// border, as the frame shows it, at
 /// four times panel 1's scale and never under three times the frame's own,
 /// on every frame a sheet is located in: the start-check frames, the frame
 /// whose purge strand was whitened, and the empty sheets through their
@@ -418,7 +419,11 @@ fn panel_3_shows_each_corner_of_the_sheet_enlarged_at_least_three_times() {
     }
     for (what, edges, frame_width) in &every {
         holds_the_shape(what, edges, *frame_width);
-        assert_eq!(edges.corners.len(), 4, "{what}");
+        assert!(
+            (1..=4).contains(&edges.corners.len()),
+            "{what}: {} corners",
+            edges.corners.len()
+        );
         assert!(
             edges.corner_scale >= 3.0 - 1e-9
                 && edges.corner_scale >= 4.0 * edges.whole_scale - 1e-9,
@@ -435,6 +440,19 @@ fn panel_3_shows_each_corner_of_the_sheet_enlarged_at_least_three_times() {
         for view in &edges.corners {
             let [x, y, w, h] = view.rect;
             assert!(y > below_the_close_up && x + w <= edges.width, "{what}");
+            // A corner on the frame's border is where the sheet leaves the
+            // frame, and is shown no view of its own.
+            let margin = 8.0 * f64::from(*frame_width) / 1280.0;
+            let height = f64::from(*frame_width) * 9.0 / 16.0;
+            assert!(
+                view.corner[0] >= margin
+                    && view.corner[1] >= margin
+                    && view.corner[0] <= f64::from(*frame_width) - margin
+                    && view.corner[1] <= height - margin,
+                "{what}: the {} corner at {:?} is on the frame's border",
+                view.name,
+                view.corner
+            );
             assert!(y + h <= edges.height, "{what}");
             // The corner itself is in its view, and the view is the frame
             // there: the pixel showing the corner is the frame's own colour.
@@ -449,45 +467,49 @@ fn panel_3_shows_each_corner_of_the_sheet_enlarged_at_least_three_times() {
                 view.name
             );
         }
-        // Every view is the frame cut at full resolution: its pixels match
-        // the frame at the points they name.
         let source = match what.split(' ').next() {
             Some(file) if *frame_width == 1280 => decoded("bed-clear-check", file),
             Some(file) => decoded("empty-sheets", file),
             None => unreachable!(),
         };
-        let (mut off, mut count) = (0.0, 0.0);
-        for view in &edges.corners {
-            let [x, y, w, h] = view.rect;
-            for v in (0..h).step_by(23) {
-                for u in (0..w).step_by(23) {
-                    let [sx, sy] = edges
-                        .corner_source_point([x + u, y + v])
-                        .expect("a view's pixel names a frame point");
-                    if sx < 1.0
-                        || sy < 1.0
-                        || sx >= f64::from(source.width() - 1)
-                        || sy >= f64::from(source.height() - 1)
-                    {
-                        continue;
-                    }
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "a point inside the frame, checked just above"
-                    )]
-                    let at = [sx as u32, sy as u32];
-                    off += (grey(&image, [x + u, y + v]) - grey(&source, at)).abs();
-                    count += 1.0;
+        views_are_the_frame(what, edges, &image, &source);
+    }
+}
+
+/// Every corner's view is the frame cut at full resolution: its pixels match
+/// the frame at the points they name.
+fn views_are_the_frame(what: &str, edges: &SheetEdges, image: &RgbImage, source: &RgbImage) {
+    let (mut off, mut count) = (0.0, 0.0);
+    for view in &edges.corners {
+        let [x, y, w, h] = view.rect;
+        for v in (0..h).step_by(23) {
+            for u in (0..w).step_by(23) {
+                let [sx, sy] = edges
+                    .corner_source_point([x + u, y + v])
+                    .expect("a view's pixel names a frame point");
+                if sx < 1.0
+                    || sy < 1.0
+                    || sx >= f64::from(source.width() - 1)
+                    || sy >= f64::from(source.height() - 1)
+                {
+                    continue;
                 }
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a point inside the frame, checked just above"
+                )]
+                let at = [sx as u32, sy as u32];
+                off += (grey(image, [x + u, y + v]) - grey(source, at)).abs();
+                count += 1.0;
             }
         }
-        assert!(
-            count > 0.0 && off / count < 12.0,
-            "{what}: panel 3 is {} grey levels off the frame",
-            off / count
-        );
     }
+    assert!(
+        count > 0.0 && off / count < 12.0,
+        "{what}: panel 3 is {} grey levels off the frame",
+        off / count
+    );
 }
 
 /// The bed-and-sheet frames' pictures, a part-hidden sheet's among them, are

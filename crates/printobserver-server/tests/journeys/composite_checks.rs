@@ -1719,7 +1719,7 @@ async fn the_bed_picture_shows_each_corner_of_the_sheet_enlarged_with_the_pale_s
         (pale, &pale_located, &pale_shown),
         (clear, &clear_located, &clear_shown),
     ] {
-        assert_eq!(located.corners.len(), 4, "{file}");
+        assert!(!located.corners.is_empty(), "{file}");
         assert!(
             located.corner_scale >= 3.0,
             "{file}: panel 3 at {}",
@@ -1824,7 +1824,7 @@ async fn bed_picture(
     let note = look["image_note"].as_str().unwrap_or_default();
     assert!(
         note.contains(
-            "; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame"
+            "; panel 3 under that is each of the sheet's corners the frame shows, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame"
         ),
         "{file}: {look}"
     );

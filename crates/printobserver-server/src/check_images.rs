@@ -336,8 +336,11 @@ pub const NO_SHEET_CLAUSE: &str = "; no sheet was found in it, so nothing in it 
 /// What the line of a look at the printer says of panel 3: each of the
 /// sheet's corners as the frame shows it, enlarged, so a pale strand by a
 /// clip — a few grey levels off the sheet and no hue, less than a clear sheet
-/// varies by — is looked at close rather than noticed in a wide view.
-pub const CORNERS_CLAUSE: &str = "; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame, so a strand by a clip is looked at close: however pale, it is a band with edges along the rim, where a clear sheet shows only its own printed marks";
+/// varies by — is looked at close rather than noticed in a wide view. It says
+/// what such a strand looks like there and what does not look like it: an
+/// agent shown the pale strand at the right corner once took it for the
+/// sheet's logo washed out by glare and started the print.
+pub const CORNERS_CLAUSE: &str = "; panel 3 under that is each of the sheet's corners the frame shows, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame: a strand by a clip, however pale, is a band with edges running along the rim there, and is debris; the sheet's logo, holes and glare make no such band";
 
 /// What the line of a look at the printer ends with when the sheet's whole
 /// outline was found, and panel 1 is dimmed beyond it.

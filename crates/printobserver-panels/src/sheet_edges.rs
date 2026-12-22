@@ -28,11 +28,13 @@
 //!    outside is up and the sheet down, never mirrored, labelled by which way
 //!    the edge faces in the frame. The strips run on in rows of the whole
 //!    frame's width.
-//! 3. Panel 3 is each of the sheet's four corners, where its clips stand, as
-//!    the frame shows it — not unrolled, nothing turned — enlarged
+//! 3. Panel 3 is each of the sheet's corners the frame shows, where its clips
+//!    stand, as the frame shows it — not unrolled, nothing turned — enlarged
 //!    [`CORNER_MAGNIFICATION`] times over the whole frame's scale and never to
 //!    less than [`CORNER_MIN_FRAME_SCALE`] times the frame's own size, in one
-//!    row, the image kept within [`SHOWN_UNSCALED_HEIGHT`]. A pale strand by a clip differs from the sheet by a few grey
+//!    row, the image kept within [`SHOWN_UNSCALED_HEIGHT`]. A corner on the
+//!    frame's border is where the sheet runs out of the frame, and has none,
+//!    unless every corner is, when each is shown. A pale strand by a clip differs from the sheet by a few grey
 //!    levels and no hue, less than a clear sheet varies by, so nothing compared
 //!    can mark it; seen this close it is a band with edges along the rim,
 //!    where a clear sheet shows only its own printed marks. Each view reaches
@@ -71,9 +73,10 @@ pub const CORNER_MAGNIFICATION: f64 = 4.0;
 /// the frame's size.
 pub const CORNER_MIN_FRAME_SCALE: f64 = 3.0;
 
-/// Each corner's view in panel 3 is this wide, in image pixels: four to a row
-/// of the whole frame's width.
-pub const CORNER_VIEW_WIDTH: u32 = 311;
+/// The widest a corner's view in panel 3 is, in image pixels: two to a row of
+/// the whole frame's width. Every view the frame shows is in one row, so three
+/// or four are narrower.
+pub const CORNER_VIEW_WIDTH: u32 = 634;
 
 /// The tallest and shortest a corner's view is, in image pixels: as tall as the
 /// image has room for under [`SHOWN_UNSCALED_HEIGHT`], within these.
@@ -239,9 +242,6 @@ pub struct Piece {
 pub struct CornerView {
     /// Which way the corner points from the sheet's middle, as its label says.
     pub name: &'static str,
-    /// Whether the corner lies on the frame's border, where the sheet runs out
-    /// of the frame rather than ending: its label says so.
-    pub at_the_border: bool,
     /// The located corner, in frame pixels.
     pub corner: [f64; 2],
     /// The frame point at the view's top-left.
@@ -281,7 +281,7 @@ pub struct SheetEdges {
     /// Panel 3's pixels per frame pixel: [`CORNER_MAGNIFICATION`] times
     /// `whole_scale`, and never less than [`CORNER_MIN_FRAME_SCALE`].
     pub corner_scale: f64,
-    /// Each of the sheet's four corners, in panel 3.
+    /// Each of the sheet's corners the frame shows, in panel 3.
     pub corners: Vec<CornerView>,
 }
 
@@ -486,11 +486,7 @@ fn draw_corners(image: &mut RgbImage, frame: &RgbImage, edges: &SheetEdges) {
             signed(x + 2),
             signed(y - ROW_LABEL_HEIGHT + 3),
             15.0,
-            &if view.at_the_border {
-                format!("{}, frame edge", view.name)
-            } else {
-                format!("{} corner", view.name)
-            },
+            &format!("{} corner", view.name),
         );
         draw_filled_rect_mut(
             image,
@@ -519,9 +515,12 @@ fn magnification_label(times: f64) -> String {
     }
 }
 
-/// Each of the outline's four corners in a view of its own, in one row from
-/// `top`, left to right: the view cut around the corner at `scale` image
-/// pixels per frame pixel, reaching from the corner into the sheet.
+/// Each of the outline's four corners the frame shows in a view of its own, in
+/// one row from `top`, left to right: the view cut around the corner at `scale`
+/// image pixels per frame pixel, reaching from the corner into the sheet. A
+/// corner on the frame's border is where the sheet runs out of the frame rather
+/// than one of its corners, and has no view: an agent shown such a view, cut
+/// off by the frame, took it for sheet hidden and held a start over a clear bed.
 fn corner_views(
     outline: &[[f64; 2]],
     size: [u32; 2],
@@ -534,14 +533,29 @@ fn corner_views(
     let middle = outline.iter().fold([0.0, 0.0], |sum, point| {
         [sum[0] + point[0] / count, sum[1] + point[1] / count]
     });
-    let width = CORNER_VIEW_WIDTH;
+    let every = corners(outline).map(|at| outline[at]);
+    let mut found: Vec<[f64; 2]> = every
+        .into_iter()
+        .filter(|corner| {
+            corner[0] >= margin
+                && corner[1] >= margin
+                && corner[0] <= f64::from(size[0]) - margin
+                && corner[1] <= f64::from(size[1]) - margin
+        })
+        .collect();
+    // A sheet running out of the frame at every corner still has its corners'
+    // views, so panel 3, which the image's line names, is never empty.
+    if found.is_empty() {
+        found = every.to_vec();
+    }
+    // Left to right, as they lie in the frame.
+    found.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let shown = u32::try_from(found.len()).unwrap_or(1).max(1);
+    let width = ((WHOLE_FRAME_WIDTH - (shown - 1) * GAP_PX) / shown).min(CORNER_VIEW_WIDTH);
     let height = SHOWN_UNSCALED_HEIGHT
         .saturating_sub(top + ROW_LABEL_HEIGHT + GAP_PX)
         .clamp(CORNER_VIEW_HEIGHTS[0], CORNER_VIEW_HEIGHTS[1]);
     let span = [f64::from(width) / scale, f64::from(height) / scale];
-    // Left to right, as they lie in the frame.
-    let mut found = corners(outline).map(|at| outline[at]);
-    found.sort_by(|a, b| a[0].total_cmp(&b[0]));
     found
         .iter()
         .enumerate()
@@ -556,14 +570,9 @@ fn corner_views(
                 let centre = corner[axis] - (0.5 - CORNER_AT) * span[axis] * away[axis] / length;
                 centre - span[axis] / 2.0
             });
-            let at_the_border = corner[0] < margin
-                || corner[1] < margin
-                || corner[0] > f64::from(size[0]) - margin
-                || corner[1] > f64::from(size[1]) - margin;
             let column = u32::try_from(index).unwrap_or(0);
             CornerView {
                 name: facing(&[[away[0], away[1]]]),
-                at_the_border,
                 corner,
                 origin,
                 rect: [
