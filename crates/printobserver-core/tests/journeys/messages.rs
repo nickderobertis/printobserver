@@ -162,6 +162,7 @@ fn an_envelope_naming_nothing_bounds_nothing() {
         allowed: BTreeMap::new(),
         actions: BTreeMap::new(),
         agent_min_interval_s: 0,
+        agent_correction: None,
     };
     let bounds = effective_bounds(&empty, None);
     assert_eq!(bounds.effective.allowed, BTreeMap::new());

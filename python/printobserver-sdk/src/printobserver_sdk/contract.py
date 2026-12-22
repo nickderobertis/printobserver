@@ -139,6 +139,10 @@ class ActionAnswer(TypedDict):
 
     # The bounded intervention it opened, when it opened one.
     intervention: NotRequired[Intervention | None]
+    # What a speed change did with the nozzle, by the speed rule: where it
+    # went or why it stayed, in one sentence. Absent for every other
+    # request.
+    nozzle: NotRequired[NozzleAnswer | None]
     # What the printer said, when the request reached it and it refused.
     printer_refusal: NotRequired[str | None]
     # The record of the request and the decision taken on it. A rejected
@@ -2326,6 +2330,56 @@ MaterialResult: TypeAlias = (
     | MaterialResultWarned
     | Literal["unchecked"]
 )
+
+
+class NozzleAnswer(TypedDict):
+    """`NozzleAnswer`, as the contracts declare it.
+
+    What the answer to a speed change says of the nozzle.
+    """
+
+    # What happened to the nozzle, in one plain sentence for a person.
+    message: str
+    # What became of the nozzle, as its `nozzle_followed_speed` records it;
+    # absent when the nozzle stays where the rule already had it, which
+    # writes no record.
+    outcome: NotRequired[NozzleFollowOutcome | None]
+    # The nozzle's target the speed change left standing, in degrees
+    # Celsius, when it is known.
+    target_c: NotRequired[float | None]
+
+
+# What became of the nozzle when the speed changed.
+NozzleFollowOutcome: TypeAlias = Literal[
+    "lowered", "returned", "no_entry", "left_to_person", "not_followed"
+]
+
+
+class NozzleFollowedSpeedPayload(TypedDict):
+    """`NozzleFollowedSpeedPayload`, as the contracts declare it.
+
+    The nozzle followed a speed change, or did not, and why.
+
+    Written once for each speed change that moved the nozzle and each the
+    rule
+    declined to follow; a change that left the nozzle where the rule
+    already had
+    it writes none.
+    """
+
+    # The speed set, one meaning one hundred percent.
+    feedrate_factor: float
+    # The nozzle's target before, in degrees Celsius, when it was known.
+    from_c: NotRequired[float | None]
+    # The print's material, as its start's material check read it; absent
+    # when the print has none.
+    material: NotRequired[str | None]
+    # What happened, in one plain sentence for a person.
+    message: str
+    # What became of the nozzle.
+    outcome: NozzleFollowOutcome
+    # The nozzle's target after, in degrees Celsius, when it was known.
+    to_c: NotRequired[float | None]
 
 
 class ObicoFailureAlertPayload(TypedDict):
@@ -5785,6 +5839,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "gcode_indexed": GcodeIndexedPayload,
     "intervention_expired": InterventionExpiredPayload,
     "malformed_external_event": MalformedExternalEventPayload,
+    "nozzle_followed_speed": NozzleFollowedSpeedPayload,
     "obico_failure_alert": ObicoFailureAlertPayload,
     "obico_printer_notification": ObicoPrinterNotificationPayload,
     "operator_acknowledgement": OperatorAcknowledgementPayload,
@@ -5968,6 +6023,12 @@ def payload_of(
 def payload_of(
     event: EventRecord, kind: Literal["malformed_external_event"]
 ) -> MalformedExternalEventPayload | None: ...
+
+
+@overload
+def payload_of(
+    event: EventRecord, kind: Literal["nozzle_followed_speed"]
+) -> NozzleFollowedSpeedPayload | None: ...
 
 
 @overload
@@ -6211,6 +6272,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "ref": "Intervention"
+      }
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "NozzleAnswer"
       }
      }
     },
@@ -10091,6 +10161,104 @@ SHAPES: dict[str, object] = json.loads(
      "unit": false
     }
    }
+  }
+ },
+ "NozzleAnswer": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "NozzleFollowOutcome"
+      }
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "NozzleFollowOutcome": {
+  "enum": [
+   "lowered",
+   "returned",
+   "no_entry",
+   "left_to_person",
+   "not_followed"
+  ]
+ },
+ "NozzleFollowedSpeedPayload": {
+  "struct": {
+   "fields": {
+    "feedrate_factor": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "from_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "material": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "NozzleFollowOutcome"
+     }
+    },
+    "to_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
   }
  },
  "ObicoFailureAlertPayload": {

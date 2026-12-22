@@ -32,6 +32,55 @@ pub struct SafetyEnvelope {
     /// The minimum interval between two agent actions that change the machine,
     /// in whole seconds. An acknowledgement neither waits on it nor restarts it.
     pub agent_min_interval_s: i64,
+    /// The fixed limits the agent's own corrections are held to beside the
+    /// ranges above, whatever it asks; absent means
+    /// [`AgentCorrection::default`]'s. An operator is held to the ranges alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_correction: Option<AgentCorrection>,
+}
+
+impl SafetyEnvelope {
+    /// The limits the agent's corrections are held to: the configured ones,
+    /// or the defaults when the configuration names none.
+    #[must_use]
+    pub fn agent_correction(&self) -> AgentCorrection {
+        self.agent_correction.unwrap_or_default()
+    }
+}
+
+/// The limits the agent's own corrections are held to, beside the envelope's
+/// ranges: `[safety.agent_correction]`, which names both or is left out.
+///
+/// The agent never sets the nozzle above the target the print's own file holds
+/// it at where the print is now, nor more than `nozzle_below_file_c` below it,
+/// and never slows the print below `feedrate_min`. The file's target is the one
+/// in force at the job's current file position, so both nozzle limits move
+/// with a target the file sets, once the print reaches its line.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct AgentCorrection {
+    /// How far below the file's own nozzle target the agent may set the
+    /// nozzle, in degrees Celsius.
+    pub nozzle_below_file_c: f64,
+    /// The lowest feedrate factor the agent may set, one meaning one hundred
+    /// percent.
+    pub feedrate_min: f64,
+}
+
+/// The agent's nozzle limit below the file's target when none is configured.
+pub const DEFAULT_NOZZLE_BELOW_FILE_C: f64 = 10.0;
+
+/// The agent's lowest feedrate factor when none is configured.
+pub const DEFAULT_AGENT_FEEDRATE_MIN: f64 = 0.6;
+
+impl Default for AgentCorrection {
+    fn default() -> Self {
+        Self {
+            nozzle_below_file_c: DEFAULT_NOZZLE_BELOW_FILE_C,
+            feedrate_min: DEFAULT_AGENT_FEEDRATE_MIN,
+        }
+    }
 }
 
 /// The envelope intersected with the print's manifest.

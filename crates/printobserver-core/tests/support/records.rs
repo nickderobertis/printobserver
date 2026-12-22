@@ -87,6 +87,7 @@ pub fn declared() -> Vec<TypeContract> {
         TypeContract::of::<RecoveryTemperatures>("RecoveryTemperatures"),
         TypeContract::of::<RejectionReason>("RejectionReason"),
         TypeContract::of::<SafetyEnvelope>("SafetyEnvelope"),
+        TypeContract::of::<printobserver_core::AgentCorrection>("AgentCorrection"),
         TypeContract::of::<SegmentSpool>("SegmentSpool"),
         TypeContract::of::<SheetComparison>("SheetComparison"),
         TypeContract::of::<SheetId>("SheetId"),

@@ -171,6 +171,21 @@ const fn adjusts(kind: ActionKind) -> Option<(Adjustable, f64)> {
     }
 }
 
+/// The nozzle target the print's file sets where the print is, in degrees
+/// Celsius: the agent's nozzle corrections are held to it, so the walk asks
+/// for exactly it.
+pub(crate) const FILE_NOZZLE_C: f64 = 220.0;
+
+/// Have the printer hold a print file that sets the nozzle to
+/// [`FILE_NOZZLE_C`], and the job past that line: what the agent's nozzle
+/// limits are read from.
+pub(crate) fn sliced_at_the_walks_nozzle(world: &World) {
+    let text = format!("M104 S{FILE_NOZZLE_C:.0}\nG1 X1 Y1\n");
+    world.printer.holds_gcode("benchy.gcode", &text);
+    let size = i64::try_from(text.len()).expect("a small file");
+    world.printer.reports_position(Some(size), Some(size));
+}
+
 /// What driving one kind as one actor produced.
 struct Driven {
     /// The decision policy took.
@@ -188,6 +203,7 @@ fn drive(kind: ActionKind, actor: Actor, envelope: SafetyEnvelope) -> Driven {
     let world = World::with_envelope(envelope);
     let print = world.open_print(7);
     ready_for(&world, kind);
+    sliced_at_the_walks_nozzle(&world);
     world.journal.clear();
     let outcome = world
         .request(print.id, action_for(kind, actor))

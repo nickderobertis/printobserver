@@ -160,7 +160,7 @@ impl Supervisor {
     pub async fn handle_event(&self, alert: NormalizedAlert) -> Result<EventRecord, CoreError> {
         let received = self.receive_event(alert).await?;
         if let Some(turn) = received.turn {
-            self.run_supervision(turn).await?;
+            Box::pin(self.run_supervision(turn)).await?;
         }
         Ok(received.event)
     }
@@ -519,7 +519,9 @@ impl Supervisor {
             .check_image_for(print, arrival, context.job.as_ref(), paused)
             .await;
         let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
-        let facts = crate::context::turn_facts(&context.for_agent(None), event.id);
+        let mut agent = context.for_agent(None);
+        agent.bounds = self.agent_bounds_of(&context);
+        let facts = crate::context::turn_facts(&agent, event.id);
         // At the printer's own stop the firmware has parked the head and
         // lowered the bed off the plan's height, while `OctoPrint` may go on
         // saying `Printing`: a frame then measures the part off its walls
@@ -1086,9 +1088,39 @@ impl Supervisor {
         print_id: PrintId,
         since: Option<printobserver_types::EventId>,
     ) -> Result<AgentContext, CoreError> {
+        self.context_since(print_id, since)
+            .await
+            .map(|(_, agent)| agent)
+    }
+
+    /// What the agent itself reads of one print's context: [`Self::agent_context`]
+    /// with its bounds held to the agent's own correction limits, at the file's
+    /// nozzle target where the print is ([`crate::nozzle_follow`]), so that it
+    /// sees the range it may ask for before it asks.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::agent_context`].
+    pub async fn agents_own_context(
+        &self,
+        print_id: PrintId,
+        since: Option<printobserver_types::EventId>,
+    ) -> Result<AgentContext, CoreError> {
+        let (context, mut agent) = self.context_since(print_id, since).await?;
+        agent.bounds = self.agent_bounds_of(&context);
+        Ok(agent)
+    }
+
+    /// One print's whole context, and what a turn reads of it since an event.
+    async fn context_since(
+        &self,
+        print_id: PrintId,
+        since: Option<printobserver_types::EventId>,
+    ) -> Result<(PrintContext, AgentContext), CoreError> {
         let context = self.context(print_id).await?;
         let Some(event) = since else {
-            return Ok(context.for_agent(None));
+            let agent = context.for_agent(None);
+            return Ok((context, agent));
         };
         let wider;
         let newer = if let Some(newer) = newer_than(&context.recent_events, event) {
@@ -1107,7 +1139,7 @@ impl Supervisor {
             })?
         };
         let agent = context.for_agent(Some(Since { event, newer }));
-        Ok(agent)
+        Ok((context, agent))
     }
 
     /// Read one print's whole context, recording a printer read that fails.

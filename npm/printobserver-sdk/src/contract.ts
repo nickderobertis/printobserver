@@ -135,6 +135,11 @@ export interface ActionAllowance {
 export interface ActionAnswer {
   /** The bounded intervention it opened, when it opened one. */
   intervention?: Intervention | null;
+  /**
+   * What a speed change did with the nozzle, by the speed rule: where it
+   * went or why it stayed, in one sentence. Absent for every other request.
+   */
+  nozzle?: NozzleAnswer | null;
   /** What the printer said, when the request reached it and it refused. */
   printer_refusal?: string | null;
   /**
@@ -1884,6 +1889,57 @@ export type MaterialResult =
   | { verdict: "refused"; objection: MaterialObjection }
   | { verdict: "overridden"; objection: MaterialObjection }
   | { verdict: "warned"; objection: MaterialObjection };
+
+/** What the answer to a speed change says of the nozzle. */
+export interface NozzleAnswer {
+  /** What happened to the nozzle, in one plain sentence for a person. */
+  message: string;
+  /**
+   * What became of the nozzle, as its `nozzle_followed_speed` records it;
+   * absent when the nozzle stays where the rule already had it, which
+   * writes no record.
+   */
+  outcome?: NozzleFollowOutcome | null;
+  /**
+   * The nozzle's target the speed change left standing, in degrees
+   * Celsius, when it is known.
+   */
+  target_c?: number | null;
+}
+
+/** What became of the nozzle when the speed changed. */
+export type NozzleFollowOutcome =
+  | "lowered"
+  | "returned"
+  | "no_entry"
+  | "left_to_person"
+  | "not_followed";
+
+/**
+ * The nozzle followed a speed change, or did not, and why.
+ *
+ * Written once for each speed change that moved the nozzle and each the rule
+ * declined to follow; a change that left the nozzle where the rule already
+ * had
+ * it writes none.
+ */
+export interface NozzleFollowedSpeedPayload {
+  /** The speed set, one meaning one hundred percent. */
+  feedrate_factor: number;
+  /** The nozzle's target before, in degrees Celsius, when it was known. */
+  from_c?: number | null;
+  /**
+   * The print's material, as its start's material check read it; absent
+   * when the print has none.
+   */
+  material?: string | null;
+  /** What happened, in one plain sentence for a person. */
+  message: string;
+  /** What became of the nozzle. */
+  outcome: NozzleFollowOutcome;
+  /** The nozzle's target after, in degrees Celsius, when it was known. */
+  to_c?: number | null;
+}
 
 /**
  * Obico reported a print failure.
@@ -3768,6 +3824,7 @@ export interface EventPayloads {
   gcode_indexed: GcodeIndexedPayload;
   intervention_expired: InterventionExpiredPayload;
   malformed_external_event: MalformedExternalEventPayload;
+  nozzle_followed_speed: NozzleFollowedSpeedPayload;
   obico_failure_alert: ObicoFailureAlertPayload;
   obico_printer_notification: ObicoPrinterNotificationPayload;
   operator_acknowledgement: OperatorAcknowledgementPayload;
@@ -3828,6 +3885,7 @@ export const EVENT_KINDS = [
   "gcode_indexed",
   "intervention_expired",
   "malformed_external_event",
+  "nozzle_followed_speed",
   "obico_failure_alert",
   "obico_printer_notification",
   "operator_acknowledgement",
@@ -3928,6 +3986,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "ref": "Intervention"
+      }
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "NozzleAnswer"
       }
      }
     },
@@ -7808,6 +7875,104 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "unit": false
     }
    }
+  }
+ },
+ "NozzleAnswer": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "NozzleFollowOutcome"
+      }
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "NozzleFollowOutcome": {
+  "enum": [
+   "lowered",
+   "returned",
+   "no_entry",
+   "left_to_person",
+   "not_followed"
+  ]
+ },
+ "NozzleFollowedSpeedPayload": {
+  "struct": {
+   "fields": {
+    "feedrate_factor": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    },
+    "from_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "material": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "NozzleFollowOutcome"
+     }
+    },
+    "to_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
   }
  },
  "ObicoFailureAlertPayload": {

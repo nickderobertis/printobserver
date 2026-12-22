@@ -76,6 +76,9 @@ pub struct Issued {
     pub record: ActionRecord,
     /// What the printer made of it, absent when the request was rejected.
     pub executed: Option<Result<(), PrinterError>>,
+    /// What a speed change did with the nozzle, by the speed rule
+    /// ([`crate::nozzle_follow`]); absent for every other request.
+    pub nozzle: Option<crate::nozzle_follow::NozzleAnswer>,
 }
 
 impl Issued {
@@ -337,6 +340,10 @@ pub struct Supervisor {
     /// What the printer said of its chamber and heatbreak, and each print's
     /// standing chamber settings and warnings.
     pub(crate) chamber: Mutex<crate::chamber::ChamberWatch>,
+    /// Each print's speed in force through this program, the file nozzle
+    /// target the speed rule last followed, and the speeds this supervisor
+    /// sent and waits to see on the host's terminal ([`crate::nozzle_follow`]).
+    pub(crate) nozzle_follow: Mutex<crate::nozzle_follow::NozzleWatch>,
 }
 
 /// One print's G-code read to one file position, and what it laid down.
@@ -431,6 +438,7 @@ impl Supervisor {
             stop_raising: Mutex::new(BTreeSet::new()),
             pauses_asked: Mutex::new(BTreeMap::new()),
             chamber: Mutex::new(crate::chamber::ChamberWatch::default()),
+            nozzle_follow: Mutex::new(crate::nozzle_follow::NozzleWatch::default()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
         std::thread::Builder::new()
@@ -886,8 +894,10 @@ impl Supervisor {
             return Ok(IssuedAs::Action(Issued {
                 record,
                 executed: None,
+                nozzle: None,
             }));
         }
+        let mut nozzle = None;
         let executed = match &request.action {
             PrintAction::Pause { .. } => self.printer.pause().await,
             PrintAction::Resume { .. } => self.printer.resume().await,
@@ -895,8 +905,51 @@ impl Supervisor {
             PrintAction::StartPrint { file_name, .. } => {
                 self.printer.start(file_name.clone()).await
             }
+            // The nozzle follows the speed by the speed rule: heated before a
+            // speed that needs it hotter, and only once it reads near its new
+            // target; cooled after a speed that slows the print
+            // ([`crate::nozzle_follow`]).
             PrintAction::SetFeedrateFactor { factor, .. } => {
-                self.printer.set_feedrate_factor(*factor).await
+                self.expect_own_speed(*factor);
+                let plan = self.nozzle_plan(record.print_id, *factor, None).await?;
+                let (sped, cooled) = match plan.sends() {
+                    Some((to_c, true)) => {
+                        let heated = self.printer.set_tool_target_c(0, to_c).await;
+                        match heated {
+                            Err(error) => (Err(error), None),
+                            Ok(()) => match self.nozzle_heated(to_c).await {
+                                (true, _) => {
+                                    (self.printer.set_feedrate_factor(*factor).await, None)
+                                }
+                                (false, read_c) => {
+                                    if let Some(from_c) = plan.from_c {
+                                        let _ = self.printer.set_tool_target_c(0, from_c).await;
+                                    }
+                                    (
+                                        Err(PrinterError::NotSent {
+                                            detail: crate::nozzle_follow::heat_wait_failure(
+                                                &plan, to_c, read_c,
+                                            ),
+                                        }),
+                                        None,
+                                    )
+                                }
+                            },
+                        }
+                    }
+                    Some((to_c, false)) => match self.printer.set_feedrate_factor(*factor).await {
+                        Ok(()) => (Ok(()), Some(self.printer.set_tool_target_c(0, to_c).await)),
+                        Err(error) => (Err(error), None),
+                    },
+                    None => (self.printer.set_feedrate_factor(*factor).await, None),
+                };
+                if sped.is_ok() {
+                    nozzle = Some(
+                        self.speed_followed(record.print_id, *factor, &plan, cooled)
+                            .await?,
+                    );
+                }
+                sped
             }
             PrintAction::SetFlowrateFactor { factor, .. } => {
                 self.printer.set_flowrate_factor(*factor).await
@@ -952,6 +1005,7 @@ impl Supervisor {
         Ok(IssuedAs::Action(Issued {
             record,
             executed: Some(executed),
+            nozzle,
         }))
     }
 

@@ -488,7 +488,10 @@ bed_target = { min = 0.0, max = 110.0 }
 # configuration granting the agent close_print is refused at start.
 # restore_chamber sends the chamber's standing target and fan mode again, and
 # set_chamber_fan holds the chamber's fans at a speed; a configuration granting
-# neither refuses both.
+# neither refuses both. The agent's own nozzle targets and speeds are held to
+# [safety.agent_correction] as well: never above the file's own nozzle target
+# where the print is, nor more than nozzle_below_file_c (10) below it, and no
+# speed below feedrate_min (0.6). Left out, those defaults apply.
 [safety.actions]
 operator = ["pause", "resume", "cancel", "start_print", "set_feedrate_factor",
             "set_flowrate_factor", "set_tool_target_c", "set_bed_target_c",
@@ -496,7 +499,7 @@ operator = ["pause", "resume", "cancel", "start_print", "set_feedrate_factor",
             "acknowledge_failure", "close_print", "register_spool", "load_spool",
             "unload_spool", "adjust_spool", "retire_spool"]
 agent = ["pause", "set_feedrate_factor", "set_flowrate_factor",
-         "set_fan_percent", "restore_chamber", "set_chamber_fan",
+         "set_tool_target_c", "set_fan_percent", "restore_chamber", "set_chamber_fan",
          "acknowledge_failure"]
 system = ["resume", "set_feedrate_factor", "set_flowrate_factor",
           "set_tool_target_c", "set_bed_target_c", "set_fan_percent",

@@ -56,7 +56,8 @@ pub use image::ImageRecord;
 pub use intervention::{Intervention, InterventionOutcome};
 pub use manifest::{JobManifest, SegmentSpool};
 pub use policy::{
-    EffectiveBounds, PolicyDecision, RejectionReason, SafetyEnvelope, SpoolField, SpoolRefusalCause,
+    AgentCorrection, EffectiveBounds, PolicyDecision, RejectionReason, SafetyEnvelope, SpoolField,
+    SpoolRefusalCause,
 };
 pub use preflight::{
     DoubtedSpool, MaterialComparison, MaterialName, MaterialObjection, MaterialResult, Preflight,

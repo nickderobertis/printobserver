@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-271 types. The set is every type any crate declares under
+275 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -1180,6 +1180,69 @@ Declared by `printobserver-server`.
             "detail"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "NozzleAnswer": {
+      "additionalProperties": false,
+      "description": "What the answer to a speed change says of the nozzle.",
+      "properties": {
+        "message": {
+          "description": "What happened to the nozzle, in one plain sentence for a person.",
+          "type": "string"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NozzleFollowOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What became of the nozzle, as its `nozzle_followed_speed` records it;\nabsent when the nozzle stays where the rule already had it, which\nwrites no record."
+        },
+        "target_c": {
+          "description": "The nozzle's target the speed change left standing, in degrees\nCelsius, when it is known.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "NozzleFollowOutcome": {
+      "description": "What became of the nozzle when the speed changed.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "The nozzle went down with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "returned",
+          "description": "The nozzle came back up with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "no_entry",
+          "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+          "type": "string"
+        },
+        {
+          "const": "left_to_person",
+          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "type": "string"
+        },
+        {
+          "const": "not_followed",
+          "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+          "type": "string"
         }
       ]
     },
@@ -2988,6 +3051,17 @@ Declared by `printobserver-server`.
         }
       ],
       "description": "The bounded intervention it opened, when it opened one."
+    },
+    "nozzle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NozzleAnswer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What a speed change did with the nozzle, by the speed rule: where it\nwent or why it stayed, in one sentence. Absent for every other request."
     },
     "printer_refusal": {
       "description": "What the printer said, when the request reached it and it refused.",
@@ -10438,6 +10512,36 @@ Declared by `printobserver-core`.
     "recent_events"
   ],
   "title": "AgentContext",
+  "type": "object"
+}
+```
+
+### AgentCorrection
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The limits the agent's own corrections are held to, beside the envelope's\nranges: `[safety.agent_correction]`, which names both or is left out.\n\nThe agent never sets the nozzle above the target the print's own file holds\nit at where the print is now, nor more than `nozzle_below_file_c` below it,\nand never slows the print below `feedrate_min`. The file's target is the one\nin force at the job's current file position, so both nozzle limits move\nwith a target the file sets, once the print reaches its line.",
+  "properties": {
+    "feedrate_min": {
+      "description": "The lowest feedrate factor the agent may set, one meaning one hundred\npercent.",
+      "format": "double",
+      "type": "number"
+    },
+    "nozzle_below_file_c": {
+      "description": "How far below the file's own nozzle target the agent may set the\nnozzle, in degrees Celsius.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "nozzle_below_file_c",
+    "feedrate_min"
+  ],
+  "title": "AgentCorrection",
   "type": "object"
 }
 ```
@@ -22031,6 +22135,209 @@ Declared by `printobserver-vision-api`.
   ],
   "title": "NormalizedAlert",
   "type": "object"
+}
+```
+
+### NozzleAnswer
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "NozzleFollowOutcome": {
+      "description": "What became of the nozzle when the speed changed.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "The nozzle went down with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "returned",
+          "description": "The nozzle came back up with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "no_entry",
+          "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+          "type": "string"
+        },
+        {
+          "const": "left_to_person",
+          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "type": "string"
+        },
+        {
+          "const": "not_followed",
+          "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the answer to a speed change says of the nozzle.",
+  "properties": {
+    "message": {
+      "description": "What happened to the nozzle, in one plain sentence for a person.",
+      "type": "string"
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NozzleFollowOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What became of the nozzle, as its `nozzle_followed_speed` records it;\nabsent when the nozzle stays where the rule already had it, which\nwrites no record."
+    },
+    "target_c": {
+      "description": "The nozzle's target the speed change left standing, in degrees\nCelsius, when it is known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "NozzleAnswer",
+  "type": "object"
+}
+```
+
+### NozzleFollowOutcome
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of the nozzle when the speed changed.",
+  "oneOf": [
+    {
+      "const": "lowered",
+      "description": "The nozzle went down with the speed.",
+      "type": "string"
+    },
+    {
+      "const": "returned",
+      "description": "The nozzle came back up with the speed.",
+      "type": "string"
+    },
+    {
+      "const": "no_entry",
+      "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+      "type": "string"
+    },
+    {
+      "const": "left_to_person",
+      "description": "A person set the nozzle's target themselves, and it was left alone.",
+      "type": "string"
+    },
+    {
+      "const": "not_followed",
+      "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+      "type": "string"
+    }
+  ],
+  "title": "NozzleFollowOutcome"
+}
+```
+
+### NozzleFollowedSpeedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "NozzleFollowOutcome": {
+      "description": "What became of the nozzle when the speed changed.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "The nozzle went down with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "returned",
+          "description": "The nozzle came back up with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "no_entry",
+          "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+          "type": "string"
+        },
+        {
+          "const": "left_to_person",
+          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "type": "string"
+        },
+        {
+          "const": "not_followed",
+          "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The nozzle followed a speed change, or did not, and why.\n\nWritten once for each speed change that moved the nozzle and each the rule\ndeclined to follow; a change that left the nozzle where the rule already had\nit writes none.",
+  "properties": {
+    "feedrate_factor": {
+      "description": "The speed set, one meaning one hundred percent.",
+      "format": "double",
+      "type": "number"
+    },
+    "from_c": {
+      "description": "The nozzle's target before, in degrees Celsius, when it was known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "material": {
+      "description": "The print's material, as its start's material check read it; absent\nwhen the print has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "What happened, in one plain sentence for a person.",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/NozzleFollowOutcome",
+      "description": "What became of the nozzle."
+    },
+    "to_c": {
+      "description": "The nozzle's target after, in degrees Celsius, when it was known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "feedrate_factor",
+    "outcome",
+    "message"
+  ],
+  "title": "NozzleFollowedSpeedPayload",
+  "type": "object",
+  "x-event-kind": "nozzle_followed_speed"
 }
 ```
 
@@ -42775,6 +43082,27 @@ Declared by `printobserver-core`.
         }
       ]
     },
+    "AgentCorrection": {
+      "additionalProperties": false,
+      "description": "The limits the agent's own corrections are held to, beside the envelope's\nranges: `[safety.agent_correction]`, which names both or is left out.\n\nThe agent never sets the nozzle above the target the print's own file holds\nit at where the print is now, nor more than `nozzle_below_file_c` below it,\nand never slows the print below `feedrate_min`. The file's target is the one\nin force at the job's current file position, so both nozzle limits move\nwith a target the file sets, once the print reaches its line.",
+      "properties": {
+        "feedrate_min": {
+          "description": "The lowest feedrate factor the agent may set, one meaning one hundred\npercent.",
+          "format": "double",
+          "type": "number"
+        },
+        "nozzle_below_file_c": {
+          "description": "How far below the file's own nozzle target the agent may set the\nnozzle, in degrees Celsius.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "nozzle_below_file_c",
+        "feedrate_min"
+      ],
+      "type": "object"
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -42810,6 +43138,17 @@ Declared by `printobserver-core`.
       },
       "description": "The actions each actor class may request at all.",
       "type": "object"
+    },
+    "agent_correction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentCorrection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The fixed limits the agent's own corrections are held to beside the\nranges above, whatever it asks; absent means\n[`AgentCorrection::default`]'s. An operator is held to the ranges alone."
     },
     "agent_min_interval_s": {
       "description": "The minimum interval between two agent actions that change the machine,\nin whole seconds. An acknowledgement neither waits on it nor restarts it.",

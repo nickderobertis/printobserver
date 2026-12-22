@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "NozzleFollowOutcome": {
+      "description": "What became of the nozzle when the speed changed.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "The nozzle went down with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "returned",
+          "description": "The nozzle came back up with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "no_entry",
+          "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+          "type": "string"
+        },
+        {
+          "const": "left_to_person",
+          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "type": "string"
+        },
+        {
+          "const": "not_followed",
+          "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the answer to a speed change says of the nozzle.",
+  "properties": {
+    "message": {
+      "description": "What happened to the nozzle, in one plain sentence for a person.",
+      "type": "string"
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NozzleFollowOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What became of the nozzle, as its `nozzle_followed_speed` records it;\nabsent when the nozzle stays where the rule already had it, which\nwrites no record."
+    },
+    "target_c": {
+      "description": "The nozzle's target the speed change left standing, in degrees\nCelsius, when it is known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "NozzleAnswer",
+  "type": "object"
+}

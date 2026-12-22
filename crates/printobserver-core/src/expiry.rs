@@ -525,7 +525,17 @@ impl Supervisor {
                 .settle(intervention, InterventionOutcome::RestoreUnavailable)
                 .await;
         };
-        let outcome = self.restore(intervention, prior_value).await?;
+        // An expiring nozzle target goes to the speed rule's figure for the
+        // speed in force, when the rule follows this print, rather than to the
+        // target it replaced ([`crate::nozzle_follow`]).
+        let restored_to = match intervention.adjustable {
+            Adjustable::ToolTarget { tool: 0 } => self
+                .nozzle_after_expiry(intervention.print_id, intervention.id)
+                .await?
+                .unwrap_or(prior_value),
+            _ => prior_value,
+        };
+        let outcome = self.restore(intervention, restored_to).await?;
         self.settle(intervention, outcome).await
     }
 

@@ -26,7 +26,8 @@ use super::image::ImageRecord;
 use super::intervention::{Intervention, InterventionOutcome};
 use super::manifest::{JobManifest, SegmentSpool};
 use super::policy::{
-    EffectiveBounds, PolicyDecision, RejectionReason, SafetyEnvelope, SpoolField, SpoolRefusalCause,
+    AgentCorrection, EffectiveBounds, PolicyDecision, RejectionReason, SafetyEnvelope, SpoolField,
+    SpoolRefusalCause,
 };
 use super::preflight::{
     DoubtedSpool, MaterialComparison, MaterialName, MaterialObjection, MaterialResult, Preflight,
@@ -391,7 +392,21 @@ impl Sample for SafetyEnvelope {
                 vec![ActionKind::Pause, ActionKind::SetFeedrateFactor],
             )]),
             agent_min_interval_s: 60,
+            agent_correction: Some(AgentCorrection::default()),
         }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            agent_correction: None,
+            ..Self::sample_full()
+        }
+    }
+}
+
+impl Sample for AgentCorrection {
+    fn sample_full() -> Self {
+        Self::default()
     }
 }
 

@@ -70,6 +70,7 @@ pub mod inbox;
 pub mod kinds;
 pub mod listing;
 pub mod look;
+pub mod nozzle_follow;
 pub mod observation;
 pub mod planned;
 pub mod preflight;
@@ -148,21 +149,26 @@ pub use kinds::{
 pub use look::{
     CameraRetry, CheckLook, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look,
 };
+pub use nozzle_follow::{
+    NOZZLE_HEAT_WAIT, NOZZLE_WITHIN_C, NozzleAnswer, NozzleFollowOutcome,
+    NozzleFollowedSpeedPayload, SPEED_HEAT_TABLE, SpeedHeatEntry, agent_bounds, nozzle_drop_c,
+    nozzle_for_speed,
+};
 pub use observation::Observed;
 pub use preflight::ANALYSIS_POLL;
 pub use records::{
     AcknowledgementDisposition, ActionId, ActionKind, ActionRecord, ActionRequest, Actor,
-    ActorClass, CAMERA_CHECKED_KIND, CameraCheckId, CameraCheckObjection, CameraCheckStanding,
-    CameraCheckVerdict, ChargeKey, ChargeMethod, ChargedFilament, ClearedMark, DoubtedSpool,
-    EffectiveBounds, ExecutionOutcome, FilePosition, ImageRecord, Intervention, InterventionId,
-    InterventionOutcome, JobManifest, LoadedSpool, ManifestNarrowing, MaterialComparison,
-    MaterialName, MaterialObjection, MaterialResult, PendingCharge, PendingTaken, PolicyDecision,
-    Preflight, PreflightNeed, PreflightObjection, PreflightSegment, PreflightSpool, PreflightTool,
-    PreflightToolResult, PreflightVerdict, PrintAction, PrintOutcome, PrintRecord, PrintSegmentKey,
-    RejectionReason, SafetyEnvelope, SegmentSpool, SheetComparison, SheetId, SheetObjection,
-    SheetResult, ShortSpool, SpoolCommand, SpoolField, SpoolId, SpoolLifecycle, SpoolRecord,
-    SpoolRefusalCause, SpoolTrust, UnanalysedSpool, UncomparedMaterial, UnverifiedMark,
-    UnverifiedMarks, UnverifiedReason, UnverifiedReasonKind,
+    ActorClass, AgentCorrection, CAMERA_CHECKED_KIND, CameraCheckId, CameraCheckObjection,
+    CameraCheckStanding, CameraCheckVerdict, ChargeKey, ChargeMethod, ChargedFilament, ClearedMark,
+    DoubtedSpool, EffectiveBounds, ExecutionOutcome, FilePosition, ImageRecord, Intervention,
+    InterventionId, InterventionOutcome, JobManifest, LoadedSpool, ManifestNarrowing,
+    MaterialComparison, MaterialName, MaterialObjection, MaterialResult, PendingCharge,
+    PendingTaken, PolicyDecision, Preflight, PreflightNeed, PreflightObjection, PreflightSegment,
+    PreflightSpool, PreflightTool, PreflightToolResult, PreflightVerdict, PrintAction,
+    PrintOutcome, PrintRecord, PrintSegmentKey, RejectionReason, SafetyEnvelope, SegmentSpool,
+    SheetComparison, SheetId, SheetObjection, SheetResult, ShortSpool, SpoolCommand, SpoolField,
+    SpoolId, SpoolLifecycle, SpoolRecord, SpoolRefusalCause, SpoolTrust, UnanalysedSpool,
+    UncomparedMaterial, UnverifiedMark, UnverifiedMarks, UnverifiedReason, UnverifiedReasonKind,
 };
 pub use records::{
     ActionAllowance, AwayFromBed, BedTemperature, DEFAULT_CLEARANCE_MARGIN_MM, DEFAULT_MAX_LIFT_MM,

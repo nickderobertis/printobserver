@@ -31,18 +31,18 @@ use printobserver_core::{
     FilamentChangePlannedReachedPayload, FilamentChangePlannedResumedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, FileTallyRebaselinedPayload,
     FrameCause, GcodeIndexedPayload, HeatbreakFacts, HeatedTool, InterventionExpiredPayload,
-    LastResume, Look, OperatorAcknowledgementPayload, PeriodicObservationPayload,
-    PlannedChangeTrigger, PortFailurePayload, PortFailureSite, PositionFreshness,
-    PreflightCheckedPayload, PrintContext, PrintEndedPayload, PrintResumedPayload,
-    PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
-    PrinterResetPayload, PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
-    PrinterStopReachedPayload, PrinterStopWaitingPayload, RebaselineDisposition,
-    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, ResumeRoute,
-    ResumedBy, ResumedOver, ScoringVerdict, SignalPosition, SpoolAdjustedPayload,
-    SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload,
-    SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage,
-    UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source, operator_source,
-    system_source,
+    LastResume, Look, NozzleAnswer, NozzleFollowOutcome, NozzleFollowedSpeedPayload,
+    OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
+    PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload, PrintContext,
+    PrintEndedPayload, PrintResumedPayload, PrintStartedPayload, PrintUntrackedPayload,
+    PrinterConnectionChangedPayload, PrinterResetPayload, PrinterStop, PrinterStopCause,
+    PrinterStopEndedPayload, PrinterStopHolder, PrinterStopReachedPayload,
+    PrinterStopWaitingPayload, RebaselineDisposition, RecoveryExecutedPayload,
+    RecoveryRejectedPayload, RecoveryRequestedPayload, ResumeRoute, ResumedBy, ResumedOver,
+    ScoringVerdict, SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload,
+    SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload,
+    SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload,
+    UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
 };
 use printobserver_core::{
     AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
@@ -135,6 +135,7 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<PrinterStopEndedPayload>("PrinterStopEndedPayload"),
         kind_of::<ChamberHeatWarningPayload>("ChamberHeatWarningPayload"),
         kind_of::<ChamberHeatClearedPayload>("ChamberHeatClearedPayload"),
+        kind_of::<NozzleFollowedSpeedPayload>("NozzleFollowedSpeedPayload"),
         kind_of::<PrintResumedPayload>("PrintResumedPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
@@ -184,9 +185,14 @@ fn printer_stop_schemas() -> [(String, Value); 7] {
 }
 
 /// The schemas of what the chamber and the heatbreak read as, beside their two
-/// event kinds.
-fn chamber_schemas() -> [(String, Value); 3] {
+/// event kinds, and of what the speed rule answers beside its own.
+fn chamber_schemas() -> [(String, Value); 5] {
     [
+        (
+            "NozzleFollowOutcome.json".to_owned(),
+            schema_of::<NozzleFollowOutcome>(),
+        ),
+        ("NozzleAnswer.json".to_owned(), schema_of::<NozzleAnswer>()),
         ("ChamberFacts.json".to_owned(), schema_of::<ChamberFacts>()),
         (
             "HeatbreakFacts.json".to_owned(),
@@ -346,6 +352,7 @@ fn each_kind_is_written_under_its_own_name() {
             ("PrinterStopEndedPayload", "printer_stop_ended"),
             ("ChamberHeatWarningPayload", "chamber_heat_warning"),
             ("ChamberHeatClearedPayload", "chamber_heat_cleared"),
+            ("NozzleFollowedSpeedPayload", "nozzle_followed_speed"),
             ("PrintResumedPayload", "print_resumed"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),

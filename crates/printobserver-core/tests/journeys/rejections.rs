@@ -448,10 +448,11 @@ fn a_rejection_while_an_event_is_handled_leaves_the_loops_own_writes_standing() 
         .handle(failure_alert_with_image(7))
         .expect("the event is handled");
 
+    // The agent's speed is held to its own floor of 60% beside the envelope's.
     let rejection = PolicyDecision::Rejected(RejectionReason::OutOfBounds {
         adjustable: Adjustable::Feedrate,
         requested: 5.0,
-        allowed: Range::new(0.5, 2.0),
+        allowed: Range::new(0.6, 2.0),
     });
     assert_eq!(
         world.journal.store_writes(),
@@ -618,6 +619,7 @@ fn every_change_to_the_machine_still_waits_on_the_interval_and_restarts_it() {
         let world = World::with_envelope(envelope);
         let print = world.open_print(7);
         world.printer.reports_state(PrinterState::Printing);
+        crate::action_vocabulary::sliced_at_the_walks_nozzle(&world);
         world
             .request(
                 print.id,

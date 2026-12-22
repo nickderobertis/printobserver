@@ -166,6 +166,8 @@ struct Script {
     tool_actual_c: f64,
     /// Every print-head request received, as its body.
     printhead: Vec<Value>,
+    /// Every tool 0 target and every feedrate received, in the order received.
+    heat_and_speed: Vec<HeatOrSpeed>,
     /// Every request received, as its method and path.
     requests: Vec<String>,
     /// The key it admits.
@@ -328,6 +330,7 @@ impl ScriptedOctoPrint {
             job_requests: Vec::new(),
             tool_actual_c: 25.0,
             printhead: Vec::new(),
+            heat_and_speed: Vec::new(),
             requests: Vec::new(),
             api_key: minted("octoprint-key"),
             session: minted("octoprint-session"),
@@ -820,6 +823,13 @@ impl ScriptedOctoPrint {
         self.held().tool_targets.clone()
     }
 
+    /// Every tool 0 target and every feedrate it received, in the order it
+    /// received them: what says which of the two a printer was sent first.
+    #[must_use]
+    pub fn heat_and_speed(&self) -> Vec<HeatOrSpeed> {
+        self.held().heat_and_speed.clone()
+    }
+
     /// Every request received, as `METHOD path`.
     #[must_use]
     pub fn requests(&self) -> Vec<String> {
@@ -1079,9 +1089,10 @@ fn answer(
         ("POST", "/api/printer/chamber") => chamber_targeted(held, sockets, &body),
         // A move or a home, which a printing job refuses, as `OctoPrint`
         // does.
+        // `OctoPrint` sends a feedrate as the line `M220 S<percent>`, which its
+        // terminal shows going out as it shows any other.
         ("POST", "/api/printer/printhead") if body["command"] == "feedrate" => {
-            held.printhead.push(body);
-            (204, String::new())
+            feedrate_taken(held, sockets, body)
         }
         ("POST", "/api/printer/printhead") if held.failing.printhead => (
             400,
@@ -1334,6 +1345,39 @@ fn commanded(
     (204, String::new())
 }
 
+/// A feedrate, taken and sent as `OctoPrint` sends one: as the line
+/// `M220 S<percent>`, which its terminal shows going out as it shows any other.
+fn feedrate_taken(
+    mut held: MutexGuard<'_, Script>,
+    sockets: &Mutex<Vec<TcpStream>>,
+    body: Value,
+) -> (u16, String) {
+    let percent = body["factor"].as_f64();
+    held.printhead.push(body);
+    if let Some(percent) = percent {
+        held.heat_and_speed.push(HeatOrSpeed::Speed { percent });
+        let shown = queued(&mut held, &format!("M220 S{}", whole(percent)));
+        drop(held);
+        broadcast_to(sockets, &current_with(&[shown.as_str()]));
+    }
+    (204, String::new())
+}
+
+/// One tool 0 target or one feedrate the scripted printer received.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum HeatOrSpeed {
+    /// A target for tool 0, in degrees Celsius.
+    Nozzle {
+        /// The target.
+        target_c: f64,
+    },
+    /// A feedrate, in percent.
+    Speed {
+        /// The feedrate.
+        percent: f64,
+    },
+}
+
 /// The tools' targets: a tool the printer does not report is taken and changes
 /// nothing, as `OctoPrint` takes it.
 fn tool_targeted(held: &mut Script, body: &Value) -> (u16, String) {
@@ -1342,6 +1386,9 @@ fn tool_targeted(held: &mut Script, body: &Value) -> (u16, String) {
         if let Some(target) = body["targets"][format!("tool{tool}")].as_f64() {
             *slot = target;
         }
+    }
+    if let Some(target_c) = body["targets"]["tool0"].as_f64() {
+        held.heat_and_speed.push(HeatOrSpeed::Nozzle { target_c });
     }
     (204, String::new())
 }

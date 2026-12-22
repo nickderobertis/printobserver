@@ -13,6 +13,8 @@ mod camera_host;
 mod checks;
 #[path = "support/committing_store.rs"]
 mod committing_store;
+#[path = "support/correcting.rs"]
+mod correcting;
 #[path = "support/failing_store.rs"]
 mod failing_store;
 #[path = "support/held_events.rs"]
@@ -36,6 +38,8 @@ mod stalling_firmware;
 #[path = "support/world.rs"]
 mod world;
 
+#[path = "journeys/agent_correction.rs"]
+mod agent_correction;
 #[path = "journeys/aligning.rs"]
 mod aligning;
 #[path = "journeys/authenticating.rs"]
@@ -133,6 +137,8 @@ mod recovering;
 mod refusing;
 #[path = "journeys/scoring.rs"]
 mod scoring;
+#[path = "journeys/speed_and_temperature.rs"]
+mod speed_and_temperature;
 // The responder binary this journey runs is built only under the feature this
 // crate's own test target is run with.
 #[cfg(feature = "test-responder")]

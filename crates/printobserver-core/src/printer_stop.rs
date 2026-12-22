@@ -564,6 +564,9 @@ impl Supervisor {
                 }
                 return Ok(());
             }
+            TerminalFact::SpeedSent { percent } => {
+                return self.note_speed_on_terminal(percent).await;
+            }
             TerminalFact::Busy | TerminalFact::Position(_) => return Ok(()),
         };
         let Some(print) = self.running_print().await? else {

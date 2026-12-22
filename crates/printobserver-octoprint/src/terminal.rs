@@ -8,9 +8,10 @@
 //!
 //! Each kind of received line is one [`LineKind`] in [`LINE_KINDS`], tried in
 //! order, so a reader needing another kind of line adds one entry there and
-//! touches nothing else. Of the lines `OctoPrint` writes itself, two are read:
-//! a chamber command it sent ([`sent_chamber_command`]), and one it dropped
-//! rather than send ([`dropped_chamber_command`]). A line nothing reads — any
+//! touches nothing else. Of the lines `OctoPrint` writes itself, three are
+//! read: a chamber command it sent ([`sent_chamber_command`]), one it dropped
+//! rather than send ([`dropped_chamber_command`]), and a speed it sent
+//! ([`sent_speed`]). A line nothing reads — any
 //! other sent command, an `ok`, a temperature report naming neither the
 //! chamber nor the heatbreak, or a line of a kind not yet read at all — is no
 //! fact, and is never an error: the firmware's own chatter is not this
@@ -38,6 +39,8 @@
 //!   `M191 R<c>`; the chamber's fans are fan 3, `M106 P3 S<0–255>` holding them
 //!   at a speed, `M106 P3 R` handing them back to the firmware and `M107 P3`
 //!   stopping them;
+//! * a speed is `M220 S<percent>`, which `OctoPrint` sends for its own feedrate
+//!   command and passes on from any client sending the line itself;
 //! * `OctoPrint` shows a line it sent as `Send: `, numbered and checksummed
 //!   while it prints a file — `Send: N1234 M141 S35*91` — and one it would not
 //!   send as `Not sending "M141 S35", printer profile has no heated chamber`,
@@ -109,7 +112,7 @@ pub const LINE_KINDS: [LineKind; 5] = [
 #[must_use]
 pub fn fact_of(line: &str) -> Option<TerminalFact> {
     if let Some(sent) = line.strip_prefix(SENT) {
-        return sent_chamber_command(sent);
+        return sent_chamber_command(sent).or_else(|| sent_speed(sent));
     }
     let Some(received) = line.strip_prefix(RECEIVED) else {
         return dropped_chamber_command(line);
@@ -125,6 +128,34 @@ fn sent_chamber_command(text: &str) -> Option<TerminalFact> {
         command: chamber_command(text)?,
         sent: CommandSent::Sent,
     })
+}
+
+/// A speed `OctoPrint` shows it sent, `M220 S<percent>`, with the `Send: `
+/// taken off: a line number before it and a checksum after it are no part of
+/// it.
+fn sent_speed(text: &str) -> Option<TerminalFact> {
+    let text = text.trim();
+    let text = text.split_once('*').map_or(text, |(command, _)| command);
+    let mut words = text.split_whitespace().peekable();
+    if words
+        .peek()
+        .is_some_and(|word| word.starts_with('N') && word[1..].parse::<u64>().is_ok())
+    {
+        words.next();
+    }
+    if !words.next()?.eq_ignore_ascii_case("M220") {
+        return None;
+    }
+    let percent = words.find_map(|word| {
+        let mut chars = word.chars();
+        chars
+            .next()?
+            .eq_ignore_ascii_case(&'S')
+            .then(|| chars.as_str().parse::<f64>().ok())
+            .flatten()
+            .filter(|value| value.is_finite() && *value > 0.0)
+    })?;
+    Some(TerminalFact::SpeedSent { percent })
 }
 
 /// A chamber command `OctoPrint` says it would not send, and why:
