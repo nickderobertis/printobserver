@@ -1030,6 +1030,10 @@ class DecisionPoint:
     image_fallback_code: str | None = None
     #: The situation's `image_fallback` message, beside that code.
     image_fallback_message: str | None = None
+    #: The server's record of the turn's answer, which is what the person reads of it.
+    recorded: Mapping[str, object] | None = None
+    #: The situation's `image_kind`.
+    image_kind: str | None = None
     #: Whether the server wrote down that the turn answered `stop` and stopped nothing.
     stopped_nothing: bool = False
     #: When the server kept its event.
@@ -1038,6 +1042,12 @@ class DecisionPoint:
     follows_compaction: bool = False
     #: The first layer after each change the print's file plans, in file order.
     planned_layers: tuple[int, ...] = ()
+
+    @property
+    def told_person(self) -> object:
+        """The whole frame's reason the server's record of the answer tells the person."""
+        image = (self.recorded or {}).get("check_image")
+        return image.get("fallback") if isinstance(image, Mapping) else None
 
     @property
     def shown_note(self) -> str | None:
@@ -1067,7 +1077,7 @@ class DecisionPoint:
         reasons = [
             self.moment.verdict(self.requests),
             self.moment.report_verdict(
-                self.assessment,
+                self.recorded,
                 ImageFallback(self.image_fallback_code, self.image_fallback_message)
                 if self.image_fallback_code is not None and self.image_fallback_message
                 else None,
@@ -1100,7 +1110,7 @@ class DecisionPoint:
             "calls": self.calls,
             "check_class": self.check_class,
             "facts_bytes": self.facts_bytes,
-            "image": {**check_image(self.image_note), "code": self.image_fallback_code}
+            "image": {**check_image(self.shown_note or ""), "code": self.image_fallback_code}
             if self.image_note is not None
             else None,
             "wait": self.wait,
@@ -1465,6 +1475,9 @@ class RunReport:
     #: The situation's `image_fallback` code and message.
     image_fallback_code: str | None = None
     image_fallback_message: str | None = None
+    #: The situation's `image_kind`, `three_panel` or `whole_frame`, which a told reason
+    #: leaves as it was.
+    image_kind: str | None = None
 
     def take(self, lines: list[dict[str, Any]]) -> None:
         """Read one run's output and transcript into this turn's report."""
@@ -1526,6 +1539,8 @@ class RunReport:
                     self.image_note = _image_line(situation)
                     self.image_fallback_code = _fallback(situation, "code")
                     self.image_fallback_message = _fallback(situation, "message")
+                    kind = _situation(situation).get("image_kind")
+                    self.image_kind = kind if isinstance(kind, str) else None
             case _:
                 pass
 
@@ -2527,19 +2542,17 @@ def decision_point(
     ]
     image = trigger.get("image") or {}
     told = told_fallback(report.image_note, events, begun)
+    recorded = next(
+        (event["payload"] for event in events if event["kind"] == ASSESSED and ours(event, ended)),
+        None,
+    )
     return DecisionPoint(
         moment=moment,
         requests=requests,
         commands=report.commands,
         opened=report.opened,
-        assessment=next(
-            (
-                event["payload"].get("assessment")
-                for event in events
-                if event["kind"] == ASSESSED and ours(event, ended)
-            ),
-            None,
-        ),
+        assessment=recorded.get("assessment") if recorded else None,
+        recorded=recorded,
         usage=report.usage,
         models=report.models,
         compacted=report.compacted,
@@ -2549,6 +2562,7 @@ def decision_point(
         looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
         facts_bytes=report.facts_bytes,
         image_note=report.image_note,
+        image_kind=report.image_kind,
         image_fallback_code=told.code if told else report.image_fallback_code,
         image_fallback_message=told.message if told else report.image_fallback_message,
         stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),

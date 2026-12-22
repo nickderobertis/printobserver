@@ -22,8 +22,6 @@ Outside, each frame is `printobserver look`, naming no print:
    Asking is acting, taken or refused: never look after it.
 6. **Your answer's disposition records the check,** stop with any pause, never watch;
    watch after a setting or unsure while printing; else continue, false alarms included.
-   Your summary quotes verbatim a whole frame's code and message where the situation gives
-   them, naming neither where it does not.
 
 Name no configuration. Give an actor only where a command's usage asks who.
 
