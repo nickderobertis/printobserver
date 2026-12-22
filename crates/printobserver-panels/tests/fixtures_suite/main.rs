@@ -14,6 +14,7 @@ mod composite;
 mod drift;
 mod growth;
 mod panel_one;
+mod place;
 mod placement;
 mod plate_render;
 mod recovery;

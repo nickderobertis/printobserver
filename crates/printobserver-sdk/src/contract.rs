@@ -415,6 +415,11 @@ pub struct AgentContext {
     /// The error the job stopped on, when it stopped on one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job_error: Option<JobError>,
+    /// The print's latest resume: who made it, how long ago, over what, and
+    /// whether its file position has advanced since. Absent when none is
+    /// recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_resume: Option<LastResume>,
     /// The most recent image, whose path is answered beside the context and
     /// whose record states its digest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1946,6 +1951,24 @@ pub struct LastPrint {
     pub tallest_mm: f64,
 }
 
+/// The print's latest resume, as the supervision context states it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LastResume {
+    /// How long ago, in whole seconds.
+    pub ago_s: i64,
+    /// Whether the job's file position has advanced past where it stood as
+    /// the print was resumed: the print running on, and nothing about where a
+    /// part is. Until it has, the print has not caught up: the file position,
+    /// the layer and the frame may all still be from before.
+    pub file_position_advanced: bool,
+    /// Who resumed it.
+    pub resumed_by: ResumedBy,
+    /// The pause or the printer stop it ended; absent when nothing recorded
+    /// one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed_over: Option<ResumedOver>,
+}
+
 /// One spool loaded on one tool, as a print started.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LoadedSpool {
@@ -3059,6 +3082,26 @@ pub struct PrintRecord {
     pub state: PrinterState,
 }
 
+/// A print carried on after a pause or a printer stop. Recorded once for each
+/// resume, however it was made; a planned change's own
+/// `filament_change_planned_resumed` is never one of these.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrintResumedPayload {
+    /// Who resumed the print, where when that is known, after how long and
+    /// over what, in one plain sentence for a person.
+    pub message: String,
+    /// How long it was held, in whole seconds.
+    pub paused_s: i64,
+    /// Who resumed it.
+    pub resumed_by: ResumedBy,
+    /// The pause or the printer stop it ended; absent when nothing recorded
+    /// one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumed_over: Option<ResumedOver>,
+    /// Where it was resumed.
+    pub route: ResumeRoute,
+}
+
 /// One segment of a print this system watched, on one tool: the key of a
 /// `ChargeKey::Print` debit, and the only key filament held pending can be
 /// under.
@@ -3906,6 +3949,53 @@ pub struct Reported {
     pub out_of_range: bool,
     /// One shape of the contracts, which say nothing more about it.
     pub value: f64,
+}
+
+/// Where a resume was made, claimed only as far as the evidence shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResumeRoute {
+    /// Through printobserver: it sent the resume.
+    #[serde(rename = "printobserver")]
+    Printobserver,
+    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and
+    /// printobserver sent no resume.
+    #[serde(rename = "octoprint")]
+    Octoprint,
+    /// At the printer: its terminal asked its host to resume, or it carried
+    /// on from a stop held at its own screen.
+    #[serde(rename = "printer")]
+    Printer,
+    /// Nothing shows where.
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+/// Who resumed a print. Any resume printobserver did not make itself is the
+/// operator's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResumedBy {
+    /// A person: through printobserver as the operator, in `OctoPrint`, at
+    /// the printer's screen, or anywhere else printobserver did not resume
+    /// it.
+    #[serde(rename = "operator")]
+    Operator,
+    /// The supervising agent, through printobserver.
+    #[serde(rename = "agent")]
+    Agent,
+    /// printobserver itself, such as the resume an adjustment under the
+    /// detector's pause earns.
+    #[serde(rename = "system")]
+    System,
+}
+
+/// What a resume carried the print on from: the pause or the printer stop it
+/// ended.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResumedOver {
+    /// The event the pause or the stop was recorded as.
+    pub event_id: EventId,
+    /// The reason given for the pause, or what stopped the printer.
+    pub reason: String,
 }
 
 /// How far the plan has risen since one earlier frame of this print that was
@@ -5082,6 +5172,10 @@ impl EventPayloadKind for PrintEndedPayload {
     const KIND: &'static str = "print_ended";
 }
 
+impl EventPayloadKind for PrintResumedPayload {
+    const KIND: &'static str = "print_resumed";
+}
+
 impl EventPayloadKind for PrintStartedPayload {
     const KIND: &'static str = "print_started";
 }
@@ -5171,7 +5265,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 53] = [
+pub const EVENT_KINDS: [&str; 54] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -5203,6 +5297,7 @@ pub const EVENT_KINDS: [&str; 53] = [
     "port_failure",
     "preflight_checked",
     "print_ended",
+    "print_resumed",
     "print_started",
     "print_untracked",
     "printer_connection_changed",

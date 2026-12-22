@@ -380,7 +380,7 @@ fn the_filled_prompt_holds_only_its_slots_and_their_framing() {
     let skill = built.system.expect("the run carries the skill");
     let skill_words = skill.split_whitespace().collect::<Vec<_>>().join(" ");
     for moved in [
-        "Name no configuration:",
+        "Name no configuration.",
         "Give an actor only where a command's usage asks who.",
     ] {
         assert!(
@@ -461,7 +461,7 @@ fn the_system_prompt_is_the_skill_file_at_the_configured_path() {
     let committed = fs::read_to_string(skill_path()).expect("the committed skill is readable");
     let prose = committed_prose(&committed);
     assert!(
-        prose.starts_with("# Supervising a 3D print\n"),
+        prose.starts_with("# Supervising a print\n"),
         "the committed skill's prose does not open on its title"
     );
     let sent = system_prompt_over(&schemas, &fixture, &skill_path());

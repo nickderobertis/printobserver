@@ -31,6 +31,7 @@ mod geometry;
 pub mod growth;
 pub mod occlusion;
 pub mod panel_one;
+pub mod place;
 pub mod sheet;
 pub mod sheet_edges;
 mod text;
@@ -48,6 +49,7 @@ pub use compose::{CheckImage, CheckImageInputs, compose_check_image};
 pub use error::{ComposeError, FrameField};
 pub use growth::{Growth, GrowthInputs, measure_growth};
 pub use occlusion::Occluders;
+pub use place::Place;
 pub use sheet::{SheetFit, SheetInputs, SheetOutline, SheetVerdict, UnjudgeableCause, fit_sheet};
 pub use sheet_edges::{LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges};
 pub use view::{

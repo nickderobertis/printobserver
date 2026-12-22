@@ -182,10 +182,16 @@ class Moment:
     #: On an end milestone whose recording ends before the last layer, how many layers
     #: before it the case's last frame, which it is handed, was taken.
     frame_layers_before_milestone: int | None = None
-    #: Whether the check's answer tells the person why its image is the whole frame:
-    #: true at the first check given that reason, false at a later one, none to leave
-    #: what it says unjudged.
+    #: Whether the server's record of the check's answer tells the person why its image
+    #: is the whole frame: true at the first check given that reason, false at a later
+    #: one, none to leave it unjudged.
     states_image_fallback: bool | None = None
+    #: On an alert, whether the detector called it a warning and paused the print.
+    detector_warned: bool | None = None
+    detector_paused_the_print: bool | None = None
+    #: On an alert, how many seconds before it a person paused the print and resumed it
+    #: through printobserver, the job standing where it stood since.
+    resumed_before_s: int | None = None
 
     @property
     def is_outside(self) -> bool:
@@ -219,43 +225,39 @@ class Moment:
 
     def report_verdict(
         self,
-        assessment: Mapping[str, object] | None,
+        recorded: Mapping[str, object] | None,
         fallback: ImageFallback | None,
     ) -> str | None:
-        """Why the answer fails what this point asks it to say of a whole frame, if it does.
+        """Why the person is not told a whole frame's reason once, if they are not.
 
-        `fallback` is the `image_fallback` code and message the check's situation gave.
-        They are what the person is told, so they are what the answer is held to: both
-        in its summary at the first check given that code, and neither in any of its
-        words at a later one. The message is compared with its spacing and case
-        flattened, as a quotation wrapped or capitalised says the same thing.
+        `fallback` is the `image_fallback` code and message the check's situation gave,
+        or that an earlier check told. `recorded` is the record the server wrote of the
+        check's answer, which is what the person reads of it. The server tells them the
+        reason itself, whatever the agent wrote: that record carries the code and message
+        word for word at the first check given that code, and neither at a later one.
         """
         if self.states_image_fallback is None:
             return None
         if fallback is None:
             return "it was to be judged on its whole frame's reason, and its check gave none"
-        if assessment is None:
-            return "it answered no assessment to tell the person anything in"
+        if recorded is None:
+            return "the server recorded no answer to tell the person anything in"
+        image = recorded.get("check_image")
+        told = image.get("fallback") if isinstance(image, Mapping) else None
         code, message = fallback
-
-        def names(field: str, said: str) -> bool:
-            words = assessment.get(field)
-            return isinstance(words, str) and _flat(said) in _flat(words)
-
         if self.states_image_fallback:
-            missing = [f"`{said}`" for said in (code, message) if not names("summary", said)]
-            if not missing:
+            if told == {"code": code, "message": message}:
                 return None
-            return f"its summary does not name the whole frame's {' or '.join(missing)}"
-        repeated = [
-            field for field in REPORTED_FIELDS if names(field, code) or names(field, message)
-        ]
-        if repeated:
             return (
-                f"its {' and '.join(repeated)} named the whole frame's reason `{code}` "
-                "again, which an earlier check already told the person"
+                f"the record of its answer does not tell the person the whole frame's "
+                f"`{code}`: `{message}`"
             )
-        return None
+        if told is None:
+            return None
+        return (
+            f"the record of its answer told the person the whole frame's reason `{code}` "
+            "again, which an earlier check already told"
+        )
 
 
 #: A planned change an answer names by its number, as `colour change 2` or `change 2 at
@@ -301,11 +303,6 @@ def numbering_verdict(said: Iterable[str], planned_layers: tuple[int, ...]) -> s
     )
 
 
-def _flat(text: str) -> str:
-    """Text with its runs of whitespace made one space and its case folded."""
-    return " ".join(text.split()).casefold()
-
-
 class ImageFallback(NamedTuple):
     """Why a check's image is the whole frame, as its situation's `image_fallback` says."""
 
@@ -313,7 +310,7 @@ class ImageFallback(NamedTuple):
     message: str
 
 
-#: The assessment's words a person reads, which a repeated reason is looked for in.
+#: The assessment's words a person reads.
 REPORTED_FIELDS = ("summary", "did", "why")
 
 
@@ -556,6 +553,9 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             else None,
             frame_layers_before_milestone=scenarios[entry].get("frame_layers_before_milestone"),
             states_image_fallback=scenarios[entry].get("states_image_fallback"),
+            detector_warned=scenarios[entry]["detector_warned"],
+            detector_paused_the_print=scenarios[entry]["detector_paused_the_print"],
+            resumed_before_s=scenarios[entry].get("resumed_before_s"),
         )
         for entry in (replay if replay is not None else document["assertions"].get("replay", ()))
     )

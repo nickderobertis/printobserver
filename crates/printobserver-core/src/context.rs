@@ -18,7 +18,7 @@
 use crate::gcode_index::{
     BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
 };
-use crate::kinds::PrinterStop;
+use crate::kinds::{LastResume, PrinterStop};
 use crate::records::{EffectiveBounds, Intervention, JobManifest, PrintRecord};
 use crate::watch::{DetectorHealth, DetectorHealthStatus};
 use printobserver_printer_api::{
@@ -70,6 +70,10 @@ pub struct PrintContext {
     /// its screen; absent when none waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_stop: Option<PrinterStop>,
+    /// The print's latest resume, as this server recorded it; absent when it
+    /// has recorded none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_resume: Option<LastResume>,
 }
 
 impl Sample for PrintContext {
@@ -86,6 +90,7 @@ impl Sample for PrintContext {
             detector: DetectorHealth::sample_full(),
             slicer: Some(SlicerPlan::sample_full()),
             printer_stop: Some(PrinterStop::sample_full()),
+            last_resume: Some(LastResume::sample_full()),
         }
     }
 
@@ -102,6 +107,7 @@ impl Sample for PrintContext {
             detector: DetectorHealth::sample_minimal(),
             slicer: None,
             printer_stop: None,
+            last_resume: None,
         }
     }
 }
@@ -195,6 +201,10 @@ pub struct AgentContext {
     /// the print is given no scheduled check. Absent when none waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_stop: Option<PrinterStop>,
+    /// The print's latest resume: who made it, how long ago, over what, and
+    /// whether its file position has advanced since. Absent when none is recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_resume: Option<LastResume>,
 }
 
 /// One stop the print's own G-code plans, as a turn reads it: [`PlannedChange`]
@@ -451,6 +461,7 @@ impl PrintContext {
             newest_event,
             slicer: self.slicer.as_ref().map(AgentSlicerPlan::from),
             printer_stop: self.printer_stop.clone(),
+            last_resume: self.last_resume.clone(),
         }
     }
 }

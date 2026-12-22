@@ -1244,12 +1244,28 @@ def is_this_instances_server(instance: Instance, command: str) -> bool:
     return command.startswith(prefix) or after_the_interpreter.startswith(prefix)
 
 
+#: How long a process showing only its name is asked about again before its
+#: command line is reported not known, and how often it is asked.
+COMMAND_UNREAD_S = 10.0
+COMMAND_REREAD_S = 0.05
+
+
+class CommandNotKnownError(Exception):
+    """The host could not yet say which program a process runs."""
+
+
 def command_of(pid: int) -> str:
     """The command line a running process was started with, as the host reports it.
 
     `ps` everywhere it exists; on Windows, the process table read through
     PowerShell Core, whose answer quotes an argument carrying a space where `ps`
     would not, so the quotes are dropped to leave the words alone.
+
+    Raises:
+        FileNotFoundError: If the host's own means of asking is not on PATH.
+        CommandNotKnownError: If the process still shows only its name once
+            [`COMMAND_UNREAD_S`] has passed, which reads as not known rather
+            than as another program.
     """
     if sys.platform == "win32":
         powershell = shutil.which("pwsh")
@@ -1266,7 +1282,21 @@ def command_of(pid: int) -> str:
     if ps is None:
         message = "ps is not on PATH; it is what says which process a record names"
         raise FileNotFoundError(message)
-    return _run([ps, "-o", "command=", "-p", str(pid)], timeout=30).stdout.strip()
+    # macOS answers a process's name in parentheses while it cannot read its
+    # arguments yet — a child whose exec has not finished — which says nothing
+    # about which program it is, so the host is asked again until it can say.
+    deadline = time.monotonic() + COMMAND_UNREAD_S
+    while True:
+        reported = _run([ps, "-o", "command=", "-p", str(pid)], timeout=30).stdout.strip()
+        if not (reported.startswith("(") and reported.endswith(")")):
+            return reported
+        if time.monotonic() >= deadline:
+            message = (
+                f"process {pid} still shows only its name, {reported}, after "
+                f"{COMMAND_UNREAD_S:g}s; which program it runs is not known yet"
+            )
+            raise CommandNotKnownError(message)
+        time.sleep(COMMAND_REREAD_S)
 
 
 def record_pid(record: object) -> int:

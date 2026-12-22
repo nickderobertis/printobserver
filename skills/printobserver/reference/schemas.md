@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-258 types. The set is every type any crate declares under
+263 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -9536,6 +9536,42 @@ Declared by `printobserver-core`.
       ],
       "type": "object"
     },
+    "LastResume": {
+      "additionalProperties": false,
+      "description": "The print's latest resume, as the supervision context states it.",
+      "properties": {
+        "ago_s": {
+          "description": "How long ago, in whole seconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "type": "boolean"
+        },
+        "resumed_by": {
+          "$ref": "#/$defs/ResumedBy",
+          "description": "Who resumed it."
+        },
+        "resumed_over": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumedOver"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause or the printer stop it ended; absent when nothing recorded\none."
+        }
+      },
+      "required": [
+        "resumed_by",
+        "ago_s",
+        "file_position_advanced"
+      ],
+      "type": "object"
+    },
     "PlanFact": {
       "description": "A fact of the plan the print's file does not state.",
       "oneOf": [
@@ -9751,6 +9787,45 @@ Declared by `printobserver-core`.
       ],
       "type": "object"
     },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedOver": {
+      "additionalProperties": false,
+      "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the pause or the stop was recorded as."
+        },
+        "reason": {
+          "description": "The reason given for the pause, or what stopped the printer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "event_id"
+      ],
+      "type": "object"
+    },
     "Rise": {
       "additionalProperties": false,
       "description": "How far the plan has risen since one earlier frame of this print that was\nseen: the height a camera should show the parts to have gained since then.",
@@ -9835,6 +9910,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The error the job stopped on, when it stopped on one."
+    },
+    "last_resume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LastResume"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether its file position has advanced since. Absent when none is recorded."
     },
     "latest_image": {
       "anyOf": [
@@ -13184,6 +13270,17 @@ Declared by `printobserver-server`.
           ],
           "description": "The error the job stopped on, when it stopped on one."
         },
+        "last_resume": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastResume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The print's latest resume: who made it, how long ago, over what, and\nwhether its file position has advanced since. Absent when none is recorded."
+        },
         "latest_image": {
           "anyOf": [
             {
@@ -13828,6 +13925,42 @@ Declared by `printobserver-server`.
       ],
       "type": "object"
     },
+    "LastResume": {
+      "additionalProperties": false,
+      "description": "The print's latest resume, as the supervision context states it.",
+      "properties": {
+        "ago_s": {
+          "description": "How long ago, in whole seconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "type": "boolean"
+        },
+        "resumed_by": {
+          "$ref": "#/$defs/ResumedBy",
+          "description": "Who resumed it."
+        },
+        "resumed_over": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumedOver"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause or the printer stop it ended; absent when nothing recorded\none."
+        }
+      },
+      "required": [
+        "resumed_by",
+        "ago_s",
+        "file_position_advanced"
+      ],
+      "type": "object"
+    },
     "PlanFact": {
       "description": "A fact of the plan the print's file does not state.",
       "oneOf": [
@@ -14040,6 +14173,45 @@ Declared by `printobserver-server`.
       "required": [
         "min",
         "max"
+      ],
+      "type": "object"
+    },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedOver": {
+      "additionalProperties": false,
+      "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the pause or the stop was recorded as."
+        },
+        "reason": {
+          "description": "The reason given for the pause, or what stopped the printer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "event_id"
       ],
       "type": "object"
     },
@@ -18973,6 +19145,99 @@ Declared by `printobserver-core`.
     "footprint"
   ],
   "title": "LastPrint",
+  "type": "object"
+}
+```
+
+### LastResume
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedOver": {
+      "additionalProperties": false,
+      "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the pause or the stop was recorded as."
+        },
+        "reason": {
+          "description": "The reason given for the pause, or what stopped the printer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "event_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The print's latest resume, as the supervision context states it.",
+  "properties": {
+    "ago_s": {
+      "description": "How long ago, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "file_position_advanced": {
+      "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+      "type": "boolean"
+    },
+    "resumed_by": {
+      "$ref": "#/$defs/ResumedBy",
+      "description": "Who resumed it."
+    },
+    "resumed_over": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResumedOver"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The pause or the printer stop it ended; absent when nothing recorded\none."
+    }
+  },
+  "required": [
+    "resumed_by",
+    "ago_s",
+    "file_position_advanced"
+  ],
+  "title": "LastResume",
   "type": "object"
 }
 ```
@@ -31160,6 +31425,42 @@ Declared by `printobserver-core`.
       ],
       "type": "object"
     },
+    "LastResume": {
+      "additionalProperties": false,
+      "description": "The print's latest resume, as the supervision context states it.",
+      "properties": {
+        "ago_s": {
+          "description": "How long ago, in whole seconds.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "file_position_advanced": {
+          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "type": "boolean"
+        },
+        "resumed_by": {
+          "$ref": "#/$defs/ResumedBy",
+          "description": "Who resumed it."
+        },
+        "resumed_over": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumedOver"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pause or the printer stop it ended; absent when nothing recorded\none."
+        }
+      },
+      "required": [
+        "resumed_by",
+        "ago_s",
+        "file_position_advanced"
+      ],
+      "type": "object"
+    },
     "ManifestNarrowing": {
       "additionalProperties": false,
       "description": "One adjustable whose manifest range was wider than the envelope's.",
@@ -31653,6 +31954,45 @@ Declared by `printobserver-core`.
       "title": "Reported",
       "type": "object"
     },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedOver": {
+      "additionalProperties": false,
+      "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the pause or the stop was recorded as."
+        },
+        "reason": {
+          "description": "The reason given for the pause, or what stopped the printer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "event_id"
+      ],
+      "type": "object"
+    },
     "Rise": {
       "additionalProperties": false,
       "description": "How far the plan has risen since one earlier frame of this print that was\nseen: the height a camera should show the parts to have gained since then.",
@@ -31951,6 +32291,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The job, when a snapshot could be taken."
+    },
+    "last_resume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LastResume"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The print's latest resume, as this server recorded it; absent when it\nhas recorded none."
     },
     "latest_image": {
       "anyOf": [
@@ -32509,6 +32860,130 @@ Declared by `printobserver-core`.
   ],
   "title": "PrintRecord",
   "type": "object"
+}
+```
+
+### PrintResumedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    },
+    "ResumeRoute": {
+      "description": "Where a resume was made, claimed only as far as the evidence shows it.",
+      "oneOf": [
+        {
+          "const": "printobserver",
+          "description": "Through printobserver: it sent the resume.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+          "type": "string"
+        },
+        {
+          "const": "printer",
+          "description": "At the printer: its terminal asked its host to resume, or it carried\non from a stop held at its own screen.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Nothing shows where.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedOver": {
+      "additionalProperties": false,
+      "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+      "properties": {
+        "event_id": {
+          "$ref": "#/$defs/EventId",
+          "description": "The event the pause or the stop was recorded as."
+        },
+        "reason": {
+          "description": "The reason given for the pause, or what stopped the printer.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "event_id"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A print carried on after a pause or a printer stop. Recorded once for each\nresume, however it was made; a planned change's own\n`filament_change_planned_resumed` is never one of these.",
+  "properties": {
+    "message": {
+      "description": "Who resumed the print, where when that is known, after how long and\nover what, in one plain sentence for a person.",
+      "type": "string"
+    },
+    "paused_s": {
+      "description": "How long it was held, in whole seconds.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "resumed_by": {
+      "$ref": "#/$defs/ResumedBy",
+      "description": "Who resumed it."
+    },
+    "resumed_over": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResumedOver"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The pause or the printer stop it ended; absent when nothing recorded\none."
+    },
+    "route": {
+      "$ref": "#/$defs/ResumeRoute",
+      "description": "Where it was resumed."
+    }
+  },
+  "required": [
+    "resumed_by",
+    "route",
+    "paused_s",
+    "message"
+  ],
+  "title": "PrintResumedPayload",
+  "type": "object",
+  "x-event-kind": "print_resumed"
 }
 ```
 
@@ -40758,6 +41233,106 @@ Declared by `printobserver-types`.
     "out_of_range"
   ],
   "title": "Reported",
+  "type": "object"
+}
+```
+
+### ResumeRoute
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a resume was made, claimed only as far as the evidence shows it.",
+  "oneOf": [
+    {
+      "const": "printobserver",
+      "description": "Through printobserver: it sent the resume.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+      "type": "string"
+    },
+    {
+      "const": "printer",
+      "description": "At the printer: its terminal asked its host to resume, or it carried\non from a stop held at its own screen.",
+      "type": "string"
+    },
+    {
+      "const": "unknown",
+      "description": "Nothing shows where.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeRoute"
+}
+```
+
+### ResumedBy
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+  "oneOf": [
+    {
+      "const": "operator",
+      "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+      "type": "string"
+    },
+    {
+      "const": "agent",
+      "description": "The supervising agent, through printobserver.",
+      "type": "string"
+    },
+    {
+      "const": "system",
+      "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumedBy"
+}
+```
+
+### ResumedOver
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a resume carried the print on from: the pause or the printer stop it\nended.",
+  "properties": {
+    "event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The event the pause or the stop was recorded as."
+    },
+    "reason": {
+      "description": "The reason given for the pause, or what stopped the printer.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reason",
+    "event_id"
+  ],
+  "title": "ResumedOver",
   "type": "object"
 }
 ```
@@ -52458,7 +53033,7 @@ Declared by `printobserver-supervisor-api`.
               "type": "null"
             }
           ],
-          "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, or when what made it gave no reason."
+          "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, when what made it gave no reason, or\nwhen an earlier check of the print was handed the same reason, which\nthe image line then says was told already."
         },
         "image_kind": {
           "anyOf": [
@@ -53001,7 +53576,7 @@ Declared by `printobserver-supervisor-api`.
           "type": "null"
         }
       ],
-      "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, or when what made it gave no reason."
+      "description": "Why the attached image is the whole frame; absent for the three-panel\nimage, when no image is attached, when what made it gave no reason, or\nwhen an earlier check of the print was handed the same reason, which\nthe image line then says was told already."
     },
     "image_kind": {
       "anyOf": [

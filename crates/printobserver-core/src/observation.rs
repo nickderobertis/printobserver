@@ -176,13 +176,15 @@ impl Supervisor {
         }
         // A print waiting at a planned change is not checked until it carries
         // on, nor one paused at a planned change its signal has yet to reach,
-        // nor one its agent's own pause holds; and one checked as it carried
-        // on is next checked an interval after that check.
+        // nor one its agent's own pause holds, nor one just resumed that has
+        // not had time to move ([`crate::resumes`]); and one checked as it
+        // carried on is next checked an interval after that check.
         if !self.turns_allowed(print.id).await?
             || self.printer_stop_open(print.id)
             || job.as_ref().is_ok_and(|read| {
                 self.paused_at_planned_change(&print, read)
                     || self.agent_pause_holds(print.id, read)
+                    || self.resume_settling(&print, read)
             })
             || !(at_resume || self.observation_due(print.id))
         {

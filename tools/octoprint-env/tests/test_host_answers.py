@@ -287,12 +287,20 @@ def test_command_lookup_reads_a_real_childs_entire_command_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Read arguments, including spaces and single quotes, through this host's API."""
-    argv = [sys.executable, "-c", "import sys; sys.stdin.read()", "lookup marker 'quoted' tail"]
+    program = "import sys; print('running', flush=True); sys.stdin.read()"
+    argv = [sys.executable, "-c", program, "lookup marker 'quoted' tail"]
     # A macOS framework interpreter re-executes as Python.app, so the image the
     # host reports is its own; every argument after it must survive exactly.
     arguments = " " + " ".join(argv[1:])
     child = start(argv)
     try:
+        # Asked once the child has shown it runs this program: before its exec
+        # finishes, a host may know its name and not yet its arguments.
+        equal(
+            child.stdout.readline() if child.stdout else "",
+            "running\n",
+            describing="the child's first line",
+        )
         reported = octoprint_env.command_of(child.pid)
         equal(
             reported[-len(arguments) :],
@@ -307,3 +315,70 @@ def test_command_lookup_reads_a_real_childs_entire_command_line(
     monkeypatch.setenv("PATH", "")
     with pytest.raises(FileNotFoundError, match="is not on PATH"):
         octoprint_env.command_of(child.pid)
+
+
+def _ps_stand_in(directory: Path, answers: list[str]) -> Path:
+    """A `ps` answering each of `answers` in turn, then the last one for good."""
+    directory.mkdir()
+    asked = directory / "asked"
+    script = directory / "ps"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import json, pathlib\n"
+        f"asked = pathlib.Path({str(asked)!r})\n"
+        "count = int(asked.read_text()) if asked.exists() else 0\n"
+        "asked.write_text(str(count + 1))\n"
+        f"answers = json.loads({json.dumps(json.dumps(answers))})\n"
+        "print(answers[min(count, len(answers) - 1)])\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    return asked
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows reads the table through pwsh")
+def test_a_process_showing_only_its_name_is_asked_about_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A parenthesised name is not yet an answer: the host is asked until it has one."""
+    whole = "/usr/bin/python3 -c pass"
+    asked = _ps_stand_in(tmp_path / "bin", ["(python3.14)", "(python3.14)", whole])
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+
+    equal(octoprint_env.command_of(4242), whole, describing="the command line once it is known")
+    equal(asked.read_text(encoding="utf-8"), "3", describing="how often the host was asked")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows reads the table through pwsh")
+def test_a_recorded_process_never_shown_whole_is_not_taken_for_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`down` over a process the host only names keeps its record and signals nothing."""
+    state = tmp_path / "state"
+    state.mkdir()
+    child = start(
+        [sys.executable, "-c", "import sys; print('running', flush=True); sys.stdin.read()"]
+    )
+    try:
+        equal(
+            child.stdout.readline() if child.stdout else "",
+            "running\n",
+            describing="the child's first line",
+        )
+        (state / "instance.json").write_text(json.dumps({"pid": child.pid}), encoding="utf-8")
+        _ps_stand_in(tmp_path / "bin", ["(python3.14)"])
+        monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+        monkeypatch.setattr(octoprint_env, "COMMAND_UNREAD_S", 0.2)
+
+        with pytest.raises(octoprint_env.CommandNotKnownError, match="not known yet"):
+            octoprint_env.stop(
+                octoprint_env.Instance(
+                    state,
+                    octoprint_env.Connection("virtual", octoprint_env.VIRTUAL_DEVICE, 115200),
+                )
+            )
+
+        truth((state / "instance.json").exists(), describing="the record of an unknown process")
+        equal(child.poll(), None, describing="the unknown process to be left running")
+    finally:
+        child.communicate(timeout=10)

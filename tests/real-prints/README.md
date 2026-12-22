@@ -379,7 +379,13 @@ How a replay stands in for the time it does not have:
   look reads as far as the recorded turn's own looks did.
 - A scheduled check is the server's own, on an interval of 5 seconds, and the
   stand-ins stand at the next event from the moment the last turn's harness exits.
-- An alert is posted to the real webhook, with the body the history recorded. Where
+- An alert is posted to the real webhook, with the body the history recorded, or for
+  a synthetic alert the Obico adapter's committed sample, about the case's print.
+  An alert naming `resumed_before_s` follows a person's pause and resume of the print
+  through the real program, as the operator, that many seconds before it, the job
+  standing where it stood: `petg-printer-reset-nozzle-on-part`'s
+  `recent-resume-failure-alert` hands the agent its healthy frame at 10:44:17 that way,
+  40 seconds after the resume. Where
   the agent paused a print the next event finds running, the operator's resume goes
   through the real program first, and is in the record the agent reads.
 - A scenario whose `printer_state` is one the server's scheduled check does not

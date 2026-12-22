@@ -154,6 +154,23 @@ pub(crate) struct Drawn {
     pub(crate) total_mm: f64,
 }
 
+impl Drawn {
+    /// The share of the layer's path under the head or gantry, in whole
+    /// percent; absent when the layer draws nothing.
+    pub(crate) fn hidden_percent(self) -> Option<u8> {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a share clamped to 0 to 100 before the cast"
+        )]
+        (self.total_mm > 0.0).then(|| {
+            (100.0 * self.hidden_mm / self.total_mm)
+                .round()
+                .clamp(0.0, 100.0) as u8
+        })
+    }
+}
+
 /// A colour layer painted over a panel, with its own coverage, so that a
 /// part-transparent stroke tints the frame rather than replacing it.
 struct Overlay {

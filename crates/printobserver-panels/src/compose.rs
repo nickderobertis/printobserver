@@ -34,6 +34,7 @@ use crate::error::ComposeError;
 use crate::geometry::project_toolpath;
 use crate::occlusion::Occluders;
 use crate::panel_one;
+use crate::place::{Place, PlaceInputs, measure_place, sheet_points_mm};
 use crate::text::draw_text;
 use crate::view::ViewCorrection;
 
@@ -129,6 +130,14 @@ pub struct CheckImage {
     /// What panel 1's drawing shows, in lines a check's turn is told: the
     /// layer's facts, what is hidden, and what each colour drawn means.
     pub text: Vec<String>,
+    /// Whether this layer's sent walls in view lie on bare sheet where the
+    /// previous check's frame had the part ([`crate::place`]); none on the
+    /// print's first check, or where either frame's sheet cannot be read.
+    pub place: Option<Place>,
+    /// The share of the layer's path, in whole percent, the head and gantry
+    /// hide wherever along the queued moves the head is; absent when the
+    /// head's place is unknown or the layer draws nothing.
+    pub hidden_percent: Option<u8>,
 }
 
 /// Decode a frame: a JPEG, as a camera serves one, or a PNG, as a lossless
@@ -192,7 +201,11 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
     let scale = f64::from(PANEL_WIDTH) / f64::from(size[0]);
     let scale_y = f64::from(PANEL_HEIGHT) / f64::from(size[1]);
 
-    let (whole, text) = first_panel(inputs, &current, &drawn, &below, [scale, scale_y]);
+    let (whole, text, hidden_percent) =
+        first_panel(inputs, &current, &drawn, &below, [scale, scale_y]);
+    let place = previous
+        .as_ref()
+        .and_then(|(frame, _)| place_of(inputs, &current, frame, &drawn));
     paste(&mut image, &whole, 0);
     band(
         &mut image,
@@ -247,6 +260,45 @@ pub fn compose_check_image(inputs: &CheckImageInputs<'_>) -> Result<CheckImage, 
         height: IMAGE_HEIGHT,
         close_up_source_rect: rect,
         text,
+        place,
+        hidden_percent,
+    })
+}
+
+/// Whether the part has left its place since the previous check's frame: the
+/// sheet read around every object's footprint on the bed, each frame's
+/// against its own.
+fn place_of(
+    inputs: &CheckImageInputs<'_>,
+    current: &RgbImage,
+    previous: &RgbImage,
+    drawn: &[crate::geometry::Projected],
+) -> Option<Place> {
+    let hulls: Vec<Vec<[f64; 2]>> = inputs
+        .outlines
+        .iter()
+        .map(|outline| {
+            outline
+                .hull_mm
+                .iter()
+                .map(|vertex| vertex.map(f64::from))
+                .collect()
+        })
+        .collect();
+    let projector = inputs.calibration.projector();
+    let sheet_px: Vec<[f64; 2]> = sheet_points_mm(&hulls)
+        .into_iter()
+        .filter_map(|[x, y]| projector.pixel([x, y, -inputs.print_z_mm]))
+        .map(|pixel| inputs.correction.map_or(pixel, |c| c.apply(pixel)))
+        .collect();
+    let occluders = Occluders::along(inputs.calibration, inputs.head_trail_mm);
+    measure_place(&PlaceInputs {
+        current,
+        previous,
+        drawn,
+        file_position_bytes: inputs.file_position_bytes,
+        occluders: occluders.as_ref(),
+        sheet_px: &sheet_px,
     })
 }
 
@@ -258,7 +310,7 @@ fn first_panel(
     drawn: &[crate::geometry::Projected],
     below: &[crate::geometry::Projected],
     [scale, scale_y]: [f64; 2],
-) -> (RgbImage, Vec<String>) {
+) -> (RgbImage, Vec<String>, Option<u8>) {
     let mut whole = scaled(current, None);
     let occluders = Occluders::along(inputs.calibration, inputs.head_trail_mm);
     let projector = inputs.calibration.projector();
@@ -280,13 +332,14 @@ fn first_panel(
             project: &project,
         },
     );
+    let hidden_percent = occluders.as_ref().and_then(|_| painted.hidden_percent());
     let text = panel_one::lines(
         inputs.facts,
         occluders.as_ref().map(Occluders::span_mm),
         painted,
         reported_head_px.is_some(),
     );
-    (whole, text)
+    (whole, text, hidden_percent)
 }
 
 /// The current layer's toolpath and, when it lays supports alone, the object

@@ -57,6 +57,10 @@ from repo_checks.shell import run, start
 from shell_lines import is_compound, program_commands, subcommands
 
 INSTALLER = REPO / "scripts" / "install.sh"
+#: The shape of the alert a synthetic alert posts: the Obico adapter's committed sample.
+SYNTHETIC_ALERT = REPO / "crates/printobserver-obico/samples/obico/failure-alert.json"
+#: Why a person pauses a print they then resume before an alert.
+OPERATOR_PAUSE_REASON = "The extruder stalled; clearing the filament at the printer."
 SKILL = REPO / "skills" / "printobserver"
 #: What the installer's interval option writes: short, because each check waits on
 #: this after the turn before it ends, and its value is what the event then says.
@@ -689,6 +693,38 @@ def check_image(note: str) -> CheckImage:
     return {"kind": "stored_frame", "why": note, "note": note}
 
 
+#: What a check's line says in place of a whole frame's reason an earlier check of the
+#: print was already handed, whose code and message its situation then omits.
+TOLD_FALLBACK = "of the reason an earlier check already told"
+#: The record the server keeps each time a print's check image changes kind or reason.
+CHECK_IMAGE_CHANGED = "check_image_changed"
+
+
+def told_fallback(
+    note: str | None, events: list[HistoryEvent], begun: datetime
+) -> ImageFallback | None:
+    """The reason a check whose line says it was told already was shown the whole frame.
+
+    Its situation names neither code nor message, so they are read off the server's
+    own record of the last change of check image before the turn began, which a
+    told reason never changes: it carries the reason the check is shown again.
+    """
+    if note is None or TOLD_FALLBACK not in note:
+        return None
+    changed = [
+        event["payload"].get("fallback")
+        for event in events
+        if event["kind"] == CHECK_IMAGE_CHANGED and _received(event) <= begun
+    ]
+    last = changed[-1] if changed else None
+    if not isinstance(last, dict):
+        return None
+    code, message = last.get("code"), last.get("message")
+    return (
+        ImageFallback(code, message) if isinstance(code, str) and isinstance(message, str) else None
+    )
+
+
 #: Why the server shows a print's check the whole frame when no calibration is configured.
 NO_CALIBRATION = "no camera calibration is configured"
 #: Why a print's check is shown the whole frame when no calibration is configured, its
@@ -994,6 +1030,10 @@ class DecisionPoint:
     image_fallback_code: str | None = None
     #: The situation's `image_fallback` message, beside that code.
     image_fallback_message: str | None = None
+    #: The server's record of the turn's answer, which is what the person reads of it.
+    recorded: Mapping[str, object] | None = None
+    #: The situation's `image_kind`.
+    image_kind: str | None = None
     #: Whether the server wrote down that the turn answered `stop` and stopped nothing.
     stopped_nothing: bool = False
     #: When the server kept its event.
@@ -1002,6 +1042,19 @@ class DecisionPoint:
     follows_compaction: bool = False
     #: The first layer after each change the print's file plans, in file order.
     planned_layers: tuple[int, ...] = ()
+
+    @property
+    def told_person(self) -> object:
+        """The whole frame's reason the server's record of the answer tells the person."""
+        image = (self.recorded or {}).get("check_image")
+        return image.get("fallback") if isinstance(image, Mapping) else None
+
+    @property
+    def shown_note(self) -> str | None:
+        """The image line with a reason told at an earlier check put back, as that check read it."""
+        if self.image_note is None or self.image_fallback_message is None:
+            return self.image_note
+        return self.image_note.replace(TOLD_FALLBACK, self.image_fallback_message, 1)
 
     @property
     def said(self) -> list[str]:
@@ -1024,7 +1077,7 @@ class DecisionPoint:
         reasons = [
             self.moment.verdict(self.requests),
             self.moment.report_verdict(
-                self.assessment,
+                self.recorded,
                 ImageFallback(self.image_fallback_code, self.image_fallback_message)
                 if self.image_fallback_code is not None and self.image_fallback_message
                 else None,
@@ -1057,7 +1110,7 @@ class DecisionPoint:
             "calls": self.calls,
             "check_class": self.check_class,
             "facts_bytes": self.facts_bytes,
-            "image": {**check_image(self.image_note), "code": self.image_fallback_code}
+            "image": {**check_image(self.shown_note or ""), "code": self.image_fallback_code}
             if self.image_note is not None
             else None,
             "wait": self.wait,
@@ -1422,6 +1475,9 @@ class RunReport:
     #: The situation's `image_fallback` code and message.
     image_fallback_code: str | None = None
     image_fallback_message: str | None = None
+    #: The situation's `image_kind`, `three_panel` or `whole_frame`, which a told reason
+    #: leaves as it was.
+    image_kind: str | None = None
 
     def take(self, lines: list[dict[str, Any]]) -> None:
         """Read one run's output and transcript into this turn's report."""
@@ -1483,6 +1539,8 @@ class RunReport:
                     self.image_note = _image_line(situation)
                     self.image_fallback_code = _fallback(situation, "code")
                     self.image_fallback_message = _fallback(situation, "message")
+                    kind = _situation(situation).get("image_kind")
+                    self.image_kind = kind if isinstance(kind, str) else None
             case _:
                 pass
 
@@ -1881,7 +1939,8 @@ class Replay:
             return
         upcoming = self.case.moments[following]
         self._pass_the_first_layer(upcoming)
-        if timeline.paused and upcoming.printer_state == "printing":
+        resumed = timeline.paused and upcoming.printer_state == "printing"
+        if resumed:
             self._operator_resumes()
         ended = instant(timeline.moment.at)
         with timeline.lock:
@@ -1890,8 +1949,34 @@ class Replay:
             timeline.exited_from = exited_from
             if upcoming.carries_on_from_a_change:
                 self._wait_at_the_change(upcoming, ended)
+        if upcoming.resumed_before_s is not None:
+            self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
+            if resumed:
+                self._let_the_watch_read_it_moved()
             self._deliver_alert(upcoming)
+
+    def _let_the_watch_read_it_moved(self) -> None:
+        """Stand a job a person resumed at the alert's position until the watch has read it.
+
+        The look a resume owes waits until the job moves, and the printer watch's first
+        read past where it stood starts that look at once on a print no turn holds. So
+        the job stands there a whole poll while the turn that ended still holds the
+        print, and one read more, so that read finds the print taken: the look stays
+        owed, and the alert, handed over behind it, is the next turn's event rather than
+        a turn of its own queued behind the look.
+        """
+        reads = self.timeline.job_reads
+        polled = time.monotonic() + PRINTER_POLL_S
+        while time.monotonic() <= polled:
+            time.sleep(POLL_S)
+        after = len(reads)
+        deadline = time.monotonic() + PRINTER_POLL_S
+        while len(reads) <= after:
+            if time.monotonic() > deadline:
+                msg = "the server read no job in a poll after the person's resume"
+                raise ReplayError(msg)
+            time.sleep(POLL_S)
 
     def _wait_at_the_change(self, upcoming: Moment, after: datetime) -> None:
         """Hold the job at the planned change the upcoming check carries on from.
@@ -1958,17 +2043,59 @@ class Replay:
             "Looked at the print, cleared what was wrong and resumed it.",
         )
 
-    def _post_alert(self, moment: Moment) -> None:
-        """Post a recorded alert to the real webhook, as Obico's plugin posts one.
+    def _operator_resumed_before(self, seconds: int) -> None:
+        """A person pauses the print and resumes it, `seconds` before the next event.
 
-        Its body is what the history recorded, with two things this run answers
-        differently: where its picture is, and when the job started, which is how
-        the server knows the alert is about the print it already has.
+        Both go through the real program as the operator's, while the turn that ended
+        still holds the print, and the job stands where it stood until the event: a
+        print resumed this recently has not moved yet.
         """
-        if moment.event_id is None:
-            msg = f"{moment.id} is an alert with no recorded event to deliver"
-            raise ReplayError(msg)
-        body = self.case.recorded_alert(moment.event_id)
+        print_id = self._print_id()
+        if not self.timeline.paused:
+            self._client(
+                "pause",
+                "--print-id",
+                print_id,
+                "--actor",
+                '"operator"',
+                "--reason",
+                OPERATOR_PAUSE_REASON,
+            )
+        self._client(
+            "resume",
+            "--print-id",
+            print_id,
+            "--actor",
+            '"operator"',
+            "--reason",
+            "Cleared it at the printer and resumed the print.",
+        )
+        time.sleep(seconds)
+
+    def _alert_body(self, moment: Moment) -> dict[str, Any]:
+        """The body Obico posts for an alert: the recorded one, or a synthetic one.
+
+        A synthetic alert takes the committed sample's shape, about this case's print,
+        saying what the scenario says the detector did.
+        """
+        if moment.event_id is not None:
+            return self.case.recorded_alert(moment.event_id)
+        body: dict[str, Any] = json.loads(SYNTHETIC_ALERT.read_text(encoding="utf-8"))
+        body["event"]["is_warning"] = bool(moment.detector_warned)
+        body["event"]["print_paused"] = bool(moment.detector_paused_the_print)
+        body["print"]["id"] = self.case.obico_print_id() or doubles.UNNAMED_OBICO_PRINT
+        body["print"]["filename"] = self.case.gcode.name
+        return body
+
+    def _post_alert(self, moment: Moment) -> None:
+        """Post an alert to the real webhook, as Obico's plugin posts one.
+
+        Its body is what the history recorded, or the sample's for a synthetic one,
+        with two things this run answers differently: where its picture is, and when
+        the job started, which is how the server knows the alert is about the print it
+        already has.
+        """
+        body = self._alert_body(moment)
         body["img_url"] = f"{doubles.address(self.servers[2])}/media/{moment.event_image}"
         body["print"]["started_at"] = self._job_started_epoch()
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
@@ -2309,76 +2436,15 @@ class Replay:
                 ),
                 None,
             )
-            point = self._point(moment, triggers[number], events, runs, report, until)
+            point = decision_point(
+                moment,
+                triggers[number],
+                Window(events, runs, until, frozenset(trigger["id"] for trigger in triggers)),
+                report,
+            )
             point.planned_layers = planned_change_layers(self.gcode)
             points.append(point)
         return points
-
-    @staticmethod
-    def _point(
-        moment: Moment,
-        trigger: HistoryEvent,
-        events: list[HistoryEvent],
-        runs: list[Run],
-        report: RunReport,
-        until: datetime | None,
-    ) -> DecisionPoint:
-        begun, ended = runs[0].started_at, runs[-1].ended_at or runs[-1].started_at
-        during = [event for event in events if begun <= _received(event) <= ended]
-        # A turn that acknowledged nothing by command is acknowledged from its
-        # answer once its harness has exited, before the next turn can start.
-        answered = [
-            event
-            for event in events
-            if begun <= _received(event) and (until is None or _received(event) < until)
-        ]
-        requests = []
-        for event in answered:
-            if event["kind"] not in REQUESTED:
-                continue
-            action = event["payload"].get("action", {})
-            if "agent" not in (action.get("actor") or {}):
-                continue
-            requests.append(Request(str(action.get("action", "")).replace("_", "-"), dict(action)))
-        failures = [
-            event["payload"].get("detail", "")
-            for event in events
-            if event["kind"] == FAILED
-            and event["payload"].get("site") == FAILED_SITE
-            and event["payload"].get("event_id") == trigger["id"]
-        ]
-        image = trigger.get("image") or {}
-        return DecisionPoint(
-            moment=moment,
-            requests=requests,
-            commands=report.commands,
-            opened=report.opened,
-            assessment=next(
-                (
-                    event["payload"].get("assessment")
-                    for event in events
-                    if event["kind"] == ASSESSED
-                    and _received(event) >= ended
-                    and (until is None or _received(event) < until)
-                ),
-                None,
-            ),
-            usage=report.usage,
-            models=report.models,
-            compacted=report.compacted,
-            failure=f"{failures[0]}; the harness answered: {_harness_said(runs)}"
-            if failures
-            else None,
-            event_kind=trigger["kind"],
-            image_sha256=image.get("sha256"),
-            looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
-            facts_bytes=report.facts_bytes,
-            image_note=report.image_note,
-            image_fallback_code=report.image_fallback_code,
-            image_fallback_message=report.image_fallback_message,
-            stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),
-            arrived_at=trigger["received_at"],
-        )
 
     def stop(self) -> None:
         """Stop the server, the outside supervisor and every double."""
@@ -2404,6 +2470,104 @@ class Replay:
     def clean_up(self) -> None:
         """Remove the install, once what a test reads from it has been read."""
         shutil.rmtree(self.root, ignore_errors=True)
+
+
+@dataclass(frozen=True)
+class Window:
+    """What one turn's decision point is read from: the history, its runs, and the turns'."""
+
+    events: list[HistoryEvent]
+    runs: list[Run]
+    #: When the next turn's first run started; `None` for the last turn.
+    until: datetime | None
+    #: The events every turn of the replay was about.
+    triggers: frozenset[str]
+
+
+def named_event(event: HistoryEvent) -> str | None:
+    """The event a record says it answers, where it names one.
+
+    An acknowledgement names the event it acknowledges, an unacted stop and a
+    turn's failure the event its turn was about, and an assessment the event
+    its check image was taken for.
+    """
+    payload = event["payload"]
+    named: object = None
+    if event["kind"] in REQUESTED:
+        named = (payload.get("action") or {}).get("event_id")
+    elif event["kind"] in {STOP_UNACTED, FAILED}:
+        named = payload.get("event_id")
+    elif event["kind"] == ASSESSED:
+        named = (payload.get("check_image") or {}).get("event_id")
+    return named if isinstance(named, str) else None
+
+
+def decision_point(
+    moment: Moment, trigger: HistoryEvent, window: Window, report: RunReport
+) -> DecisionPoint:
+    """One turn's decision point: what it was about, and what the record says it did.
+
+    A record naming one of the replay's turns' events belongs to that turn alone,
+    wherever its time falls: the replay's clock is set back to each recorded
+    moment, so a late answer to one turn can be kept inside another's window.
+    Only a record naming no such event is placed by when it was kept.
+    """
+    events, runs, until = window.events, window.runs, window.until
+    begun, ended = runs[0].started_at, runs[-1].ended_at or runs[-1].started_at
+
+    def ours(event: HistoryEvent, after: datetime) -> bool:
+        named = named_event(event)
+        if named in window.triggers:
+            return named == trigger["id"]
+        return after <= _received(event) and (until is None or _received(event) < until)
+
+    during = [event for event in events if begun <= _received(event) <= ended]
+    # A turn that acknowledged nothing by command is acknowledged from its
+    # answer once its harness has exited, before the next turn can start.
+    answered = [event for event in events if ours(event, begun)]
+    requests = []
+    for event in answered:
+        if event["kind"] not in REQUESTED:
+            continue
+        action = event["payload"].get("action", {})
+        if "agent" not in (action.get("actor") or {}):
+            continue
+        requests.append(Request(str(action.get("action", "")).replace("_", "-"), dict(action)))
+    failures = [
+        event["payload"].get("detail", "")
+        for event in events
+        if event["kind"] == FAILED
+        and event["payload"].get("site") == FAILED_SITE
+        and event["payload"].get("event_id") == trigger["id"]
+    ]
+    image = trigger.get("image") or {}
+    told = told_fallback(report.image_note, events, begun)
+    recorded = next(
+        (event["payload"] for event in events if event["kind"] == ASSESSED and ours(event, ended)),
+        None,
+    )
+    return DecisionPoint(
+        moment=moment,
+        requests=requests,
+        commands=report.commands,
+        opened=report.opened,
+        assessment=recorded.get("assessment") if recorded else None,
+        recorded=recorded,
+        usage=report.usage,
+        models=report.models,
+        compacted=report.compacted,
+        failure=f"{failures[0]}; the harness answered: {_harness_said(runs)}" if failures else None,
+        event_kind=trigger["kind"],
+        image_sha256=image.get("sha256"),
+        looks=sum(1 for event in during if event["kind"] == CAMERA_LOOK),
+        facts_bytes=report.facts_bytes,
+        image_note=report.image_note,
+        image_kind=report.image_kind,
+        image_fallback_code=told.code if told else report.image_fallback_code,
+        image_fallback_message=told.message if told else report.image_fallback_message,
+        stopped_nothing=any(event["kind"] == STOP_UNACTED for event in answered),
+        arrived_at=trigger["received_at"],
+    )
 
 
 #: What the probe of the shipped supervisor configuration is prompted with.

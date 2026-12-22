@@ -92,7 +92,9 @@ pub use actions::{ActionOutcome, reported_value};
 pub use block_on::block_on;
 pub use bounds::{Bounds, effective_bounds};
 pub use check_image::{
-    CheckImageRequest, CheckImages, FreshView, ImageUse, PlanPosition, ShownImage,
+    CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, PlanPosition,
+    ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM, WHOLE_FRAME_WASTE_CLAUSE,
+    colour_change_read, colour_clause,
 };
 pub use clock::{Clock, SystemClock, plus_seconds, seconds_between, unix_seconds};
 pub use config::{
@@ -124,17 +126,18 @@ pub use kinds::{
     CameraLookPayload, CameraRetryPayload, ChargePendedPayload, DetectorHealthChangedPayload,
     DetectorStatus, FilamentChangePlannedReachedPayload, FilamentChangePlannedResumedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, FileTallyRebaselinedPayload,
-    FrameCause, GcodeIndexedPayload, HeatedTool, InterventionExpiredPayload,
+    FrameCause, GcodeIndexedPayload, HeatedTool, InterventionExpiredPayload, LastResume,
     OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
     PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload,
-    PrintEndedPayload, PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
-    PrinterResetPayload, PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
-    PrinterStopReachedPayload, PrinterStopWaitingPayload, RebaselineDisposition,
-    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, SignalPosition,
-    SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload,
-    SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS,
-    TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source,
-    operator_source, system_source,
+    PrintEndedPayload, PrintResumedPayload, PrintStartedPayload, PrintUntrackedPayload,
+    PrinterConnectionChangedPayload, PrinterResetPayload, PrinterStop, PrinterStopCause,
+    PrinterStopEndedPayload, PrinterStopHolder, PrinterStopReachedPayload,
+    PrinterStopWaitingPayload, RebaselineDisposition, RecoveryExecutedPayload,
+    RecoveryRejectedPayload, RecoveryRequestedPayload, ResumeRoute, ResumedBy, ResumedOver,
+    SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload,
+    SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload,
+    TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload,
+    agent_source, operator_source, system_source,
 };
 pub use look::{
     CameraRetry, CheckLook, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look,

@@ -9,7 +9,20 @@
 //!
 //! 1. Panel 1 is the whole frame, scaled to fit [`WHOLE_FRAME_WIDTH`] by
 //!    [`crate::WHOLE_FRAME_HEIGHT`] exactly as [`crate::whole_frame`] scales
-//!    it, nothing drawn.
+//!    it, nothing drawn, and — where the sheet's whole outline is found —
+//!    everything farther outside it than its clips stand dimmed to
+//!    [`DIMMED`] of its brightness: the sheet, its edges and the band
+//!    [`OUTSIDE_PX`] beyond them, where the clips stand, are the frame as it
+//!    is. Only what lies on the sheet or its clips counts, and a strand on the
+//!    frame's side panel beside it is no debris. The whole outline is found
+//!    when it is about as long as it is wide, as the sheet is from this
+//!    camera, and every edge of it shows the sheet lighter than what lies
+//!    beyond ([`SheetEdges::outline_whole`]). A sheet partly behind the
+//!    gantry is located by its lit part alone: a band of the sheet, whose
+//!    edge along the gantry shows no such step or, where the gantry's lit
+//!    belt is taken in with it, which is far longer than it is wide. Dimming
+//!    beyond it would dim the sheet the gantry leaves in view on its far
+//!    side, so such a frame is shown as it is.
 //! 2. Panel 2 is each edge of the sheet unrolled into a strip: the band
 //!    [`OUTSIDE_PX`] outside the edge to [`INSIDE_PX`] inside it, turned so the
 //!    outside is up and the sheet down, never mirrored, labelled by which way
@@ -49,6 +62,35 @@ pub const OUTSIDE_PX: f64 = 36.0;
 /// far enough for a strand lying along the edge, and for the edge itself where
 /// the frame's own location of it falls short of the rim.
 pub const INSIDE_PX: f64 = 36.0;
+
+/// The share of its brightness panel 1 keeps beyond the sheet and its clips:
+/// dim enough to read as outside, light enough that the frame still shows
+/// where the sheet sits in the printer.
+pub const DIMMED: f64 = 0.35;
+
+/// How far either side of a located edge its step is read, in pixels of a
+/// frame [`WHOLE_FRAME_WIDTH`] wide: from just off the rim, so the rim's own
+/// shading is read by neither band, to about a clip's reach.
+const STEP_BAND_PX: [f64; 2] = [6.0, 30.0];
+
+/// How much lighter, in grey levels, the sheet's side of an edge is than
+/// what lies beyond for the edge to show there.
+const STEP_GREY: f64 = 15.0;
+
+/// The least share of an edge's samples that must show it for the outline to
+/// be the sheet's whole one: every clear sheet the start-check frames carry
+/// shows each edge over at least three quarters of it, a beam or a clip
+/// aside, and the gantry's edge across a part-hidden sheet in none of it.
+const STEP_SHOWN_FROM: f64 = 0.5;
+
+/// Every how many of an edge's points its step is read at.
+const STEP_EVERY: usize = 4;
+
+/// The longest, over its width, the outline's smallest enclosing rectangle may
+/// be for it to be the sheet's whole one: every whole sheet in the start-check
+/// and empty-sheet frames is at most 1.18 times as long as it is wide, and the
+/// lit band of every part-hidden one at least 1.74 times.
+const MAX_WHOLE_ASPECT: f64 = 1.4;
 
 /// The tallest the image may be: the long edge the supervising model takes an
 /// image at without scaling it down.
@@ -180,6 +222,10 @@ pub struct SheetEdges {
     pub pieces: Vec<Piece>,
     /// How far outside the edge each strip reaches, in frame pixels.
     pub outside_px: f64,
+    /// Whether the outline is the sheet's whole one, every edge of it showing
+    /// the sheet lighter than what lies beyond: panel 1 is dimmed beyond the
+    /// sheet and its clips exactly when it is.
+    pub outline_whole: bool,
 }
 
 impl SheetEdges {
@@ -199,6 +245,13 @@ impl SheetEdges {
             along / self.close_up_scale,
             self.outside_px - down / self.close_up_scale,
         ))
+    }
+
+    /// Whether a frame point lies farther outside the sheet than its clips
+    /// stand, which panel 1 dims where the outline is the sheet's whole one.
+    #[must_use]
+    pub fn outside_the_clips(&self, point: [f64; 2]) -> bool {
+        beyond(&self.outline, point) > self.outside_px
     }
 }
 
@@ -255,7 +308,10 @@ pub fn sheet_edges(inputs: &SheetEdgesInputs<'_>) -> Result<Option<SheetEdges>, 
         strips,
         pieces,
         outside_px,
+        outline_whole: false,
     };
+    edges.outline_whole = aspect(&edges.outline) <= MAX_WHOLE_ASPECT
+        && shows_every_edge(&frame, &edges.strips, per_width);
     edges.jpeg = drawn(&frame, &edges, whole_height)?;
     Ok(Some(edges))
 }
@@ -268,15 +324,19 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
     } else {
         image::imageops::resize(frame, edges.width, whole_height, FilterType::Triangle)
     };
+    let (whole, label) = if edges.outline_whole {
+        (
+            dimmed_outside(whole, edges),
+            "1 THE WHOLE FRAME, dimmed beyond the sheet and its clips: only the sheet and clips count",
+        )
+    } else {
+        (
+            whole,
+            "1 THE WHOLE FRAME, nothing dimmed: sheet a part could sit on is hidden",
+        )
+    };
     image::imageops::replace(&mut image, &whole, 0, i64::from(BAND_HEIGHT));
-    draw_text(
-        &mut image,
-        TEXT,
-        8,
-        7,
-        18.0,
-        "1 THE WHOLE FRAME, nothing drawn",
-    );
+    draw_text(&mut image, TEXT, 8, 7, 18.0, label);
     let second = BAND_HEIGHT + whole_height;
     draw_text(
         &mut image,
@@ -324,6 +384,117 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
             detail: error.to_string(),
         })?;
     Ok(jpeg)
+}
+
+/// How many times longer than it is wide the smallest rectangle enclosing a
+/// convex outline is, that rectangle having a side along one of its edges.
+fn aspect(outline: &[[f64; 2]]) -> f64 {
+    let mut smallest: Option<(f64, f64, f64)> = None;
+    for (index, &from) in outline.iter().enumerate() {
+        let to = outline[(index + 1) % outline.len()];
+        let length = (to[0] - from[0]).hypot(to[1] - from[1]);
+        if length <= f64::EPSILON {
+            continue;
+        }
+        let along = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+        let (mut low, mut high, mut across) = (f64::INFINITY, f64::NEG_INFINITY, 0.0_f64);
+        for point in outline {
+            let offset = [point[0] - from[0], point[1] - from[1]];
+            let reach = offset[0].mul_add(along[0], offset[1] * along[1]);
+            low = low.min(reach);
+            high = high.max(reach);
+            across = across.max(offset[1].mul_add(along[0], -offset[0] * along[1]).abs());
+        }
+        let extent = high - low;
+        if smallest.is_none_or(|(area, _, _)| extent * across < area) {
+            smallest = Some((extent * across, extent, across));
+        }
+    }
+    smallest.map_or(f64::INFINITY, |(_, extent, across)| {
+        extent.max(across) / extent.min(across).max(f64::EPSILON)
+    })
+}
+
+/// Whether every edge shows the sheet: over at least [`STEP_SHOWN_FROM`] of
+/// each strip's samples, the band just inside it is [`STEP_GREY`] lighter than
+/// the band just beyond.
+fn shows_every_edge(frame: &RgbImage, strips: &[EdgeStrip], per_width: f64) -> bool {
+    let band = |point: [f64; 2], normal: [f64; 2], sign: f64| {
+        let (mut total, mut count) = (0.0, 0.0);
+        let mut reach = STEP_BAND_PX[0];
+        while reach <= STEP_BAND_PX[1] {
+            let at = [
+                point[0] + sign * normal[0] * reach * per_width,
+                point[1] + sign * normal[1] * reach * per_width,
+            ];
+            if let Some(Rgb([red, green, blue])) = sampled(frame, at) {
+                total += f64::from(red).mul_add(
+                    0.299,
+                    f64::from(green).mul_add(0.587, f64::from(blue) * 0.114),
+                );
+                count += 1.0;
+            }
+            reach += 2.0;
+        }
+        (count > 0.0).then(|| total / count)
+    };
+    strips.iter().all(|strip| {
+        let (mut read, mut shown) = (0_u32, 0_u32);
+        for (point, normal) in strip.points.iter().zip(&strip.normals).step_by(STEP_EVERY) {
+            if let (Some(sheet), Some(beyond)) =
+                (band(*point, *normal, -1.0), band(*point, *normal, 1.0))
+            {
+                read += 1;
+                if sheet > beyond + STEP_GREY {
+                    shown += 1;
+                }
+            }
+        }
+        read > 0 && f64::from(shown) >= STEP_SHOWN_FROM * f64::from(read)
+    })
+}
+
+/// Panel 1 with every pixel farther outside the sheet's outline than its clips
+/// stand dimmed to [`DIMMED`]; the sheet, its edges and the clips' band left as
+/// the frame shows them.
+fn dimmed_outside(mut whole: RgbImage, edges: &SheetEdges) -> RgbImage {
+    for (u, v, pixel) in whole.enumerate_pixels_mut() {
+        let point = [
+            (f64::from(u) + 0.5) / edges.whole_scale,
+            (f64::from(v) + 0.5) / edges.whole_scale,
+        ];
+        if edges.outside_the_clips(point) {
+            for channel in &mut pixel.0 {
+                *channel = channel_of(f64::from(*channel) * DIMMED);
+            }
+        }
+    }
+    whole
+}
+
+/// How far outside a convex outline, clockwise on the screen, a point lies:
+/// nothing for a point on or inside it.
+fn beyond(outline: &[[f64; 2]], point: [f64; 2]) -> f64 {
+    let mut inside = true;
+    let mut nearest = f64::INFINITY;
+    for (index, &from) in outline.iter().enumerate() {
+        let to = outline[(index + 1) % outline.len()];
+        let edge = [to[0] - from[0], to[1] - from[1]];
+        let offset = [point[0] - from[0], point[1] - from[1]];
+        // Clockwise on the screen, with y down, the inside is on each edge's
+        // right: a negative cross product puts the point on its left, outside.
+        if edge[0] * offset[1] - edge[1] * offset[0] < 0.0 {
+            inside = false;
+        }
+        let length = edge[0].mul_add(edge[0], edge[1] * edge[1]);
+        let t = if length > 0.0 {
+            (offset[0].mul_add(edge[0], offset[1] * edge[1]) / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        nearest = nearest.min((offset[0] - t * edge[0]).hypot(offset[1] - t * edge[1]));
+    }
+    if inside { 0.0 } else { nearest }
 }
 
 /// Where each strip's pieces go: row after row of the image's width, a strip
@@ -791,7 +962,7 @@ fn signed(value: u32) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{clockwise, convex_hull, corners, facing, polygon_area, resampled};
+    use super::{aspect, beyond, clockwise, convex_hull, corners, facing, polygon_area, resampled};
 
     #[test]
     fn a_square_hull_runs_clockwise_on_the_screen_with_its_four_corners() {
@@ -811,6 +982,49 @@ mod tests {
         let mut found = corners(&hull).to_vec();
         found.sort_unstable();
         assert_eq!(found, vec![0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn an_outline_is_as_long_over_its_width_as_its_smallest_enclosing_rectangle() {
+        let square = clockwise(convex_hull(&[
+            [0.0, 0.0],
+            [0.0, 10.0],
+            [10.0, 10.0],
+            [10.0, 0.0],
+        ]));
+        assert!((aspect(&square) - 1.0).abs() < 1e-9);
+        let band = clockwise(convex_hull(&[
+            [0.0, 0.0],
+            [0.0, 10.0],
+            [30.0, 10.0],
+            [30.0, 0.0],
+        ]));
+        assert!((aspect(&band) - 3.0).abs() < 1e-9);
+        let diagonal = clockwise(convex_hull(&[
+            [0.0, 0.0],
+            [30.0, 30.0],
+            [35.0, 25.0],
+            [5.0, -5.0],
+        ]));
+        assert!(
+            (aspect(&diagonal) - 6.0).abs() < 1e-9,
+            "{}",
+            aspect(&diagonal)
+        );
+    }
+
+    #[test]
+    fn a_point_is_beyond_a_clockwise_outline_only_outside_it() {
+        let square = clockwise(convex_hull(&[
+            [0.0, 0.0],
+            [0.0, 10.0],
+            [10.0, 10.0],
+            [10.0, 0.0],
+        ]));
+        assert!(beyond(&square, [5.0, 5.0]).abs() < f64::EPSILON);
+        assert!(beyond(&square, [10.0, 3.0]).abs() < f64::EPSILON);
+        assert!((beyond(&square, [13.0, 5.0]) - 3.0).abs() < 1e-9);
+        assert!((beyond(&square, [-3.0, -4.0]) - 5.0).abs() < 1e-9);
     }
 
     #[test]

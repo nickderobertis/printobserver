@@ -147,6 +147,9 @@ pub(crate) struct PlannedMemo {
     reached: BTreeSet<u32>,
     /// The change it is waiting at now.
     waiting: Option<Waiting>,
+    /// When it carried on from each change it has, by index: when its check
+    /// as it carried on was recorded.
+    resumed_at: BTreeMap<u32, Timestamp>,
 }
 
 /// One print's planned changes as its history records them, newest first.
@@ -162,6 +165,9 @@ fn memo_of(history: &[EventRecord]) -> PlannedMemo {
             });
         } else if let Some(Ok(done)) = event.payload_as::<FilamentChangePlannedResumedPayload>() {
             resumed.insert(done.change.index);
+            memo.resumed_at
+                .entry(done.change.index)
+                .or_insert(event.received_at);
         }
     }
     memo.waiting = memo
@@ -752,6 +758,8 @@ impl Supervisor {
         }
         if let Some(memo) = self.planned_memos().get_mut(&print.id) {
             memo.waiting = None;
+            memo.resumed_at
+                .insert(waiting.reached.change.index, event.received_at);
         }
         if let Some(images) = self.check_images.get() {
             images.restart_growth(print.id);
@@ -770,6 +778,23 @@ impl Supervisor {
             .inboxes()
             .claim_or_hand_over(print.id, arrival.clone())
             .then(|| PendingTurn::new(print.clone(), arrival, Vec::new())))
+    }
+
+    /// When a print carried on from its planned change numbered `index`, as
+    /// its check then was recorded; none when it has not, or its history
+    /// could not be read.
+    pub(crate) async fn planned_change_resumed_at(
+        &self,
+        print_id: PrintId,
+        index: u32,
+    ) -> Option<Timestamp> {
+        self.planned_memo(print_id)
+            .await
+            .ok()
+            .flatten()?
+            .resumed_at
+            .get(&index)
+            .copied()
     }
 
     /// Whether a print's scheduled check is due: not until one observation

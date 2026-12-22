@@ -17,7 +17,7 @@ use crate::traced::Ran;
 use crate::world::{PLANNED_CHANGES, Printer, TWO_COLOUR, World, committed_skill};
 
 use super::answers::{answered, at};
-use super::formats::{over_one_snapshot, the_two_renderings_agree};
+use super::formats::over_one_snapshot;
 use super::looking::{PATIENCE, wait_for};
 use super::running;
 use super::streaming::{documents, watch_with};
@@ -122,10 +122,18 @@ fn is_the_first_change_where(change: &Value, offset: u64) {
 /// its planned changes.
 fn status(world: &World, print_id: &str) -> Value {
     let asked = ["status", "--print-id", print_id];
-    let machine = running::command(world, &[&asked[..], &["--json"]].concat());
-    let plain = running::command(world, &asked);
     let read = operation("status").expect("a status operation");
-    the_two_renderings_agree(&machine, &plain, read, Answer::Success);
+    let (machine, plain) = over_one_snapshot(
+        |machine_readable| {
+            if machine_readable {
+                running::command(world, &[&asked[..], &["--json"]].concat())
+            } else {
+                running::command(world, &asked)
+            }
+        },
+        read,
+        Answer::Success,
+    );
     let lines = answered(&plain, false);
     for field in [
         "waiting",

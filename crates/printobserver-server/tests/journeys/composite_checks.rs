@@ -32,11 +32,13 @@ use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
 use printobserver_panels::compose::IMAGE_HEIGHT;
 use printobserver_panels::occlusion::QUEUED_MOVES;
+use printobserver_panels::sheet_edges::DIMMED;
 use printobserver_panels::{
-    BedPose, CameraCalibration, CheckImage, CheckImageInputs, compose_check_image,
+    BedPose, CameraCalibration, CheckImage, CheckImageInputs, SheetEdgesInputs,
+    compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
-use printobserver_server::check_images::not_grown_note;
+use printobserver_server::check_images::{moved_note, not_grown_note};
 use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
@@ -793,7 +795,7 @@ async fn scheduled_check_and_look(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {scheduled_at}, with this layer's planned toolpath drawn, panel 2 a close-up of \
-             the part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+             the part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
              drawing follows the bed, so a part off its drawn walls in panel 1 has moved unless \
              strongly shown otherwise; no later frame undoes that{said}"
         ),
@@ -826,7 +828,8 @@ async fn scheduled_check_and_look(
         look["image_note"],
         json!(format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this layer's planned toolpath \
-             drawn on the frame, panel 2 a close-up of the part, panel 3 the previous check's \
+             drawn on the frame, panel 2 a close-up of the part with nothing drawn, so any colour \
+             in it is plastic, panel 3 the previous check's \
              frame{said}"
         )),
         "{installer}: {look}"
@@ -906,7 +909,7 @@ async fn alert_check_after_a_restart(
         format!(
             "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
              {alerted_at}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-             part, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
+             part with nothing drawn, so any colour in it is plastic, panel 3 the last check's frame, captured {scheduled_at}; the camera holds \
              still and the drawing follows the bed, so a part off its drawn walls in panel 1, or \
              moved since panel 3, has moved unless strongly shown otherwise; no later frame \
              undoes that{said}; panel 1 is the printer's camera's own frame, taken as the \
@@ -1078,7 +1081,7 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             format!(
                 "the three-panel check image, 1024x{IMAGE_HEIGHT}: panel 1 this check's frame, captured \
                  {captured}, with this layer's planned toolpath drawn, panel 2 a close-up of the \
-                 part, panel 3 empty, no earlier frame at hand; the camera holds still and the \
+                 part with nothing drawn, so any colour in it is plastic, panel 3 empty, no earlier frame at hand; the camera holds still and the \
                  drawing follows the bed, so a part off its drawn walls in panel 1 has moved \
                  unless strongly shown otherwise; no later frame undoes that{said}; panel 1 is the printer's camera's own frame, taken as the detector's \
                  alert arrived, not the detector's picture"
@@ -1540,7 +1543,7 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
                 && note.contains("no print is named")
                 && note.ends_with(
-                    "no sheet was found in it, so no close-up of the sheet's edges is shown"
+                    "no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown"
                 ),
             "{installer}: {look}"
         );
@@ -1554,14 +1557,74 @@ async fn a_look_at_the_printer_answers_the_whole_frame_saying_no_print_is_named(
 /// A look at the printer of a recorded start-check frame, whose camera the
 /// configured calibration does not fit, answers the whole frame over a
 /// close-up of the sheet's edges and clips, located in the frame itself: the
-/// bed check before a start sees the purge strand by the right clip enlarged.
+/// bed check before a start sees the purge strand by the right clip enlarged,
+/// and the frame dimmed beyond the sheet and its clips, the note saying only
+/// what lies on them counts.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_frame() {
-    let bytes = slice("jar-top-petg.gcode");
-    let shot = frame(
+    looks_at_the_printer(
         "bed-clear-check",
         "clear-04-heating-before-first-layer-2044.jpg",
-    );
+        true,
+    )
+    .await;
+}
+
+/// A look at the printer of a recorded frame of a sheet partly behind the
+/// gantry — its lit band's edge along the gantry showing no step, or the
+/// gantry's lit belt taken in with it — finds the sheet but not its whole
+/// outline: panel 1 is the frame with
+/// nothing dimmed, so the sheet the gantry leaves in view on its far side is
+/// shown as brightly as the rest, and the note says sheet a part could sit on
+/// is hidden, so the frame cannot show the bed clear.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_a_sheet_partly_behind_the_gantry_dims_nothing_and_says_so() {
+    for file in [
+        "partial-smooth-pei-20261031-164529.jpg",
+        "partial-textured-20261031-162215.jpg",
+        "partial-textured-20261008-140612.jpg",
+    ] {
+        looks_at_the_printer("bed-and-sheet-check", file, false).await;
+    }
+}
+
+/// A look at the printer of a clear textured sheet blown to white by glare
+/// beside the connector finds its whole outline, and its line says only what
+/// lies on the sheet counts and nothing of sheet hidden: glare is lit sheet.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_look_at_a_clear_sheet_under_glare_calls_none_of_it_hidden() {
+    looks_at_the_printer(
+        "bed-and-sheet-check",
+        "clear-textured-20261010-061436.jpg",
+        true,
+    )
+    .await;
+}
+
+/// Take a look at the printer whose camera serves one recorded frame, through
+/// each installer, and hold its image and its line to the frame: dimmed beyond
+/// the sheet and its clips exactly when `dimmed`.
+async fn looks_at_the_printer(case: &str, file: &str, dimmed: bool) {
+    let bytes = slice("jar-top-petg.gcode");
+    let shot = frame(case, file);
+    let ending = if dimmed {
+        "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts"
+    } else {
+        "; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed"
+    };
+    let whole = image::load_from_memory(&shot)
+        .expect("the frame decodes")
+        .to_luma8();
+    let height = whole.height() * 1280 / whole.width();
+    let whole =
+        image::imageops::resize(&whole, 1280, height, image::imageops::FilterType::Triangle);
+    let located = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &shot,
+        calibration: None,
+    })
+    .expect("the frame decodes")
+    .expect("the sheet is located in the frame");
+    assert_eq!(located.outline_whole, dimmed, "{file}");
     for installer in INSTALLERS {
         let journey = Journey::new(installer, &bytes, 0);
         journey.octoprint.reports("Operational", JobScript::idle());
@@ -1587,7 +1650,8 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         let note = look["image_note"].as_str().unwrap_or_default();
         assert!(
             note.starts_with("the whole camera frame, scaled to fit 1280x720")
-                && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale"),
+                && note.contains("as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale")
+                && note.ends_with(ending),
             "{installer}: {look}"
         );
         let shown = image::load_from_memory(
@@ -1596,21 +1660,35 @@ async fn a_look_at_the_printer_shows_the_sheets_edges_close_up_under_the_whole_f
         )
         .expect("the look's image decodes")
         .to_luma8();
-        let whole = image::load_from_memory(&shot)
-            .expect("the frame decodes")
-            .to_luma8();
         assert_eq!(shown.width(), 1280, "{installer}");
-        assert!(shown.height() > 32 + 720 + 32, "{installer}: no close-up");
-        let (mut off, mut samples) = (0.0, 0.0);
-        for y in (0..720).step_by(9) {
+        assert!(
+            shown.height() > 32 + height + 32,
+            "{installer}: no close-up"
+        );
+        let (mut kept, mut beyond) = ((0.0, 0.0), (0.0, 0.0));
+        for y in (0..height).step_by(9) {
             for x in (0..1280).step_by(9) {
-                off += (f64::from(shown.get_pixel(x, y + 32).0[0])
-                    - f64::from(whole.get_pixel(x, y).0[0]))
-                .abs();
-                samples += 1.0;
+                let frame = f64::from(whole.get_pixel(x, y).0[0]);
+                let panel = f64::from(shown.get_pixel(x, y + 32).0[0]);
+                let point = [
+                    (f64::from(x) + 0.5) / located.whole_scale,
+                    (f64::from(y) + 0.5) / located.whole_scale,
+                ];
+                if dimmed && located.outside_the_clips(point) {
+                    beyond = (beyond.0 + (panel - frame * DIMMED).abs(), beyond.1 + 1.0);
+                } else {
+                    kept = (kept.0 + (panel - frame).abs(), kept.1 + 1.0);
+                }
             }
         }
-        assert!(off / samples < 4.0, "{installer}: panel 1 is not the frame");
+        assert!(
+            kept.1 > 0.0 && kept.0 / kept.1 < 4.0,
+            "{installer}: panel 1 is not the frame where nothing is dimmed"
+        );
+        assert!(
+            !dimmed || (beyond.1 > 0.0 && beyond.0 / beyond.1 < 4.0),
+            "{installer}: panel 1 is not dimmed beyond the sheet and its clips"
+        );
         started.server.stop().await;
     }
 }
@@ -1812,6 +1890,75 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
         !record.exists()
     })
     .await;
+    started.server.stop().await;
+}
+
+/// The jar top that came loose at about Z 10 mm and was pushed right under
+/// the head.
+const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
+
+/// A check whose frame shows this layer's walls over bare sheet where the
+/// previous check's frame had the jar top is told the part is off its walls,
+/// its place empty, naming that check's frame; the check before it, over the
+/// part in its place, is told nothing of the part's place.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
+    let bytes = slice("jar-top-brim.gcode");
+    let calibration = committed();
+    let installer = INSTALLERS[0];
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(&bytes, &spool.path().join("index.gcode"));
+    // The positions the print recorded for each frame
+    // (`crates/printobserver-panels/tests/fixtures/frames.json`), in the
+    // slice it printed byte for byte.
+    let (in_place, moved) = (1_609_341, 1_889_117);
+    let journey = Journey::new(installer, &bytes, position_at(&index, bytes.len(), 1.8));
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+        position_at(&index, bytes.len(), 1.8),
+    )
+    .await;
+    assert!(
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "the jar top's first layers pass: {verdict:?}"
+    );
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-026-obs-193913-p40.2.jpg")),
+        ])
+        .await,
+        calibration: Some(calibration.clone()),
+        snapshot: true,
+    };
+    let detector =
+        ScriptedHost::answering(vec![Scripted::frame(marked_frame_of(DETECTOR_PICTURE))]).await;
+    journey.at(in_place);
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+
+    alert(&started.server, &detector.url()).await;
+    let first = read_handed(&journey.runs(1).await[0]);
+    assert!(
+        first.note.starts_with("the three-panel check image")
+            && !first.note.contains("its place is empty"),
+        "the check over the part in its place is told nothing of its place: {}",
+        first.note
+    );
+    let first_at = first
+        .frame_captured_at
+        .expect("the alert's situation says when its frame was captured");
+
+    journey.at(moved);
+    alert(&started.server, &detector.url()).await;
+    let second = read_handed(&journey.runs(2).await[1]);
+    assert!(
+        second.note.contains(&moved_note(first_at)),
+        "the check over the walls left bare is told the part moved since the frame before: {}",
+        second.note
+    );
     started.server.stop().await;
 }
 
@@ -2208,7 +2355,7 @@ fn the_probe_prints_the_result_of_the_run_it_asked_for() {
     let system = system_of(&with_image);
     assert!(
         system.ends_with(printobserver_oneharness::TOOL_FRAMING)
-            && system.starts_with("# Supervising a 3D print"),
+            && system.starts_with("# Supervising a print"),
         "the system text is not the skill and the tool framing:\n{system}"
     );
 

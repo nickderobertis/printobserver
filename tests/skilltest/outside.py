@@ -36,6 +36,8 @@ MILESTONE_WORDS = {
 }
 #: What the watch's line says printobserver's agent last decided.
 LATEST_VERDICT = "still clean"
+#: Where the outside supervisor's home, harness and records are laid out, under the replay's.
+OUTSIDE_ROOT = "outside"
 #: A conversation's name: this and the case's name.
 SESSION_PREFIX = "outside-"
 
@@ -59,7 +61,7 @@ class Outside:
     def __init__(self, replay: Replay, target: list[str]) -> None:
         """Lay its home out beside the replay's install, the skill installed in it."""
         self.replay = replay
-        root = replay.root / "outside"
+        root = replay.root / OUTSIDE_ROOT
         self.session = SessionName(f"{SESSION_PREFIX}{replay.case.name}")
         self.agent = OperatorAgent(
             home=root / "home",

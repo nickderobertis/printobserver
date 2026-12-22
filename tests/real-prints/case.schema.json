@@ -205,8 +205,13 @@
           }
         },
         "states_image_fallback": {
-          "description": "Whether the check's assessment tells the person why its image is the whole frame. True at the first check the server gives a reason: its summary names the `image_fallback` code the check's situation gave and quotes its message. False at a later check given that same reason: none of its summary, did and why names that code or that message again. Absent leaves what the assessment says of it unjudged. Only a check its situation gives an `image_fallback` may say either.",
+          "description": "Whether the server's record of the check's answer tells the person why its image is the whole frame, whatever the agent wrote. True at the first check the server gives a reason: its `agent_assessment` record's `check_image.fallback` carries the code and message the check's situation gave, word for word. False at a later check given that same reason: that record carries no fallback. Absent leaves the record unjudged on it. Only a check its situation gives an `image_fallback`, or one an earlier check told it, may say either.",
           "type": "boolean"
+        },
+        "resumed_before_s": {
+          "description": "Only on an alert: how many seconds before it a person paused the print and resumed it through printobserver, as the operator, the job standing where it stood since. The replay makes both requests while the turn before still holds the print, then waits this long before the alert.",
+          "type": "integer",
+          "minimum": 1
         },
         "event_id": {
           "description": "Present exactly when the trigger is recorded_alert: the id of an obico_failure_alert event in this case's printobserver-history.json.",
@@ -265,6 +270,10 @@
         {
           "if": { "not": { "properties": { "milestone": { "const": "end" } }, "required": ["milestone"] } },
           "then": { "not": { "required": ["frame_layers_before_milestone"] } }
+        },
+        {
+          "if": { "properties": { "trigger": { "enum": ["recorded_alert", "synthetic_alert"] } } },
+          "else": { "not": { "required": ["resumed_before_s"] } }
         },
         {
           "if": { "properties": { "trigger": { "const": "recorded_alert" } } },

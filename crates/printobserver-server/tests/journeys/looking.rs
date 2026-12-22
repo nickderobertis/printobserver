@@ -349,8 +349,15 @@ async fn a_lossless_png_frame_is_kept_and_drawn_on_as_a_jpeg_one_is() {
 }
 
 /// A look at the printer's image of a recorded frame: the frame itself, scaled
-/// to 1280 wide under a band naming it, over a close-up of its sheet's edges.
+/// to 1280 wide under a band naming it — as it is on the sheet and its clips,
+/// and dimmed beyond them — over a close-up of its sheet's edges.
 fn is_the_frame_over_its_sheets_edges(shown: &[u8], frame: &[u8]) {
+    let located = printobserver_panels::sheet_edges(&printobserver_panels::SheetEdgesInputs {
+        frame_jpeg: frame,
+        calibration: None,
+    })
+    .expect("the recorded frame decodes")
+    .expect("the sheet is located in the recorded frame");
     let shown = image::load_from_memory(shown)
         .expect("the look's image decodes")
         .to_luma8();
@@ -370,15 +377,24 @@ fn is_the_frame_over_its_sheets_edges(shown: &[u8], frame: &[u8]) {
     let (mut off, mut samples) = (0.0, 0.0);
     for y in (0..height).step_by(9) {
         for x in (0..1280).step_by(9) {
+            let point = [
+                (f64::from(x) + 0.5) / located.whole_scale,
+                (f64::from(y) + 0.5) / located.whole_scale,
+            ];
+            let share = if located.outline_whole && located.outside_the_clips(point) {
+                printobserver_panels::sheet_edges::DIMMED
+            } else {
+                1.0
+            };
             off += (f64::from(shown.get_pixel(x, y + 32).0[0])
-                - f64::from(frame.get_pixel(x, y).0[0]))
-            .abs();
+                - f64::from(frame.get_pixel(x, y).0[0]) * share)
+                .abs();
             samples += 1.0;
         }
     }
     assert!(
         off / samples < 4.0,
-        "panel 1 is {} grey levels off the frame",
+        "panel 1 is {} grey levels off the frame, dimmed beyond its sheet and clips",
         off / samples
     );
 }

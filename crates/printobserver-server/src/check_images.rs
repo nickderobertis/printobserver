@@ -17,6 +17,14 @@
 //! had them, carried down with the bed, the line says so
 //! ([`not_grown_note`]): a stall shows as a few pixels between a drawn line
 //! and a part's top, which the eye misreads, and the measurement does not.
+//!
+//! It is measured against the previous check's frame, panel 3's, as well
+//! ([`printobserver_panels::place`]). When this layer's sent walls in view lie
+//! on bare sheet where that frame had the part, the line says so
+//! ([`moved_note`]): a part pushed off its walls was once read as a head in the
+//! way, and once as nothing new just after a person resumed the print. Nothing
+//! is said when the measurement finds no such thing or cannot tell: it never
+//! says a part is in place.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -80,12 +88,17 @@ impl WholeFrames {
 
 impl WholeFrames {
     /// Where the image of one stored frame with its sheet's edges is written.
-    fn sheet_edges_destination(&self, frame: &Path) -> PathBuf {
+    ///
+    /// The image whose panel 1 is dimmed beyond the sheet and the one whose is
+    /// not are named apart, so an image already written is answered with the
+    /// line that says which it is.
+    fn sheet_edges_destination(&self, frame: &Path, dimmed: bool) -> PathBuf {
         let scaled = self.destination(frame);
         let stem = scaled
             .file_stem()
             .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        self.directory.join(format!("{stem}-sheet-edges.jpg"))
+        let kind = if dimmed { "" } else { "-undimmed" };
+        self.directory.join(format!("{stem}{kind}-sheet-edges.jpg"))
     }
 }
 
@@ -240,7 +253,7 @@ impl core::fmt::Display for WholeFrameReason {
                 formatter,
                 "the print's first-layer alignment is inconclusive on the frame judged last: {}, so a later check's frame is judged again; this is no evidence of a defect",
                 match why {
-                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame: bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is",
+                    InconclusiveReason::Covered => "the toolhead covers the part, which sits hidden under the head on this frame",
                     InconclusiveReason::NotClearlyFound => "the printed first layer was not clearly found",
                 }
             ),
@@ -276,6 +289,13 @@ pub const CALIBRATION_STALE: &str = "the camera has moved since its calibration,
 /// is.
 pub const UNSEEN_RISE_BOUND_MM: f64 = 5.0;
 
+/// Where the line of a whole frame shown because the toolhead covers the part
+/// says the part belongs, outside the reason itself: the reason is told once
+/// a print and named no more, and this stays on every check it holds for. On
+/// the live print the agent read bare sheet beside the head as a part gone,
+/// and on the two-colour print it took the open sheet for the part's place.
+pub const COVERED_CLAUSE: &str = "; the part's planned place is under the head, so open sheet elsewhere is not where it belongs, and bare sheet beside the head alone is no sign the part is gone, but a part seen moved, loose or in spaghetti is";
+
 /// The line saying a check was shown the whole frame, and why.
 ///
 /// A whole frame shown because the camera moved since its calibration, or
@@ -290,23 +310,48 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
         ),
         _ => String::new(),
     };
+    let covered = if matches!(
+        reason,
+        WholeFrameReason::AlignmentInconclusive(InconclusiveReason::Covered)
+    ) {
+        COVERED_CLAUSE
+    } else {
+        ""
+    };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{bound}"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{covered}{bound}"
     )
 }
 
 /// What the line of a look at the printer adds when the frame shows no sheet
 /// to cut a close-up of its edges from.
-pub const NO_SHEET_CLAUSE: &str =
-    "; no sheet was found in it, so no close-up of the sheet's edges is shown";
+pub const NO_SHEET_CLAUSE: &str = "; no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown";
+
+/// What the line of a look at the printer ends with when the sheet's whole
+/// outline was found, and panel 1 is dimmed beyond it.
+pub const DIMMED_CLAUSE: &str = "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts";
+
+/// What the line of a look at the printer ends with when a sheet was found but
+/// not its whole outline — part of it behind the gantry, say — and panel 1 is
+/// dimmed nowhere. It says outright that sheet is hidden: an agent left to
+/// weigh a beam across the sheet against a beam over its rim once started a
+/// print over sheet the gantry hid. Over every recorded start frame the whole
+/// outline is found on each clear bed and on no part-hidden one.
+pub const NOT_WHOLE_CLAUSE: &str = "; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed";
 
 /// The line saying a look at the printer was shown the whole frame over a
-/// close-up of the sheet's edges and clips. It begins as every whole frame's
-/// line does, because panel 1 is that frame, scaled the same way.
+/// close-up of the sheet's edges and clips, and whether panel 1 is dimmed
+/// beyond the sheet and its clips. It begins as every whole frame's line
+/// does, because panel 1 is that frame, scaled the same way.
 #[must_use]
-pub fn sheet_edges_note(reason: &WholeFrameReason) -> String {
+pub fn sheet_edges_note(reason: &WholeFrameReason, dimmed: bool) -> String {
+    let dimming = if dimmed {
+        DIMMED_CLAUSE
+    } else {
+        NOT_WHOLE_CLAUSE
+    };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down{dimming}"
     )
 }
 
@@ -314,6 +359,27 @@ pub fn sheet_edges_note(reason: &WholeFrameReason) -> String {
 /// means: an agent shown a part off its walls otherwise explains the
 /// difference as the camera or the bed having shifted in view.
 const CAMERA_HOLDS: &str = "the camera holds still and the drawing follows the bed, so ";
+
+/// The share of a layer's path, in whole percent, at or above which the head
+/// and gantry are said to be able to hide the part: nearly all of it lies
+/// where the head may stand, so a frame may show too little of it to judge
+/// whether it is there or has risen.
+pub const PART_HIDDEN_PERCENT: u8 = 90;
+
+/// What a check's note says first when the head and gantry may hide the part:
+/// that a part the frame does not show is neither of the two things an agent
+/// shown a covered part otherwise reads into it, and whose word decides them.
+///
+/// The share is measured over every place along the queued moves the head may
+/// stand, not where the frame shows it, so the part is often in plain view: the
+/// note never says it is hidden, and says plastic in view is judged, its colour
+/// included, so a part shown plainly the wrong colour is not read as hidden.
+#[must_use]
+pub fn part_hidden_note(hidden_percent: u8) -> String {
+    format!(
+        "the head may hide the part: wherever along its queued moves the head stands, the head/gantry may cover {hidden_percent}% of this layer, so a part this frame does not show is neither missing nor not risen; only the server's own measurement can say either; plastic in view, in panel 2 above all, is judged as ever, its colour included; "
+    )
+}
 
 /// The line saying a check or a look was shown the three-panel image of the
 /// frame captured at `current_at`, beside the frame `previous_at` names: panel
@@ -326,12 +392,20 @@ const CAMERA_HOLDS: &str = "the camera holds still and the drawing follows the b
 /// later frame undoes it. A turn handed a check's image decides on it, with no look to
 /// stall on, so this is what it decides from. A look's says only what each
 /// panel is.
+///
+/// A check whose layer the head and gantry hide at least [`PART_HIDDEN_PERCENT`]
+/// of, by `hidden_percent`, has no part in view to hold against its walls: its
+/// note says so first, in [`part_hidden_note`], and leaves out what a part off
+/// its walls means.
 #[must_use]
 pub fn composite_note(
     made_for: ImageUse,
     current_at: Timestamp,
     previous_at: Option<Timestamp>,
+    hidden_percent: Option<u8>,
 ) -> String {
+    let hidden =
+        hidden_percent.filter(|share| made_for == ImageUse::Check && *share >= PART_HIDDEN_PERCENT);
     let (current, previous, moved) = match (made_for, previous_at) {
         (ImageUse::Look, at) => (
             "this layer's planned toolpath drawn on the frame".to_owned(),
@@ -361,12 +435,22 @@ pub fn composite_note(
             ),
         ),
     };
+    let (first, moved) = match hidden {
+        Some(share) => (part_hidden_note(share), String::new()),
+        None => (String::new(), moved),
+    };
     format!(
-        "{COMPOSITE_NOTE}, {}x{}: panel 1 {current}, panel 2 a close-up of the part, {previous}{moved}",
+        "{COMPOSITE_NOTE}, {}x{}: {first}panel 1 {current}, panel 2 {PANEL_TWO}, {previous}{moved}",
         printobserver_panels::compose::PANEL_WIDTH,
         printobserver_panels::compose::IMAGE_HEIGHT
     )
 }
+
+/// What a three-panel image's line says panel 2 is: a close-up with nothing
+/// drawn on it, so a turn never reads its colour as the plan's drawing in
+/// panel 1, as the bubbler's red walls were read on the live print.
+pub const PANEL_TWO: &str =
+    "a close-up of the part with nothing drawn, so any colour in it is plastic";
 
 /// What a check's line adds when the measurement finds the parts this layer
 /// lays have not grown since the frame captured at `since`, `rise_mm` lower in
@@ -378,11 +462,42 @@ pub fn not_grown_note(since: Timestamp, rise_mm: f64) -> String {
     )
 }
 
+/// What a check's line adds when this layer's sent walls in view lie on bare
+/// sheet where the check frame captured at `since` had the part: the skill's
+/// own words for a moved part, `off its walls or place`.
+#[must_use]
+pub fn moved_note(since: Timestamp) -> String {
+    format!(
+        "; measured against the check frame captured {since}: this layer's walls in view lie on bare sheet where that frame had the part, so the part is off its walls and its place is empty: it has moved"
+    )
+}
+
 /// The print's height in its plan at a check's position.
 fn plan_z(plan: &PlanPosition) -> Option<f64> {
     plan.index
         .layer_at(plan.file_position_bytes)
         .and_then(|layer| plan.index.layer_z_mm(layer))
+}
+
+/// What a check's line adds of whether the part left its place since the
+/// previous check's frame, captured at `since`: the [`moved_note`] when the
+/// measurement finds it did, and nothing otherwise. Each measurement made is
+/// said on the log.
+fn moved_clause(
+    print_id: PrintId,
+    composed: &CheckImage,
+    since: Option<Timestamp>,
+) -> Option<String> {
+    let (place, since) = (composed.place?, since?);
+    let moved = place.moved();
+    eprintln!(
+        "printobserver: print {print_id}: place against the check frame captured {since}: {} of {} samples that had the part show bare sheet, of {} read: {}",
+        place.emptied,
+        place.had_part,
+        place.samples,
+        if moved { "moved" } else { "no verdict" }
+    );
+    moved.then(|| moved_note(since))
 }
 
 /// What a check image is composed from, beyond the frames: the print's plan at
@@ -662,8 +777,13 @@ impl PanelImages {
     /// camera's own frame, which alone its calibration can fit.
     fn printer_look(&self, frame: &Path, own_camera: bool) -> Result<ShownImage, String> {
         let reason = WholeFrameReason::NoPrint;
-        let destination = self.whole.sheet_edges_destination(frame);
-        if !destination.is_file() {
+        let written = [true, false]
+            .into_iter()
+            .map(|dimmed| (self.whole.sheet_edges_destination(frame, dimmed), dimmed))
+            .find(|(destination, _)| destination.is_file());
+        let (destination, dimmed) = if let Some(written) = written {
+            written
+        } else {
             let bytes = std::fs::read(frame)
                 .map_err(|error| format!("{} is unreadable: {error}", frame.display()))?;
             let calibration = if own_camera {
@@ -678,7 +798,13 @@ impl PanelImages {
                 calibration,
             });
             match made {
-                Ok(Some(edges)) => write_image(&self.whole.directory, &destination, &edges.jpeg)?,
+                Ok(Some(edges)) => {
+                    let destination = self
+                        .whole
+                        .sheet_edges_destination(frame, edges.outline_whole);
+                    write_image(&self.whole.directory, &destination, &edges.jpeg)?;
+                    (destination, edges.outline_whole)
+                }
                 Ok(None) => {
                     let mut shown = self.whole_frame(frame, &reason)?;
                     shown.note = shown.note.map(|note| format!("{note}{NO_SHEET_CLAUSE}"));
@@ -689,13 +815,13 @@ impl PanelImages {
                 // gave; one that is is shown as any image that cannot be made.
                 Err(error) => return Err(error.to_string()),
             }
-        }
+        };
         Ok(ShownImage {
             fallback: Some(ImageFallback {
                 code: reason.code(),
                 message: reason.to_string(),
             }),
-            ..ShownImage::plain(destination, Some(sheet_edges_note(&reason)))
+            ..ShownImage::plain(destination, Some(sheet_edges_note(&reason, dimmed)))
         })
     }
 
@@ -837,8 +963,15 @@ impl PanelImages {
             shown.made_for,
             shown.captured_at,
             earlier.as_ref().map(|(_, at)| *at),
+            composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
+        if shown.made_for == ImageUse::Check
+            && let Some(clause) =
+                moved_clause(print_id, &composed, earlier.as_ref().map(|(_, at)| *at))
+        {
+            note.push_str(&clause);
+        }
         if shown.made_for == ImageUse::Check
             && let Some(clause) = self.growth_clause(print_id, plan, &current, url, calibration)
         {
@@ -846,6 +979,7 @@ impl PanelImages {
         }
         Ok(Ok(ShownImage {
             composite: true,
+            earlier_captured_at: earlier.as_ref().map(|(_, at)| *at),
             ..ShownImage::plain(destination, Some(note))
         }))
     }

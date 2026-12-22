@@ -1,11 +1,11 @@
-//! What the printer says and prints in the printer-stop journeys.
+//! What the printer says and prints in the printer-stop and resume journeys.
 //!
-//! **Every value here is synthetic.** Nothing is recorded from a print. Each
-//! terminal line is written by hand in the format Prusa's firmware 6.8.1 prints
-//! it, shown the way `OctoPrint` 1.11.8's terminal shows a line it received
-//! (`Recv: ` before it). The G-code is generated in `PrusaSlicer`'s syntax, not
-//! sliced. A recorded excerpt can later sit beside these as a constant of its
-//! own, and a journey can drive it the same way.
+//! **Every value here is synthetic but the two recorded excerpts**,
+//! [`RECORDED_STALL`] and [`RECORDED_CONTINUE`], which say so where they are
+//! declared. Each synthetic terminal line is written by hand in the format
+//! Prusa's firmware 6.8.1 prints it, shown the way `OctoPrint` 1.11.8's
+//! terminal shows a line it received (`Recv: ` before it). The G-code is
+//! generated in `PrusaSlicer`'s syntax, not sliced.
 
 use core::fmt::Write as _;
 
@@ -34,6 +34,26 @@ pub const BUSY_PAUSED_FOR_USER: &str = "Recv: echo:busy: paused for user";
 
 /// Synthetic: a position report for the head parked at the stall.
 pub const PARKED: &str = "Recv: X:242.00 Y:-9.00 Z:29.00 E:0.00 Count A:0 B:0 Z:0";
+
+/// Recorded from a real PETG print on a Prusa CORE One, as `OctoPrint`
+/// showed the lines the printer sent, in the order they arrived: its
+/// extruder motor stalls, it lowers the bed 50 mm and parks the head, the job
+/// reading `Printing` throughout.
+pub const RECORDED_STALL: [&str; 4] = [
+    "Recv: E-motor stall detected",
+    "Recv: X:94.83 Y:74.69 Z:69.00 E:91.75 Count A:17222 B:2046 Z:27824",
+    "Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636",
+    "Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636",
+];
+
+/// Recorded from the same print, following [`RECORDED_STALL`]: a person
+/// clears the filament and presses Continue at the printer's screen, and the
+/// head returns to the part at layer height 19.
+pub const RECORDED_CONTINUE: [&str; 3] = [
+    "Recv: X:202.00 Y:-13.00 Z:69.00 E:41.75 Count A:19200 B:21841 Z:27636",
+    "Recv: X:94.83 Y:74.69 Z:69.00 E:89.75 Count A:17222 B:2046 Z:27824",
+    "Recv: X:92.15 Y:77.17 Z:19.00 E:99.94 Count A:17201 B:1523 Z:7827",
+];
 
 /// Synthetic: the firmware asking its host to pause.
 pub const HOST_PAUSE: &str = "Recv: // action:pause";

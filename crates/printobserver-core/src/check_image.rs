@@ -86,6 +86,10 @@ pub struct ShownImage {
     pub composite: bool,
     /// Why it is the whole frame, when it is and what made it gave a reason.
     pub fallback: Option<ImageFallback>,
+    /// When the earlier check's frame panel 3 shows was captured, for the
+    /// three-panel image showing one; none for an empty panel 3 or a whole
+    /// frame.
+    pub earlier_captured_at: Option<Timestamp>,
     /// What was judged of the frame making the image, each to be appended to
     /// the request's print's history in this order. Each names the stored
     /// frame it was made on.
@@ -101,6 +105,7 @@ impl ShownImage {
             note,
             composite: false,
             fallback: None,
+            earlier_captured_at: None,
             records: Vec::new(),
         }
     }
@@ -232,6 +237,39 @@ impl Supervisor {
         self.camera_check_record(named).await.ok().flatten()
     }
 
+    /// What a check's line says of loose filament after a planned colour
+    /// change: on that change's own check, and while the earlier check it is
+    /// compared with is no later than that one — for a three-panel image its
+    /// panel 3, empty or a frame captured no later than the change's own check
+    /// was recorded ([`CHANGE_WASTE_CLAUSE`]); for a whole frame the print's
+    /// previous check, which it must have had
+    /// ([`WHOLE_FRAME_WASTE_CLAUSE`]). Nothing before any colour change, or
+    /// when the print carried on is not known.
+    pub(crate) async fn change_waste_clause(
+        &self,
+        print_id: PrintId,
+        plan: &PlanPosition,
+        kind: ImageKind,
+        earlier_captured_at: Option<Timestamp>,
+        at_change: bool,
+    ) -> Option<&'static str> {
+        let clause = match kind {
+            ImageKind::ThreePanel => CHANGE_WASTE_CLAUSE,
+            ImageKind::WholeFrame => WHOLE_FRAME_WASTE_CLAUSE,
+        };
+        let change = colour_change_read(plan)?;
+        if at_change {
+            return Some(clause);
+        }
+        let resumed_at = self.planned_change_resumed_at(print_id, change).await?;
+        let predates = |earlier: Timestamp| earlier <= resumed_at;
+        match kind {
+            ImageKind::ThreePanel => earlier_captured_at.is_none_or(predates),
+            ImageKind::WholeFrame => earlier_captured_at.is_some_and(predates),
+        }
+        .then_some(clause)
+    }
+
     /// Install what makes every check's image. The first installation stands;
     /// answers whether this one did.
     pub fn install_check_images(&self, images: std::sync::Arc<dyn CheckImages>) -> bool {
@@ -318,4 +356,104 @@ impl Supervisor {
         }
         Some(shown)
     }
+}
+
+/// How far past a planned colour change a whole frame's colour is watched
+/// rather than judged: its new layers are a thin band a whole frame shows too
+/// small to judge until they pass this height.
+pub const WHOLE_FRAME_COLOUR_WATCHED_MM: f64 = 5.0;
+
+/// The last planned colour change a job standing at `position` has read
+/// the line of.
+fn last_colour_change(
+    index: &GcodeIndex,
+    position: u64,
+) -> Option<crate::gcode_index::PlannedChange> {
+    index
+        .planned_changes()
+        .into_iter()
+        .filter(|change| change.kind == crate::gcode_index::PlannedChangeKind::ColorChange)
+        .take_while(|change| change.offset_bytes <= position)
+        .last()
+}
+
+/// The index of the last planned colour change a job standing at a plan
+/// position has read the line of; none before any.
+#[must_use]
+pub fn colour_change_read(plan: &PlanPosition) -> Option<u32> {
+    last_colour_change(&plan.index, plan.file_position_bytes).map(|change| change.index)
+}
+
+/// What a three-panel image's line says of loose filament when panel 3 is no
+/// later than the check the print was given as it carried on from its last
+/// planned colour change: that check's frame is taken as the job moves on,
+/// before the change's purge waste is dropped, so against it all of that waste
+/// looks new.
+pub const CHANGE_WASTE_CLAUSE: &str = "; panel 3 is no later than the colour change's own check, \
+     so loose filament on the sheet or its clips that panel 3 does not show was left by the \
+     change, however much there is: no defect";
+
+/// What a whole frame's line says of loose filament when the print's previous
+/// check is no later than its last planned colour change's own check, or this
+/// is that check: as [`CHANGE_WASTE_CLAUSE`] says of panel 3, but of the check
+/// before, which a whole frame does not show. Replayed, the agent paused the
+/// planned black of the two-colour print over the change's purge loops, read
+/// against its memory of the checks before the change as grown.
+pub const WHOLE_FRAME_WASTE_CLAUSE: &str = "; the check before this is no later than the colour \
+     change's own, so loose filament on the sheet or its clips that check did not show was left \
+     by the change, however much there is: no defect";
+
+/// What a check's line says in place of a whole-frame reason an earlier check
+/// of the print already told its turn, whose code and message it then omits.
+pub const TOLD_FALLBACK: &str = "of the reason an earlier check already told";
+
+/// What a check's image line says of colour after a planned colour change:
+/// the millimetres and layers printed since the last colour change the job
+/// has read, the colour that change loads, and whether colour is judged on
+/// this check — never on the change's own check, whose few new layers are too
+/// few to judge; on a three-panel check after it, always; and on a whole frame
+/// only once those layers pass [`WHOLE_FRAME_COLOUR_WATCHED_MM`]. Nothing
+/// before any colour change has been read, so a print that has made none is
+/// told none of it.
+#[must_use]
+pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> Option<String> {
+    let position = plan.file_position_bytes;
+    let index = &plan.index;
+    let change = last_colour_change(index, position)?;
+    let first = usize::try_from(change.layer).ok()?;
+    let below_mm = first
+        .checked_sub(2)
+        .and_then(|below| index.layer_z_mm(crate::toolpath::LayerRef::of_index(below)))
+        .unwrap_or(0.0);
+    let (layers, mm) = match index.layer_at(position) {
+        Some(now) if now.index() + 1 >= first => {
+            let top = index.layer_z_mm(now).unwrap_or(change.z_mm);
+            (now.index() + 2 - first, (top - below_mm).max(0.0))
+        }
+        _ => (0, 0.0),
+    };
+    let colour = change
+        .color
+        .unwrap_or_else(|| "the colour the change loads, which the file does not name".to_owned());
+    let judged = format!(
+        "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
+    );
+    let verdict = if at_change {
+        "these new layers are too few to judge, so colour is not judged on this check: \
+         answer disposition watch, whatever the colour looks, pausing on no colour"
+            .to_owned()
+    } else if kind == ImageKind::WholeFrame && mm <= WHOLE_FRAME_COLOUR_WATCHED_MM {
+        format!(
+            "on a whole frame colour is not judged until the new layers pass \
+             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: colour off plan is answered disposition \
+             watch, not paused"
+        )
+    } else {
+        judged
+    };
+    let layer_word = if layers == 1 { "layer" } else { "layers" };
+    Some(format!(
+        "; since the planned colour change at layer {}, {mm:.1} mm and {layers} {layer_word} have printed, planned {colour}; {verdict}",
+        change.layer
+    ))
 }

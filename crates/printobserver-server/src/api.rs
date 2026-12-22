@@ -618,6 +618,27 @@ impl<S: Send + Sync> axum::extract::FromRequestParts<S> for PrintPath {
     }
 }
 
+/// A query this server could not read, refused in its own error shape under
+/// the status the rejection carries and in its own words, so the parameter
+/// missing or wrong is named to whoever asked rather than answered as plain text.
+pub(crate) struct Params<T>(pub(crate) T);
+
+impl<S: Send + Sync, T: printobserver_types::serde::de::DeserializeOwned>
+    axum::extract::FromRequestParts<S> for Params<T>
+{
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        match Query::<T>::from_request_parts(parts, state).await {
+            Ok(Query(params)) => Ok(Self(params)),
+            Err(rejected) => Err(refusal(rejected.status(), rejected.body_text())),
+        }
+    }
+}
+
 /// The status a store refusal is answered under.
 pub(crate) fn store_status(error: &StoreError) -> StatusCode {
     match error {
@@ -663,7 +684,7 @@ async fn act(
     }
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return rejected.into_response(),
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
     };
     if let Some(refused) = claim_refused(&caller, &body.actor) {
         return refused;
@@ -722,7 +743,7 @@ async fn command(
 ) -> Response {
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return rejected.into_response(),
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
     };
     let Some(fields) = body.as_object() else {
         return refusal(
@@ -775,7 +796,7 @@ async fn recover(
 ) -> Response {
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return rejected.into_response(),
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
     };
     if let Some(fields) = body.as_object() {
         let actor = match claimed_actor(fields) {
@@ -837,7 +858,7 @@ async fn bed_clear(
 ) -> Response {
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return rejected.into_response(),
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
     };
     let Some(fields) = body.as_object() else {
         return refusal(
@@ -1214,7 +1235,7 @@ fn actor_and_reason(
     let refused = |status: StatusCode, said: String| Box::new(refusal(status, said));
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return Err(Box::new(rejected.into_response())),
+        Err(rejected) => return Err(Box::new(refusal(rejected.status(), rejected.body_text()))),
     };
     let Some(fields) = body.as_object() else {
         return Err(refused(
@@ -1334,7 +1355,7 @@ async fn recover_status(
 }
 
 /// Every spool, beside one line each and the charges a tool is holding.
-async fn spools(State(state): State<ApiState>, Query(params): Query<SpoolsParams>) -> Response {
+async fn spools(State(state): State<ApiState>, Params(params): Params<SpoolsParams>) -> Response {
     let listed = match state
         .supervisor
         .spools(params.include_retired.unwrap_or(false))
@@ -1437,7 +1458,7 @@ fn timeline_query(asked: &[(String, String)]) -> Result<TimelineQuery, String> {
 /// by it stops at the last page rather than one empty page after it.
 async fn printer_history(
     State(state): State<ApiState>,
-    Query(asked): Query<Vec<(String, String)>>,
+    Params(asked): Params<Vec<(String, String)>>,
 ) -> Response {
     let query = match timeline_query(&asked) {
         Ok(query) => query,
@@ -1475,7 +1496,7 @@ async fn printer_history(
 /// now.
 async fn preflight(
     State(state): State<ApiState>,
-    Query(params): Query<PreflightParams>,
+    Params(params): Params<PreflightParams>,
 ) -> Response {
     let Some(named) = params.file_name else {
         return refusal(
@@ -1614,7 +1635,7 @@ async fn context(
     State(state): State<ApiState>,
     Extension(caller): Extension<Caller>,
     PrintPath(print_id): PrintPath,
-    Query(params): Query<ContextParams>,
+    Params(params): Params<ContextParams>,
 ) -> Response {
     if let Some(refused) = scope_refused(&caller, print_id) {
         return refused;
@@ -1658,7 +1679,7 @@ async fn look(
     State(state): State<ApiState>,
     Extension(caller): Extension<Caller>,
     PrintPath(print_id): PrintPath,
-    Query(params): Query<LookParams>,
+    Params(params): Params<LookParams>,
 ) -> Response {
     if let Some(refused) = scope_refused(&caller, print_id) {
         return refused;
@@ -1705,7 +1726,7 @@ async fn look(
 async fn printer_look(
     State(state): State<ApiState>,
     Extension(caller): Extension<Caller>,
-    Query(params): Query<LookParams>,
+    Params(params): Params<LookParams>,
 ) -> Response {
     if let Some(refused) = printless_refused(&caller, "a look at the printer with no print named") {
         return refused;
@@ -1761,7 +1782,7 @@ async fn history(
     State(state): State<ApiState>,
     Extension(caller): Extension<Caller>,
     PrintPath(print_id): PrintPath,
-    Query(params): Query<HistoryParams>,
+    Params(params): Params<HistoryParams>,
 ) -> Response {
     if let Some(refused) = scope_refused(&caller, print_id) {
         return refused;
@@ -1826,7 +1847,7 @@ async fn manifest_set(
     }
     let body = match body {
         Ok(Json(body)) => body,
-        Err(rejected) => return rejected.into_response(),
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
     };
     if let Err(rejected) = body.reason() {
         return refusal(StatusCode::BAD_REQUEST, rejected);

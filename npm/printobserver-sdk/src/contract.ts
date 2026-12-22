@@ -325,6 +325,12 @@ export interface AgentContext {
   /** The error the job stopped on, when it stopped on one. */
   job_error?: JobError | null;
   /**
+   * The print's latest resume: who made it, how long ago, over what, and
+   * whether its file position has advanced since. Absent when none is
+   * recorded.
+   */
+  last_resume?: LastResume | null;
+  /**
    * The most recent image, whose path is answered beside the context and
    * whose record states its digest.
    */
@@ -1609,6 +1615,26 @@ export interface LastPrint {
   tallest_mm: number;
 }
 
+/** The print's latest resume, as the supervision context states it. */
+export interface LastResume {
+  /** How long ago, in whole seconds. */
+  ago_s: number;
+  /**
+   * Whether the job's file position has advanced past where it stood as
+   * the print was resumed: the print running on, and nothing about where a
+   * part is. Until it has, the print has not caught up: the file position,
+   * the layer and the frame may all still be from before.
+   */
+  file_position_advanced: boolean;
+  /** Who resumed it. */
+  resumed_by: ResumedBy;
+  /**
+   * The pause or the printer stop it ended; absent when nothing recorded
+   * one.
+   */
+  resumed_over?: ResumedOver | null;
+}
+
 /** One spool loaded on one tool, as a print started. */
 export interface LoadedSpool {
   /** The spool loaded on it. */
@@ -2356,6 +2382,30 @@ export interface PrintRecord {
 }
 
 /**
+ * A print carried on after a pause or a printer stop. Recorded once for each
+ * resume, however it was made; a planned change's own
+ * `filament_change_planned_resumed` is never one of these.
+ */
+export interface PrintResumedPayload {
+  /**
+   * Who resumed the print, where when that is known, after how long and
+   * over what, in one plain sentence for a person.
+   */
+  message: string;
+  /** How long it was held, in whole seconds. */
+  paused_s: number;
+  /** Who resumed it. */
+  resumed_by: ResumedBy;
+  /**
+   * The pause or the printer stop it ended; absent when nothing recorded
+   * one.
+   */
+  resumed_over?: ResumedOver | null;
+  /** Where it was resumed. */
+  route: ResumeRoute;
+}
+
+/**
  * One segment of a print this system watched, on one tool: the key of a
  * `ChargeKey::Print` debit, and the only key filament held pending can be
  * under.
@@ -2885,6 +2935,26 @@ export interface Reported {
   out_of_range: boolean;
   /** One shape of the contracts, which say nothing more about it. */
   value: number;
+}
+
+/** Where a resume was made, claimed only as far as the evidence shows it. */
+export type ResumeRoute = "printobserver" | "octoprint" | "printer" | "unknown";
+
+/**
+ * Who resumed a print. Any resume printobserver did not make itself is the
+ * operator's.
+ */
+export type ResumedBy = "operator" | "agent" | "system";
+
+/**
+ * What a resume carried the print on from: the pause or the printer stop it
+ * ended.
+ */
+export interface ResumedOver {
+  /** The event the pause or the stop was recorded as. */
+  event_id: EventId;
+  /** The reason given for the pause, or what stopped the printer. */
+  reason: string;
 }
 
 /**
@@ -3574,6 +3644,7 @@ export interface EventPayloads {
   port_failure: PortFailurePayload;
   preflight_checked: PreflightCheckedPayload;
   print_ended: PrintEndedPayload;
+  print_resumed: PrintResumedPayload;
   print_started: PrintStartedPayload;
   print_untracked: PrintUntrackedPayload;
   printer_connection_changed: PrinterConnectionChangedPayload;
@@ -3631,6 +3702,7 @@ export const EVENT_KINDS = [
   "port_failure",
   "preflight_checked",
   "print_ended",
+  "print_resumed",
   "print_started",
   "print_untracked",
   "printer_connection_changed",
@@ -4102,6 +4174,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "ref": "JobError"
+      }
+     }
+    },
+    "last_resume": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "LastResume"
       }
      }
     },
@@ -6949,6 +7030,44 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "LastResume": {
+  "struct": {
+   "fields": {
+    "ago_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "file_position_advanced": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "resumed_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "resumed_over": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumedOver"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "LoadedSpool": {
   "struct": {
    "fields": {
@@ -8971,6 +9090,51 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "PrintResumedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "paused_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "integer"
+     }
+    },
+    "resumed_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "resumed_over": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumedOver"
+      }
+     }
+    },
+    "route": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeRoute"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrintSegmentKey": {
   "struct": {
    "fields": {
@@ -10623,6 +10787,43 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ResumeRoute": {
+  "enum": [
+   "printobserver",
+   "octoprint",
+   "printer",
+   "unknown"
+  ]
+ },
+ "ResumedBy": {
+  "enum": [
+   "operator",
+   "agent",
+   "system"
+  ]
+ },
+ "ResumedOver": {
+  "struct": {
+   "fields": {
+    "event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
      }
     }
    },
