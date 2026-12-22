@@ -282,9 +282,20 @@ names each the way it names every other file: by its name, or as
 `spaghetti-debris-warning` and `filament-stall-air-print` print
 `spaghetti-small-nest`'s.
 
+The plates of tens of megabytes are carried compressed with xz, as
+`<name>.gcode.xz`: `petg-spool-jam-air-print`'s and
+`petg-clip-detach-and-stringing-web`'s 37 MB plate, one file printed twice and
+one object, and `petg-printer-reset-nozzle-on-part`'s 26 MB plate. Each case's `case.json` records under
+`compressed_gcode` the size and sha256 of the file the printer held, and
+`checks_real_prints.printed_bytes` decompresses it to those bytes, which is
+what the replay serves under the printer's own name; a checkout holding only
+the pointer reads the printed size from that record. So no position, layer or
+plan the replay reads moves, and each plate is about a ninth of its size. The
+camera calibration tool reads a marks file's `.xz` slice the same way.
+
 ## They are in Git LFS, and not downloaded by default
 
-Every G-code, `.jpg`, `.jpeg` and `.png` here is a Git LFS object; every other
+Every G-code, compressed G-code, `.jpg`, `.jpeg` and `.png` here is a Git LFS object; every other
 file is plain. `.lfsconfig` excludes this whole directory from LFS downloads, so
 a clone, a checkout, a pull or a new worktree holds a small pointer for each.
 To read the pictures and the G-code, fetch them on purpose:
@@ -413,4 +424,6 @@ are in its case's history and its images are files of the case
 parameters (`real-prints-operations`); and `service-config.toml` parses with
 every credential redacted (`real-prints-service-config`); and every `replay` names
 its case's scenarios in strictly increasing `at`, with every position required
-present and inside its G-code (`real-prints-replay`).
+present and inside its G-code (`real-prints-replay`). A compressed G-code is
+the one its `compressed_gcode` records, and where the checkout holds its bytes
+they decompress to that size and sha256 (`real-prints-files`).

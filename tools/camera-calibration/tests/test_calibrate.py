@@ -12,6 +12,7 @@ repository commits for tests — the frames under
 from __future__ import annotations
 
 import json
+import lzma
 import os
 import re
 import shutil
@@ -682,6 +683,36 @@ def test_a_slice_is_read_in_every_positioning_mode_and_past_any_machine_is_refus
     else:
         message = "a slice planning an arc wider than any machine was read"
         raise AssertionError(message)
+
+
+def test_a_slice_named_xz_is_read_as_the_gcode_it_decompresses_to(tmp_path: Path) -> None:
+    """A case's plate carried xz-compressed is the same slice to a fit; a broken one is refused."""
+    plain = SLICES / "seven-object-plate-first-layers.gcode"
+    compressed = tmp_path / "plate.gcode.xz"
+    compressed.write_bytes(lzma.compress(plain.read_bytes(), format=lzma.FORMAT_XZ))
+    read = gcode.parse(compressed)
+    expect.truth(read, describing="the compressed slice's layers")
+    expect.equal(
+        [(layer.z, layer.segments, layer.outer) for layer in read],
+        [(layer.z, layer.segments, layer.outer) for layer in gcode.parse(plain)],
+        describing="every layer, segment and outer wall of the slice it decompresses to",
+    )
+    broken = tmp_path / "broken.gcode.xz"
+    broken.write_bytes(plain.read_bytes()[:4096])
+    try:
+        gcode.parse(broken)
+    except gcode.GcodeError as error:
+        expect.contains(str(error), "no xz stream", describing="the refusal")
+    else:
+        message = "a slice named .xz that is no xz stream was read"
+        raise AssertionError(message)
+
+
+@pytest.mark.parametrize("marks", sorted(CAMERAS.glob("*.marks.json")), ids=lambda path: path.name)
+def test_every_committed_marks_file_names_frames_and_slices_the_tree_carries(marks: Path) -> None:
+    """Each committed fit's marks still load: every frame and slice they name is a file here."""
+    loaded = load(marks)
+    expect.truth(loaded.frames, describing=f"{marks.name}'s marked frames")
 
 
 def test_the_workspace_lock_holds_this_tools_requirements() -> None:

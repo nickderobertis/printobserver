@@ -5,7 +5,7 @@
    "case": "petg-clip-detach-and-stringing-web",
    "file": "frame-082213-p01.9.jpg",
    "frame": "../petg-clip-detach-and-stringing-web/frame-082213-p01.9.jpg",
-   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode",
+   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode.xz",
    "zc_mm": 0.8,
    "curves": [
     {
@@ -90,7 +90,7 @@
    "case": "petg-clip-detach-and-stringing-web",
    "file": "frame-105257-p20.7.jpg",
    "frame": "../petg-clip-detach-and-stringing-web/frame-105257-p20.7.jpg",
-   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode",
+   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode.xz",
    "zc_mm": 12.8,
    "curves": [
     {
@@ -137,7 +137,7 @@
    "case": "petg-clip-detach-and-stringing-web",
    "file": "frame-132350-p55.1.jpg",
    "frame": "../petg-clip-detach-and-stringing-web/frame-132350-p55.1.jpg",
-   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode",
+   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode.xz",
    "zc_mm": 53.2,
    "curves": [
     {
@@ -160,7 +160,7 @@
    "case": "petg-clip-detach-and-stringing-web",
    "file": "frame-155427-p89.9.jpg",
    "frame": "../petg-clip-detach-and-stringing-web/frame-155427-p89.9.jpg",
-   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode",
+   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode.xz",
    "zc_mm": 102.4,
    "curves": [
     {
@@ -191,7 +191,7 @@
    "case": "petg-clip-detach-and-stringing-web",
    "file": "frame-163728-p99.9.jpg",
    "frame": "../petg-clip-detach-and-stringing-web/frame-163728-p99.9.jpg",
-   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode",
+   "gcode": "../petg-clip-detach-and-stringing-web/plate2-pan-bin-scraper-clips-r2.gcode.xz",
    "zc_mm": 128.8,
    "curves": [
     {

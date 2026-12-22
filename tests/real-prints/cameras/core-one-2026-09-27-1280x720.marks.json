@@ -704,7 +704,7 @@
    "case": "petg-spool-jam-air-print",
    "file": "frame-144430-p01.4.jpg",
    "frame": "../petg-spool-jam-air-print/frame-144430-p01.4.jpg",
-   "gcode": "../petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode",
+   "gcode": "../petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode.xz",
    "zc_mm": 0.8,
    "curves": [
     {
@@ -827,7 +827,7 @@
    "case": "petg-spool-jam-air-print",
    "file": "frame-145630-p02.2.jpg",
    "frame": "../petg-spool-jam-air-print/frame-145630-p02.2.jpg",
-   "gcode": "../petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode",
+   "gcode": "../petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode.xz",
    "zc_mm": 1.0,
    "curves": [
     {
