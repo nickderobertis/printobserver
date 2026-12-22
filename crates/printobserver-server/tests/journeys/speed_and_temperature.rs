@@ -13,7 +13,7 @@ use printobserver_types::serde_json::{Value, json};
 
 use crate::correcting::{
     Bench, FILE_C, FIRST_CHANGE_C, FIRST_CHANGE_LAYER, PLA_C, SECOND_CHANGE_C, SECOND_CHANGE_LAYER,
-    Setup, decided, nozzles, speeds,
+    Setup, assert_c, decided, nozzles, speeds,
 };
 
 /// The documented wait for the nozzle to heat before a speed rise, in seconds.
@@ -82,7 +82,7 @@ async fn the_nozzle_follows_each_petg_speed_whoever_asks() {
             (1.0, 250.0),
         ] {
             speed(&bench, asker, factor).await;
-            assert_eq!(bench.nozzle(), nozzle_c, "{asker:?} at {factor}");
+            assert_c(bench.nozzle(), nozzle_c, &format!("{asker:?} at {factor}"));
         }
     }
 }
@@ -134,7 +134,7 @@ async fn an_expiring_slow_down_puts_both_back() {
             json!({ "factor": 0.8, "duration_s": 60 }),
         )
         .await;
-        assert_eq!(bench.nozzle(), 245.0, "{asker:?}");
+        assert_c(bench.nozzle(), 245.0, &format!("{asker:?}"));
         bench.octoprint.tools_read(245.0);
         let before = bench.octoprint.heat_and_speed().len();
         bench.clock.step(61);
@@ -270,7 +270,7 @@ async fn a_nozzle_that_does_not_heat_in_time_keeps_the_print_slow() {
         Vec::<f64>::new(),
         "100% was sent"
     );
-    assert_eq!(bench.nozzle(), 240.0, "the nozzle was left hot");
+    assert_c(bench.nozzle(), 240.0, "the nozzle was left hot");
 }
 
 /// With the agent's 240 C standing, 80% and then 100% leave the nozzle at
@@ -286,7 +286,7 @@ async fn a_speed_change_never_raises_the_nozzle_above_the_agents_lower_target() 
     assert_eq!(decided(&set), "accepted", "{set}");
     for (asker, factor) in [(Asker::Agent, 0.8), (Asker::Operator, 1.0)] {
         let answer = speed(&bench, asker, factor).await;
-        assert_eq!(bench.nozzle(), 240.0, "{factor}");
+        assert_c(bench.nozzle(), 240.0, &format!("{factor}"));
         let sentence = said(&answer);
         assert!(sentence.contains("stays at 240 C"), "{sentence}");
         assert!(answer["nozzle"]["outcome"].is_null(), "{answer}");
@@ -298,9 +298,9 @@ async fn a_speed_change_never_raises_the_nozzle_above_the_agents_lower_target() 
         .agent("set_tool_target_c", json!({ "tool": 0, "target_c": 248.0 }))
         .await;
     speed(&bench, Asker::Agent, 0.8).await;
-    assert_eq!(bench.nozzle(), 245.0);
+    assert_c(bench.nozzle(), 245.0, "the nozzle");
     speed(&bench, Asker::Agent, 1.0).await;
-    assert_eq!(bench.nozzle(), 248.0);
+    assert_c(bench.nozzle(), 248.0, "the nozzle");
     let records = followed(&bench).await;
     let outcomes: Vec<&Value> = records
         .iter()
@@ -325,7 +325,7 @@ async fn a_lower_target_the_agent_set_stops_counting_once_it_is_over() {
     assert_eq!(nozzles(&received[before..]), [245.0]);
     bench.octoprint.tools_read(250.0);
     speed(&bench, Asker::Agent, 1.0).await;
-    assert_eq!(bench.nozzle(), 250.0);
+    assert_c(bench.nozzle(), 250.0, "the nozzle");
 
     // A person sets another.
     let bench = Bench::printing(Setup::petg()).await;
@@ -336,7 +336,7 @@ async fn a_lower_target_the_agent_set_stops_counting_once_it_is_over() {
     assert_eq!(decided(&person), "accepted", "{person}");
     for factor in [0.6, 1.0] {
         let answer = speed(&bench, Asker::Agent, factor).await;
-        assert_eq!(bench.nozzle(), 238.0, "{factor}");
+        assert_c(bench.nozzle(), 238.0, &format!("{factor}"));
         assert_eq!(answer["nozzle"]["outcome"], json!("left_to_person"));
     }
     let records = followed(&bench).await;
@@ -364,7 +364,7 @@ async fn a_lower_target_the_agent_set_stops_counting_once_it_is_over() {
     assert_eq!(nozzles(&received[before..]), [225.0]);
     bench.octoprint.tools_read(230.0);
     speed(&bench, Asker::Agent, 1.0).await;
-    assert_eq!(bench.nozzle(), 230.0);
+    assert_c(bench.nozzle(), 230.0, "the nozzle");
 }
 
 /// At 80%, the agent sets a temporary 240 C.
@@ -377,7 +377,7 @@ async fn the_agents_240_stands_at_80(bench: &Bench) {
         )
         .await;
     assert_eq!(decided(&set), "accepted", "{set}");
-    assert_eq!(bench.nozzle(), 240.0);
+    assert_c(bench.nozzle(), 240.0, "the nozzle");
 }
 
 /// A PLA print, a target a person set, and an `M220` sent straight through
@@ -387,7 +387,7 @@ async fn the_agents_240_stands_at_80(bench: &Bench) {
 async fn the_rule_says_why_when_it_leaves_the_nozzle_alone() {
     let bench = Bench::printing(Setup::pla()).await;
     let answer = speed(&bench, Asker::Operator, 0.8).await;
-    assert_eq!(bench.nozzle(), PLA_C);
+    assert_c(bench.nozzle(), PLA_C, "the nozzle");
     let records = followed(&bench).await;
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!(records[0]["payload"]["outcome"], json!("no_entry"));
@@ -402,7 +402,7 @@ async fn the_rule_says_why_when_it_leaves_the_nozzle_alone() {
         .operator("set_tool_target_c", json!({ "tool": 0, "target_c": 247.0 }))
         .await;
     speed(&bench, Asker::Operator, 0.8).await;
-    assert_eq!(bench.nozzle(), 247.0);
+    assert_c(bench.nozzle(), 247.0, "the nozzle");
     let records = followed(&bench).await;
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!(records[0]["payload"]["outcome"], json!("left_to_person"));
@@ -422,7 +422,7 @@ async fn the_rule_says_why_when_it_leaves_the_nozzle_alone() {
         message.contains("straight through OctoPrint") && message.contains("still at"),
         "{message}"
     );
-    assert_eq!(bench.nozzle(), FILE_C);
+    assert_c(bench.nozzle(), FILE_C, "the nozzle");
 }
 
 /// At 80%, the rule follows the file's nozzle target where the print is and
@@ -442,7 +442,7 @@ async fn during_a_slow_down_the_rule_follows_the_file_where_the_print_is() {
     {
         let bench = Bench::printing(Setup::petg()).await;
         speed(&bench, Asker::Operator, 0.8).await;
-        assert_eq!(bench.nozzle(), 245.0);
+        assert_c(bench.nozzle(), 245.0, "the nozzle");
         for (change_layer, change_c) in changes.into_iter().take(stretch) {
             // Short of the change: nothing on its account.
             let before = bench.octoprint.heat_and_speed().len();
@@ -474,7 +474,7 @@ async fn during_a_slow_down_the_rule_follows_the_file_where_the_print_is() {
         }
         bench.octoprint.tools_read(file_c);
         speed(&bench, Asker::Operator, 1.0).await;
-        assert_eq!(bench.nozzle(), file_c, "stretch {stretch}");
+        assert_c(bench.nozzle(), file_c, &format!("stretch {stretch}"));
     }
 }
 

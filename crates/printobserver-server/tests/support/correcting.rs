@@ -443,10 +443,10 @@ impl Bench {
             json!("succeeded"),
             "{started}"
         );
-        self.print_id = started["record"]["print_id"]
+        started["record"]["print_id"]
             .as_str()
             .expect("the start names its print")
-            .to_owned();
+            .clone_into(&mut self.print_id);
         self.at(self.gcode.in_layer(10)).await;
         self.until_context("the print's index to be built", |context| {
             context["slicer"].is_object()
@@ -723,6 +723,19 @@ pub fn decided(answer: &Value) -> String {
             .unwrap_or_else(|| panic!("a refusal names its reason: {answer}")),
         _ => panic!("the answer carries no decision: {answer}"),
     }
+}
+
+/// `actual` is `expected` degrees (or percent), within a tolerance far below
+/// the whole degree the printer is commanded in.
+///
+/// # Panics
+///
+/// When the two differ by more than that tolerance, naming `context`.
+pub fn assert_c(actual: f64, expected: f64, context: &str) {
+    assert!(
+        (actual - expected).abs() < 1e-6,
+        "expected {expected}, got {actual}: {context}"
+    );
 }
 
 /// The range a refusal out of bounds allowed, as `[min, max]`.

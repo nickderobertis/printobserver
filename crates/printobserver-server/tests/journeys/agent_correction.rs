@@ -18,7 +18,7 @@ use printobserver_server::ServerConfig;
 
 use crate::correcting::{
     Bench, FILE, FILE_C, FIRST_CHANGE_C, FIRST_CHANGE_LAYER, SECOND_CHANGE_C, SECOND_CHANGE_LAYER,
-    Setup, allowed, decided, gcode, speeds,
+    Setup, allowed, assert_c, decided, gcode, speeds,
 };
 use crate::installed_detector::{INSTALLERS, template};
 use crate::world::{SECRET, operator_verifier, set};
@@ -48,7 +48,9 @@ async fn agents_speed(bench: &Bench, factor: f64) -> Value {
 /// printer.
 fn refused_within(answer: &Value, range: [f64; 2], sent_before: usize, bench: &Bench) {
     assert_eq!(decided(answer), "out_of_bounds", "{answer}");
-    assert_eq!(allowed(answer), range, "{answer}");
+    let [min, max] = allowed(answer);
+    assert_c(min, range[0], &format!("the lower end: {answer}"));
+    assert_c(max, range[1], &format!("the upper end: {answer}"));
     assert_eq!(
         bench.octoprint.heat_and_speed().len(),
         sent_before,
@@ -60,7 +62,7 @@ fn refused_within(answer: &Value, range: [f64; 2], sent_before: usize, bench: &B
 fn nozzle_reached(answer: &Value, target_c: f64, bench: &Bench) {
     assert_eq!(decided(answer), "accepted", "{answer}");
     assert_eq!(answer["record"]["outcome"], json!("succeeded"), "{answer}");
-    assert_eq!(bench.nozzle(), target_c, "{answer}");
+    assert_c(bench.nozzle(), target_c, &answer.to_string());
 }
 
 /// An agent's nozzle above the file's 250 C, one 11 C below it, and a speed of
@@ -254,13 +256,13 @@ async fn installed(installer: &str) -> Bench {
         document["safety"].get("agent_correction").is_none(),
         "{installer} writes a `[safety.agent_correction]` table"
     );
-    let mut fill = |dotted: &str, value: String| {
+    let mut put = |dotted: &str, value: String| {
         set(&mut document, dotted, toml::Value::String(value));
     };
-    fill("listen", "127.0.0.1:0".to_owned());
-    fill("octoprint.url", octoprint.base_url());
-    fill("octoprint.api_key", octoprint.api_key());
-    fill("ingress.shared_secret", SECRET.to_owned());
+    put("listen", "127.0.0.1:0".to_owned());
+    put("octoprint.url", octoprint.base_url());
+    put("octoprint.api_key", octoprint.api_key());
+    put("ingress.shared_secret", SECRET.to_owned());
     document
         .as_table_mut()
         .expect("the configuration is a table")
