@@ -419,7 +419,8 @@ scenario has:
 - `states_image_fallback`, optional, on a check its server shows the whole frame
   for a reason: `true` at the first check given that reason, whose assessment's
   summary must name the reason's code and quote its message, and `false` at a later
-  one, whose summary, `did` and `why` must name neither again.
+  one, whose summary, `did` and `why` must name neither again. `bed_lowered` is
+  told at every check given it, so each such check is `true`.
 
 How a run is judged:
 

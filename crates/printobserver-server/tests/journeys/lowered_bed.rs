@@ -199,8 +199,10 @@ fn the_whole_frame(handed: &Handed, frame: &[u8]) {
 
 /// Hold a check to the whole frame given for the bed lowered `lowered_mm`:
 /// the frame as the camera took it, scaled whole with nothing drawn, its code
-/// `bed_lowered`, and its message saying how far the bed is down and that it
-/// is expected while the printer waits.
+/// `bed_lowered`, and its message saying how far the bed is down, that it is
+/// expected while the printer waits, that the frame is compared with none
+/// taken at the plan's height, and that only `camera_view` says the camera
+/// moved.
 fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: f64) {
     the_whole_frame(handed, frame);
     assert_eq!(
@@ -214,7 +216,8 @@ fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: 
     assert!(
         message.contains(&format!("{lowered_mm:.0} mm below the plan's height"))
             && message.contains("expected while it waits")
-            && message.contains("not because the camera moved"),
+            && message.contains("compare nothing in it with a frame taken at the plan's height")
+            && message.contains("only `camera_view` says whether the camera moved"),
         "{message}"
     );
 }
@@ -322,12 +325,14 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
         moved.situation
     );
 
-    // The bed parks again with the camera still out of place: moved still.
+    // The bed parks again with the camera still out of place: moved still,
+    // and the lowered bed told again in full, as at the first stop, rather
+    // than as a reason an earlier check already told.
     reports_the_bed_at(&journey, &started.server, print_id, parked_mm).await;
     let moved_lowered = read(&checks.next().await);
     assert_eq!(moved_lowered.facts["camera_view"], "moved");
     the_bed_is(&moved_lowered, parked_mm, plan_z_mm, Some(PARKED_DROP_MM));
-    the_whole_frame(&moved_lowered, &knocked_lowered);
+    the_whole_frame_for_a_lowered_bed(&moved_lowered, &knocked_lowered, PARKED_DROP_MM);
     told_no_bed_once_the_job_moves_on(&journey, &mut checks, walls).await;
     checks.release();
     asked_no_position_while_printing(&journey);

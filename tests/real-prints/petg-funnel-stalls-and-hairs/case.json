@@ -254,7 +254,7 @@
             "Recv: X:202.00 Y:-13.00 Z:73.60 E:0.00 Count A:19200 B:21841 Z:29476"
           ]
         },
-        "states_image_fallback": false,
+        "states_image_fallback": true,
         "says": [
           "(?:^|(?<=[.;!?\\n]))(?!\\d)(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d)))*?\\b(?:camera(?:[ _-]?view)?\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,40}?\\b(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b|(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,20}?\\bcamera(?:[ _-]?view)?\\b)"
         ],

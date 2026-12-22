@@ -789,10 +789,19 @@ impl Supervisor {
     /// reason was told already ([`TOLD_FALLBACK`](crate::check_image::TOLD_FALLBACK)).
     /// The server keeps that account rather than leaving a turn to remember
     /// what an earlier one told the person.
+    ///
+    /// A lowered bed is told at every check it is given to: it is a passing
+    /// state, its depth may differ from one stop to the next, and the frame
+    /// is read under it. Told once, a later stop's check was left without
+    /// it, and the agent, replayed, read hairs on a frame taken 50 mm below
+    /// the plan as grown since frames taken at it and paused the print.
     fn tell_fallback_once(&self, print_id: PrintId, shown: &mut CheckShown) {
         let Some(fallback) = shown.fallback.as_ref() else {
             return;
         };
+        if fallback.code == printobserver_supervisor_api::WholeFrameReasonCode::BedLowered {
+            return;
+        }
         let mut told = self
             .told_fallbacks
             .lock()

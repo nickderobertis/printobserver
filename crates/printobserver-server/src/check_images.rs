@@ -287,7 +287,7 @@ impl core::fmt::Display for WholeFrameReason {
             Self::Refused(error) => error.fmt(formatter),
             Self::BedLowered(lowered_mm) => write!(
                 formatter,
-                "the bed stands {lowered_mm:.0} mm below the plan's height, lowered as the printer lowers it while it waits stopped or paused, which is expected while it waits; the part looks lower and smaller for it, not because the camera moved, and no plan is drawn at a height the bed is not at"
+                "the bed stands {lowered_mm:.0} mm below the plan's height, lowered as the printer lowers it while it waits stopped or paused, which is expected while it waits; the part looks lower and smaller for it, so compare nothing in it with a frame taken at the plan's height, only `camera_view` says whether the camera moved, and no plan is drawn at a height the bed is not at"
             ),
         }
     }
