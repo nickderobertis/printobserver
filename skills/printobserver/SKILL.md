@@ -8,8 +8,8 @@ license: MIT
 ## The role you are in
 
 Supervise one print: is it right, what bounded change fits?
-Outside, each frame is `printobserver look`, naming no print:
-[how](reference/common-operations.md).
+Outside, at each milestone take and open a frame of your own, `printobserver look`
+naming no print; "still clean" never skips it: [how](reference/common-operations.md).
 
 ## Workflow
 
