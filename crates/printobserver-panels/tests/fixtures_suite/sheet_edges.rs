@@ -580,3 +580,42 @@ fn the_pale_strand_by_the_right_clip_is_inside_a_corner_view() {
     assert!(names(&clear).contains(&first[0]), "{:?}", names(&clear));
     assert!((clear.corner_scale - pale.corner_scale).abs() < 1e-9);
 }
+
+/// A frame narrower than the whole frame's width is shown at its own width,
+/// and panel 3's views fit inside it: the replays' 320x180 stand-in frame once
+/// made every look at the printer fail, its views laid out 1280 wide.
+#[test]
+fn a_frame_narrower_than_the_whole_frames_width_lays_panel_3_out_inside_it() {
+    let small = image::imageops::resize(
+        &decoded(
+            "bed-clear-check",
+            "clear-04-heating-before-first-layer-2044.jpg",
+        ),
+        320,
+        180,
+        image::imageops::FilterType::Triangle,
+    );
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&small)
+        .expect("the small frame encodes");
+    let edges = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &jpeg,
+        calibration: None,
+    })
+    .expect("the small frame decodes")
+    .expect("the sheet is located in the small frame");
+    assert_eq!(edges.width, 320);
+    assert!(!edges.corners.is_empty());
+    for view in &edges.corners {
+        let [x, y, w, h] = view.rect;
+        assert!(
+            x + w <= edges.width && y + h <= edges.height,
+            "{:?} is outside the {}x{} image",
+            view.rect,
+            edges.width,
+            edges.height
+        );
+    }
+    assert_eq!(image_of(&edges).dimensions(), (edges.width, edges.height));
+}

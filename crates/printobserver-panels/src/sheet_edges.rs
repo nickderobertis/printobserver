@@ -369,7 +369,13 @@ pub fn sheet_edges(inputs: &SheetEdgesInputs<'_>) -> Result<Option<SheetEdges>, 
         .unwrap_or(top)
         + GAP_PX;
     let corner_scale = (CORNER_MAGNIFICATION * whole_scale).max(CORNER_MIN_FRAME_SCALE);
-    let corners = corner_views(&outline, size, per_width, corner_scale, third + BAND_HEIGHT);
+    let corners = corner_views(
+        &outline,
+        size,
+        per_width,
+        corner_scale,
+        [whole_width, third + BAND_HEIGHT],
+    );
     let height = corners
         .iter()
         .map(|view| view.rect[1] + view.rect[3])
@@ -522,7 +528,9 @@ fn magnification_label(times: f64) -> String {
 
 /// Each of the outline's four corners the frame shows in a view of its own, in
 /// one row from `top`, left to right: the view cut around the corner at `scale`
-/// image pixels per frame pixel, reaching from the corner into the sheet. A
+/// image pixels per frame pixel, reaching from the corner into the sheet; the
+/// row is `image_width` wide, the image's own, which a frame narrower than
+/// [`WHOLE_FRAME_WIDTH`] keeps. A
 /// corner on the frame's border is where the sheet runs out of the frame rather
 /// than one of its corners, and has no view: an agent shown such a view, cut
 /// off by the frame, took it for sheet hidden and held a start over a clear bed.
@@ -531,7 +539,7 @@ fn corner_views(
     size: [u32; 2],
     per_width: f64,
     scale: f64,
-    top: u32,
+    [image_width, top]: [u32; 2],
 ) -> Vec<CornerView> {
     let margin = BORDER_PX * per_width;
     let count = f64::from(u32::try_from(outline.len()).unwrap_or(u32::MAX)).max(1.0);
@@ -556,7 +564,8 @@ fn corner_views(
     // Left to right, as they lie in the frame.
     found.sort_by(|a, b| a[0].total_cmp(&b[0]));
     let shown = u32::try_from(found.len()).unwrap_or(1).max(1);
-    let width = ((WHOLE_FRAME_WIDTH - (shown - 1) * GAP_PX) / shown).min(CORNER_VIEW_WIDTH);
+    let width =
+        (image_width.saturating_sub((shown - 1) * GAP_PX) / shown).clamp(1, CORNER_VIEW_WIDTH);
     let height = SHOWN_UNSCALED_HEIGHT
         .saturating_sub(top + ROW_LABEL_HEIGHT + GAP_PX)
         .clamp(CORNER_VIEW_HEIGHTS[0], CORNER_VIEW_HEIGHTS[1]);
