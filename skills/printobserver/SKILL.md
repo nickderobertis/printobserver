@@ -52,8 +52,8 @@ included, with nothing new or worse seen, is no pause; a position not yet advanc
   Rough, porous or strung plastic is a defect, planned or not, in close-up; an unlaid or
   just-laid bridge or overhang isn't judged yet.
 - **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
-- **Strands** are a defect only inside the part, its open middle and top included, and new or
-  growing, or out of place.
+- **Strands** are a defect only inside the part, its open middle and top included, and absent
+  from panel 3 or growing, or out of place; a line panel 3 shows there already is no new strand.
 - **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
   height: a part has risen only where its top edge plainly sits higher against the sheet's
   marks than then. Lines are drawn at this layer's
