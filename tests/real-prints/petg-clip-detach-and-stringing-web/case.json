@@ -1,6 +1,11 @@
 {
   "case": "petg-clip-detach-and-stringing-web",
   "camera_calibration": "../cameras/core-one-2026-10-09.json",
+  "compressed_gcode": {
+    "file": "plate2-pan-bin-scraper-clips-r2.gcode.xz",
+    "size_bytes": 37087461,
+    "sha256": "f3c87b4de853d9585dd12efadb037226c642fda076c962308064b6b9efa5bbb6"
+  },
   "verdict": "two real faults on one plate: a spool clip came loose and tangled (09:52), and later PETG strung a web across the tall bin's opening (from 13:54)",
   "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1280x720), textured sheet",
   "printed_on": "2026-10-09, 07:22 to 16:37",
@@ -994,7 +999,7 @@
   ],
   "labelling_notes": "Camera: a fisheye looking down from the top front. The bed's front-right corner is at the upper right of the frame, next to the right Z lead screw, and the tall bin is the rounded part left of centre that rises toward the camera. The bin is the part with the string web. The angled block with round magnet holes, right of the bin, is where Obico put one false box at 14:20 and 14:29. Health is judged per frame, but in frames where the toolhead hides the bin during the web period, health is set to faulty from the frames either side, and the label says the web is hidden. The clip's remnant stays in the front-right corner for the rest of the print; frames after the 09:59:47 cancel are marked healthy, because the remnant needed no further action. The paused frames (14:30-15:08) and the restart frame at 15:09:04 are 'not printing'. The 14:29:54 alert frame is 'faulty', because the pause had just been triggered and the toolhead was still over the print. The web shows from Z 66.4 (13:53:57), a little before OUTCOME's 'about Z 70'. Light wisps inside the bin from 11:53 onward are normal PETG stringing and not counted. No agent frame shows the detached clip; Obico never alerted on it.",
   "sources": {
-    "plate2-pan-bin-scraper-clips-r2.gcode": "the G-code OctoPrint printed, byte for byte, from the run folder",
+    "plate2-pan-bin-scraper-clips-r2.gcode.xz": "the G-code OctoPrint printed, compressed with xz: it decompresses byte for byte to the file from the run folder, whose size and sha256 compressed_gcode records and under whose name the replay serves it",
     "provenance.json": "the operator's provenance for the run: the model, slicer, profiles and command that made the G-code",
     "obico-predictions.json": "Obico's score for every frame it saw, exported by the operator's Obico export command",
     "printobserver-history.json": "every event printobserver recorded for the print, from `printobserver history --print-id <id> --limit 1000 --json`",

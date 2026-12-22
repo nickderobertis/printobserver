@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import lzma
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from repo_checks.__main__ import main
 from repo_checks.checks_real_prints import (
     FAULT_DIFF,
     POINTER_VERSION,
+    CompressedError,
     Hunk,
     Planted,
     PlantedError,
@@ -32,6 +34,7 @@ from repo_checks.checks_real_prints import (
     printed_gcode,
     printed_size,
     recoloured_source,
+    stored_size,
 )
 from repo_checks.expect import equal, truth
 from repo_checks.fixture_repository import init_repository
@@ -615,7 +618,7 @@ def pointer_to(data: bytes) -> bytes:
 def as_pointers(copy: Tree) -> None:
     """Every LFS-tracked case file of a copy as its pointer, whether or not the host fetched it."""
     for path in (copy.root / ROOT).rglob("*"):
-        if path.suffix in {".gcode", ".jpg", ".jpeg", ".png"}:
+        if path.suffix in {".gcode", ".xz", ".jpg", ".jpeg", ".png"}:
             data = path.read_bytes()
             if pointer(data) is None:
                 path.write_bytes(pointer_to(data))
@@ -990,3 +993,96 @@ def test_a_case_carrying_its_printed_gcode_plants_none() -> None:
     """A recorded case's own G-code is what it printed, whatever diff it keeps beside it."""
     equal(planted_gcode(REPO_ROOT / FAN), None)
     equal(printed_gcode(REPO_ROOT / FAN), REPO_ROOT / FAN / "fan-cut-test.gcode")
+
+
+#: A recorded case carrying its printed G-code compressed, and that file's name.
+JAM = "petg-spool-jam-air-print"
+JAM_XZ = "plate2-pan-bin-scraper-clips.gcode.xz"
+#: A small stand-in for a plate's slice, which a copy compresses in place of the real one.
+SLICE = b";LAYER_CHANGE\n;Z:0.2\nG1 X1 Y1 E1\n" * 64
+
+
+def compressed_copy(tree: Callable[[], Tree], printed: bytes, stored: bytes | None = None) -> Tree:
+    """A copy whose compressed case holds `stored`, by default `printed` compressed.
+
+    Either way, its record names `printed`'s size and sha256.
+    """
+    copy = tree()
+    path = copy.root / ROOT / JAM / JAM_XZ
+    path.write_bytes(lzma.compress(printed, format=lzma.FORMAT_XZ) if stored is None else stored)
+    data = case_json(copy, JAM)
+    data["compressed_gcode"]["size_bytes"] = len(printed)
+    data["compressed_gcode"]["sha256"] = hashlib.sha256(printed).hexdigest()
+    write_case(copy, JAM, data)
+    return copy
+
+
+def test_a_compressed_gcode_is_read_as_the_printed_file_it_records(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """Its bytes decompressed, under the name the printer held it by, at its recorded size."""
+    copy = compressed_copy(tree, SLICE)
+    directory = copy.root / ROOT / JAM
+    equal(printed_bytes(directory), SLICE)
+    equal(printed_size(directory), len(SLICE))
+    equal(printed_gcode(directory), directory / "plate2-pan-bin-scraper-clips.gcode")
+    equal(check("real-prints-files", copy), (0, ""))
+
+
+def test_a_committed_compressed_gcode_is_held_to_its_record_from_its_pointer(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A checkout holding only pointers reads the printed size from the record, not the pointer."""
+    copy = tree()
+    as_pointers(copy)
+    directory = copy.root / ROOT / JAM
+    size = printed_size(directory)
+    truth(
+        size is not None and size > stored_size(directory / JAM_XZ),
+        describing="the printed size, larger than the compressed object",
+    )
+    equal(check("real-prints-files", copy), (0, ""))
+    with pytest.raises(CompressedError, match="fetch the cases"):
+        printed_bytes(directory)
+    data = case_json(copy, JAM)
+    data["assertions"]["scenarios"][0]["file_position_bytes"] = size
+    write_case(copy, JAM, data)
+    refused_with(
+        check("real-prints-replay", copy),
+        JAM,
+        f"past the end of plate2-pan-bin-scraper-clips.gcode at {size} bytes",
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "why"),
+    [
+        (lzma.compress(SLICE + b"; one more line\n", format=lzma.FORMAT_XZ), "decompresses to"),
+        (SLICE, "is no xz stream"),
+    ],
+    ids=["other-bytes", "no-xz-stream"],
+)
+def test_a_compressed_gcode_that_is_not_its_recorded_file_is_refused(
+    check: Run, tree: Callable[[], Tree], stored: bytes, why: str
+) -> None:
+    """Other bytes, or no xz stream at all, are refused by name, and never read as the print's."""
+    copy = compressed_copy(tree, SLICE, stored)
+    refused_with(check("real-prints-files", copy), JAM, JAM_XZ, why)
+    with pytest.raises(CompressedError, match=why):
+        printed_bytes(copy.root / ROOT / JAM)
+
+
+def test_a_compressed_gcode_the_record_does_not_name_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A second `.gcode.xz` beside the recorded one, and a record naming none, are each refused."""
+    copy = compressed_copy(tree, SLICE)
+    (copy.root / ROOT / JAM / "another.gcode.xz").write_bytes(
+        lzma.compress(SLICE, format=lzma.FORMAT_XZ)
+    )
+    data = case_json(copy, JAM)
+    data["sources"]["another.gcode.xz"] = "a second compressed slice"
+    write_case(copy, JAM, data)
+    refused_with(check("real-prints-files", copy), JAM, "another.gcode.xz", "does not record")
+    (copy.root / ROOT / JAM / JAM_XZ).unlink()
+    refused_with(check("real-prints-files", copy), JAM, JAM_XZ, "which is not a file")

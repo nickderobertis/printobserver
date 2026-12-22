@@ -7,8 +7,8 @@ gate test reads.
 - `jar-top-petg.gcode` — `tests/real-prints/jar-top-petg-healthy/3423-TOP-REV F petg.gcode`,
   whole: one labelled object, with support, bridge and overhang moves.
 - `seven-object-plate-first-layers.gcode` —
-  `tests/real-prints/petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode`
-  cut before its seventh `;LAYER_CHANGE` (byte 567,680 of 26 MB): its seven
+  `tests/real-prints/petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz`,
+  decompressed and cut before its seventh `;LAYER_CHANGE` (byte 567,680 of 26 MB): its seven
   `M486`-labelled objects and their first six layers.
 - `jar-top-first-layer-detach.gcode` —
   `tests/real-prints/jar-top-wrong-material-first-layer-detach/3423-TOP-REV F.gcode`, whole.
@@ -16,8 +16,8 @@ gate test reads.
   `tests/real-prints/jar-top-wrong-material-detach-spaghetti/3423-TOP-REV F brim.gcode`, whole.
 - `fan-cut-test.gcode` — `tests/real-prints/fan-cut-bridge/fan-cut-test.gcode`, whole.
 - `air-print-plate-three-layers.gcode` —
-  `tests/real-prints/petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode`
-  (37 MB) cut to three of its layers, each whole and unchanged: lines 1 to 5,245
+  `tests/real-prints/petg-spool-jam-air-print/plate2-pan-bin-scraper-clips.gcode.xz`
+  (37 MB decompressed) cut to three of its layers, each whole and unchanged: lines 1 to 5,245
   (its header, start G-code and first layer, Z 0.2), 22,937 to 32,191 (Z 0.8)
   and 166,943 to 171,464 (Z 5.8), the heights its recorded frames of the parts
   growing and of the parts carried down after extrusion stopped were taken at.
@@ -38,6 +38,10 @@ gate test reads.
   on the print PC): its blank lines and missing `M117`s put every offset past
   its head somewhere other than the copy `OctoPrint` printed, whose offsets
   the job reports.
+- `petg-funnel.gcode` —
+  `tests/real-prints/petg-funnel-stalls-and-hairs/petg-funnel.gcode.xz`,
+  decompressed, whole: the PETG funnel the server's recorded-print journey
+  draws each of that case's kept frames from, at the position the case records.
 
 The panels crate's recorded-frame tests and `tools/camera-calibration`'s tests
 read these too, beside the bubbler plate's slice the server's tests carry.

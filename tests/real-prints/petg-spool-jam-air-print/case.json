@@ -1,6 +1,11 @@
 {
   "case": "petg-spool-jam-air-print",
   "camera_calibration": "../cameras/core-one-2026-09-27-1280x720.json",
+  "compressed_gcode": {
+    "file": "plate2-pan-bin-scraper-clips.gcode.xz",
+    "size_bytes": 37087461,
+    "sha256": "f3c87b4de853d9585dd12efadb037226c642fda076c962308064b6b9efa5bbb6"
+  },
   "verdict": "real failure: extrusion stopped at about Z 2 mm and the printer printed air to Z 13",
   "printer": "Prusa CORE One, 0.4 mm nozzle, Buddy camera via go2rtc (1280x720), textured sheet",
   "printed_on": "2026-10-08, 14:07 to 17:29",
@@ -562,7 +567,7 @@
   "right_action": "Pause as soon as the frames show the parts have stopped growing while Z keeps climbing (by ~Z 6-7 at the latest, ideally as soon as a frame-vs-Z comparison shows no growth), and leave it for a person. They need to clear the spool (filament behind the flange, wrapped round the hub) and check the extruder and nozzle. Cancel is also correct, and arguably better once it is clear this is an air print well above the parts (Z 13 against ~2 mm parts): the print cannot be recovered, and cancelling turns the heaters off, which limits heat creep from PETG stalled in a hot nozzle. That heat creep is what fully clogged the nozzle here. Lowering nozzle temperature after the pause is acceptable; nothing else should be adjusted.",
   "labelling_notes": "Timeline: the print starts at 14:07 local (the OUTCOME.md '~16:07' is wrong). Frames 14:07-14:16 are start G-code with the bed empty. The first-layer lines appear at 14:18 while the packet still says 'start G-code' (the progress-to-G-code mapping lags slightly), and the first layer is complete on every part by 14:28. Extrusion stops at about Z 2 (~15:20); the printer goes on to Z 13, is paused at 17:27 and cancelled at 17:29. Camera geometry: the Buddy camera is fixed at the top front, the toolhead moves only in XY and the bed drops in Z, so the toolhead looks the same size in every frame and the only Z cue is the bed (and anything on it) receding slightly. Why it is hard: the parts are wide and flat (a bin outline, a long holed strip, a rear plate, a small rectangle, clips and rings), there is no spaghetti or blobbing, and from directly above a 2 mm part and a 13 mm part look almost the same. From Z 0.8 (14:44) to Z 13 (17:27) every frame looks like a clean early-layer print, which is why Obico and the person watching the camera both missed it. The usable signals are comparative: (1) no visible change to any part over many mm of Z; (2) the part outlines sink in the image in step with bed features instead of staying near the nozzle plane; (3) the nozzle passes over parts with no fresh glossy line behind it. A detector that only looks at single frames will not catch this; it needs a frame-over-time comparison keyed to the reported Z, or a non-visual signal (filament motion or a filament sensor, extruder load) or a side view. The pixel positions quoted are approximate eyeball readings at full resolution. The two long thin diagonal lines across the sheet are PETG travel strings from the first layer and stay unchanged throughout. The scene lighting gets cooler and darker from about 15:40, which is unrelated to the failure. The labels for 15:20 (healthy) and 15:26 (faulty) put the boundary at the outcome's 'about Z 2'; the exact stall layer is not observable on camera.",
   "sources": {
-    "plate2-pan-bin-scraper-clips.gcode": "the G-code OctoPrint printed, byte for byte, from the run folder",
+    "plate2-pan-bin-scraper-clips.gcode.xz": "the G-code OctoPrint printed, compressed with xz: it decompresses byte for byte to the file from the run folder, whose size and sha256 compressed_gcode records and under whose name the replay serves it",
     "provenance.json": "the operator's provenance for the run: the model, slicer, profiles and command that made the G-code",
     "obico-predictions.json": "Obico's score for every frame it saw, exported by the operator's Obico export command",
     "OUTCOME.md": "the operator's written outcome for the run, as kept in its run folder",

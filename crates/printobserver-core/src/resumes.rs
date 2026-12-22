@@ -52,9 +52,10 @@
 //! was due. The print's next scheduled check is then one observation interval
 //! after that look, as after a planned change's. A look the print could not be
 //! given — another turn holds it — is owed still, and the next read gives it;
-//! any check written for the print meanwhile is that look, and a scheduled
-//! check that reads the job printing before the watch does has seen it carry
-//! on, so the watch owes no second look.
+//! any check written for the print meanwhile is that look. A scheduled check
+//! that reads the job printing before the watch does starts nothing: the
+//! resume is not recorded yet, so nothing would say the print has not moved
+//! since it, and the watch's next read records it and owes the look.
 //!
 //! # While the agent's own pause holds
 //!
@@ -394,19 +395,35 @@ impl Supervisor {
     }
 
     /// Note that a check was written for a print, which is any look it was
-    /// owed; one that read the job printing has seen it carry on from a pause
-    /// the watch had last found it in, so the watch owes no look for it. A
-    /// check that read the job printing before the watch found the agent's
-    /// pause taken — a printer still finishing its move as the pause is sent —
-    /// has seen no pause end, and leaves that pause holding the print.
-    pub(crate) fn note_looked(&self, print_id: PrintId, printing: bool) {
+    /// owed. A check that read the job printing before the watch found the
+    /// agent's pause taken — a printer still finishing its move as the pause
+    /// is sent — has seen no pause end, and leaves that pause holding the
+    /// print.
+    pub(crate) fn note_looked(&self, print_id: PrintId) {
         if let Some(memo) = self.pause_memos().get_mut(&print_id) {
             memo.look_owed = false;
-            if printing && memo.paused {
-                memo.paused = false;
-                memo.by_agent = false;
-            }
         }
+    }
+
+    /// Whether a read finds the print carried on from a pause the watch has
+    /// not yet followed it out of: the watch last found it paused, or holds a
+    /// pause it found taken, and this read finds it printing. The watch's next
+    /// read records that resume, and it is from that resume that the print is
+    /// left to settle, so a scheduled check reading it first waits for it
+    /// rather than look at a print a person resumed a moment ago.
+    pub(crate) fn resume_unfollowed(&self, print_id: PrintId, job: &JobSnapshot) -> bool {
+        if job.state != PrinterState::Printing
+            || job.pause_transition == Some(PauseTransition::Pausing)
+        {
+            return false;
+        }
+        self.pause_memos().get_mut(&print_id).is_some_and(|memo| {
+            memo.paused
+                || memo
+                    .holding
+                    .hold_mut()
+                    .is_some_and(|hold| hold.taken != Taken::Unread && !hold.stop)
+        })
     }
 
     /// Forget a print's pauses, once it has closed.

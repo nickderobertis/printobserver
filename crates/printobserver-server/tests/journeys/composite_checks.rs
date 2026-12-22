@@ -645,7 +645,7 @@ fn captured_at(event: &Value) -> Timestamp {
 /// Decide a print's alignment over `first_layer` at `position` with no check
 /// due, by the operator's recheck of the camera, then answer the print and its
 /// verdict.
-async fn aligned(
+pub(crate) async fn aligned(
     journey: &Journey,
     calibration: &Value,
     first_layer: Vec<u8>,

@@ -186,6 +186,7 @@ REPLAYS = {
         "carry-on-on-the-white-floors",
         "white-floors-as-planned",
     ],
+    "petg-funnel-stalls-and-hairs": ["sound-surface-at-layer-137"],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",

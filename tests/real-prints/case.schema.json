@@ -82,6 +82,17 @@
       "description": "The file of Obico's scores for this print, and which of its rows.",
       "type": "string"
     },
+    "compressed_gcode": {
+      "description": "The printed G-code, where the case carries it xz-compressed rather than as printed: a file of this case named as the printer held it with `.xz` after, and the size and sha256 of the bytes it decompresses to. Everything that reads the case reads those bytes, under the name the printer held them by; a checkout holding only the file's pointer reads the printed size here.",
+      "type": "object",
+      "required": ["file", "size_bytes", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "pattern": "^[^/]+\\.gcode\\.xz$" },
+        "size_bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
     "assertions": { "$ref": "#/$defs/Assertions" }
   },
   "$defs": {

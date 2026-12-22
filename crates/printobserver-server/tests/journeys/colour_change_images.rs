@@ -58,7 +58,7 @@ const FRAMES: [&str; 3] = [
 const WATCHED_AT_CHANGE: &str = "these new layers are too few to judge, so colour is not judged on this check: answer disposition watch, whatever the colour looks, pausing on no colour and naming no colour for them";
 
 /// What a whole frame within 5 mm of the change is told.
-const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged until the new layers pass 5 mm: colour off plan is answered disposition watch, not paused, naming no colour for them";
+const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged until the new layers pass 5 mm: answer disposition watch, whatever the colour looks, pausing on no colour and naming no colour for them";
 
 /// What every three-panel check is told of panel 2.
 const PANEL_TWO_SAID: &str =

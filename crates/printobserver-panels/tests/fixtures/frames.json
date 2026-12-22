@@ -846,6 +846,78 @@
    "z_mm": null,
    "progress_pct": null,
    "file_position_bytes": null
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "01-sound.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/01-sound.jpg",
+   "captured_at": "2026-12-07 09:49:21",
+   "z_mm": 18.98,
+   "progress_pct": 63.6345,
+   "file_position_bytes": 3655190
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "02-head-parked.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/02-head-parked.jpg",
+   "captured_at": "2026-12-07 09:53:23",
+   "z_mm": 19.0,
+   "progress_pct": 64.2598,
+   "file_position_bytes": 3691111
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "03-resumed-after-stall.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/03-resumed-after-stall.jpg",
+   "captured_at": "2026-12-07 10:53:55",
+   "z_mm": 19.38,
+   "progress_pct": 65.146,
+   "file_position_bytes": 3742013
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "04-first-hairs.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/04-first-hairs.jpg",
+   "captured_at": "2026-12-07 13:13:53",
+   "z_mm": 22.58,
+   "progress_pct": 75.5624,
+   "file_position_bytes": 4340337
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "05-hairs-head-parked.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/05-hairs-head-parked.jpg",
+   "captured_at": "2026-12-07 13:25:15",
+   "z_mm": 23.6,
+   "progress_pct": 79.4406,
+   "file_position_bytes": 4563097
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "06-hairs-steady.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/06-hairs-steady.jpg",
+   "captured_at": "2026-12-07 13:34:32",
+   "z_mm": 24.6,
+   "progress_pct": 82.9733,
+   "file_position_bytes": 4766017
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "07-hairs-denser.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/07-hairs-denser.jpg",
+   "captured_at": "2026-12-07 13:52:40",
+   "z_mm": 28.4,
+   "progress_pct": 96.7145,
+   "file_position_bytes": 5555317
+  },
+  {
+   "case": "petg-funnel-stalls-and-hairs",
+   "file": "08-hairs-heavy.jpg",
+   "source": "tests/real-prints/petg-funnel-stalls-and-hairs/08-hairs-heavy.jpg",
+   "captured_at": "2026-12-07 14:21:06",
+   "z_mm": 29.0,
+   "progress_pct": 98.4542,
+   "file_position_bytes": 5655248
   }
  ]
 }

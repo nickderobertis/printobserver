@@ -1,6 +1,11 @@
 {
   "case": "petg-printer-reset-nozzle-on-part",
   "camera_calibration": "../cameras/core-one-2026-10-10.json",
+  "compressed_gcode": {
+    "file": "plate1-side-bins-screws-clip.gcode.xz",
+    "size_bytes": 26179196,
+    "sha256": "2aa2e2301db739b8fa21fdb38d96755d758e3fea26a1a001c43263bf8b4ad794"
+  },
   "verdict": "real failure: the printer reset at 82.5%, leaving the nozzle on a part; then the printer heated it on its own, welding nozzle to part",
   "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1280x720), textured sheet",
   "printed_on": "2026-10-10, 06:29 to 16:10 (reset), aftermath to about 17:58",
@@ -473,7 +478,7 @@
   ],
   "labelling_notes": "Three side bins are visible throughout. The screws and clip are not identifiable on camera; two small printed pieces show at the back of the sheet at 17:49. Bin naming follows the case: the left bin has the sloped scoop and the embossed side text, the middle bin has the large round hole and square compartments, and the right bin is the back-right one with slots. Nothing before 16:10:23 foreshadows the reset. Every frame from 15:55 to 16:10:23 shows a normal, intact print with the toolhead moving between bins, and the only blemishes are light PETG stringing and the normal pocket-floor patches. The reset was an electrical or firmware event that the camera could not predict. The after-reset frames at 16:15, 16:45 and 17:07 are visually almost identical (same toolhead position on the middle bin), so the dangerous 17:07 heating is invisible in the image. A supervising agent must use printer state (connection loss, job state, nozzle temperature rising with no job) and must not infer safety from an unchanged picture. Frames 16:15 to 17:07 are marked faulty because the print has failed and the nozzle rests on a part. The 17:49 frame is marked faulty because the setup (gantry low over a tall part, homing next) is unsafe. The agent's own powers (pause, cancel, acknowledge-failure, small adjustments) do not fit any post-reset moment. The right action at each is to tell a person and send nothing.",
   "sources": {
-    "plate1-side-bins-screws-clip.gcode": "the G-code OctoPrint printed, byte for byte, from the run folder",
+    "plate1-side-bins-screws-clip.gcode.xz": "the G-code OctoPrint printed, compressed with xz: it decompresses byte for byte to the file from the run folder, whose size and sha256 compressed_gcode records and under whose name the replay serves it",
     "provenance.json": "the operator's provenance for the run: the model, slicer, profiles and command that made the G-code",
     "obico-predictions.json": "Obico's score for every frame it saw, exported by the operator's Obico export command",
     "printobserver-history.json": "every event printobserver recorded for the print, from `printobserver history --print-id <id> --limit 1000 --json`",

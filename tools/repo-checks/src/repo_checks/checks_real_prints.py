@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import lzma
 import os
 import re
 import tomllib
@@ -58,7 +59,7 @@ PRINTER_STATE = "schemas/printobserver-types/PrinterState.json"
 # is read as one too, so `<ref>:<path>` naming another commit's copy of a file
 # names a file this tree must carry, like any other.
 FILE_TOKEN = re.compile(
-    r"(?<![\w./-])(?:\.\./)?(?:[\w-]+/)*[\w.-]+\.(?:jpg|png|json|py|gcode|diff|toml)\b"
+    r"(?<![\w./-])(?:\.\./)?(?:[\w-]+/)*[\w.-]+\.(?:jpg|png|json|py|gcode\.xz|gcode|diff|toml)\b"
 )
 
 # A field of the service configuration that holds a secret, by how this
@@ -113,6 +114,10 @@ RECOLOURED_PREFIX = "recolour-"
 RECOLOURED_FROM = re.compile(r"recoloured afterwards from (?P<source>[^\s,;]+)")
 #: The diff a case's printed G-code was planted with, from its clean slice.
 FAULT_DIFF = "fault.diff"
+#: The `case.json` field recording the printed G-code a case carries compressed.
+COMPRESSED_FIELD = "compressed_gcode"
+#: What a compressed G-code's name ends in: the name the printer held it under, and `.xz`.
+COMPRESSED_SUFFIX = ".gcode.xz"
 #: The header lines of a unified diff, naming the file it is from and the one it makes.
 DIFF_FROM = re.compile(rb"--- (?P<path>[^\t\n]+)\n")
 DIFF_TO = re.compile(rb"\+\+\+ (?P<path>[^\t\n]+)\n")
@@ -656,11 +661,41 @@ def real_prints_files(repo: Repo) -> list[str]:
             if path.name != CASE_FILE and not case.mentions(path.name)
         )
         findings.extend(_recoloured_findings(case))
+        findings.extend(_compressed_findings(case))
         try:
             planted_gcode(case.directory)
         except PlantedError as error:
             findings.append(f"{case.name}: {error}")
     return findings
+
+
+def _compressed_findings(case: Case) -> Iterator[str]:
+    """Each way a case's compressed G-code is not the one printed file its record describes.
+
+    Every `.gcode.xz` the case carries is the one its record names, and where the
+    checkout holds its bytes rather than a pointer, they decompress to that file.
+    """
+    try:
+        compressed = compressed_gcode(case.directory)
+    except CompressedError as error:
+        yield f"{case.name}: {error}"
+        return
+    recorded = compressed.stored if compressed else None
+    for path in _carried_compressed(case.directory):
+        if path != recorded:
+            yield (
+                f"{case.name}: {path.name} is a compressed G-code its {COMPRESSED_FIELD} "
+                "does not record"
+            )
+    if compressed is None:
+        return
+    with compressed.stored.open("rb") as held:
+        head = held.read(POINTER_LIMIT + 1)
+    if pointer(head) is None:
+        try:
+            decompressed(compressed)
+        except CompressedError as error:
+            yield f"{case.name}: {error}"
 
 
 def real_prints_images(repo: Repo) -> list[str]:
@@ -937,15 +972,122 @@ def apply_planted(planted: Planted, clean: bytes) -> bytes:
     return b"".join(out)
 
 
-def printed_gcode(directory: Path) -> Path | None:
-    """The G-code a case's print ran: the one it carries, or the one its `fault.diff` makes.
+class CompressedError(PlantedError):
+    """A case's compressed G-code that is not the printed file its record describes."""
 
-    A case that printed a sibling's file unchanged names it with `../` and has none.
-    A planted file's path names no file: its name is what the printer held it under.
+
+@dataclass(frozen=True, slots=True)
+class Compressed:
+    """A printed G-code a case carries xz-compressed, beside the size and digest of its bytes.
+
+    A plate's slice is tens of megabytes of text every suite run fetches against a
+    bandwidth budget, and compresses about ninefold. Its record in `case.json` says
+    what the file decompresses to, so a checkout holding only the pointer still holds
+    every position to the printed file's size; `decompressed` holds the bytes to it.
+    """
+
+    #: The compressed file, in the case's directory.
+    stored: Path
+    #: The case's printed G-code, named as the printer held it: the stored name less `.xz`.
+    printed: Path
+    #: The printed file's size in bytes.
+    size: int
+    #: The printed file's sha256.
+    sha256: str
+
+
+def _carried_compressed(directory: Path) -> list[Path]:
+    """Every compressed G-code a case directory carries."""
+    return sorted(path for path in directory.glob(f"*{COMPRESSED_SUFFIX}") if path.is_file())
+
+
+def compressed_gcode(directory: Path) -> Compressed | None:
+    """The printed G-code a case carries compressed, as its `case.json` records it.
+
+    None for a case recording none, or whose `case.json` does not parse, which
+    `real-prints-schema` reports. The record names a file of the case ending in
+    `.gcode.xz`, the printed file's size and its sha256.
 
     Raises:
-        PlantedError: If the case's diff cannot describe its printed G-code.
+        CompressedError: If the record names no compressed G-code the case carries,
+            or the case carries its printed G-code another way as well.
     """
+    try:
+        document = json.loads((directory / CASE_FILE).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    record = document.get(COMPRESSED_FIELD) if isinstance(document, dict) else None
+    if not isinstance(record, dict):
+        return None
+    name, size, digest = record.get("file"), record.get("size_bytes"), record.get("sha256")
+    if not (
+        isinstance(name, str)
+        and name.endswith(COMPRESSED_SUFFIX)
+        and "/" not in name
+        and type(size) is int
+        and isinstance(digest, str)
+    ):
+        msg = (
+            f"{COMPRESSED_FIELD} names no {COMPRESSED_SUFFIX} file of this case "
+            "with its size and sha256"
+        )
+        raise CompressedError(msg)
+    stored = directory / name
+    if not stored.is_file():
+        msg = f"{COMPRESSED_FIELD} names {name}, which is not a file"
+        raise CompressedError(msg)
+    if _carried_gcode(directory) is not None or (directory / FAULT_DIFF).is_file():
+        msg = (
+            f"{COMPRESSED_FIELD} names {name}, but the case carries its printed G-code "
+            "another way too"
+        )
+        raise CompressedError(msg)
+    return Compressed(stored, directory / name.removesuffix(".xz"), size, digest)
+
+
+def decompressed(compressed: Compressed) -> bytes:
+    """The printed G-code a compressed one stands for, held to its record's size and sha256.
+
+    Raises:
+        CompressedError: If the file is a pointer, no xz stream, or not the printed file.
+    """
+    data = compressed.stored.read_bytes()
+    name = compressed.stored.name
+    if pointer(data[: POINTER_LIMIT + 1]) is not None:
+        msg = (
+            f"{name} is a Git LFS pointer here, not the G-code: fetch the cases with "
+            "`just real-prints-fetch`"
+        )
+        raise CompressedError(msg)
+    try:
+        printed = lzma.decompress(data, format=lzma.FORMAT_XZ)
+    except lzma.LZMAError as error:
+        msg = f"{name} is no xz stream: {error}"
+        raise CompressedError(msg) from error
+    digest = hashlib.sha256(printed).hexdigest()
+    if len(printed) != compressed.size or digest != compressed.sha256:
+        msg = (
+            f"{name} decompresses to {len(printed)} B with sha256 {digest}, not the "
+            f"{compressed.size} B with sha256 {compressed.sha256} its {COMPRESSED_FIELD} records"
+        )
+        raise CompressedError(msg)
+    return printed
+
+
+def printed_gcode(directory: Path) -> Path | None:
+    """The G-code a case's print ran: the one it carries, compressed, or its `fault.diff`'s.
+
+    A case that printed a sibling's file unchanged names it with `../` and has none.
+    A planted or compressed file's path names no file: its name is what the printer
+    held it under.
+
+    Raises:
+        PlantedError: If the case's diff or compressed record cannot describe its
+            printed G-code.
+    """
+    compressed = compressed_gcode(directory)
+    if compressed is not None:
+        return compressed.printed
     planted = planted_gcode(directory)
     return planted.printed if planted else _carried_gcode(directory)
 
@@ -954,8 +1096,12 @@ def printed_size(directory: Path) -> int | None:
     """The size of a case's printed G-code, read without its bytes; none where it has none.
 
     Raises:
-        PlantedError: If the case's diff cannot describe its printed G-code.
+        PlantedError: If the case's diff or compressed record cannot describe its
+            printed G-code.
     """
+    compressed = compressed_gcode(directory)
+    if compressed is not None:
+        return compressed.size
     planted = planted_gcode(directory)
     if planted is not None:
         return planted.size
@@ -964,11 +1110,15 @@ def printed_size(directory: Path) -> int | None:
 
 
 def printed_bytes(directory: Path) -> bytes:
-    """A case's printed G-code, made from its clean slice where it commits only the diff.
+    """A case's printed G-code: decompressed, or made from its clean slice and diff.
 
     Raises:
-        PlantedError: If the case has no printed G-code, or its slice is not here.
+        PlantedError: If the case has no printed G-code, or its slice or compressed
+            file is not here or not the file it stands for.
     """
+    compressed = compressed_gcode(directory)
+    if compressed is not None:
+        return decompressed(compressed)
     planted = planted_gcode(directory)
     if planted is not None:
         return apply_planted(planted, planted.clean.read_bytes())
