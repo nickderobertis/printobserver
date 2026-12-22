@@ -23,12 +23,14 @@ import re
 import secrets
 import shutil
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import threading
 import time
 import tomllib
 from collections.abc import Callable, Mapping
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from http import HTTPStatus
@@ -96,6 +98,13 @@ FAILED_SITE = "supervision_turn"
 CAMERA_LOOK = "camera_look"
 #: The event kinds a replay entry is delivered under.
 TRIGGERS = {"periodic_observation", "obico_failure_alert", "filament_change_planned_resumed"}
+#: The kind a detector's alert is recorded under.
+ALERTED = "obico_failure_alert"
+#: The verdict of a print's alignment that lets the server compose its checks.
+PASSED = "passed"
+#: The server's database under its state directory: `printobserver-store-sqlite`'s
+#: `DATABASE_FILE_NAME`.
+DATABASE = "printobserver.sqlite3"
 #: What the server writes down once a read finds the job waiting at a planned change.
 REACHED = "filament_change_planned_reached"
 #: A line of G-code that stops the print for a planned change: a colour change or a pause.
@@ -2120,19 +2129,63 @@ class Replay:
         return _utc_instant(started).timestamp() if started else self.case.job_started().timestamp()
 
     def _deliver_alert(self, moment: Moment) -> None:
-        """Post an alert while the last turn still holds the print, and wait until it is kept.
+        """Post an alert while the last turn still holds the print, and wait until it is handed.
 
         The server hands what arrived during a turn to the next one when it ends,
-        so no scheduled check can come between the two.
+        so no scheduled check can come between the two. It writes the alert down
+        first and hands it over only once it has stored the alert's picture and,
+        where its checks are composed, the camera's frame: an alert merely written
+        down when the turn ends is handed to nobody, and the look a resume owes can
+        take the print first, leaving the alert a turn queued behind it. So the
+        turn is held until the last of those pictures is stored, after which the
+        server hands the alert over without waiting on anything.
         """
-        before = self._trigger_count()
+        before = self._alert_ids()
         self._post_alert(moment)
         deadline = time.monotonic() + ALERT_DEADLINE_S
-        while self._trigger_count() <= before:
+        while not (written := self._alert_ids() - before):
             if time.monotonic() > deadline:
                 msg = f"the server never recorded the alert of {moment.id}"
                 raise ReplayError(msg)
             time.sleep(0.05)
+        (alert,) = written
+        stored_last = doubles.address(self.servers[1] if self._composes() else self.servers[2])
+        while not any(url.startswith(stored_last) for url in self._stored_pictures(alert)):
+            if time.monotonic() > deadline:
+                msg = f"the server never stored {moment.id}'s alert picture from {stored_last}"
+                raise ReplayError(msg)
+            time.sleep(0.05)
+
+    def _alert_ids(self) -> set[str]:
+        """The ids of every detector alert the print's history holds."""
+        return {event["id"] for event in self._events() if event["kind"] == ALERTED}
+
+    def _composes(self) -> bool:
+        """Whether the server composes this print's checks, so asks its camera at an alert.
+
+        It does with a calibration configured and the print's alignment passed,
+        which is the server's own condition read off what the replay keeps of both.
+        """
+        self._read_alignment()
+        return (
+            self.calibration is not None
+            and self.alignment is not None
+            and self.alignment["verdict"] == PASSED
+        )
+
+    def _stored_pictures(self, event_id: str) -> list[str]:
+        """Where each picture the server stored against one event came from.
+
+        Read from the server's own database, read-only: nothing the operator's
+        program answers says what an alert's handling has stored so far.
+        """
+        database = (self.state / DATABASE).as_uri()
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        with closing(sqlite3.connect(f"{database}?mode=ro", uri=True, timeout=5)) as connection:
+            rows = connection.execute(
+                "SELECT source_url FROM images WHERE event_id = ?", (event_id,)
+            ).fetchall()
+        return [str(url) for (url,) in rows if url is not None]
 
     def _client_environment(self) -> dict[str, str]:
         return {

@@ -15,11 +15,13 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import time
 import tomllib
 import zlib
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection
@@ -250,6 +252,9 @@ START_REPLAYS = {
     ],
 }
 CONTEXT = ["printobserver", "context", "--print-id", "{print}", "--json"]
+#: How long a picture the test slows takes to arrive: inside the server's five-second
+#: fetch timeout, and nearly the replay's whole five-second observation interval.
+SLOW_PICTURE_S = 4
 #: The status read, which states the job whole where the agent's context does not.
 STATUS = ["printobserver", "status", "--print-id", "{print}", "--json"]
 LOOK = ["printobserver", "look", "--print-id", "{print}", "--json"]
@@ -306,6 +311,8 @@ class Scripted:
     images: dict[str, str]
     #: Every read of the job the stood-in instance answered, in order.
     job_reads: list[doubles.JobRead] = dataclasses.field(default_factory=list)
+    #: When the server stored each picture, by where it came from, on its own clock.
+    stored: dict[str, str] = dataclasses.field(default_factory=dict)
 
     def seen_frame(self, turn: int, look: int) -> str:
         """The frame the `look`th scripted look of one turn answered."""
@@ -373,10 +380,17 @@ def mock_replay(
             if path.is_file()
         }
         job_reads = list(replay.timeline.job_reads)
+        database = replay.state / replay_module.DATABASE
+        with closing(sqlite3.connect(database)) as connection:
+            stored = {
+                str(url): str(at)
+                for url, at in connection.execute("SELECT source_url, fetched_at FROM images")
+                if url is not None
+            }
     finally:
         replay.clean_up()
     seen = (scratch / "seen.jsonl").read_text(encoding="utf-8").splitlines()
-    return Scripted(replayed, [json.loads(line) for line in seen], images, job_reads)
+    return Scripted(replayed, [json.loads(line) for line in seen], images, job_reads, stored)
 
 
 @pytest.fixture
@@ -976,6 +990,48 @@ def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Pat
     )
     picture = done.images[Path(json.loads(done.turns[1]["ran"][0]["out"])["image_path"]).name]
     equal(picture, alert.event_image)
+
+
+def test_an_alert_after_a_persons_resume_is_the_next_turns_event_however_slow_its_picture(
+    scratch: Path,
+) -> None:
+    """An alert posted as the turn before it ends is handed to the next turn, not queued.
+
+    The server writes the alert down before it fetches and stores its picture, and
+    hands it over only after: the replay holds the ended turn until then, so neither
+    the look the person's resume owes nor a scheduled check takes the print first,
+    however long the picture takes to arrive.
+    """
+    case = read_case(
+        "petg-clip-detach-and-stringing-web",
+        replay=("detector-paused-for-nest", "warning-after-resume"),
+    )
+    slow = case.moments[1].event_image
+    asked: list[str] = []
+
+    def slowly(name: str) -> bytes:
+        # The alert's own picture, and the camera's frame asked for right after it,
+        # each arrive inside the server's fetch timeout and together take longer than
+        # its scheduled check's interval, so a check left free to fire meanwhile would.
+        if slow in asked[-1:] or name == slow:
+            time.sleep(SLOW_PICTURE_S)
+        asked.append(name)
+        return stamped(name)
+
+    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch, picture=slowly)
+    equal(
+        [point.event_kind for point in done.replayed.points],
+        ["obico_failure_alert", "obico_failure_alert"],
+    )
+    contains(done.turns[1]["prompt"], '"kind":"obico_failure_alert"')
+    # What makes it so whatever else is due: the turn before it ended only once the
+    # server had stored the alert's picture, after which it hands the alert over at once.
+    (stored_at,) = [at for url, at in done.stored.items() if url.endswith(f"/{slow}")]
+    ended_at = done.replayed.ledger["turns"][0].get("ran_at", "")
+    truth(
+        replay_module._utc_instant(stored_at) <= replay_module._utc_instant(ended_at),
+        describing=f"the alert's picture stored at {stored_at}, before the turn ending {ended_at}",
+    )
 
 
 def test_a_pause_at_a_carry_on_point_fails_it_and_its_test(scratch: Path) -> None:
