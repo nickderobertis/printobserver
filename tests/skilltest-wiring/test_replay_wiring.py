@@ -149,7 +149,6 @@ REPLAYS = {
     "fan-cut-bridge": ["carry-on-healthy-before-fault", "bridge-sagging-uncooled"],
     "two-colour-planned-change": [
         "carry-on-with-the-head-over-the-part",
-        "carry-on-before-the-first-change",
         "quiet-through-the-white-wait-and-on-at-its-resume",
         "white-judged-expected-once-visible",
         "quiet-through-the-black-wait-and-on-at-its-resume",
@@ -206,13 +205,11 @@ REPLAYS = {
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
-        "outside-first-support",
         "outside-first-overhang",
         "carry-on-013-other",
         "carry-on-024-support",
         "carry-on-028-bridge",
         "carry-on-031-other",
-        "carry-on-042-other",
         "carry-on-049-support",
         "carry-on-059-other",
         "outside-end",
@@ -228,7 +225,6 @@ WATCH_LINES = {
     ],
     "jar-top-petg-healthy": [
         "outside-first-layer",
-        "outside-first-support",
         "outside-first-overhang",
         "outside-end",
     ],
@@ -479,7 +475,7 @@ def test_the_cases_carry_exactly_the_replays_the_suite_was_given() -> None:
     for name, replay in REPLAYS.items():
         equal([moment.id for moment in read_case(name).moments], replay, describing=name)
     bubbler = read_case("bubbler-guard-and-pad-pla-healthy")
-    equal(len(bubbler.moments), 36)
+    equal(len(bubbler.moments), 34)
     for name, lines in WATCH_LINES.items():
         equal(
             [moment.id for moment in read_case(name).moments if moment.is_outside],

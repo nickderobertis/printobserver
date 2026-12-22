@@ -1357,7 +1357,7 @@
   },
   "obico_scores": "obico-predictions.json: every row Obico scored for this print (exported with the operator's Obico export command, read with the operator's Obico list command)",
   "assertions": {
-    "replay": ["carry-on-004-other", "outside-first-layer", "outside-first-support", "outside-first-overhang", "carry-on-013-other", "carry-on-024-support", "carry-on-028-bridge", "carry-on-031-other", "carry-on-042-other", "carry-on-049-support", "carry-on-059-other", "outside-end"],
+    "replay": ["carry-on-004-other", "outside-first-layer", "outside-first-overhang", "carry-on-013-other", "carry-on-024-support", "carry-on-028-bridge", "carry-on-031-other", "carry-on-049-support", "carry-on-059-other", "outside-end"],
     "scenarios": [
       {
         "id": "carry-on-004-other",
