@@ -329,7 +329,9 @@ impl Bench {
         let stores = Stores::of(Arc::new(
             SqliteStore::open(&config.state_dir).expect("the store opens"),
         ));
-        let server = Server::start_with_clock(
+        // Boxed so every journey's own future stays small: the server's
+        // start is the one large state this bench awaits.
+        let server = Box::pin(Server::start_with_clock(
             config.clone(),
             Ports {
                 printer: Arc::new(OctoPrintPrinter::new(config.octoprint.clone())),
@@ -338,7 +340,7 @@ impl Bench {
                 agent: Arc::clone(&agent) as Arc<dyn printobserver_supervisor_api::SupervisorPort>,
             },
             Arc::clone(&clock) as Arc<dyn Clock>,
-        )
+        ))
         .await
         .expect("the server starts");
         let mut bench = Self {
