@@ -1061,6 +1061,31 @@ pub struct PlannedChange {
     pub color: Option<String>,
 }
 
+impl PlannedChange {
+    /// The change named whole, as a person reads it and an agent is to quote
+    /// it: `planned colour change 2, at layer 40, to #000000`, numbered from 1
+    /// in file order. Its number, layer and colour are one phrase so an answer
+    /// never pairs the number with another layer: replayed, an agent given
+    /// them apart named the second change of the two-colour print `at layer
+    /// 45`, the layer then printing.
+    #[must_use]
+    pub fn named(&self) -> String {
+        let number = self.index.saturating_add(1);
+        match self.kind {
+            PlannedChangeKind::ColorChange => format!(
+                "planned colour change {number}, at layer {}, to {}",
+                self.layer,
+                self.color
+                    .as_deref()
+                    .unwrap_or("a colour the file does not name")
+            ),
+            PlannedChangeKind::Pause => {
+                format!("planned pause {number}, at layer {}", self.layer)
+            }
+        }
+    }
+}
+
 /// One stretch of the print between its planned changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", deny_unknown_fields)]

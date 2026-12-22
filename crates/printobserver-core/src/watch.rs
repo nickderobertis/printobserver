@@ -1342,31 +1342,23 @@ pub(crate) fn concerns_its_end(kind: &EventKind) -> bool {
     .contains(&kind.as_str())
 }
 
-/// What a print carrying on from a planned change says: which change, numbered
-/// from 1 as a person counts them, which colour is now expected, from which
-/// layer, and what came before it.
+/// What a print carrying on from a planned change says: the change named
+/// whole ([`PlannedChange::named`](crate::gcode_index::PlannedChange::named)),
+/// to be quoted as given, the height its new layers start at, and the colour
+/// before it.
 fn resumed_noticed(resumed: &crate::kinds::FilamentChangePlannedResumedPayload) -> String {
-    let named = |colour: Option<&str>| {
-        colour.map_or_else(
-            || "a colour the file does not name".to_owned(),
-            str::to_owned,
-        )
-    };
     let change = &resumed.change;
-    let what = match change.kind {
-        crate::gcode_index::PlannedChangeKind::ColorChange => "colour change",
-        crate::gcode_index::PlannedChangeKind::Pause => "pause",
-    };
     format!(
-        "{}: the print carried on from planned {what} {} after waiting {} s; the expected colour \
-         is {} from layer {} (Z {} mm) up, and the colour before it was {}",
+        "{}: the print carried on from {} after waiting {} s, quoted so, never by the layer \
+         printing now; its new layers start at Z {} mm, and the colour before it was {}",
         crate::kinds::FilamentChangePlannedResumedPayload::KIND,
-        change.index.saturating_add(1),
+        change.named(),
         resumed.waited_s,
-        named(change.color.as_deref()),
-        change.layer,
         change.z_mm,
-        named(resumed.previous_color.as_deref()),
+        resumed
+            .previous_color
+            .as_deref()
+            .unwrap_or("a colour the file does not name"),
     )
 }
 

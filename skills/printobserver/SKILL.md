@@ -65,7 +65,7 @@ included, with nothing new or worse seen, is no pause; a position not yet advanc
 ## Colour changes
 
 Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
-change, `filament_change_planned_resumed`, names the colour from its layer up. The image line says whether colour is judged on this check, and what to do where not.
+change, `filament_change_planned_resumed`, names the colour from its layer up. Quote a planned change as the line names it, whole. The image line says whether colour is judged on this check, and what to do where not.
 Loose filament left from the change, off the part or a strand reaching its foot, is no
 defect unless over its top, wound round the part or nozzle, or grown since a check after the change's own. Where judged, new layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
