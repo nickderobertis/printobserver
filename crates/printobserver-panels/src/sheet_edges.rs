@@ -42,10 +42,6 @@
 //!    along both edges from the corner, where a strand lying along the rim
 //!    runs.
 //!
-//! Where the sheet's whole outline is found and the sheet runs past the frame,
-//! a line at the image's foot says how far, in millimetres
-//! ([`PastFrame`]).
-//!
 //! The sheet is located from the camera's calibration where one is given and
 //! fits the frame ([`LocatedBy::Calibration`]): the frame is its size and
 //! stream, its landmarks show no move, and a committed sheet's outline is fitted
@@ -66,10 +62,6 @@ use crate::error::ComposeError;
 use crate::sheet::{blurred, calibrated_outline};
 use crate::text::draw_text;
 use crate::whole_frame::{WHOLE_FRAME_WIDTH, scaled_size};
-
-mod past_frame;
-
-pub use past_frame::PastFrame;
 
 /// How many times larger the close-up shows the frame than panel 1 does.
 pub const MAGNIFICATION: f64 = 2.0;
@@ -291,23 +283,9 @@ pub struct SheetEdges {
     pub corner_scale: f64,
     /// Each of the sheet's corners the frame shows, in panel 3.
     pub corners: Vec<CornerView>,
-    /// Each stretch of the sheet past the frame, measured where the sheet's
-    /// whole outline is found: written under panel 3, and nothing where the
-    /// frame holds the sheet whole.
-    pub past_frame: Vec<PastFrame>,
 }
 
 impl SheetEdges {
-    /// The line written at the image's foot saying how much of the sheet runs
-    /// past the frame; nothing where none does.
-    #[must_use]
-    pub fn past_frame_line(&self) -> Option<String> {
-        (!self.past_frame.is_empty()).then(|| {
-            let said: Vec<String> = self.past_frame.iter().map(PastFrame::said).collect();
-            format!("SHEET PAST THE FRAME: {}", said.join("; "))
-        })
-    }
-
     /// The frame point one pixel of panel 3 shows; nothing for a pixel outside
     /// every corner's view.
     #[must_use]
@@ -390,33 +368,14 @@ pub fn sheet_edges(inputs: &SheetEdgesInputs<'_>) -> Result<Option<SheetEdges>, 
         .max()
         .unwrap_or(top)
         + GAP_PX;
-    let outline_whole =
-        aspect(&outline) <= MAX_WHOLE_ASPECT && shows_every_edge(&frame, &strips, per_width);
-    let past_frame = if outline_whole {
-        past_frame::past_frame(&outline, size, per_width)
-    } else {
-        Vec::new()
-    };
-    let reserve = if past_frame.is_empty() {
-        0
-    } else {
-        BAND_HEIGHT
-    };
     let corner_scale = (CORNER_MAGNIFICATION * whole_scale).max(CORNER_MIN_FRAME_SCALE);
-    let corners = corner_views(
-        &outline,
-        size,
-        per_width,
-        corner_scale,
-        [third + BAND_HEIGHT, reserve],
-    );
+    let corners = corner_views(&outline, size, per_width, corner_scale, third + BAND_HEIGHT);
     let height = corners
         .iter()
         .map(|view| view.rect[1] + view.rect[3])
         .max()
         .unwrap_or(third)
-        + GAP_PX
-        + reserve;
+        + GAP_PX;
     let mut edges = SheetEdges {
         jpeg: Vec::new(),
         width: whole_width,
@@ -428,11 +387,12 @@ pub fn sheet_edges(inputs: &SheetEdgesInputs<'_>) -> Result<Option<SheetEdges>, 
         strips,
         pieces,
         outside_px,
-        outline_whole,
+        outline_whole: false,
         corner_scale,
         corners,
-        past_frame,
     };
+    edges.outline_whole = aspect(&edges.outline) <= MAX_WHOLE_ASPECT
+        && shows_every_edge(&frame, &edges.strips, per_width);
     edges.jpeg = drawn(&frame, &edges, whole_height)?;
     Ok(Some(edges))
 }
@@ -499,16 +459,6 @@ fn drawn(frame: &RgbImage, edges: &SheetEdges, whole_height: u32) -> Result<Vec<
         }
     }
     draw_corners(&mut image, frame, edges);
-    if let Some(line) = edges.past_frame_line() {
-        draw_text(
-            &mut image,
-            TEXT,
-            8,
-            signed(edges.height - BAND_HEIGHT + 7),
-            18.0,
-            &line,
-        );
-    }
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, QUALITY)
         .encode_image(&image)
@@ -572,8 +522,7 @@ fn magnification_label(times: f64) -> String {
 
 /// Each of the outline's four corners the frame shows in a view of its own, in
 /// one row from `top`, left to right: the view cut around the corner at `scale`
-/// image pixels per frame pixel, reaching from the corner into the sheet, with
-/// `reserve` pixels left under the row. A
+/// image pixels per frame pixel, reaching from the corner into the sheet. A
 /// corner on the frame's border is where the sheet runs out of the frame rather
 /// than one of its corners, and has no view: an agent shown such a view, cut
 /// off by the frame, took it for sheet hidden and held a start over a clear bed.
@@ -582,7 +531,7 @@ fn corner_views(
     size: [u32; 2],
     per_width: f64,
     scale: f64,
-    [top, reserve]: [u32; 2],
+    top: u32,
 ) -> Vec<CornerView> {
     let margin = BORDER_PX * per_width;
     let count = f64::from(u32::try_from(outline.len()).unwrap_or(u32::MAX)).max(1.0);
@@ -609,7 +558,7 @@ fn corner_views(
     let shown = u32::try_from(found.len()).unwrap_or(1).max(1);
     let width = ((WHOLE_FRAME_WIDTH - (shown - 1) * GAP_PX) / shown).min(CORNER_VIEW_WIDTH);
     let height = SHOWN_UNSCALED_HEIGHT
-        .saturating_sub(top + ROW_LABEL_HEIGHT + GAP_PX + reserve)
+        .saturating_sub(top + ROW_LABEL_HEIGHT + GAP_PX)
         .clamp(CORNER_VIEW_HEIGHTS[0], CORNER_VIEW_HEIGHTS[1]);
     let span = [f64::from(width) / scale, f64::from(height) / scale];
     found
