@@ -84,7 +84,7 @@ bed of the right sheet, naming its label: textured-pei, bronze or gold;
 smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
-short oval; a pattern without them is texture. Not any hairline, sheet
+short oval; a pattern without them is texture. Not a hairline scratch, even curled, sheet
 lines, logo, pegs, holes, the connector, its cable, nor glare: lit sheet, where a
 part still shows an edge or shadow. Sheet the image line calls hidden stops a
 start; a corner out of frame, a rim thinner than a part there or under beam or head does not,
