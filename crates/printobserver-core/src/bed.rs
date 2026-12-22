@@ -116,12 +116,16 @@ impl Sample for CameraView {
     }
 }
 
-/// The printer's last position report, and the file position the job stood
-/// at once it was read.
+/// The printer's last position report, while it stands.
 #[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct BedWatch {
-    /// The bed's height the last report gave, while it stands.
-    z_mm: Option<f64>,
+pub(crate) struct BedWatch(Option<PositionReport>);
+
+/// One position report, and the file position the job stood at once it was
+/// read.
+#[derive(Debug, Clone, Copy)]
+struct PositionReport {
+    /// The bed's height it gave.
+    z_mm: f64,
     /// Where the job stood at the printer watch's first read after it.
     anchor: Option<u64>,
 }
@@ -134,10 +138,10 @@ impl Supervisor {
 
     /// Keep one position report the printer sent.
     pub(crate) fn note_position(&self, position: AxisPosition) {
-        *self.bed_watch() = BedWatch {
-            z_mm: Some(position.z),
+        *self.bed_watch() = BedWatch(Some(PositionReport {
+            z_mm: position.z,
             anchor: None,
-        };
+        }));
     }
 
     /// Follow one read of a print's job against the last position report:
@@ -147,10 +151,10 @@ impl Supervisor {
             return;
         };
         let mut held = self.bed_watch();
-        if held.z_mm.is_none() {
+        let Some(report) = held.0.as_mut() else {
             return;
-        }
-        let anchor = *held.anchor.get_or_insert(position);
+        };
+        let anchor = *report.anchor.get_or_insert(position);
         if job.state != PrinterState::Paused
             && position > anchor.saturating_add(PLANNED_CHANGE_REACH_BYTES)
         {
@@ -162,8 +166,8 @@ impl Supervisor {
     /// job's position: absent while no position report stands.
     pub(crate) fn bed_facts(&self, expected_z_mm: Option<f64>) -> Option<BedFacts> {
         self.bed_watch()
-            .z_mm
-            .map(|z_mm| BedFacts::at(z_mm, expected_z_mm))
+            .0
+            .map(|report| BedFacts::at(report.z_mm, expected_z_mm))
     }
 
     /// How far below the plan's height at `plan` the bed stands, when it is

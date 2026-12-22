@@ -226,8 +226,10 @@ fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: 
 /// at. A bed within 5 mm of the plan changes nothing about the three-panel
 /// image the check is shown today, and its facts carry no difference. A frame
 /// whose landmarks stand past the tolerance is told the camera moved, the bed
-/// at the plan's height or lowered. Nothing asks the printer for its position
-/// while the job prints.
+/// at the plan's height or lowered. A look while the bed is lowered is shown
+/// the whole frame for it too, and once the job has moved on past where the
+/// bed was last reported, with no report since, a check is told no bed at
+/// all. Nothing asks the printer for its position while the job prints.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     let bytes = slice("jar-top-petg.gcode");
@@ -259,9 +261,11 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
         host: ScriptedHost::answering(vec![
             Scripted::frame(frames[0].clone()),
             Scripted::frame(frames[1].clone()),
+            Scripted::frame(frames[1].clone()),
             Scripted::frame(frames[2].clone()),
             Scripted::frame(knocked.clone()),
             Scripted::frame(knocked_lowered.clone()),
+            Scripted::frame(knocked.clone()),
         ])
         .await,
         calibration: Some(calibration.clone()),
@@ -285,6 +289,7 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     the_bed_is(&parked, parked_mm, plan_z_mm, Some(PARKED_DROP_MM));
     assert_eq!(parked.facts["camera_view"], "in_place", "{}", parked.facts);
     the_whole_frame_for_a_lowered_bed(&parked, &frames[1], PARKED_DROP_MM);
+    a_look_is_shown_the_whole_frame_for_the_lowered_bed(&started.server, print_id).await;
 
     // The bed back at the plan's height, a lift short of 5 mm above it:
     // the three-panel image as today, the parked frame no panel 3 of it.
@@ -323,9 +328,39 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     assert_eq!(moved_lowered.facts["camera_view"], "moved");
     the_bed_is(&moved_lowered, parked_mm, plan_z_mm, Some(PARKED_DROP_MM));
     the_whole_frame(&moved_lowered, &knocked_lowered);
+    told_no_bed_once_the_job_moves_on(&journey, &mut checks, walls).await;
     checks.release();
     asked_no_position_while_printing(&journey);
     started.server.stop().await;
+}
+
+/// The operator's look while the bed is lowered: the whole frame, its reason
+/// the lowered bed.
+async fn a_look_is_shown_the_whole_frame_for_the_lowered_bed(server: &Running, print_id: PrintId) {
+    let look: Value = presenting(OPERATOR)
+        .get(format!("{}/prints/{print_id}/look", server.base_url()))
+        .send()
+        .await
+        .expect("the server answers")
+        .json()
+        .await
+        .expect("JSON");
+    assert_eq!(look["image_kind"], "whole_frame", "{look}");
+    assert_eq!(look["image_fallback"]["code"], "bed_lowered", "{look}");
+}
+
+/// The job moves on past where the bed was last reported by more than a
+/// host's sent lines, and no report comes: the printer is laying the plan
+/// again, so the next check is told no bed, and no lowered one.
+async fn told_no_bed_once_the_job_moves_on(journey: &Journey, checks: &mut Checks<'_>, from: u64) {
+    journey.at(from + 3 * printobserver_core::PLANNED_CHANGE_REACH_BYTES);
+    let moved_on = read(&checks.next().await);
+    assert_eq!(moved_on.facts.get("bed"), None, "{}", moved_on.facts);
+    assert_ne!(
+        moved_on.situation["image_fallback"]["code"], "bed_lowered",
+        "{}",
+        moved_on.situation
+    );
 }
 
 /// Hold a check's facts to the bed at `z_mm` against the plan's height there,
