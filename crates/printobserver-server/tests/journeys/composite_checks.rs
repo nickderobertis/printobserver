@@ -57,6 +57,7 @@ use crate::lean_checks::{
     Requests, answering, configured, copy_tree, handed, is_the_whole_frame_scaled, marked_frame,
     marked_frame_of, scripted_agent,
 };
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 use crate::world::{OPERATOR, SECRET, committed_skill, presenting};
 
 /// The file the scripted instance runs.
@@ -2253,6 +2254,103 @@ async fn measured_finding_a_check_over_a_part_pushed_off_its_walls_is_handed_it_
         &moved_finding(first_at),
     )
     .await;
+    started.server.stop().await;
+}
+
+/// Measuring resumes once the printer's own stop ends: an alert at the stop
+/// is handed no finding, and once the job has moved on from where it stopped,
+/// the next check, whose frame shows the jar top pushed off its walls, is
+/// handed that finding first and its answer carrying on is refused naming it.
+#[tokio::test(flavor = "multi_thread")]
+async fn measured_finding_resumes_once_the_printers_own_stop_has_ended() {
+    let bytes = slice("jar-top-brim.gcode");
+    let calibration = committed();
+    let installer = INSTALLERS[0];
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(&bytes, &spool.path().join("index.gcode"));
+    // The positions the print recorded for each frame
+    // (`crates/printobserver-panels/tests/fixtures/frames.json`); the stop
+    // stands more than a host's sent lines before the moved frame's.
+    let (in_place, moved) = (1_609_341, 1_889_117);
+    let stopped = moved - 2 * printobserver_core::PLANNED_CHANGE_REACH_BYTES;
+    let journey = Journey::new(installer, &bytes, position_at(&index, bytes.len(), 1.8));
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+        position_at(&index, bytes.len(), 1.8),
+    )
+    .await;
+    assert!(
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "the jar top's first layers pass: {verdict:?}"
+    );
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-020-obs-193110-p34.3.jpg")),
+            Scripted::frame(frame(DETACHED, "agent-026-obs-193913-p40.2.jpg")),
+        ])
+        .await,
+        calibration: Some(calibration.clone()),
+        snapshot: true,
+    };
+    let detector =
+        ScriptedHost::answering(vec![Scripted::frame(marked_frame_of(DETECTOR_PICTURE))]).await;
+    journey.at(in_place);
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(1).await;
+    assert_eq!(measured_section(&runs[0]), None, "the part in its place");
+
+    // The extruder stalls; OctoPrint goes on saying `Printing`.
+    journey.at(stopped);
+    journey
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let reached = || history_of(&started.server, print_id, "printer_stop_reached");
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    while reached().await.is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the stop is recorded"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(2).await;
+    assert_eq!(measured_section(&runs[1]), None, "an alert at the stop");
+
+    // A person continues at the printer, and the job moves on past the stop.
+    journey.at(moved);
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    while history_of(&started.server, print_id, "printer_stop_ended")
+        .await
+        .is_empty()
+    {
+        assert!(tokio::time::Instant::now() < deadline, "the stop ends");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let before = read_handed(&runs[1])
+        .frame_captured_at
+        .expect("the stop's check says when its frame was captured");
+    alert(&started.server, &detector.url()).await;
+    let runs = journey.runs(2 + FINDING_REFUSALS).await;
+    let found = moved_finding(before);
+    assert_eq!(
+        measured_section(&runs[2]).as_deref(),
+        Some(format!("{}: {}.", found.kind.name(), found.says).as_str()),
+        "the check after the stop is handed the moved finding first"
+    );
+    for run in &runs[3..] {
+        assert_eq!(
+            stdin_text(run),
+            finding_refusal(&found, "continue"),
+            "an answer carrying on past it is refused naming it"
+        );
+    }
     started.server.stop().await;
 }
 
