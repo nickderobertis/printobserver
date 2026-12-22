@@ -17,6 +17,11 @@
 //! journey moves the printer on, so every check reads exactly the bed and the
 //! frame the journey means.
 //!
+//! The recorded PETG funnel print's frame of the head parked at layer 172 is
+//! the one this repository knocks out of place for its real-print case
+//! ([`knocked_out_of_place`]): a journey shows it to a check through the real
+//! server, and holds the case's committed copy to being exactly that frame.
+//!
 //! What is asserted is what the turn was handed — the facts and the situation
 //! in its prompt, and the image attached to it — and what the scripted
 //! printer received.
@@ -32,12 +37,16 @@ use tempfile::TempDir;
 
 use crate::camera_host::{Scripted, ScriptedHost};
 use crate::composite_checks::{
-    Camera, FIRST_LAYER, FRAMES, Journey, PETG, adopted, aligned, block_under, calibration_at,
-    committed, expected_check, frame, index_of, position_at, position_laying, shifted, slice,
+    Camera, FIRST_LAYER, FRAMES, Journey, PETG, adopted, alert, aligned, block_under,
+    calibration_at, committed, expected_check, frame, index_of, position_at, position_laying,
+    sha256, shifted, slice,
 };
 use crate::installed_detector::INSTALLERS;
 use crate::lean_checks::handed;
 use crate::printer_stop_fixture::parked_at;
+use crate::recorded_prints::{
+    CASE, SLICE, calibration, job_at, kept, write_the_recorded_alignment,
+};
 use crate::world::{OPERATOR, presenting};
 
 /// How far a parked CORE One lowers its bed, in millimetres.
@@ -46,6 +55,20 @@ const PARKED_DROP_MM: f64 = 50.0;
 /// How far a frame is shifted to show the camera knocked out of place: past
 /// the calibration's drift tolerance of 6 px, inside its landmarks' search.
 const KNOCKED_PX: u32 = 20;
+
+/// The recorded frame of the head parked at layer 172, its bed lowered.
+const PARKED_AT_172: &str = "05-hairs-head-parked.jpg";
+
+/// The real-print case's copy of that frame with the camera knocked out of
+/// place, made by [`knocked_out_of_place`].
+const KNOCKED_AT_172: &str = "05-hairs-head-parked-camera-knocked.jpg";
+
+/// How far [`knocked_out_of_place`] scales a frame about its centre, in
+/// hundredths.
+const KNOCKED_SCALE_PERCENT: u32 = 103;
+
+/// How far [`knocked_out_of_place`] then moves it, right and down, in pixels.
+const KNOCKED_SHIFT_PX: (i64, i64) = (32, 20);
 
 /// The seconds between two checks: long enough that a check released is held
 /// again before the next one starts.
@@ -157,11 +180,9 @@ fn captured(handed: &Handed) -> Timestamp {
     .expect("the event says when its frame was captured")
 }
 
-/// Hold a check to the whole frame given for the bed lowered `lowered_mm`:
-/// the frame as the camera took it, scaled whole with nothing drawn, its code
-/// `bed_lowered`, and its message saying how far the bed is down and that it
-/// is expected while the printer waits.
-fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: f64) {
+/// Hold a check to the frame as the camera took it, scaled whole with nothing
+/// drawn on it.
+fn the_whole_frame(handed: &Handed, frame: &[u8]) {
     assert_eq!(
         handed.situation["image_kind"], "whole_frame",
         "{}",
@@ -174,6 +195,14 @@ fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: 
             .jpeg,
         "the check is shown the whole frame, nothing drawn on it"
     );
+}
+
+/// Hold a check to the whole frame given for the bed lowered `lowered_mm`:
+/// the frame as the camera took it, scaled whole with nothing drawn, its code
+/// `bed_lowered`, and its message saying how far the bed is down and that it
+/// is expected while the printer waits.
+fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: f64) {
+    the_whole_frame(handed, frame);
     assert_eq!(
         handed.situation["image_fallback"]["code"], "bed_lowered",
         "{}",
@@ -253,16 +282,7 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     let parked_mm = ((plan_z_mm + PARKED_DROP_MM) * 100.0).round() / 100.0;
     reports_the_bed_at(&journey, &started.server, print_id, parked_mm).await;
     let parked = read(&checks.next().await);
-    assert_eq!(
-        parked.facts["bed"],
-        json!({
-            "z_mm": parked_mm,
-            "expected_z_mm": plan_z_mm,
-            "lowered_mm": PARKED_DROP_MM,
-        }),
-        "{}",
-        parked.facts
-    );
+    the_bed_is(&parked, parked_mm, plan_z_mm, Some(PARKED_DROP_MM));
     assert_eq!(parked.facts["camera_view"], "in_place", "{}", parked.facts);
     the_whole_frame_for_a_lowered_bed(&parked, &frames[1], PARKED_DROP_MM);
 
@@ -271,22 +291,12 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     let lifted_mm = ((plan_z_mm + 0.4) * 100.0).round() / 100.0;
     reports_the_bed_at(&journey, &started.server, print_id, lifted_mm).await;
     let lifted = read(&checks.next().await);
-    assert_eq!(
-        lifted.facts["bed"],
-        json!({ "z_mm": lifted_mm, "expected_z_mm": plan_z_mm }),
-        "{}",
-        lifted.facts
-    );
+    the_bed_is(&lifted, lifted_mm, plan_z_mm, None);
     assert_eq!(lifted.facts["camera_view"], "in_place", "{}", lifted.facts);
-    assert_eq!(
-        lifted.situation["image_kind"], "three_panel",
-        "{}",
-        lifted.situation
-    );
     assert_eq!(lifted.situation.get("image_fallback"), None);
-    assert_eq!(
-        lifted.image,
-        expected_check(
+    the_three_panel_image_as_today(
+        &lifted,
+        &expected_check(
             &index,
             walls,
             &frames[2],
@@ -296,12 +306,7 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
             Some(correction_px),
         )
         .jpeg,
-        "the check within 5 mm is the three-panel image it is today"
     );
-    let decoded = image::load_from_memory(&lifted.image)
-        .expect("an image")
-        .to_rgb8();
-    assert_eq!(decoded.dimensions(), (1024, IMAGE_HEIGHT));
 
     // The camera knocked out of place, the bed at the plan's height.
     let moved = read(&checks.next().await);
@@ -315,30 +320,44 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
     // The bed parks again with the camera still out of place: moved still.
     reports_the_bed_at(&journey, &started.server, print_id, parked_mm).await;
     let moved_lowered = read(&checks.next().await);
-    assert_eq!(
-        moved_lowered.facts["camera_view"], "moved",
-        "{}",
-        moved_lowered.facts
-    );
-    assert_eq!(
-        moved_lowered.facts["bed"]["lowered_mm"],
-        json!(PARKED_DROP_MM),
-        "{}",
-        moved_lowered.facts
-    );
-    assert_eq!(
-        moved_lowered.situation["image_kind"], "whole_frame",
-        "{}",
-        moved_lowered.situation
-    );
-    assert_eq!(
-        moved_lowered.image,
-        printobserver_panels::whole_frame(&knocked_lowered)
-            .expect("the frame scales")
-            .jpeg
-    );
+    assert_eq!(moved_lowered.facts["camera_view"], "moved");
+    the_bed_is(&moved_lowered, parked_mm, plan_z_mm, Some(PARKED_DROP_MM));
+    the_whole_frame(&moved_lowered, &knocked_lowered);
     checks.release();
+    asked_no_position_while_printing(&journey);
+    started.server.stop().await;
+}
 
+/// Hold a check's facts to the bed at `z_mm` against the plan's height there,
+/// and how far below it the bed stands when it is lowered.
+fn the_bed_is(handed: &Handed, z_mm: f64, expected_z_mm: f64, lowered_mm: Option<f64>) {
+    let mut bed = json!({ "z_mm": z_mm, "expected_z_mm": expected_z_mm });
+    if let Some(lowered_mm) = lowered_mm {
+        bed["lowered_mm"] = json!(lowered_mm);
+    }
+    assert_eq!(handed.facts["bed"], bed, "{}", handed.facts);
+}
+
+/// Hold a check to the three-panel image it is shown today, byte for byte.
+fn the_three_panel_image_as_today(handed: &Handed, expected: &[u8]) {
+    assert_eq!(
+        handed.situation["image_kind"], "three_panel",
+        "{}",
+        handed.situation
+    );
+    assert_eq!(
+        handed.image, expected,
+        "the check within 5 mm is the three-panel image it is today"
+    );
+    let decoded = image::load_from_memory(&handed.image)
+        .expect("an image")
+        .to_rgb8();
+    assert_eq!(decoded.dimensions(), (1024, IMAGE_HEIGHT));
+}
+
+/// Hold the scripted printer to having been sent no position query while its
+/// job printed.
+fn asked_no_position_while_printing(journey: &Journey) {
     let queried: Vec<(String, bool)> = journey
         .octoprint
         .commands()
@@ -350,5 +369,107 @@ async fn a_lowered_bed_is_told_as_one_and_a_moved_camera_as_moved() {
         Vec::<(String, bool)>::new(),
         "the printer was asked its position while it printed"
     );
+}
+
+/// A frame as a camera knocked out of place takes it: scaled up by
+/// [`KNOCKED_SCALE_PERCENT`] about its centre and moved [`KNOCKED_SHIFT_PX`],
+/// the edge it uncovers mid grey, encoded as a JPEG of quality 70, as small as the recorded frames. Every
+/// landmark lands past the calibration's 6 px tolerance and inside its 96 px
+/// search, so the camera is found, and found moved.
+pub(crate) fn knocked_out_of_place(bytes: &[u8]) -> Vec<u8> {
+    let source = image::load_from_memory(bytes).expect("a frame").to_rgb8();
+    let (width, height) = source.dimensions();
+    let scaled = image::imageops::resize(
+        &source,
+        width * KNOCKED_SCALE_PERCENT / 100,
+        height * KNOCKED_SCALE_PERCENT / 100,
+        image::imageops::FilterType::Triangle,
+    );
+    let mut knocked = image::RgbImage::from_pixel(width, height, image::Rgb([128, 128, 128]));
+    let centred = |frame: u32, grown: u32| (i64::from(frame) - i64::from(grown)) / 2;
+    image::imageops::replace(
+        &mut knocked,
+        &scaled,
+        centred(width, scaled.width()) + KNOCKED_SHIFT_PX.0,
+        centred(height, scaled.height()) + KNOCKED_SHIFT_PX.1,
+    );
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 70)
+        .encode_image(&knocked)
+        .expect("the frame encodes");
+    jpeg
+}
+
+/// The SHA-256 of a committed real-print file: the object its Git LFS pointer
+/// names, which a checkout that has not fetched it holds, or its own bytes'.
+fn committed_sha256(relative: &str) -> String {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(relative);
+    let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{relative}: {error}"));
+    std::str::from_utf8(&bytes)
+        .ok()
+        .filter(|text| text.starts_with("version https://git-lfs.github.com/spec/"))
+        .and_then(|pointer| {
+            pointer
+                .lines()
+                .find_map(|line| line.strip_prefix("oid sha256:"))
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| sha256(&bytes))
+}
+
+/// The real-print case's knocked frame is the recorded parked frame knocked
+/// out of place, byte for byte, so what the replay shows the agent is what
+/// the journey below shows the server.
+#[test]
+fn the_cases_knocked_frame_is_the_recorded_one_knocked_out_of_place() {
+    assert_eq!(
+        committed_sha256(&format!("tests/real-prints/{CASE}/{KNOCKED_AT_172}")),
+        sha256(&knocked_out_of_place(&frame(CASE, PARKED_AT_172))),
+    );
+}
+
+/// The recorded frame of the head parked at layer 172, its camera knocked out
+/// of place, is told the camera moved with the bed lowered 50 mm, and is
+/// shown the whole frame for the lowered bed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_knocked_camera_over_a_lowered_bed_of_the_recorded_print_is_told_moved() {
+    let bytes = slice(SLICE);
+    let kept = kept(bytes.len());
+    let first = &kept[0];
+    let parked = kept
+        .iter()
+        .find(|one| one.file == PARKED_AT_172)
+        .expect("the case keeps the frame");
+    assert!(parked.parked, "{} is of the head parked", parked.file);
+    let journey = Journey::new(INSTALLERS[0], &bytes, first.position);
+    let (print_id, _) = aligned(
+        &journey,
+        &calibration(),
+        frame(CASE, &first.file),
+        first.position,
+    )
+    .await;
+    write_the_recorded_alignment(&journey, print_id);
+    job_at(&journey, bytes.len(), parked.position, false);
+    let knocked = knocked_out_of_place(&frame(CASE, PARKED_AT_172));
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![Scripted::frame(knocked.clone())]).await,
+        calibration: Some(calibration()),
+        snapshot: true,
+    };
+    let detector = ScriptedHost::answering(vec![Scripted::frame(knocked.clone())]).await;
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+    let parked_mm = ((parked.z_mm + PARKED_DROP_MM) * 100.0).round() / 100.0;
+    reports_the_bed_at(&journey, &started.server, print_id, parked_mm).await;
+
+    alert(&started.server, &detector.url()).await;
+    let shown = read(&journey.runs(1).await[0]);
+    assert_eq!(shown.facts["camera_view"], "moved", "{}", shown.facts);
+    the_bed_is(&shown, parked_mm, parked.z_mm, Some(PARKED_DROP_MM));
+    the_whole_frame_for_a_lowered_bed(&shown, &knocked, PARKED_DROP_MM);
+    asked_no_position_while_printing(&journey);
     started.server.stop().await;
 }

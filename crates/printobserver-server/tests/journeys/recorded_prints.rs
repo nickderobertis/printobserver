@@ -46,14 +46,18 @@ use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, RECORDED_STALL};
 const INSTALLER: &str = "scripts/install.sh";
 
 /// The recorded print the frames are of.
-const CASE: &str = "petg-funnel-stalls-and-hairs";
+pub(crate) const CASE: &str = "petg-funnel-stalls-and-hairs";
 
 /// The plain copy of the file it printed.
-const SLICE: &str = "petg-funnel.gcode";
+pub(crate) const SLICE: &str = "petg-funnel.gcode";
 
 /// The seconds between two checks: long enough that a check released is
 /// held again before the next one starts.
 const INTERVAL_S: i64 = 2;
+
+/// How the label of a frame the case derives, rather than the camera took,
+/// begins.
+const DERIVED: &str = "derived, not a camera frame:";
 
 /// The most a G-code line of the slice holds, which a recorded position may
 /// stand from its progress through the file.
@@ -62,12 +66,12 @@ const LONGEST_LINE: f64 = 256.0;
 /// One kept frame: its file, the position it was taken at, the layer and
 /// height the case records there, and whether the head was parked at the
 /// printer's own stop, its bed lowered off that height.
-struct Kept {
-    file: String,
-    position: u64,
-    layer: u64,
-    z_mm: f64,
-    parked: bool,
+pub(crate) struct Kept {
+    pub(crate) file: String,
+    pub(crate) position: u64,
+    pub(crate) layer: u64,
+    pub(crate) z_mm: f64,
+    pub(crate) parked: bool,
 }
 
 /// The repository's root.
@@ -88,16 +92,23 @@ fn case() -> Value {
     document(&format!("tests/real-prints/{CASE}/case.json"))
 }
 
-/// Every frame the case keeps, in the order they were taken: what the case
-/// records of each, and the position the frames' manifest records it at, held
-/// to the frame's recorded progress through a file of `size` bytes.
-fn kept(size: usize) -> Vec<Kept> {
+/// Every frame the case keeps from the camera, in the order they were taken:
+/// what the case records of each, and the position the frames' manifest
+/// records it at, held to the frame's recorded progress through a file of
+/// `size` bytes. A frame the case derives from one of them, which no camera
+/// took, is not among them.
+pub(crate) fn kept(size: usize) -> Vec<Kept> {
     let manifest = document("crates/printobserver-panels/tests/fixtures/frames.json");
     let size = f64::from(u32::try_from(size).expect("a slice under 4 GB"));
     case()["frames"]
         .as_array()
         .expect("the case's frames")
         .iter()
+        .filter(|recorded| {
+            !recorded["label"]
+                .as_str()
+                .is_some_and(|label| label.starts_with(DERIVED))
+        })
         .map(|recorded| {
             let file = recorded["file"].as_str().expect("a file").to_owned();
             let entry = manifest["frames"]
@@ -125,7 +136,7 @@ fn kept(size: usize) -> Vec<Kept> {
 }
 
 /// The calibration the case names, relative to its own directory.
-fn calibration() -> Value {
+pub(crate) fn calibration() -> Value {
     let named = case()["camera_calibration"]
         .as_str()
         .expect("the case names a calibration")
@@ -134,7 +145,7 @@ fn calibration() -> Value {
 }
 
 /// The job at `position`, printing, or paused there.
-fn job_at(journey: &Journey, size: usize, position: u64, paused: bool) {
+pub(crate) fn job_at(journey: &Journey, size: usize, position: u64, paused: bool) {
     let mut job = JobScript::printing(
         FILE,
         i64::try_from(size).expect("a size"),
@@ -234,7 +245,7 @@ fn held_to_its_record(kept: &Kept, layers: usize, shown: &Value, told_paused: &m
 /// Write the passed verdict the case records where the server keeps a print's
 /// alignment, as the real-print replay writes it, once the calibration's limit
 /// is shown to hold it.
-fn write_the_recorded_alignment(journey: &Journey, print_id: PrintId) {
+pub(crate) fn write_the_recorded_alignment(journey: &Journey, print_id: PrintId) {
     let offset_px = recorded_alignment_offset();
     let limit = calibration()["alignment_max_offset_px"]
         .as_f64()

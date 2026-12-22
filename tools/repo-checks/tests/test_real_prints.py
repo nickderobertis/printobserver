@@ -1086,3 +1086,69 @@ def test_a_compressed_gcode_the_record_does_not_name_is_refused(
     refused_with(check("real-prints-files", copy), JAM, "another.gcode.xz", "does not record")
     (copy.root / ROOT / JAM / JAM_XZ).unlink()
     refused_with(check("real-prints-files", copy), JAM, JAM_XZ, "which is not a file")
+
+
+#: The case whose replay pushes the printer's lines, and its two scenarios that do.
+FUNNEL = "petg-funnel-stalls-and-hairs"
+RECORDED_LINES = "head-parked-bed-lowered-camera-in-place"
+SYNTHETIC_LINES = "camera-knocked-with-the-bed-lowered"
+
+
+def _funnel_scenario(data: dict[str, Any], scenario: str) -> dict[str, Any]:
+    return next(entry for entry in data["assertions"]["scenarios"] if entry["id"] == scenario)
+
+
+def test_a_recorded_printer_line_the_printer_never_sent_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A `recorded` line is a line of the case's printer output; a synthetic one need not be."""
+    copy = tree()
+    data = case_json(copy, FUNNEL)
+    invented = "Recv: X:202.00 Y:-13.00 Z:69.10 E:91.75 Count A:19200 B:21841 Z:27676"
+    _funnel_scenario(data, RECORDED_LINES)["printer_lines"]["lines"][1] = invented
+    _funnel_scenario(data, SYNTHETIC_LINES)["printer_lines"]["lines"] = [invented]
+    write_case(copy, FUNNEL, data)
+    result = check("real-prints-scenarios", copy)
+    refused_with(result, FUNNEL, RECORDED_LINES, invented, "no line of printer-output.txt")
+    equal(len(result[1].splitlines()), 1, describing=f"one finding, the recorded one:\n{result[1]}")
+    (copy.root / ROOT / FUNNEL / "printer-output.txt").unlink()
+    refused_with(
+        check("real-prints-scenarios", copy), FUNNEL, RECORDED_LINES, "keeps no printer-output.txt"
+    )
+
+
+def test_a_printer_line_that_is_no_position_report_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A stall line would have the server record a stop: the schema takes position reports alone."""
+    copy = tree()
+    data = case_json(copy, FUNNEL)
+    _funnel_scenario(data, RECORDED_LINES)["printer_lines"]["lines"].insert(
+        0, "Recv: E-motor stall detected"
+    )
+    write_case(copy, FUNNEL, data)
+    refused_with(check("real-prints-schema", copy), FUNNEL, "printer_lines", "does not match")
+
+
+def test_a_replay_starting_with_printer_lines_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """No turn holds the print before a replay's first event, so its lines could come too late."""
+    copy = tree()
+    data = case_json(copy, FUNNEL)
+    data["assertions"]["replay"] = data["assertions"]["replay"][1:]
+    write_case(copy, FUNNEL, data)
+    refused_with(check("real-prints-replay", copy), FUNNEL, RECORDED_LINES, "pushes printer lines")
+
+
+def test_a_wording_pattern_that_does_not_compile_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A pattern an answer could never be matched with names its scenario."""
+    copy = tree()
+    data = case_json(copy, FUNNEL)
+    _funnel_scenario(data, SYNTHETIC_LINES)["says"].append("camera (moved")
+    write_case(copy, FUNNEL, data)
+    refused_with(
+        check("real-prints-scenarios", copy), FUNNEL, SYNTHETIC_LINES, "camera (moved", "compile"
+    )

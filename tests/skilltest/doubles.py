@@ -19,9 +19,12 @@ harness (`printobserver-server-turn-launcher`) reports that exit synchronously.
 
 from __future__ import annotations
 
+import base64
 import bisect
+import hashlib
 import json
 import re
+import socket
 import threading
 import traceback
 import zlib
@@ -30,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BufferedIOBase
 from pathlib import Path
 from typing import Any, NamedTuple, NewType, Protocol, TypedDict
 from urllib.parse import quote, unquote, urlsplit
@@ -335,6 +339,166 @@ class JobRead:
     position: int
 
 
+#: Where OctoPrint's push socket is upgraded: `printobserver-octoprint`'s `SOCKET_PATH`.
+SOCKET_PATH = "/sockjs/websocket"
+#: The GUID RFC 6455 derives a server's `Sec-WebSocket-Accept` from, with the client's key.
+WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+#: The user and session the stand-in's passive login answers, which the socket's first
+#: message authenticates as.
+LOGIN = {"name": "operator", "session": "replay"}
+#: What OctoPrint 1.11.8 sends first on its push socket, as far as a reader takes it.
+CONNECTED = {"connected": {"version": "1.11.8"}}
+#: How long an opened socket waits for its authentication.
+AUTH_WAIT_S = 10
+#: How often a socket waiting for lines looks again whether it is still open.
+SOCKET_POLL_S = 0.25
+#: The websocket opcodes the socket reads and writes.
+TEXT_OPCODE = 0x1
+CLOSE_OPCODE = 0x8
+
+
+def websocket_accept(key: str) -> str:
+    """The `Sec-WebSocket-Accept` RFC 6455 answers a client's key with."""
+    digest = hashlib.sha1(f"{key}{WEBSOCKET_GUID}".encode(), usedforsecurity=False).digest()
+    return base64.b64encode(digest).decode()
+
+
+def server_frame(opcode: int, payload: bytes) -> bytes:
+    """One final, unmasked frame, as a server sends one."""
+    length = len(payload)
+    if length < 126:
+        head = bytes([0x80 | opcode, length])
+    elif length < 1 << 16:
+        head = bytes([0x80 | opcode, 126]) + length.to_bytes(2, "big")
+    else:
+        head = bytes([0x80 | opcode, 127]) + length.to_bytes(8, "big")
+    return head + payload
+
+
+def client_frame(stream: BufferedIOBase) -> tuple[int, bytes] | None:
+    """One frame a client sent, its opcode and its unmasked payload; nothing once it ends."""
+    head = stream.read(2)
+    if len(head) < 2:
+        return None
+    length = head[1] & 0x7F
+    if length >= 126:
+        extended = stream.read(2 if length == 126 else 8)
+        length = int.from_bytes(extended, "big")
+    mask = stream.read(4) if head[1] & 0x80 else b"\0\0\0\0"
+    payload = stream.read(length)
+    if len(mask) < 4 or len(payload) < length:
+        return None
+    return head[0] & 0x0F, bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+
+
+@dataclass
+class Terminal:
+    """The printer's terminal, as OctoPrint's push socket carries it to whoever opened it.
+
+    Lines pushed while no socket is open wait for the next one, as a server reopening a
+    dropped socket would read what it missed; each is written once.
+    """
+
+    #: The messages pushed and not yet written, each one `current` message's lines.
+    unsent: list[list[str]] = field(default_factory=list)
+    #: Every line written to a socket, in order.
+    sent: list[str] = field(default_factory=list)
+    #: How many sockets are open now.
+    open_sockets: int = 0
+    changed: threading.Condition = field(default_factory=threading.Condition)
+
+    def push(self, lines: tuple[str, ...]) -> None:
+        """Push lines, in one message, to the socket open now or the next to open."""
+        with self.changed:
+            self.unsent.append(list(lines))
+            self.changed.notify_all()
+
+    def take(self, timeout_s: float) -> list[str] | None:
+        """The next message to write, waiting at most `timeout_s` for one."""
+        with self.changed:
+            self.changed.wait_for(lambda: bool(self.unsent), timeout_s)
+            return self.unsent.pop(0) if self.unsent else None
+
+    def written(self, lines: list[str], *, delivered: bool) -> None:
+        """Note a message written, or put it back first in line when its socket refused it."""
+        with self.changed:
+            if delivered:
+                self.sent.extend(lines)
+            else:
+                self.unsent.insert(0, lines)
+            self.changed.notify_all()
+
+    def opened(self, change: int) -> None:
+        """Note a socket opened (`+1`) or closed (`-1`)."""
+        with self.changed:
+            self.open_sockets += change
+            self.changed.notify_all()
+
+    def wait_sent(self, count: int, timeout_s: float) -> bool:
+        """Whether `count` lines have been written by the time `timeout_s` has passed."""
+        with self.changed:
+            return self.changed.wait_for(lambda: len(self.sent) >= count, timeout_s)
+
+
+def serve_push_socket(
+    connection: socket.socket,
+    stream: BufferedIOBase,
+    terminal: Terminal,
+    stopped: threading.Event,
+) -> None:
+    """Speak OctoPrint's push socket on an upgraded connection until either side ends it.
+
+    It says it connected, takes the client's `auth` message, which must name the
+    passive login's user and session, and then writes each message the terminal is
+    pushed as one `current` message of terminal lines. Whatever else the client sends
+    is read and set aside; the socket ends when the client closes it or the replay stops.
+    """
+    connection.sendall(server_frame(TEXT_OPCODE, json.dumps(CONNECTED).encode()))
+    connection.settimeout(AUTH_WAIT_S)
+    try:
+        auth = client_frame(stream)
+    except OSError:
+        auth = None
+    expected = {"auth": f"{LOGIN['name']}:{LOGIN['session']}"}
+    if auth is None or auth[0] != TEXT_OPCODE or _json_or_none(auth[1]) != expected:
+        connection.sendall(server_frame(CLOSE_OPCODE, (1008).to_bytes(2, "big")))
+        return
+    connection.settimeout(None)
+    ended = threading.Event()
+
+    def read_until_closed() -> None:
+        try:
+            while (frame := client_frame(stream)) is not None and frame[0] != CLOSE_OPCODE:
+                pass
+        except OSError:
+            pass
+        ended.set()
+
+    threading.Thread(target=read_until_closed, daemon=True).start()
+    terminal.opened(+1)
+    try:
+        while not ended.is_set() and not stopped.is_set():
+            lines = terminal.take(SOCKET_POLL_S)
+            if lines is None:
+                continue
+            message = {"current": {"logs": lines, "messages": []}}
+            try:
+                connection.sendall(server_frame(TEXT_OPCODE, json.dumps(message).encode()))
+            except OSError:
+                terminal.written(lines, delivered=False)
+                return
+            terminal.written(lines, delivered=True)
+    finally:
+        terminal.opened(-1)
+
+
+def _json_or_none(data: bytes) -> object:
+    try:
+        return json.loads(data)
+    except ValueError:
+        return None
+
+
 @dataclass
 class Timeline:
     """The replay's current time: which event it stands at, and which frame was last answered.
@@ -393,6 +557,8 @@ class Timeline:
     #: Where the job stands while it waits at a change its G-code plans, before the event
     #: that carries on from it: every read finds it there until the replay carries on.
     waiting_at: int | None = None
+    #: The printer's terminal, which a case pushing printer lines opens a push socket on.
+    terminal: Terminal = field(default_factory=Terminal)
 
     def __post_init__(self) -> None:
         """Read the heater commands and capture times once, and stand at the first event."""
@@ -784,6 +950,9 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
     class Handler(_Quiet):
         def do_GET(self) -> None:
             path = urlsplit(self.path).path
+            if path == SOCKET_PATH and timeline.case.pushes_printer_lines:
+                self._push_socket()
+                return
             gcode_name = timeline.case.gcode.name
             if path.startswith("/downloads/files/local/"):
                 held = timeline.gcode
@@ -810,6 +979,28 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     self._file_facts(unquote(path.rsplit("/", 1)[1]))
                 case _:
                     self.answer_json(404, {"error": "Not found"})
+
+        def _push_socket(self) -> None:
+            """Upgrade to the push socket, for a case whose replay pushes printer lines.
+
+            A case pushing none refuses it as before, so its server reads the push
+            channel as down, as every replay before this one did.
+            """
+            key = self.headers.get("Sec-WebSocket-Key")
+            if (
+                key is None
+                or (self.headers.get("Upgrade") or "").lower() != "websocket"
+                or self.headers.get("Sec-WebSocket-Version") != "13"
+            ):
+                self.answer_json(400, {"error": "Not a websocket upgrade"})
+                return
+            self.close_connection = True
+            self.send_response(101, "Switching Protocols")
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.send_header("Sec-WebSocket-Accept", websocket_accept(key))
+            self.end_headers()
+            serve_push_socket(self.connection, self.rfile, timeline.terminal, timeline.stopped)
 
         def _file_facts(self, name: str) -> None:
             # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] See suppressions.toml.
@@ -838,7 +1029,7 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                 return
             path = urlsplit(self.path).path
             if path == "/api/login":
-                self.answer_json(200, {"name": "operator", "session": "replay"})
+                self.answer_json(200, LOGIN)
                 return
             match path, body:
                 case "/api/job", {"command": "pause", "action": "pause"}:
@@ -1245,7 +1436,7 @@ def bench_octoprint(bench: Bench, api_key: str) -> ThreadingHTTPServer:
             path = urlsplit(self.path).path
             match path, body:
                 case "/api/login", _:
-                    self.answer_json(200, {"name": "operator", "session": "replay"})
+                    self.answer_json(200, LOGIN)
                     return
                 case _, {"command": "select", "print": False} if path.startswith(
                     "/api/files/local/"

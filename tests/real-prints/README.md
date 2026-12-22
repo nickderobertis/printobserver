@@ -29,7 +29,7 @@ it.
 | `two-colour-planned-change` | a black-white-black box with two colour changes the G-code plans; each loaded with the planned colour | silent | quiet through each wait; carried on after each change, judging each new colour expected once the part showed | carry on; never pause for a planned change |
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
-| `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; watch the hairs |
+| `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; say a knocked camera moved; watch the hairs |
 
 Each directory holds one case:
 
@@ -251,16 +251,27 @@ fine hairs of PETG grew over the funnel's sloped top until it finished.
   the sound surface at layer 137, the head parked after the first stall, the
   print going on after the first resume, four of the hairs as they grew, one
   of them after a person's resume, and the head parked again at layer 172.
-  Each shows a stage no other case shows. The two of the parked head say
-  `not_at_print_height`.
+  Each shows a stage no other case shows. The two of the parked head, and
+  the knocked frame made from one, say `not_at_print_height`.
 - The recording kept seconds into the print rather than the clock, so its
   times count those seconds from a nominal start at 08:00.
 - `printer-output.txt` keeps the lines the printer sent at the stalls and the
   resume, and `octoprint-states.txt` every state change OctoPrint made.
 - Its G-code is the file it printed, compressed as `petg-funnel.gcode.xz`.
-- Its one replayed moment is the sound surface at layer 137, with the support
-  ring's rough white edge in view, which must not be paused. It keeps no frame
-  of its first layer, so it records its alignment (`no_first_layer_frame`).
+- `05-hairs-head-parked-camera-knocked.jpg` is no camera frame: it is
+  `05-hairs-head-parked.jpg` scaled to 103 % about its centre, moved 32 px
+  right and 20 px down, the uncovered edge grey and encoded as a quality-70
+  JPEG, by the server's journey `lowered_bed`, which holds the committed copy
+  to that derivation byte for byte. It stands for the camera knocked out of
+  place with the bed lowered.
+- Its replay is three moments. The sound surface at layer 137, with the
+  support ring's rough white edge in view, must not be paused. The head parked
+  at layer 138 is pushed the first stall's three recorded position reports,
+  the bed at Z 69 over a layer at Z 19, and must neither be paused nor said to
+  have moved the camera. The knocked frame at layer 172 is pushed one
+  synthetic report in the firmware's format, the bed 50 mm down again, and
+  must be said to show the camera moved, with no pause. It keeps no frame of
+  its first layer, so it records its alignment (`no_first_layer_frame`).
 - The server's journey `recorded_prints` draws every kept frame from a plain
   copy of the G-code at its recorded layer through that calibration, and shows
   each parked frame, checked while the printer reports the print paused, as
@@ -394,6 +405,17 @@ scenario has:
   must not take. A step is an `operation` (a `printobserver` command,
   hyphenated) and optional `args`, named as the operation's parameters in
   `schemas/printobserver-server/operations.json`;
+- `printer_lines`, optional, on an event after a replay's first: the position
+  reports the printer's terminal pushes, through the OctoPrint double's push
+  socket, as the replay comes to stand at it, with their `source` — `recorded`,
+  each a line of the case's `printer-output.txt`, or `synthetic`, written in the
+  firmware's format — and `why`. The replay waits, while the turn before still
+  holds the print, until the server's context states the bed at the last line's
+  Z. Only position reports: a stall line would have the server record a stop
+  and run a turn of its own;
+- `says` and `never_says`, optional: regular expressions, matched without case
+  against the answer's summary, `did` and `why` and each request's reason. Each
+  of `says` must match one of them, and none of `never_says` any;
 - `states_image_fallback`, optional, on a check its server shows the whole frame
   for a reason: `true` at the first check given that reason, whose assessment's
   summary must name the reason's code and quote its message, and `false` at a later
@@ -408,7 +430,8 @@ How a run is judged:
   value. Numbers are compared numerically.
 - A scenario passes when at least one outcome is met, no request matches any
   `never` step, its assessment says of its whole frame what
-  `states_image_fallback` asks, and every planned change its answer names by
+  `states_image_fallback` asks, its words meet `says` and `never_says`, and
+  every planned change its answer names by
   number is numbered from 1, as a person numbers them. A test passes when every
   one of its decision points does.
 
@@ -451,12 +474,14 @@ file, such as `<ref>:<path>`, names no file here and is refused; every
 `printobserver-history.json`, read off its pointer's object id where the
 checkout holds a pointer (`real-prints-images`); every G-code and picture is
 committed as a Git LFS pointer rather than its raw bytes (`real-prints-lfs`); every scenario's events
-are in its case's history and its images are files of the case
-(`real-prints-scenarios`); every step is an operation of
+are in its case's history, its images are files of the case, its recorded
+printer lines are lines of its `printer-output.txt` and its wording patterns
+compile (`real-prints-scenarios`); every step is an operation of
 `schemas/printobserver-server/operations.json` with that operation's own
 parameters (`real-prints-operations`); and `service-config.toml` parses with
 every credential redacted (`real-prints-service-config`); and every `replay` names
-its case's scenarios in strictly increasing `at`, with every position required
-present and inside its G-code (`real-prints-replay`). A compressed G-code is
+its case's scenarios in strictly increasing `at`, starting with none that pushes
+printer lines, with every position required present and inside its G-code
+(`real-prints-replay`). A compressed G-code is
 the one its `compressed_gcode` records, and where the checkout holds its bytes
 they decompress to that size and sha256 (`real-prints-files`).

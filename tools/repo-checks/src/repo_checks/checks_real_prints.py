@@ -112,6 +112,9 @@ POSITIONED_TRIGGERS: frozenset[Trigger] = frozenset(
 RECOLOURED_PREFIX = "recolour-"
 #: How a recoloured frame's label names the frame it was made from.
 RECOLOURED_FROM = re.compile(r"recoloured afterwards from (?P<source>[^\s,;]+)")
+#: The lines the printer sent OctoPrint, kept by a case that recorded them; a scenario's
+#: `recorded` printer lines are lines of it.
+PRINTER_OUTPUT = "printer-output.txt"
 #: The diff a case's printed G-code was planted with, from its clean slice.
 FAULT_DIFF = "fault.diff"
 #: The `case.json` field recording the printed G-code a case carries compressed.
@@ -408,6 +411,11 @@ class Scenario:
     looks: tuple[Look, ...]
     accept_any_of: tuple[tuple[Step, ...], ...]
     never: tuple[Step, ...]
+    #: Whether its printer lines are `recorded` or `synthetic`; none when it pushes none.
+    printer_lines_source: Literal["recorded", "synthetic"] | None = None
+    printer_lines: tuple[str, ...] = ()
+    #: The patterns its answer must, and must never, match.
+    wording: tuple[str, ...] = ()
 
     @classmethod
     def read(cls, raw: dict[str, Any]) -> Scenario:
@@ -425,6 +433,9 @@ class Scenario:
                 tuple(Step.read(step) for step in outcome) for outcome in raw["accept_any_of"]
             ),
             never=tuple(Step.read(step) for step in raw["never"]),
+            printer_lines_source=raw.get("printer_lines", {}).get("source"),
+            printer_lines=tuple(raw.get("printer_lines", {}).get("lines", ())),
+            wording=(*raw.get("says", ()), *raw.get("never_says", ())),
         )
 
     @property
@@ -791,10 +802,34 @@ def _scenario_findings(case: Case, scenario: Scenario, states: frozenset[str]) -
     for image in scenario.images:
         if "/" in image or not (case.directory / image).is_file():
             yield f"{where} names image {image}, which is not a file of the case"
+    yield from _printer_line_findings(case, scenario)
+    for pattern in scenario.wording:
+        try:
+            re.compile(pattern)
+        except re.error as error:
+            yield f"{where} matches its answer with /{pattern}/, which does not compile: {error}"
+
+
+def _printer_line_findings(case: Case, scenario: Scenario) -> Iterator[str]:
+    """Each `recorded` printer line of a scenario that its case's printer output lacks."""
+    if scenario.printer_lines_source != "recorded":
+        return
+    where = f"{case.name}: scenario {scenario.id}"
+    output = case.directory / PRINTER_OUTPUT
+    if not output.is_file():
+        yield f"{where} pushes recorded printer lines, but the case keeps no {PRINTER_OUTPUT}"
+        return
+    kept = set(output.read_text(encoding="utf-8").splitlines())
+    for line in scenario.printer_lines:
+        if line not in kept:
+            yield f"{where} pushes `{line}` as recorded, which is no line of {PRINTER_OUTPUT}"
 
 
 def real_prints_scenarios(repo: Repo) -> list[str]:
-    """Every scenario names events its case's history holds and images its case carries."""
+    """Every scenario names events, images and recorded printer lines its case holds.
+
+    Every pattern its answer is matched with compiles.
+    """
     findings: list[str] = []
     try:
         states = _printer_states(repo)
@@ -1158,8 +1193,18 @@ def _position_findings(case: Case) -> Iterator[str]:
 
 
 def _replay_findings(case: Case) -> Iterator[str]:
-    """Each way a case's `replay` names a scenario it lacks, or leaves time order."""
+    """Each way a case's `replay` names a scenario it lacks, or leaves time order.
+
+    Its first entry pushes no printer lines: no turn holds the print before it, so
+    nothing keeps that check from firing before the server has read them.
+    """
     moments = {scenario.id: scenario.at for scenario in case.scenarios}
+    pushing = {scenario.id for scenario in case.scenarios if scenario.printer_lines}
+    if case.replay and case.replay[0] in pushing:
+        yield (
+            f"{case.name}: replay starts with {case.replay[0]}, which pushes printer lines "
+            "no turn before it holds the print for"
+        )
     previous: tuple[ScenarioId, str] | None = None
     for entry in case.replay:
         at = moments.get(entry)

@@ -492,6 +492,12 @@ file = "tests/skilltest-wiring/test_replay_wiring.py"
 site = "llmlint: ignore[async_typed_clients_at_boundaries]"
 reason = "A test's two sequential fetches from the camera double it started in the same process on the loopback address, proving the bytes and content type that double answers for a PNG frame. There is nothing to overlap and no typed client for a camera's frame route, which answers bytes; an event loop inside one synchronous test would prove nothing more. The boundary this rule is about is the product's, and the double is none of it."
 
+[[suppression]]
+rule = "async_typed_clients_at_boundaries"
+file = "tests/skilltest-wiring/test_printer_lines_wiring.py"
+site = "llmlint: ignore[async_typed_clients_at_boundaries]"
+reason = "A test's raw connection to the OctoPrint double's push socket, which it started in the same process on the loopback address, sending the exact upgrade, key and masked frames `printobserver-octoprint`'s push reader sends. Those bytes are what the test proves the double answers, so a typed websocket client would replace the handshake under test with its own; the boundary this rule is about is the product's, and the double is none of it."
+
 # --- the scheduled Obico tier's suite: two URL-opening sites ----------------
 
 [[suppression]]
