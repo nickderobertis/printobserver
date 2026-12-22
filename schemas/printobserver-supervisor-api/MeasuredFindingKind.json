@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Which measurement spoke.",
+  "oneOf": [
+    {
+      "const": "stopped_growing",
+      "description": "The parts this layer lays sit where an earlier check's frame lower in\nthe plan had them, carried down with the bed: nothing has been laid on\nthem since.",
+      "type": "string"
+    },
+    {
+      "const": "part_moved",
+      "description": "This layer's walls in view lie on bare sheet where the previous check's\nframe had the part: the part is off its walls and its place is empty.",
+      "type": "string"
+    }
+  ],
+  "title": "MeasuredFindingKind"
+}

@@ -11,7 +11,8 @@ use oneharness_core::domain::structured::{self, Schema};
 
 use printobserver_oneharness::{
     ACTOR_SLOT, AgentCommand, COMMANDS_SLOT, CONTEXT_COMMAND_SLOT, EVENT_SLOT, FACTS_SLOT,
-    OneharnessSupervisor, SITUATION_SLOT, SLOTS, TOOL_FRAMING, UnclosedFrontmatter, skill_prose,
+    MEASURED_SLOT, OneharnessSupervisor, SITUATION_SLOT, SLOTS, TOOL_FRAMING, UnclosedFrontmatter,
+    skill_prose,
 };
 use printobserver_supervisor_api::{SupervisorError, SupervisorPort, TurnRequest, TurnSituation};
 use printobserver_types::{EventId, PrintId, PrinterState, Range, RawBytes, Reported, serde_json};
@@ -77,6 +78,7 @@ fn fillings(literals: &[String], prompt: &str) -> Option<Vec<String>> {
 /// A situation in which everything is known, and an earlier event was never taken.
 fn knowing_everything(print_id: PrintId) -> TurnSituation {
     TurnSituation {
+        measured_finding: None,
         printer_state: Some(PrinterState::Paused),
         detector_warned: Some(false),
         detector_paused_the_print: Some(true),
@@ -199,8 +201,10 @@ fn every_prompt_is_the_committed_template_with_only_its_slots_filled() {
                 FACTS_SLOT => assert_eq!(parsed(filling), expected_facts),
                 CONTEXT_COMMAND_SLOT => assert_eq!(filling, &expected_command),
                 ACTOR_SLOT => assert_eq!(filling, &expected_actor),
-                // This port is configured with no command a turn may run.
-                COMMANDS_SLOT => assert_eq!(filling, ""),
+                // No turn here is handed a measured finding, so its section is
+                // not written at all; and this port is configured with no
+                // command a turn may run.
+                MEASURED_SLOT | COMMANDS_SLOT => assert_eq!(filling, ""),
                 other => panic!("the template declares an unknown slot {other}"),
             }
         }

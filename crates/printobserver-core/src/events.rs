@@ -521,6 +521,7 @@ impl Supervisor {
         let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
         let facts = crate::context::turn_facts(&context.for_agent(None), event.id);
         let situation = TurnSituation {
+            measured_finding: shown.finding,
             printer_state,
             detector_warned: arrival.detection.map(|detection| detection.warning),
             detector_paused_the_print: arrival
@@ -542,12 +543,7 @@ impl Supervisor {
         let opened = self.open_turn(print.id, image_path.is_some());
         self.forget_acknowledged_by_turn(print.id);
         let running = situation.printer_state == Some(PrinterState::Printing);
-        self.forget_stop_asked(print.id);
-        let access = std::sync::Arc::new(StopAware {
-            inner: opened.access(),
-            print_id: print.id,
-            stops: std::sync::Arc::clone(&self.stopped_by_turn),
-        });
+        let access = self.stop_aware(print.id, opened.access());
         let turn = self
             .agent()
             .run_turn(
@@ -565,6 +561,7 @@ impl Supervisor {
         opened.revoke();
         let acknowledged_by_command = self.forget_acknowledged_by_turn(print.id);
         let asked_to_stop = self.forget_stop_asked(print.id);
+        self.forget_stop_carried_out(print.id);
         drop(guard);
         match turn {
             Ok(outcome) => {
@@ -848,6 +845,7 @@ impl Supervisor {
                     fallback: shown.fallback,
                     earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
+                    finding: shown.finding,
                 };
             }
         }
@@ -882,6 +880,7 @@ impl Supervisor {
                 fallback: shown.fallback,
                 earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
+                finding: shown.finding,
             }
         })
     }
@@ -926,6 +925,48 @@ impl Supervisor {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .insert(print_id);
         }
+    }
+
+    /// A turn's issuer that also says whether the turn asked to stop its print
+    /// and whether a pause or cancel was carried out, each forgotten first so
+    /// the turn starts with neither.
+    fn stop_aware(
+        &self,
+        print_id: PrintId,
+        inner: std::sync::Arc<dyn printobserver_supervisor_api::TurnAccess>,
+    ) -> std::sync::Arc<StopAware> {
+        self.forget_stop_asked(print_id);
+        self.forget_stop_carried_out(print_id);
+        std::sync::Arc::new(StopAware {
+            inner,
+            print_id,
+            stops: std::sync::Arc::clone(&self.stopped_by_turn),
+            carried_out: std::sync::Arc::clone(&self.stop_carried_out_by_turn),
+        })
+    }
+
+    /// Note that a pause or cancel the agent asked for on one print was carried
+    /// out: taken by policy and done by the printer.
+    pub(crate) fn note_stop_carried_out(&self, print_id: PrintId, action: &PrintAction) {
+        if action.actor().class() == crate::records::ActorClass::Agent
+            && matches!(
+                action,
+                PrintAction::Pause { .. } | PrintAction::Cancel { .. }
+            )
+        {
+            self.stop_carried_out_by_turn
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(print_id);
+        }
+    }
+
+    /// Forget whether a turn on one print had a pause or cancel carried out.
+    fn forget_stop_carried_out(&self, print_id: PrintId) {
+        self.stop_carried_out_by_turn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&print_id);
     }
 
     /// Forget whether a turn on one print asked to stop it, answering whether
@@ -1366,6 +1407,8 @@ struct StopAware {
     print_id: PrintId,
     /// The prints whose running turn has asked to stop them.
     stops: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
+    /// The prints whose running turn has had a pause or cancel carried out.
+    carried_out: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
 }
 
 impl printobserver_supervisor_api::TurnAccess for StopAware {
@@ -1379,6 +1422,13 @@ impl printobserver_supervisor_api::TurnAccess for StopAware {
 
     fn asked_to_stop(&self) -> bool {
         self.stops
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&self.print_id)
+    }
+
+    fn stop_carried_out(&self) -> bool {
+        self.carried_out
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(&self.print_id)
@@ -1401,6 +1451,8 @@ struct CheckShown {
     earlier_captured_at: Option<Timestamp>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
+    /// What the server measured on that frame that the turn is handed first.
+    finding: Option<printobserver_supervisor_api::MeasuredFinding>,
 }
 
 impl CheckShown {

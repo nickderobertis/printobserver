@@ -14,17 +14,21 @@
 //! A check shown the three-panel image is also measured against the newest
 //! earlier check's frame at least [`MIN_RISE_MM`] below it in the plan
 //! ([`measure_growth`]). When the parts this layer lays sit where that frame
-//! had them, carried down with the bed, the line says so
-//! ([`not_grown_note`]): a stall shows as a few pixels between a drawn line
+//! had them, carried down with the bed, the turn is handed that finding
+//! ([`not_grown_finding`]): a stall shows as a few pixels between a drawn line
 //! and a part's top, which the eye misreads, and the measurement does not.
 //!
 //! It is measured against the previous check's frame, panel 3's, as well
 //! ([`printobserver_panels::place`]). When this layer's sent walls in view lie
-//! on bare sheet where that frame had the part, the line says so
-//! ([`moved_note`]): a part pushed off its walls was once read as a head in the
-//! way, and once as nothing new just after a person resumed the print. Nothing
-//! is said when the measurement finds no such thing or cannot tell: it never
-//! says a part is in place.
+//! on bare sheet where that frame had the part, the turn is handed that
+//! finding ([`moved_finding`]): a part pushed off its walls was once read as a
+//! head in the way, and once as nothing new just after a person resumed the
+//! print. Nothing is said when the measurement finds no such thing or cannot
+//! tell: it never says a part is in place.
+//!
+//! A finding is handed apart from the image's line, ahead of it, rather than
+//! at that line's end: said there, the agent read it, judged the frame by eye
+//! instead and carried on with a print that had stopped growing.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -42,7 +46,9 @@ use printobserver_panels::{
 use printobserver_types::{PrintId, Timestamp};
 
 use printobserver_panels::{InconclusiveReason, ViewCorrection, ViewOutcome};
-use printobserver_supervisor_api::{ImageFallback, WholeFrameReasonCode};
+use printobserver_supervisor_api::{
+    ImageFallback, MeasuredFinding, MeasuredFindingKind, WholeFrameReasonCode,
+};
 
 use crate::alignment::{
     AlignmentFailure, AlignmentJudging, Alignments, CheckedFrame, Judged, Judging, LastCheckImage,
@@ -452,24 +458,36 @@ pub fn composite_note(
 pub const PANEL_TWO: &str =
     "a close-up of the part with nothing drawn, so any colour in it is plastic";
 
-/// What a check's line adds when the measurement finds the parts this layer
+/// What every measured finding ends with: that it is a measurement the eye
+/// does not overrule, and what an answer past it must do.
+pub const NOT_FOR_THE_EYE: &str = "; this is a measurement, not a judgement by eye, and nothing the image seems to show overrules it: pause or cancel the print now, or escalate it to a person";
+
+/// The finding handed to a check whose measurement finds the parts this layer
 /// lays have not grown since the frame captured at `since`, `rise_mm` lower in
 /// the plan: the skill's own words for it, `not risen as planned`.
 #[must_use]
-pub fn not_grown_note(since: Timestamp, rise_mm: f64) -> String {
-    format!(
-        "; measured against the check frame captured {since}, {rise_mm:.1} mm lower in the plan: the parts this layer lays have not risen as planned, sitting where that frame had them, carried down with the bed, so nothing has been laid on them since"
-    )
+pub fn not_grown_finding(since: Timestamp, rise_mm: f64) -> MeasuredFinding {
+    MeasuredFinding {
+        kind: MeasuredFindingKind::StoppedGrowing,
+        measured_against: since,
+        says: format!(
+            "measured by the server on this check's frame against the check frame captured {since}, {rise_mm:.1} mm lower in the plan: the parts this layer lays have not risen as planned, sitting where that frame had them, carried down with the bed, so nothing has been laid on them since{NOT_FOR_THE_EYE}"
+        ),
+    }
 }
 
-/// What a check's line adds when this layer's sent walls in view lie on bare
+/// The finding handed to a check whose layer's sent walls in view lie on bare
 /// sheet where the check frame captured at `since` had the part: the skill's
 /// own words for a moved part, `off its walls or place`.
 #[must_use]
-pub fn moved_note(since: Timestamp) -> String {
-    format!(
-        "; measured against the check frame captured {since}: this layer's walls in view lie on bare sheet where that frame had the part, so the part is off its walls and its place is empty: it has moved"
-    )
+pub fn moved_finding(since: Timestamp) -> MeasuredFinding {
+    MeasuredFinding {
+        kind: MeasuredFindingKind::PartMoved,
+        measured_against: since,
+        says: format!(
+            "measured by the server on this check's frame against the check frame captured {since}: this layer's walls in view lie on bare sheet where that frame had the part, so the part is off its walls and its place is empty: it has moved{NOT_FOR_THE_EYE}"
+        ),
+    }
 }
 
 /// The print's height in its plan at a check's position.
@@ -479,15 +497,14 @@ fn plan_z(plan: &PlanPosition) -> Option<f64> {
         .and_then(|layer| plan.index.layer_z_mm(layer))
 }
 
-/// What a check's line adds of whether the part left its place since the
-/// previous check's frame, captured at `since`: the [`moved_note`] when the
-/// measurement finds it did, and nothing otherwise. Each measurement made is
-/// said on the log.
-fn moved_clause(
+/// Whether the part left its place since the previous check's frame, captured
+/// at `since`: the [`moved_finding`] when the measurement finds it did, and
+/// nothing otherwise. Each measurement made is said on the log.
+fn moved_measured(
     print_id: PrintId,
     composed: &CheckImage,
     since: Option<Timestamp>,
-) -> Option<String> {
+) -> Option<MeasuredFinding> {
     let (place, since) = (composed.place?, since?);
     let moved = place.moved();
     eprintln!(
@@ -497,7 +514,7 @@ fn moved_clause(
         place.samples,
         if moved { "moved" } else { "no verdict" }
     );
-    moved.then(|| moved_note(since))
+    moved.then(|| moved_finding(since))
 }
 
 /// What a check image is composed from, beyond the frames: the print's plan at
@@ -966,38 +983,39 @@ impl PanelImages {
             composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
-        if shown.made_for == ImageUse::Check
-            && let Some(clause) =
-                moved_clause(print_id, &composed, earlier.as_ref().map(|(_, at)| *at))
-        {
-            note.push_str(&clause);
-        }
-        if shown.made_for == ImageUse::Check
-            && let Some(clause) = self.growth_clause(print_id, plan, &current, url, calibration)
-        {
-            note.push_str(&clause);
-        }
+        // Both are measured on every check, each said on the log; a part
+        // off its place is what is handed when both speak, being the more
+        // urgent and the one a growth measurement over an emptied place
+        // follows from.
+        let finding = if shown.made_for == ImageUse::Check {
+            let moved = moved_measured(print_id, &composed, earlier.as_ref().map(|(_, at)| *at));
+            let grown = self.growth_measured(print_id, plan, &current, url, calibration);
+            moved.or(grown)
+        } else {
+            None
+        };
         Ok(Ok(ShownImage {
             composite: true,
             earlier_captured_at: earlier.as_ref().map(|(_, at)| *at),
+            finding,
             ..ShownImage::plain(destination, Some(note))
         }))
     }
 
-    /// What a check's line adds of whether the parts grew: the
-    /// [`not_grown_note`] when the measurement against the newest earlier
+    /// Whether the parts grew: the [`not_grown_finding`] when the measurement
+    /// against the newest earlier
     /// check's frame at least [`MIN_RISE_MM`] below finds they did not, and
     /// nothing otherwise — no such frame, one gone from the store, a layer
     /// laying supports alone, or a measurement that found growth or could not
     /// tell. Each measurement made is said on the log.
-    fn growth_clause(
+    fn growth_measured(
         &self,
         print_id: PrintId,
         plan: &PlanPosition,
         current: &[u8],
         url: &str,
         calibration: &CameraCalibration,
-    ) -> Option<String> {
+    ) -> Option<MeasuredFinding> {
         let layer = plan.index.layer_at(plan.file_position_bytes)?;
         let print_z_mm = plan.index.layer_z_mm(layer)?;
         let reference = self
@@ -1027,7 +1045,8 @@ impl PanelImages {
             measured.separation_px,
             if not_grown { "not grown" } else { "no verdict" }
         );
-        not_grown.then(|| not_grown_note(reference.captured_at, print_z_mm - reference.print_z_mm))
+        not_grown
+            .then(|| not_grown_finding(reference.captured_at, print_z_mm - reference.print_z_mm))
     }
 
     /// Where the three-panel image of one stored frame, after one previous

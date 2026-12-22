@@ -145,6 +145,15 @@ pub trait TurnAccess: Send + Sync {
     fn asked_to_stop(&self) -> bool {
         false
     }
+
+    /// Whether a pause or cancel this turn asked for was carried out: taken
+    /// by policy and done by the printer. A request refused, or one the
+    /// printer's server failed, is not. What an answer past a
+    /// [`MeasuredFinding`](crate::MeasuredFinding) is held to, since asking is
+    /// not enough there. `false` when nothing says.
+    fn stop_carried_out(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

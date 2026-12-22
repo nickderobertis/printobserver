@@ -30,6 +30,9 @@ use printobserver_core::{GcodeIndex, IndexBuilder};
 use printobserver_obico::{ObicoVision, ObicoVisionConfig};
 use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
+use printobserver_oneharness::{
+    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, finding_refusal,
+};
 use printobserver_panels::compose::IMAGE_HEIGHT;
 use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::sheet_edges::DIMMED;
@@ -38,10 +41,11 @@ use printobserver_panels::{
     compose_check_image, sheet_edges,
 };
 use printobserver_printer_api::GcodeSink as _;
-use printobserver_server::check_images::{moved_note, not_grown_note};
+use printobserver_server::check_images::{moved_finding, not_grown_finding};
 use printobserver_server::panel_one_clause;
 use printobserver_server::{PrintAlignment, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
+use printobserver_supervisor_api::MeasuredFinding;
 use printobserver_types::serde_json::{Value, json};
 use printobserver_types::{PrintId, Timestamp};
 use sha2::Digest as _;
@@ -1815,14 +1819,151 @@ async fn a_lost_previous_frame_empties_panel_3_and_the_record_goes_with_the_prin
     restarted.server.stop().await;
 }
 
+/// The measured finding's section of one run's prompt — what follows its
+/// heading up to the event — or nothing when the run was handed none.
+fn measured_section(seen: &Value) -> Option<String> {
+    let (prompt, _) = handed(seen);
+    let (before, after) = prompt.split_once(MEASURED_HEADING)?;
+    let (section, _) = after
+        .split_once("## The event")
+        .unwrap_or_else(|| panic!("the finding is not ahead of the event:\n{prompt}"));
+    assert!(
+        !before.contains("## The event") && !before.contains("## The situation"),
+        "the finding is not the prompt's first section:\n{prompt}"
+    );
+    Some(section.trim().to_owned())
+}
+
+/// Assert that the second check's turn was handed `found` first, apart from
+/// its image's line, and that each answer it gave carrying on past it was
+/// refused naming it until the server escalated it to a person, which the
+/// print's history holds as that turn's answer: the turn's runs are the
+/// journey's second to fourth.
+async fn handed_first_then_refused_until_escalated(
+    journey: &Journey,
+    server: &Running,
+    print_id: PrintId,
+    found: &MeasuredFinding,
+) {
+    let runs = journey.runs(1 + FINDING_REFUSALS).await;
+    let second = read_handed(&runs[1]);
+    assert_eq!(
+        measured_section(&runs[1]).as_deref(),
+        Some(format!("{}: {}.", found.kind.name(), found.says).as_str()),
+        "the check is handed the finding first, naming the frame it was measured against"
+    );
+    assert!(
+        found
+            .says
+            .contains("nothing the image seems to show overrules it"),
+        "{}",
+        found.says
+    );
+    assert!(
+        !second.note.contains(&found.says) && !second.note.contains("measured by the server"),
+        "the image's line carries the finding as well: {}",
+        second.note
+    );
+    for run in &runs[2..=FINDING_REFUSALS] {
+        assert_eq!(
+            stdin_text(run),
+            finding_refusal(found, "continue"),
+            "an answer carrying on past the finding is refused naming it"
+        );
+    }
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    let answered = loop {
+        let answered = history_of(server, print_id, "agent_assessment").await;
+        if answered.len() >= 2 {
+            break answered;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the second turn's answer was never written down"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    let escalation = &answered[1]["payload"]["assessment"];
+    assert_eq!(escalation["escalating"], true, "{escalation}");
+    let why = escalation["why"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(SERVER_ESCALATED) && why.contains(&found.says),
+        "the person is told of the finding by the server: {why}"
+    );
+    assert_eq!(
+        answered[0]["payload"]["assessment"]["escalating"], false,
+        "the first check, with no finding, was taken as answered"
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        journey.seen().len(),
+        1 + FINDING_REFUSALS,
+        "the turn went on after its third refusal"
+    );
+    let requested = history_of(server, print_id, "action_requested").await;
+    assert!(
+        !requested.iter().any(|event| {
+            matches!(
+                event["payload"]["action"]["action"].as_str(),
+                Some("pause" | "cancel")
+            )
+        }),
+        "a pause or cancel was asked for though nobody asked for one: {requested:?}"
+    );
+}
+
+/// The text one run's harness was handed: a run handed an image is handed a
+/// stream-json frame carrying it, and one handed none its text alone.
+fn stdin_text(seen: &Value) -> String {
+    let stdin = seen["stdin"]
+        .as_str()
+        .expect("the harness was handed input");
+    let framed = stdin
+        .lines()
+        .next()
+        .and_then(|line| printobserver_types::serde_json::from_str::<Value>(line).ok())
+        .and_then(|frame| {
+            frame["message"]["content"]
+                .as_array()?
+                .iter()
+                .find_map(|block| block["text"].as_str().map(str::to_owned))
+        });
+    framed.unwrap_or_else(|| stdin.trim_end().to_owned())
+}
+
+/// One kind of event in a print's history, oldest first.
+async fn history_of(server: &Running, print_id: PrintId, kind: &str) -> Vec<Value> {
+    let body: Value = presenting(OPERATOR)
+        .get(format!(
+            "{}/prints/{print_id}/history?limit=1000",
+            server.base_url()
+        ))
+        .send()
+        .await
+        .expect("the server answers")
+        .json()
+        .await
+        .expect("JSON");
+    let mut found: Vec<Value> = body["events"]
+        .as_array()
+        .expect("a history answers its events")
+        .iter()
+        .filter(|event| event["kind"] == json!(kind))
+        .cloned()
+        .collect();
+    found.reverse();
+    found
+}
+
 /// A check whose frame shows the parts this layer lays where an earlier
 /// check's frame at least 3 mm lower in the plan had them, carried down with
-/// the bed, is told they have not risen as planned, naming that check's frame;
-/// the check that frame was taken at, with no frame that far below it, is told
-/// nothing of growth; and the frames and heights checks are measured from go
-/// with the print.
+/// the bed, is handed that measured finding first, apart from its image's
+/// line, naming that check's frame, and its every answer carrying on is
+/// refused until the server escalates it to a person; the check that frame was
+/// taken at, with no frame that far below it, is told nothing of a finding;
+/// and the frames and heights checks are measured from go with the print.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_check_over_parts_that_stopped_growing_is_told_so() {
+async fn measured_finding_a_check_over_parts_that_stopped_growing_is_handed_it_first() {
     let bytes = slice("air-print-plate-three-layers.gcode");
     let calibration = committed_1280x720();
     let installer = INSTALLERS[0];
@@ -1859,9 +2000,12 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
     assert_eq!(adopted(&started.server).await, print_id);
 
     alert(&started.server, &detector.url()).await;
-    let first = read_handed(&journey.runs(1).await[0]);
+    let runs = journey.runs(1).await;
+    let first = read_handed(&runs[0]);
     assert!(
-        first.note.starts_with("the three-panel check image") && !first.note.contains("measured"),
+        first.note.starts_with("the three-panel check image")
+            && !first.note.contains("measured")
+            && measured_section(&runs[0]).is_none(),
         "the first check, with no frame 3 mm below it, is told nothing of growth: {}",
         first.note
     );
@@ -1871,12 +2015,13 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
 
     journey.at(stopped);
     alert(&started.server, &detector.url()).await;
-    let second = read_handed(&journey.runs(2).await[1]);
-    assert!(
-        second.note.contains(&not_grown_note(first_at, 5.0)),
-        "the check at Z 5.8 is told the parts have not risen since the frame at Z 0.8: {}",
-        second.note
-    );
+    handed_first_then_refused_until_escalated(
+        &journey,
+        &started.server,
+        print_id,
+        &not_grown_finding(first_at, 5.0),
+    )
+    .await;
 
     let record = journey
         .root
@@ -1898,11 +2043,13 @@ async fn a_check_over_parts_that_stopped_growing_is_told_so() {
 const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
 
 /// A check whose frame shows this layer's walls over bare sheet where the
-/// previous check's frame had the jar top is told the part is off its walls,
-/// its place empty, naming that check's frame; the check before it, over the
-/// part in its place, is told nothing of the part's place.
+/// previous check's frame had the jar top is handed first, apart from its
+/// image's line, the measured finding that the part is off its walls, its
+/// place empty, naming that check's frame, and its every answer carrying on
+/// is refused until the server escalates it to a person; the check before it,
+/// over the part in its place, is told nothing of a finding.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
+async fn measured_finding_a_check_over_a_part_pushed_off_its_walls_is_handed_it_first() {
     let bytes = slice("jar-top-brim.gcode");
     let calibration = committed();
     let installer = INSTALLERS[0];
@@ -1940,10 +2087,12 @@ async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
     assert_eq!(adopted(&started.server).await, print_id);
 
     alert(&started.server, &detector.url()).await;
-    let first = read_handed(&journey.runs(1).await[0]);
+    let runs = journey.runs(1).await;
+    let first = read_handed(&runs[0]);
     assert!(
         first.note.starts_with("the three-panel check image")
-            && !first.note.contains("its place is empty"),
+            && !first.note.contains("its place is empty")
+            && measured_section(&runs[0]).is_none(),
         "the check over the part in its place is told nothing of its place: {}",
         first.note
     );
@@ -1953,12 +2102,13 @@ async fn a_check_over_a_part_pushed_off_its_walls_is_told_it_moved() {
 
     journey.at(moved);
     alert(&started.server, &detector.url()).await;
-    let second = read_handed(&journey.runs(2).await[1]);
-    assert!(
-        second.note.contains(&moved_note(first_at)),
-        "the check over the walls left bare is told the part moved since the frame before: {}",
-        second.note
-    );
+    handed_first_then_refused_until_escalated(
+        &journey,
+        &started.server,
+        print_id,
+        &moved_finding(first_at),
+    )
+    .await;
     started.server.stop().await;
 }
 

@@ -205,6 +205,7 @@ impl Supervisor {
                 intervention: None,
             });
         }
+        self.note_stop_carried_out(print_id, &action);
         self.follow_an_accepted_action(print_id, &action, snapshot.as_ref(), requested)
             .await?;
         if let PrintAction::StartPrint {
