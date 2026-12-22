@@ -15,13 +15,11 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import sys
 import time
 import tomllib
 import zlib
 from collections.abc import Callable, Iterator
-from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection
@@ -382,13 +380,7 @@ def mock_replay(
             if path.is_file()
         }
         job_reads = list(replay.timeline.job_reads)
-        database = replay.state / replay_module.DATABASE
-        with closing(sqlite3.connect(database)) as connection:
-            stored = {
-                str(url): str(at)
-                for url, at in connection.execute("SELECT source_url, fetched_at FROM images")
-                if url is not None
-            }
+        stored = replay.stored_pictures()
     finally:
         replay.clean_up()
     seen = (scratch / "seen.jsonl").read_text(encoding="utf-8").splitlines()

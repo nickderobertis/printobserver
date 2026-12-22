@@ -2424,7 +2424,7 @@ reason = "One TCP connect to a server this test just started on the loopback add
 rule = "async_typed_clients_at_boundaries"
 file = "tests/skilltest/replay.py"
 site = "with closing(sqlite3.connect(f\"{database}?mode=ro\", uri=True, timeout=5)) as connection:"
-reason = "One read-only query of the database the replay's own server keeps under the replay's temporary state directory, asking which pictures it has stored for one alert, in a synchronous wait with a deadline. The table is the store's own, which `tests/skilltest-wiring` reads through the same real server, and an event loop under one polling loop would buy nothing."
+reason = "One read-only query of the database the replay's own server keeps under the replay's temporary state directory, asking which pictures it has stored and when, in a synchronous wait with a deadline and once more for `tests/skilltest-wiring`, which reads it through this one method rather than a connection of its own. The table is the store's own, and an event loop under one polling loop would buy nothing."
 
 [[suppression]]
 rule = "changed_behavior_has_e2e"

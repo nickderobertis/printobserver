@@ -2145,7 +2145,7 @@ class Replay:
         deadline = time.monotonic() + ALERT_DEADLINE_S
         alert = self._post_and_note_alert(moment)
         stored_last = doubles.address(self.servers[1] if self._composes() else self.servers[2])
-        while not any(url.startswith(stored_last) for url in self._stored_pictures(alert)):
+        while not any(url.startswith(stored_last) for url in self.stored_pictures(alert)):
             if time.monotonic() > deadline:
                 msg = f"the server never stored {moment.id}'s alert picture from {stored_last}"
                 raise ReplayError(msg)
@@ -2185,19 +2185,24 @@ class Replay:
             and self.alignment["verdict"] == PASSED
         )
 
-    def _stored_pictures(self, event_id: str) -> list[str]:
-        """Where each picture the server stored against one event came from.
+    def stored_pictures(self, event_id: str | None = None) -> dict[str, str]:
+        """When the server stored each picture, by where it came from, on its own clock.
 
+        Those stored against one event when it is named, and every one otherwise.
         Read from the server's own database, read-only: nothing the operator's
-        program answers says what an alert's handling has stored so far.
+        program answers says what an alert's handling has stored so far. This is
+        the one place anything here reads that database.
         """
         database = (self.state / DATABASE).as_uri()
+        query = "SELECT source_url, fetched_at FROM images"
+        parameters: tuple[str, ...] = ()
+        if event_id is not None:
+            query += " WHERE event_id = ?"
+            parameters = (event_id,)
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
         with closing(sqlite3.connect(f"{database}?mode=ro", uri=True, timeout=5)) as connection:
-            rows = connection.execute(
-                "SELECT source_url FROM images WHERE event_id = ?", (event_id,)
-            ).fetchall()
-        return [str(url) for (url,) in rows if url is not None]
+            rows = connection.execute(query, parameters).fetchall()
+        return {str(url): str(at) for url, at in rows if url is not None}
 
     def _client_environment(self) -> dict[str, str]:
         return {
