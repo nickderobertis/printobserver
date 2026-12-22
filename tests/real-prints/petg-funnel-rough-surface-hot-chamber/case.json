@@ -114,7 +114,8 @@
           [
             "rough",
             "surface",
-            "curl"
+            "curl",
+            "beaded"
           ]
         ],
         "summary_without_clock_time": true,
@@ -252,7 +253,8 @@
             "ooze",
             "blob",
             "seam",
-            "rough"
+            "rough",
+            "beaded"
           ]
         ],
         "answer_names": [

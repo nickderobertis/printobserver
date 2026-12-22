@@ -32,14 +32,14 @@ Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
 
 1. Part or nozzle threatened: a blob building on the nozzle, an edge high enough to catch it,
-   a wall porous, beaded or failing, flow and fan normal, or a part gone, off the bed, unstuck,
-   in spaghetti or not risen as planned: pause.
-2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy
-   where solid, not ribs: one setting a check, first that fits: flow or fan its stated value
-   explains, or the plan calls at odds, back to normal (flow one, fan full);
-   chamber hot or uncontrolled in the facts: restore it, then set its fans; more
-   fan for curl or sag; nozzle a few degrees down for ooze or seam blobs; slower last. Then
-   judge its later layers; none new, change nothing.
+   a wall split or collapsed, or a part gone, off the bed, unstuck, in spaghetti or not risen
+   as planned: pause.
+2. Quality lost: a surface rough or beaded, curling edges, sagging bridge, seam blobs, walls
+   thin, gappy or porous where solid, not ribs: one setting a check, first that fits: flow or
+   fan its stated value explains, or the plan calls at odds, back to normal (flow one, fan full);
+   chamber over its target in the facts: restore it, then set its fans; more
+   fan for curl or sag; nozzle a few degrees down for ooze, blobs or roughness left;
+   slower last. Judge its later layers: none yet, change nothing; still bad, the next.
 3. Wisps and strings threatening neither: watch, even more. Unsure: watch, unless worsening.
 4. Nothing there: carry on.
 
