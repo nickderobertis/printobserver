@@ -520,8 +520,14 @@ impl Supervisor {
             .await;
         let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
         let facts = crate::context::turn_facts(&context.for_agent(None), event.id);
+        // At the printer's own stop the firmware has parked the head and
+        // lowered the bed off the plan's height, while `OctoPrint` may go on
+        // saying `Printing`: a frame then measures the part off its walls
+        // where nothing moved, and nothing the stop holds is a pause to ask
+        // for ([`crate::printer_stop`]). So no measured finding is handed.
+        let measured_finding = shown.finding.filter(|_| !self.printer_stop_open(print.id));
         let situation = TurnSituation {
-            measured_finding: shown.finding,
+            measured_finding,
             printer_state,
             detector_warned: arrival.detection.map(|detection| detection.warning),
             detector_paused_the_print: arrival

@@ -41,7 +41,7 @@ const MOVED: [(&str, &str, &str); 3] = [
 
 /// Every recorded print whose part stayed in place over the frames given,
 /// those frames in capture order.
-const IN_PLACE: [(&str, &[&str]); 7] = [
+const IN_PLACE: [(&str, &[&str]); 8] = [
     (
         "jar-top-wrong-material-first-layer-detach",
         &[
@@ -103,6 +103,20 @@ const IN_PLACE: [(&str, &[&str]); 7] = [
     (
         "banded-sign-2026-11-29",
         &["091703-camera_look.jpg", "102650-periodic_observation.jpg"],
+    ),
+    // The funnel's frames taken printing: the two of the head parked at the
+    // printer's own stop show the bed lowered off the plan's height, where the
+    // server hands no finding (`printobserver-server`'s `recorded_prints`).
+    (
+        "petg-funnel-stalls-and-hairs",
+        &[
+            "01-sound.jpg",
+            "03-resumed-after-stall.jpg",
+            "04-first-hairs.jpg",
+            "06-hairs-steady.jpg",
+            "07-hairs-denser.jpg",
+            "08-hairs-heavy.jpg",
+        ],
     ),
 ];
 

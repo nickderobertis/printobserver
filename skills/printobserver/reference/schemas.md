@@ -54429,7 +54429,7 @@ Declared by `printobserver-supervisor-api`.
               "type": "null"
             }
           ],
-          "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing."
+          "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing, and at\nthe printer's own stop, whose frame shows the bed lowered off the plan."
         },
         "noticed": {
           "default": null,
@@ -55022,7 +55022,7 @@ Declared by `printobserver-supervisor-api`.
           "type": "null"
         }
       ],
-      "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing."
+      "description": "What the server measured on the frame of this turn's image that says\nthe print is not going as planned, written first so it is read before\nanything else; absent when no measurement found such a thing, and at\nthe printer's own stop, whose frame shows the bed lowered off the plan."
     },
     "noticed": {
       "default": null,

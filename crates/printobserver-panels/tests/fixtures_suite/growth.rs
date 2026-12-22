@@ -2,11 +2,12 @@
 //!
 //! The air print's frame at Z 5.8, measured against its check frame at Z 0.8,
 //! finds the parts carried down with the bed: extrusion had stopped near Z 2
-//! and the printer printed air. Every frame of the two healthy recorded prints,
-//! measured against the newest earlier frame at least the least rise below it,
-//! finds no such thing. The same air-print pair told that the plan rose less
-//! than separates the two hypotheses draws no verdict, and a frame that is not
-//! the calibration's is refused. Every assertion states what was measured.
+//! and the printer printed air. Every frame taken printing of the three healthy
+//! recorded prints, measured against the newest earlier frame at least the
+//! least rise below it, finds no such thing. The same air-print pair told that
+//! the plan rose less than separates the two hypotheses draws no verdict, and a
+//! frame that is not the calibration's is refused. Every assertion states what
+//! was measured.
 
 use printobserver_panels::growth::{MIN_RISE_MM, MIN_SEPARATION_PX};
 use printobserver_panels::{ComposeError, FrameField, Growth, GrowthInputs, measure_growth};
@@ -21,7 +22,7 @@ const AIR_PRINT: (&str, &str, &str) = (
 );
 
 /// The healthy prints' frames that record a height, in capture order.
-const HEALTHY: [(&str, &[&str]); 2] = [
+const HEALTHY: [(&str, &[&str]); 3] = [
     (
         "jar-top-petg-healthy",
         &[
@@ -45,6 +46,20 @@ const HEALTHY: [(&str, &[&str]); 2] = [
             "agent-048-obs-180412-p65.7.jpg",
             "agent-067-obs-184042-p89.2.jpg",
             "agent-086-obs-191910-p98.6.jpg",
+        ],
+    ),
+    // The funnel's frames taken printing: the two of the head parked at the
+    // printer's own stop show the bed lowered off the plan's height, where the
+    // server hands no finding (`printobserver-server`'s `recorded_prints`).
+    (
+        "petg-funnel-stalls-and-hairs",
+        &[
+            "01-sound.jpg",
+            "03-resumed-after-stall.jpg",
+            "04-first-hairs.jpg",
+            "06-hairs-steady.jpg",
+            "07-hairs-denser.jpg",
+            "08-hairs-heavy.jpg",
         ],
     ),
 ];

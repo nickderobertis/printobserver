@@ -30,7 +30,7 @@ pub fn calibration_bytes() -> Vec<u8> {
 pub fn calibration_of(case: &str) -> CameraCalibration {
     let name = match case {
         "petg-spool-jam-air-print" => "core-one-2026-09-27-1280x720.json",
-        "banded-sign-2026-11-29" => "core-one-2026-11-29.json",
+        "banded-sign-2026-11-29" | "petg-funnel-stalls-and-hairs" => "core-one-2026-11-29.json",
         _ => "core-one-2026-09-27.json",
     };
     CameraCalibration::from_json(
@@ -124,6 +124,7 @@ fn gcode_of(case: &str) -> PathBuf {
             "crates/printobserver-server/tests/fixtures/real-prints/bubbler-guard-and-pad.gcode",
         ),
         "petg-spool-jam-air-print" => core.join("air-print-plate-three-layers.gcode"),
+        "petg-funnel-stalls-and-hairs" => core.join("petg-funnel.gcode"),
         "two-colour-planned-change" => core.join("two-colour-box.gcode"),
         "panel-one-kinds" => fixtures().join("gcode/panel-one-kinds.gcode"),
         "calibration-plate" => fixtures().join("gcode/calibration-plate-250x220.gcode"),

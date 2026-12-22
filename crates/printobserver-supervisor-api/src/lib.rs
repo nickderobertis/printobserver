@@ -95,7 +95,8 @@ pub struct TurnRequest {
 pub struct TurnSituation {
     /// What the server measured on the frame of this turn's image that says
     /// the print is not going as planned, written first so it is read before
-    /// anything else; absent when no measurement found such a thing.
+    /// anything else; absent when no measurement found such a thing, and at
+    /// the printer's own stop, whose frame shows the bed lowered off the plan.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_finding: Option<MeasuredFinding>,
     /// The printer's state when the turn began, in the printer contract's own

@@ -613,7 +613,10 @@ to overrule`, apart from and ahead of the image's line. It says which it found
 (`the parts have stopped growing` or `the part has moved off its place`), what
 was measured, the frame it was measured against by its capture time, and that
 nothing the image seems to show overrules it. A check with neither is told
-nothing of a finding.
+nothing of a finding, and neither is one while the printer's own stop waits:
+its firmware has parked the head and lowered the bed off the plan's height,
+so the frame cannot be measured against the plan, though `OctoPrint` may still
+say `Printing`.
 
 While such a finding stands for the turn's frame and the print is printing:
 
@@ -636,4 +639,5 @@ every one of these, both findings and each disposition, and the server's
 `measured_finding` journeys in
 `crates/printobserver-server/tests/journeys/composite_checks.rs` drive both
 findings from recorded frames through to the escalation in the print's
-history.
+history; `recorded_prints.rs` beside it drives an alert at the printer's own
+stop, over a recorded frame of the head parked, to no finding.

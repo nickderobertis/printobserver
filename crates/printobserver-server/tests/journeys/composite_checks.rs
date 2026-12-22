@@ -625,7 +625,7 @@ async fn decided(server: &Running, print_id: PrintId) -> PrintAlignment {
 
 /// Post one failure alert about the running job, its frame the camera's, as
 /// Obico does.
-async fn alert(server: &Running, camera_url: &str) {
+pub(crate) async fn alert(server: &Running, camera_url: &str) {
     let mut alert = crate::world::failure_alert(4211, camera_url);
     alert["print"]["filename"] = json!(FILE);
     let status = reqwest::Client::new()
@@ -1965,7 +1965,7 @@ async fn a_lost_previous_frame_empties_panel_3_and_the_record_goes_with_the_prin
 
 /// The measured finding's section of one run's prompt — what follows its
 /// heading up to the event — or nothing when the run was handed none.
-fn measured_section(seen: &Value) -> Option<String> {
+pub(crate) fn measured_section(seen: &Value) -> Option<String> {
     let (prompt, _) = handed(seen);
     let (before, after) = prompt.split_once(MEASURED_HEADING)?;
     let (section, _) = after
