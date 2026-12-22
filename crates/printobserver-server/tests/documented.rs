@@ -45,7 +45,6 @@ fn document(relative: &str) -> String {
 fn spoken(seconds: u64) -> &'static str {
     match seconds {
         20 => "twenty seconds",
-        90 => "a minute and a half",
         other => panic!(
             "the skill says {other} seconds in words: spell it here and rewrite the skill's \
              sentence to it"
@@ -59,10 +58,7 @@ fn every_stated_look_wait_is_the_cores_limit() {
     let limit = u64::from(MAX_LOOK_WAIT_S);
     let figure = format!("at most {MAX_LOOK_WAIT_S}");
     for (relative, passage) in [
-        (
-            "SKILL.md",
-            format!("can wait up to {} first", spoken(limit)),
-        ),
+        ("SKILL.md", format!("may wait up to {limit} s;")),
         ("reference/api-and-clients.md", figure.clone()),
         ("reference/command-surface.md", figure.clone()),
         (
@@ -86,7 +82,10 @@ fn every_stated_resume_grace_is_the_cores() {
     for (relative, passage) in [
         (
             "SKILL.md",
-            format!("resumes the print itself {grace} after your last such change"),
+            format!(
+                "resumes {} s after your last one",
+                DEFAULT_DETECTOR_RESUME_GRACE.as_secs()
+            ),
         ),
         (
             "reference/intervention-policy.md",
@@ -193,7 +192,7 @@ fn every_configuration_shows_the_camera_calibration() {
 
 /// One count the way the architecture reference writes it, as a word.
 fn counted(count: usize) -> &'static str {
-    const WORDS: [&str; 56] = [
+    const WORDS: [&str; 57] = [
         "Zero",
         "One",
         "Two",
@@ -250,6 +249,7 @@ fn counted(count: usize) -> &'static str {
         "Fifty-three",
         "Fifty-four",
         "Fifty-five",
+        "Fifty-six",
     ];
     WORDS.get(count).copied().unwrap_or_else(|| {
         panic!("{count} kinds: spell the count here and in the architecture reference")

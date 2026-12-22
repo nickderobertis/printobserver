@@ -38,7 +38,7 @@ use crate::world::{OPERATOR, presenting};
 const INSTALLER: &str = "scripts/install.sh";
 
 /// The print the frames are of.
-const CASE: &str = "two-colour-box-2026-11-28";
+pub(crate) const CASE: &str = "two-colour-box-2026-11-28";
 
 /// The seconds between two checks.
 const INTERVAL_S: i64 = 2;
@@ -56,7 +56,7 @@ const JUDGED: [(&str, u64); 3] = [
 const LATER: u64 = 60_000;
 
 /// The calibration the 2026-11-28 frames were taken under.
-fn calibration() -> Value {
+pub(crate) fn calibration() -> Value {
     calibration_named("core-one-2026-11-27.json")
 }
 
@@ -170,7 +170,7 @@ impl<'a> Checks<'a> {
 }
 
 /// The situation a check's prompt carried.
-fn situation(seen: &Value) -> Value {
+pub(crate) fn situation(seen: &Value) -> Value {
     let (prompt, _) = handed(seen);
     block_under(&prompt, "## The situation when this turn began")
 }
@@ -242,7 +242,7 @@ async fn started_under(server: &Running, sheet: &str, camera_check: &Value) -> P
 }
 
 /// Every event of a print's history, oldest first.
-async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
+pub(crate) async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
     let body: Value = presenting(OPERATOR)
         .get(format!(
             "{}/prints/{print_id}/history?limit=1000",
@@ -260,7 +260,7 @@ async fn history(server: &Running, print_id: PrintId) -> Vec<Value> {
 }
 
 /// The payloads of one kind, oldest first.
-fn payloads(events: &[Value], kind: &str) -> Vec<Value> {
+pub(crate) fn payloads(events: &[Value], kind: &str) -> Vec<Value> {
     events
         .iter()
         .filter(|event| event["kind"] == kind)
@@ -279,7 +279,11 @@ fn shift_of(check: &Value) -> [f64; 2] {
 
 /// The server over a journey's state, its camera answering `frames` in turn,
 /// a check due every `interval_s` seconds.
-async fn serving(journey: &Journey, frames: Vec<Vec<u8>>, interval_s: i64) -> (Running, Camera) {
+pub(crate) async fn serving(
+    journey: &Journey,
+    frames: Vec<Vec<u8>>,
+    interval_s: i64,
+) -> (Running, Camera) {
     serving_under(journey, calibration(), frames, interval_s).await
 }
 
@@ -305,7 +309,7 @@ async fn serving_under(
 /// and start the print naming each check `starting` picks of those made, on
 /// `sheet`, with no check of the print due; then stop that server, the job
 /// left at `position`. Answers the checks and the print.
-async fn checked_and_started(
+pub(crate) async fn checked_and_started(
     journey: &Journey,
     sheet: &str,
     empty: Vec<Vec<u8>>,
@@ -337,6 +341,25 @@ struct Drawn<'a> {
 }
 
 impl Drawn<'_> {
+    /// The check image of `frame` at `position`, split where the job stands
+    /// in `OctoPrint`'s copy.
+    fn expected(
+        &self,
+        position: u64,
+        frame: &[u8],
+        earlier: Option<(&[u8], Timestamp)>,
+    ) -> printobserver_panels::CheckImage {
+        expected_check(
+            self.spool,
+            position,
+            frame,
+            earlier,
+            self.url,
+            self.calibration,
+            self.correction,
+        )
+    }
+
     /// That the check handed `image` of `frame` at `position` is drawn through
     /// the camera check's correction and split where the job stands in
     /// `OctoPrint`'s copy; answers whether the slicer's local copy would have
@@ -378,12 +401,13 @@ impl Drawn<'_> {
     }
 }
 
-/// That a check's note says first that the head and gantry hide the part
-/// exactly when they hide at least [`PART_HIDDEN_PERCENT`] of its layer, by
-/// the composition `drawn` of its frame: such a frame shows neither that the
-/// part is missing nor that it has not risen, and what a part off its walls
-/// means is left unsaid, there being none in view to hold against them.
-/// Answers whether it was hidden.
+/// That a check's note says first that the head and gantry may hide the part
+/// exactly when they may hide at least [`PART_HIDDEN_PERCENT`] of its layer,
+/// by the composition `drawn` of its frame: a part such a frame does not show
+/// is neither missing nor not risen, plastic in view is still judged, its
+/// colour included, and what a part off its walls means is left unsaid. It
+/// never says the part is hidden, which the head's queued moves cannot tell.
+/// Answers whether it may be hidden.
 fn told_whether_hidden(
     file: &str,
     shown: &Value,
@@ -406,9 +430,20 @@ fn told_whether_hidden(
         "{file}, {percent}% hidden: {note}"
     );
     assert_eq!(
-        note.contains("the part is hidden"),
+        note.contains("the head may hide the part"),
         hidden,
         "{file}, {percent}% hidden: {note}"
+    );
+    assert_eq!(
+        note.contains(
+            "plastic in view, in panel 2 above all, is judged as ever, its colour included"
+        ),
+        hidden,
+        "{file}, {percent}% hidden: {note}"
+    );
+    assert!(
+        !note.contains("the part is hidden"),
+        "{file}: the note never says the part is hidden: {note}"
     );
     assert_eq!(
         note.contains("has moved unless strongly shown otherwise"),
@@ -416,29 +451,6 @@ fn told_whether_hidden(
         "{file}, {percent}% hidden: {note}"
     );
     hidden
-}
-
-/// That the print `print_id` recorded the first-layer judgements of the first
-/// two judged frames, and that it started naming the camera check `check`.
-async fn first_layer_judged_under(server: &Running, print_id: PrintId, check: &Value) {
-    let events = history(server, print_id).await;
-    let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")
-        .iter()
-        .map(|payload| {
-            payload["frame_sha256"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned()
-        })
-        .collect();
-    for (file, _) in &JUDGED[..2] {
-        assert!(
-            judged.contains(&sha256(&frame(CASE, file))),
-            "{file}'s first-layer judgement is still recorded: {judged:#?}"
-        );
-    }
-    let started = payloads(&events, "print_started");
-    assert_eq!(started[0]["camera_check"], check["id"], "{started:#?}");
 }
 
 /// A print started naming an aligned check of its sheet is shown the
@@ -474,32 +486,21 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
     let mut previous: Option<(Vec<u8>, Timestamp)> = None;
     let mut told_apart = 0;
     let mut hidden = Vec::new();
+    let drawn = Drawn {
+        spool: &index,
+        local: &local,
+        url: &url,
+        calibration: &calibrated,
+        correction: Some(shift_of(&check)),
+    };
     for (at, (file, position)) in JUDGED.iter().enumerate() {
         let seen = checks.next(*position).await;
         let shown = situation(&seen);
         assert_eq!(shown["image_kind"], "three_panel", "{file}: {shown:#}");
         let (_, image) = handed(&seen);
         let earlier = previous.as_ref().map(|(bytes, at)| (bytes.as_slice(), *at));
-        hidden.push(told_whether_hidden(
-            file,
-            &shown,
-            &expected_check(
-                &index,
-                *position,
-                &frames[at],
-                earlier,
-                &url,
-                &calibrated,
-                Some(shift_of(&check)),
-            ),
-        ));
-        let drawn = Drawn {
-            spool: &index,
-            local: &local,
-            url: &url,
-            calibration: &calibrated,
-            correction: Some(shift_of(&check)),
-        };
+        let expected = drawn.expected(*position, &frames[at], earlier);
+        hidden.push(told_whether_hidden(file, &shown, &expected));
         told_apart += usize::from(drawn.holds(file, *position, &image, &frames[at], earlier));
         previous = Some((frames[at].clone(), captured_at(&seen)));
     }
@@ -511,7 +512,24 @@ async fn a_print_started_under_an_aligned_check_is_drawn_from_its_first_check() 
         hidden.contains(&true),
         "the head hides the small box at a check: {hidden:?}"
     );
-    first_layer_judged_under(&server, print_id, &check).await;
+    let events = history(&server, print_id).await;
+    let judged: Vec<String> = payloads(&events, "first_layer_alignment_judged")
+        .iter()
+        .map(|payload| {
+            payload["frame_sha256"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    for (file, _) in &JUDGED[..2] {
+        assert!(
+            judged.contains(&sha256(&frame(CASE, file))),
+            "{file}'s first-layer judgement is still recorded: {judged:#?}"
+        );
+    }
+    let started = payloads(&events, "print_started");
+    assert_eq!(started[0]["camera_check"], check["id"], "{started:#?}");
 
     let seen = checks.next(LATER).await;
     let shown = situation(&seen);

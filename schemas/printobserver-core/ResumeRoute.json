@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a resume was made, claimed only as far as the evidence shows it.",
+  "oneOf": [
+    {
+      "const": "printobserver",
+      "description": "Through printobserver: it sent the resume.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+      "type": "string"
+    },
+    {
+      "const": "printer",
+      "description": "At the printer: its terminal asked its host to resume, or it carried\non from a stop held at its own screen.",
+      "type": "string"
+    },
+    {
+      "const": "unknown",
+      "description": "Nothing shows where.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeRoute"
+}

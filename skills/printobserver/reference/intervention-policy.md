@@ -516,6 +516,32 @@ Leaving the stall screen, and resuming the firmware's own pause, both set the
 nozzle back to its earlier target, even after the heater timeout, and wait for
 it before the head moves.
 
+### Every resume, and time to move
+
+Every resume of a print is recorded once as `print_resumed`, however it was
+made: after a pause that held, after one that never finished (`Pausing` back
+to `Printing`), and as a printer stop ends. A planned change's own
+`filament_change_planned_resumed` is never one.
+
+- **`resumed_by`** is `operator`, `agent` or `system`. Any resume printobserver
+  did not make itself is the operator's.
+- **`route`** is `printobserver` for a resume sent here. Otherwise it is
+  claimed only as far as something shows it: `printer` when the printer's
+  terminal asked its host to resume, or a stop it held at its own screen with
+  `OctoPrint` never pausing ended; `octoprint` when a read found `OctoPrint`
+  itself resuming the job; and `unknown` otherwise.
+- **`paused_s`** is how long the print was held, and **`resumed_over`** the
+  `reason` and `event_id` of the pause or the printer stop it ended, when one
+  was recorded. **`message`** says the same in one sentence for a person.
+
+As a job carries on, its file position is not updated at once. So after a
+resume the look and every scheduled check wait until the file position has
+moved past where it stood, or 3 minutes have passed. An alert still gives a
+turn at once, and nothing refuses a pause for this. The context's
+`last_resume` states who resumed, `ago_s`, `resumed_over`, and
+`file_position_advanced`: whether the print has run on since, which says
+nothing about where a part is. A server started since a resume states none.
+
 A colour that differs from the frame before is expected exactly at a planned
 change: the check after it is quiet when the expected colour is there from the
 change's layer up. Anywhere else it is a finding, which the check pauses for,

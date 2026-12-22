@@ -96,6 +96,19 @@ COMPOUND = re.compile(r"(?<![\w-])[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+(?![\
 #: Punctuation that makes a line a fragment of a JSON document or schema.
 SCHEMA_PUNCTUATION = ('":', '{"', "$ref", "oneOf", "$defs")
 
+#: A command whose option takes a document of a contracted shape, by the option
+#: and the generated schema of that shape: its command-surface entry names every
+#: field the shape requires and shows one whole command carrying it, both held
+#: to that schema, so a reader composing the document from that entry alone
+#: sends one the server reads.
+DOCUMENT_SHAPES: dict[str, tuple[str, str]] = {"start-print": ("--manifest", "JobManifest")}
+
+#: The sentence an entry names the required fields of its document in.
+MUST_CARRY = re.compile(r"must carry ((?:`[a-z_]+`(?:,? and |, )?)+)")
+
+#: A field a `MUST_CARRY` sentence names.
+FIELD_SPAN = re.compile(r"`([a-z_]+)`")
+
 #: What an entry of the command-surface document owes beside its arguments.
 COMMAND_ENTRY_LABELS = ("**Output.**", "**Failures.**")
 
@@ -728,7 +741,81 @@ def _command_surface(repo: Repo, where: str, text: str, surface: Surface) -> lis
             for label in COMMAND_ENTRY_LABELS
             if label not in body
         )
+        if name in DOCUMENT_SHAPES:
+            option, shape = DOCUMENT_SHAPES[name]
+            findings.extend(
+                _document_shape(repo, f"`{where}`'s `{name}` entry", body, option, shape)
+            )
     return findings
+
+
+def _shape_fields(repo: Repo, shape: str) -> tuple[set[str], set[str]] | str:
+    """The fields one generated schema requires, and every field it declares."""
+    policy = docs_policy(repo)
+    found = sorted(repo.path(policy.schema_directory).glob(f"*/{shape}.json"))
+    if not found:
+        return f"the contracts generate no `{shape}` schema to read its fields off"
+    invalid = f"`{found[0].relative_to(repo.root).as_posix()}` is not a readable object schema"
+    try:
+        schema = json.loads(found[0].read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        return f"{invalid}: {error}"
+    match schema:
+        case {"required": list(required), "properties": dict(properties)} if all(
+            isinstance(field, str) for field in required
+        ):
+            return set(required), set(properties)
+        case _:
+            return f"{invalid}: expected `required` names and `properties`"
+
+
+def _document_shape(repo: Repo, where: str, body: str, option: str, shape: str) -> list[str]:
+    """An entry names a document's required fields and shows one whole, as its schema has them."""
+    fields = _shape_fields(repo, shape)
+    if isinstance(fields, str):
+        return [fields]
+    required, declared = fields
+    findings: list[str] = []
+    listed = MUST_CARRY.search(body)
+    if listed is None:
+        findings.append(
+            f"{where} names no field its `{option}` must carry: say it `must carry` "
+            f"{_spans(required)}, which `{shape}` requires"
+        )
+    else:
+        named = set(FIELD_SPAN.findall(listed.group(1)))
+        if named != required:
+            findings.append(
+                f"{where} says its `{option}` must carry {_spans(named)}, and `{shape}` "
+                f"requires {_spans(required)}"
+            )
+    example = re.search(
+        rf"^\$ printobserver \S+ .*{re.escape(option)} '([^']*)'", body, re.MULTILINE
+    )
+    if example is None:
+        findings.append(f"{where} shows no whole command carrying `{option}`")
+        return findings
+    try:
+        document = json.loads(example.group(1))
+    except json.JSONDecodeError as error:
+        return [*findings, f"{where}'s command carries a `{option}` that is not JSON: {error}"]
+    if not isinstance(document, dict):
+        return [*findings, f"{where}'s command carries a `{option}` that is not an object"]
+    missing = required - set(document)
+    if missing:
+        findings.append(f"{where}'s command leaves out {_spans(missing)}, which `{shape}` requires")
+    unknown = set(document) - declared
+    if unknown:
+        findings.append(
+            f"{where}'s command carries {_spans(unknown)}, which `{shape}` does not declare"
+        )
+    return findings
+
+
+def _spans(fields: Iterable[str]) -> str:
+    """Field names, as a finding spells them."""
+    named = sorted(fields)
+    return ", ".join(f"`{field}`" for field in named) if named else "no field"
 
 
 def _exported_methods(repo: Repo, client: str) -> list[str]:

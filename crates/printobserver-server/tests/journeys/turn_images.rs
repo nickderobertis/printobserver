@@ -189,7 +189,7 @@ async fn each_turns_own_image_is_fetched_from_the_watch_and_history() {
 
     // Each turn's record is the turn's own: what its harness was told about
     // the image is recorded with it.
-    for run in &seen[..2] {
+    for (index, run) in seen[..2].iter().enumerate() {
         let told = block_under(&handed(run).0, "## The situation when this turn began");
         let event = event_of(run);
         let shown = watched
@@ -203,7 +203,14 @@ async fn each_turns_own_image_is_fetched_from_the_watch_and_history() {
         );
         assert_eq!(shown["note"], told["image"], "{shown}");
         assert_eq!(shown["kind"], "whole_frame", "{shown}");
-        assert_eq!(shown["fallback"]["code"], "no_calibration", "{shown}");
+        // The reason is handed once a print: the first turn is told it, and
+        // the second only that an earlier check told it, as its record says.
+        assert_eq!(shown["fallback"], told["image_fallback"], "{shown}");
+        if index == 0 {
+            assert_eq!(shown["fallback"]["code"], "no_calibration", "{shown}");
+        } else {
+            assert_eq!(shown["fallback"], Value::Null, "{shown}");
+        }
     }
     started.server.stop().await;
 }

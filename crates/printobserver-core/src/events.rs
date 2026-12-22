@@ -228,6 +228,11 @@ impl Supervisor {
             && detection.paused_the_print
         {
             self.note_detector_pause(print.id, event.id, detection);
+            self.note_held(
+                print.id,
+                Some(crate::resumes::Over::detector(detection.warning, event.id)),
+                false,
+            );
         }
         let camera_frame = if alert.detection.is_some() && carried.image.is_some() {
             self.alert_camera_frame(&print, &event).await
@@ -699,11 +704,115 @@ impl Supervisor {
     /// own picture, as any check is shown its frame. Only the camera's own
     /// frames are judged against its calibration: a detector's picture is not
     /// necessarily its stream at its size.
+    ///
+    /// After a planned colour change the line ends saying what is printed
+    /// since it, the colour planned, and whether colour is judged on this
+    /// check ([`colour_clause`](crate::check_image::colour_clause)): the
+    /// server knows which image it is and the change it carries on from, so
+    /// the agent is never left to pick the rule.
     async fn check_image_for(
         &self,
         print: &PrintRecord,
         arrival: &Arrival,
         job: Option<&JobSnapshot>,
+        paused: bool,
+    ) -> CheckShown {
+        let plan = self.plan_position(print, job).await;
+        let mut shown = self
+            .check_image_at(print, arrival, job, plan.clone(), paused)
+            .await;
+        let at_change = arrival
+            .event
+            .body
+            .is::<crate::kinds::FilamentChangePlannedResumedPayload>();
+        let captured_at = shown
+            .captured_at
+            .unwrap_or_else(|| captured_at_of(&arrival.event, arrival.frame_captured_at));
+        let previous = self.note_check_captured(print.id, shown.kind, captured_at);
+        if let (Some(kind), Some(plan)) = (shown.kind, plan.as_ref()) {
+            let mut said = shown.note.take().unwrap_or_default();
+            if let Some(clause) = crate::check_image::colour_clause(plan, kind, at_change) {
+                said.push_str(&clause);
+            }
+            if let Some(clause) = self
+                .change_waste_clause(
+                    print.id,
+                    plan,
+                    kind,
+                    match kind {
+                        printobserver_supervisor_api::ImageKind::ThreePanel => {
+                            shown.earlier_captured_at
+                        }
+                        printobserver_supervisor_api::ImageKind::WholeFrame => previous,
+                    },
+                    at_change,
+                )
+                .await
+            {
+                said.push_str(clause);
+            }
+            shown.note = (!said.is_empty()).then_some(said);
+        }
+        self.tell_fallback_once(print.id, &mut shown);
+        shown
+    }
+
+    /// Keep when the frame a check of a print was shown was captured, and
+    /// answer when the print's check before it was: what a whole frame, which
+    /// shows no panel 3, is compared with.
+    fn note_check_captured(
+        &self,
+        print_id: PrintId,
+        kind: Option<printobserver_supervisor_api::ImageKind>,
+        at: Timestamp,
+    ) -> Option<Timestamp> {
+        let mut captured = self
+            .last_check_captured_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if kind.is_some() {
+            captured.insert(print_id, at)
+        } else {
+            captured.get(&print_id).copied()
+        }
+    }
+
+    /// Hand a print's turns each whole-frame reason once: the first check
+    /// given a reason's code keeps its code and message, and every later
+    /// check given that code again is told neither, its line saying the
+    /// reason was told already ([`TOLD_FALLBACK`](crate::check_image::TOLD_FALLBACK)).
+    /// The server keeps that account rather than leaving a turn to remember
+    /// what an earlier one told the person.
+    fn tell_fallback_once(&self, print_id: PrintId, shown: &mut CheckShown) {
+        let Some(fallback) = shown.fallback.as_ref() else {
+            return;
+        };
+        let mut told = self
+            .told_fallbacks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let codes = told.entry(print_id).or_default();
+        if !codes.contains(&fallback.code) {
+            codes.push(fallback.code);
+            return;
+        }
+        let message = fallback.message.clone();
+        shown.note = shown
+            .note
+            .take()
+            .map(|note| note.replacen(&message, crate::check_image::TOLD_FALLBACK, 1));
+        shown.fallback = None;
+    }
+
+    /// The image a check of one arrival is shown, made where the job stood
+    /// at `plan`, as [`check_image_for`](Self::check_image_for) answers it but
+    /// for what it says of colour.
+    async fn check_image_at(
+        &self,
+        print: &PrintRecord,
+        arrival: &Arrival,
+        job: Option<&JobSnapshot>,
+        plan: Option<crate::check_image::PlanPosition>,
         paused: bool,
     ) -> CheckShown {
         let event = &arrival.event;
@@ -714,7 +823,6 @@ impl Supervisor {
         let Some(reference) = &event.image else {
             return imageless;
         };
-        let plan = self.plan_position(print, job).await;
         if let AlertCameraFrame::Had { image, captured_at } = &arrival.camera_frame {
             let shown = self
                 .shown_image_of(
@@ -738,6 +846,7 @@ impl Supervisor {
                     path: Some(shown.path),
                     note,
                     fallback: shown.fallback,
+                    earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
                 };
             }
@@ -771,6 +880,7 @@ impl Supervisor {
                 note,
                 kind,
                 fallback: shown.fallback,
+                earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
             }
         })
@@ -1021,6 +1131,7 @@ impl Supervisor {
             .await?;
         let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
         let (chamber, heatbreak, heat_warnings) = self.chamber_facts(print.id);
+        let last_resume = self.last_resume(print, job.as_ref());
         Ok(PrintContext {
             print: print.clone(),
             printer,
@@ -1036,6 +1147,7 @@ impl Supervisor {
             chamber,
             heatbreak,
             heat_warnings,
+            last_resume,
         })
     }
 
@@ -1285,6 +1397,8 @@ struct CheckShown {
     kind: Option<printobserver_supervisor_api::ImageKind>,
     /// Why it is the whole frame.
     fallback: Option<printobserver_supervisor_api::ImageFallback>,
+    /// When the earlier check's frame panel 3 shows was captured.
+    earlier_captured_at: Option<Timestamp>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
 }

@@ -484,7 +484,7 @@
   },
   "obico_scores": "obico-predictions.json: every row Obico scored for this print (exported with the operator's Obico export command, read with the operator's Obico list command)",
   "assertions": {
-    "replay": ["infill-floor-warning-false-alarm", "nozzle-left-on-part-after-reset", "gantry-low-over-remaining-bin"],
+    "replay": ["infill-floor-warning-false-alarm", "recent-resume-failure-alert", "nozzle-left-on-part-after-reset", "gantry-low-over-remaining-bin"],
     "scenarios": [
       {
         "id": "infill-floor-warning-false-alarm",
@@ -509,6 +509,67 @@
             "image": "agent-004-look-104255.jpg"
           }
         ],
+        "accept_any_of": [
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "watch"
+              }
+            }
+          ],
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "continue"
+              }
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "recent-resume-failure-alert",
+        "at": "2026-10-10T10:44:17",
+        "file_position_bytes": 7644336,
+        "file_position_source": "progress",
+        "summary": "Synthetic: a failure alert on the recorded frame of the sound part arrives 40 seconds after a person paused the print and resumed it through printobserver, the file position not yet moved; the agent should read the resume as the person's and the unmoved position as no stall, and acknowledge with watch or continue, asking for no pause.",
+        "trigger": "synthetic_alert",
+        "event_image": "frame-104417-p29.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": false,
+        "detector_paused_the_print": false,
+        "resumed_before_s": 40,
+        "looks": [],
         "accept_any_of": [
           [
             {

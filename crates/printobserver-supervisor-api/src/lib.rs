@@ -129,7 +129,9 @@ pub struct TurnSituation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_kind: Option<ImageKind>,
     /// Why the attached image is the whole frame; absent for the three-panel
-    /// image, when no image is attached, or when what made it gave no reason.
+    /// image, when no image is attached, when what made it gave no reason, or
+    /// when an earlier check of the print was handed the same reason, which
+    /// the image line then says was told already.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_fallback: Option<ImageFallback>,
 }

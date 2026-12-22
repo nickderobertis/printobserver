@@ -58,6 +58,11 @@ mod coherent_ledger;
 // The responder binary this journey runs is built only under the feature this
 // crate's own test target is run with.
 #[cfg(feature = "test-responder")]
+#[path = "journeys/colour_change_images.rs"]
+mod colour_change_images;
+// The responder binary this journey runs is built only under the feature this
+// crate's own test target is run with.
+#[cfg(feature = "test-responder")]
 #[path = "journeys/compacting.rs"]
 mod compacting;
 // The responder binary this journey runs is built only under the feature this
@@ -105,6 +110,8 @@ mod looking;
 mod observing;
 #[path = "journeys/operating.rs"]
 mod operating;
+#[path = "journeys/outside_resuming.rs"]
+mod outside_resuming;
 #[path = "journeys/pairing.rs"]
 mod pairing;
 #[path = "journeys/planned_changing.rs"]

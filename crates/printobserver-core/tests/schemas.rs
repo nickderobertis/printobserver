@@ -30,17 +30,19 @@ use printobserver_core::{
     DetectorHealthChangedPayload, DetectorHealthStatus, DetectorStatus,
     FilamentChangePlannedReachedPayload, FilamentChangePlannedResumedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, FileTallyRebaselinedPayload,
-    FrameCause, GcodeIndexedPayload, HeatbreakFacts, HeatedTool, InterventionExpiredPayload, Look,
-    OperatorAcknowledgementPayload, PeriodicObservationPayload, PlannedChangeTrigger,
-    PortFailurePayload, PortFailureSite, PositionFreshness, PreflightCheckedPayload, PrintContext,
-    PrintEndedPayload, PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
+    FrameCause, GcodeIndexedPayload, HeatbreakFacts, HeatedTool, InterventionExpiredPayload,
+    LastResume, Look, OperatorAcknowledgementPayload, PeriodicObservationPayload,
+    PlannedChangeTrigger, PortFailurePayload, PortFailureSite, PositionFreshness,
+    PreflightCheckedPayload, PrintContext, PrintEndedPayload, PrintResumedPayload,
+    PrintStartedPayload, PrintUntrackedPayload, PrinterConnectionChangedPayload,
     PrinterResetPayload, PrinterStop, PrinterStopCause, PrinterStopEndedPayload, PrinterStopHolder,
     PrinterStopReachedPayload, PrinterStopWaitingPayload, RebaselineDisposition,
-    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, ScoringVerdict,
-    SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload,
-    SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload,
-    TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload,
-    agent_source, operator_source, system_source,
+    RecoveryExecutedPayload, RecoveryRejectedPayload, RecoveryRequestedPayload, ResumeRoute,
+    ResumedBy, ResumedOver, ScoringVerdict, SignalPosition, SpoolAdjustedPayload,
+    SpoolCommandRejectedPayload, SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload,
+    SpoolUnloadedPayload, SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage,
+    UnaccountedPrintPayload, UnattendedPrinterActivityPayload, agent_source, operator_source,
+    system_source,
 };
 use printobserver_core::{
     AgentContext, AgentEvent, AgentHeater, AgentPlannedChange, AgentPrint, AgentPrinter,
@@ -133,6 +135,7 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<PrinterStopEndedPayload>("PrinterStopEndedPayload"),
         kind_of::<ChamberHeatWarningPayload>("ChamberHeatWarningPayload"),
         kind_of::<ChamberHeatClearedPayload>("ChamberHeatClearedPayload"),
+        kind_of::<PrintResumedPayload>("PrintResumedPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
         kind_of::<FilamentConsumedPayload>("FilamentConsumedPayload"),
@@ -160,9 +163,14 @@ fn declared_kinds() -> Vec<DeclaredKind> {
     ]
 }
 
-/// The schemas of what a printer stop reads as, beside its three event kinds.
-fn printer_stop_schemas() -> [(String, Value); 3] {
+/// The schemas of what a printer stop and a resume read as, beside their
+/// event kinds.
+fn printer_stop_schemas() -> [(String, Value); 7] {
     [
+        ("LastResume.json".to_owned(), schema_of::<LastResume>()),
+        ("ResumeRoute.json".to_owned(), schema_of::<ResumeRoute>()),
+        ("ResumedBy.json".to_owned(), schema_of::<ResumedBy>()),
+        ("ResumedOver.json".to_owned(), schema_of::<ResumedOver>()),
         ("PrinterStop.json".to_owned(), schema_of::<PrinterStop>()),
         (
             "PrinterStopCause.json".to_owned(),
@@ -338,6 +346,7 @@ fn each_kind_is_written_under_its_own_name() {
             ("PrinterStopEndedPayload", "printer_stop_ended"),
             ("ChamberHeatWarningPayload", "chamber_heat_warning"),
             ("ChamberHeatClearedPayload", "chamber_heat_cleared"),
+            ("PrintResumedPayload", "print_resumed"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),
             ("FilamentConsumedPayload", "filament_consumed"),
@@ -504,6 +513,7 @@ fn the_print_context_carries_exactly_the_stated_fields() {
             field("heatbreak", "HeatbreakFacts", false),
             field("interventions", "array:Intervention", true),
             field("job", "JobSnapshot", false),
+            field("last_resume", "LastResume", false),
             field("latest_image", "ImageRef", false),
             field("manifest", "JobManifest", false),
             field("print", "PrintRecord", true),

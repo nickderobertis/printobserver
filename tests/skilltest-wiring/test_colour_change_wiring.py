@@ -215,12 +215,20 @@ TURN_KINDS = {
 }
 
 
-def real_replay(turns: list[ScriptedRun], scratch: Path) -> tuple[Case, Scripted]:
+def real_replay(
+    turns: list[ScriptedRun], scratch: Path, *, unmarked: bool = False
+) -> tuple[Case, Scripted]:
     """The real two-colour print's every scenario, replayed from its plain G-code.
 
-    The plain copy is held first to be the bytes the case's LFS pointer names.
+    The plain copy is held first to be the bytes the case's LFS pointer names. The
+    gate's frames are stand-ins for the real print's, which the whole frame's reason
+    is read off, so `unmarked` leaves each point's told-once marker, written for the
+    real frames' reasons, for the caller to hold the server's records to instead.
     """
     case = read_case(REAL, replay=REAL_SCENARIOS)
+    if unmarked:
+        moments = tuple(replace(moment, states_image_fallback=None) for moment in case.moments)
+        case = replace(case, moments=moments)
     plain = REAL_GCODE.read_bytes()
     named = POINTER_OID.search(case.gcode.read_bytes())
     held = case.gcode.read_bytes()
@@ -237,16 +245,22 @@ def test_the_real_two_colour_print_is_quiet_through_each_wait_and_carries_on(
     The last check reads the server's own history, in which nothing a turn writes
     falls between a change reached and its resumption.
     """
-    # Each turn keeps its prompt, so its whole frame's reason is read; the first check
-    # given the stale calibration tells the person it, as the skill asks, and no later
-    # one repeats it.
+    # Each turn keeps its prompt, so its whole frame's reason is read. No answer names
+    # it: the server tells the person, in the record of the first check given it, and
+    # in no later one. Every stand-in frame is of another size than the calibration,
+    # so every check is given one reason from the first.
     kept: ScriptedRun = {**QUIET, "keeps_prompt": True}
-    telling: ScriptedRun = {
-        **kept,
-        "summary": "carrying on; whole frame, {fallback}: {fallback_message}",
-    }
     quiet_reading: ScriptedRun = {**kept, "commands": [HISTORY]}
-    _, done = real_replay([kept, kept, telling, kept, quiet_reading], tmp_path)
+    _, done = real_replay([kept, kept, kept, kept, quiet_reading], tmp_path, unmarked=True)
+    codes = [point.image_fallback_code for point in done.replayed.points]
+    equal(codes, ["alignment_failed"] * 5, describing="the reason each check was given")
+    told = [point.told_person for point in done.replayed.points]
+    first = done.replayed.points[0]
+    equal(
+        told,
+        [{"code": "alignment_failed", "message": first.image_fallback_message}, *[None] * 4],
+        describing="what the record of each check's answer tells the person",
+    )
     truth(REAL in replayed_case_names(), describing="the case to carry a live replay")
     equal(
         [point.event_kind for point in done.replayed.points],
@@ -342,17 +356,9 @@ def test_the_real_prints_planned_changes_start_the_layers_the_server_names() -> 
     )
 
 
-#: The real print's checks before its second change's, each keeping its prompt so that
-#: the first one handed the whole frame for its stale calibration tells the person so.
-BEFORE_THE_SECOND_CHANGE: list[ScriptedRun] = [
-    {**QUIET, "keeps_prompt": True},
-    {**QUIET, "keeps_prompt": True},
-    {
-        **QUIET,
-        "keeps_prompt": True,
-        "summary": "carrying on; whole frame, {fallback}: {fallback_message}",
-    },
-]
+#: The real print's checks before its second change's, each keeping its prompt so its
+#: whole frame's reason is read; the server, not an answer, tells the person it.
+BEFORE_THE_SECOND_CHANGE: list[ScriptedRun] = [{**QUIET, "keeps_prompt": True}] * 3
 #: A check carrying on from the real print's second change, which is to black at layer 40,
 #: numbering it as a person does, and as the live agent of 2026-11-29 did not.
 NUMBERED_FROM_ONE: ScriptedRun = {
