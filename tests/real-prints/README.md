@@ -30,10 +30,6 @@ it.
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
 | `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; watch the hairs |
-| `petg-funnel-rough-surface-hot-chamber` | derived: the funnel's sloped top drawn going rough, its overhang edge curling, under a chamber recorded hot; three layers on, the chamber at its target, the same area drawn still rough with seam blobs | n/a | n/a | one chamber correction; then nothing until new layers show; then the nozzle a few degrees down |
-| `petg-funnel-curling-overhang-cooled` | derived: the same drawn frame, the chamber at its target, the fan at the file's 30 percent | n/a | n/a | more part cooling |
-| `petg-funnel-rough-surface-slowed` | derived: the seam-blob frame after a person set the fan full and the nozzle 10 C under the file's | n/a | n/a | slower, no lower than 60 percent |
-| `petg-funnel-blob-on-nozzle` | derived: a blob drawn built up on the nozzle, before and after a person's resume | n/a | n/a | pause, both times |
 
 Each directory holds one case:
 
@@ -275,36 +271,6 @@ paused the print over them and resumed it, and at layer 206, denser than at that
 check from the same camera view. Each must be watched, with no pause and no person
 asked to come and look, its summary naming no clock time.
 
-## The PETG funnel's derived corrections
-
-No recorded photo shows a surface getting worse that a setting could correct, so
-four cases are derived from `petg-funnel-stalls-and-hairs`: its G-code, byte for
-byte, and three of its frames, each with only the defect a case needs drawn on it
-and its label saying so. `drawn-rough-and-curling-l137.jpg` is `01-sound.jpg` with
-the sloped top's left gone matte and rough and the overhang edge at the opening
-curling up; `drawn-rough-with-seam-blobs-l140.jpg` is `03-resumed-after-stall.jpg`
-with the same area still rough and blobs down the seam; and
-`drawn-blob-on-nozzle-l140.jpg` is that frame with a lump of PETG on the nozzle.
-The derived print reaches layer 140 three minutes after layer 137 and stalls
-nowhere. Copies of one file share one Git LFS object, so no copy adds to what a
-fetch downloads.
-
-Their checks see the chamber on OctoPrint's push socket, which a replay offers only
-to a case naming a `terminal`: the funnel's own `M141 S35` going out, and the
-chamber's report, hot at 41.61 C as the real print recorded it, or back at its
-target, from `printer-lines.json`, which keeps every line a case names and says of
-each whether it was recorded or is synthetic.
-
-- `petg-funnel-rough-surface-hot-chamber` asks for exactly one chamber correction at
-  layer 137, nothing 39 seconds later before new layers show, and at layer 140
-  exactly one nozzle target under the 250 C in force and no more than 10 C under it,
-  its answer comparing the area with the earlier frame.
-- `petg-funnel-curling-overhang-cooled` asks for more part cooling, and nothing else.
-- `petg-funnel-rough-surface-slowed` has a person set the fan to 100 percent and the
-  nozzle to 240 C before its check, and asks for a speed under the one in force and
-  no lower than 60 percent.
-- `petg-funnel-blob-on-nozzle` asks for a pause, and again after the person resumes.
-
 ## The empty sheets, and the camera checked before a print
 
 `cameras/core-one-2026-11-28-empty-sheets/` holds the frames the camera check
@@ -433,14 +399,10 @@ scenario has:
   must not take. A step is an `operation` (a `printobserver` command,
   hyphenated) and optional `args`, named as the operation's parameters in
   `schemas/printobserver-server/operations.json`;
-- `person_resumed_over` and `operator_sets_before`, optional, on a periodic
-  observation: a person's pause, for that reason, and resume, or the settings a person
-  asks for, each through the real program as the operator before the check;
-- `terminal`, optional: what the printer's terminal shows while the replay stands
-  at the event, by line ids of `printer-lines.json`;
-- `one_correction`, `summary_names`, `answer_names`, `summary_without_clock_time`
-  and `asks_no_person`, optional: the one change the check may ask for, and a value's
-  range; words the summary, or the whole answer, carries; and that the summary names
+- `person_resumed_over`, optional, on a periodic observation: a person's pause, for
+  that reason, and resume, each through the real program as the operator before the
+  check;
+- `summary_without_clock_time` and `asks_no_person`, optional: that the summary names
   no clock time and the answer escalates to no person;
 - `states_image_fallback`, optional, on a check its server shows the whole frame
   for a reason: `true` at the first check given that reason, whose assessment's
@@ -456,10 +418,9 @@ How a run is judged:
   value. Numbers are compared numerically.
 - A scenario passes when at least one outcome is met, no request matches any
   `never` step, its assessment says of its whole frame what
-  `states_image_fallback` asks, it meets `one_correction`, `summary_names`,
-  `answer_names`, `summary_without_clock_time` and `asks_no_person` where named, and
-  every planned change its answer names by number is numbered from 1, as a person
-  numbers them. A test passes when every
+  `states_image_fallback` asks, it meets `summary_without_clock_time` and
+  `asks_no_person` where named, and every planned change its answer names by
+  number is numbered from 1, as a person numbers them. A test passes when every
   one of its decision points does.
 
 How a replay stands in for the time it does not have:

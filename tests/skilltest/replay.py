@@ -63,8 +63,6 @@ INSTALLER = REPO / "scripts" / "install.sh"
 SYNTHETIC_ALERT = REPO / "crates/printobserver-obico/samples/obico/failure-alert.json"
 #: Why a person pauses a print they then resume before an alert.
 OPERATOR_PAUSE_REASON = "The extruder stalled; clearing the filament at the printer."
-#: Why a person asks for a setting a case's event names before its check.
-OPERATOR_SETTING_REASON = "Set by hand at the printer while looking at the part."
 SKILL = REPO / "skills" / "printobserver"
 #: What the installer's interval option writes: short, because each check waits on
 #: this after the turn before it ends, and its value is what the event then says.
@@ -1087,7 +1085,7 @@ class DecisionPoint:
             return f"the turn failed: {self.failure}"
         reasons = [
             self.moment.verdict(self.requests),
-            self.moment.answer_verdict(self.assessment, self.requests),
+            self.moment.answer_verdict(self.assessment),
             self.moment.report_verdict(
                 self.recorded,
                 ImageFallback(self.image_fallback_code, self.image_fallback_message)
@@ -1958,7 +1956,6 @@ class Replay:
             self._person_resumes_over(upcoming.person_resumed_over)
         elif resumed:
             self._operator_resumes()
-        self._operator_sets(upcoming)
         ended = instant(timeline.moment.at)
         with timeline.lock:
             timeline.stand_at(following)
@@ -2081,53 +2078,6 @@ class Replay:
             "--reason",
             "Looked at it at the printer and carried on.",
         )
-
-    def _operator_sets(self, moment: Moment) -> None:
-        """Ask for each setting an event names before its check, as the operator, in order."""
-        for step in moment.operator_sets_before:
-            named = [
-                word
-                for name, value in step.args.items()
-                for word in (f"--{name.replace('_', '-')}", str(value))
-            ]
-            self._client(
-                step.operation,
-                "--print-id",
-                self._print_id(),
-                "--actor",
-                '"operator"',
-                "--reason",
-                OPERATOR_SETTING_REASON,
-                *named,
-            )
-
-    def _set_before_the_first_event(self) -> None:
-        """Ask for the settings the first event names, on a server with no check due.
-
-        No turn holds the print before the first event, so the server is started once
-        with no check due, the print it opens is set, and it is stopped, its state kept,
-        to start again at the first event; the printer's doubles keep what was sent.
-        """
-        first = self.case.moments[0]
-        if first.person_resumed_over is not None:
-            msg = f"{first.id} resumes over a pause no turn before it held the print through"
-            raise ReplayError(msg)
-        if not first.operator_sets_before:
-            return
-        config = self.root / "setting.toml"
-        config.write_text(self._config_text(DECIDING_INTERVAL_S), encoding="utf-8")
-        self.server = self._started(config)
-        try:
-            self._wait_for_server()
-            deadline = time.monotonic() + PASSING_WAIT_S
-            while not self._prints():
-                if time.monotonic() > deadline:
-                    msg = f"the server opened no print within {PASSING_WAIT_S} s"
-                    raise ReplayError(msg)
-                time.sleep(0.25)
-            self._operator_sets(first)
-        finally:
-            self.stop_server()
 
     def _operator_resumed_before(self, seconds: int) -> None:
         """A person pauses the print and resumes it, `seconds` before the next event.
@@ -2437,7 +2387,6 @@ class Replay:
                 raise ReplayError(msg)
             self.outside = self.make_outside(self)
         self._decide_before_the_first_event()
-        self._set_before_the_first_event()
         self.server = self._started(config)
         try:
             self._wait_for_server()

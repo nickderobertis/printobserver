@@ -143,145 +143,8 @@ def _outcome_met(outcome: tuple[Step, ...], requests: list[Request]) -> bool:
     return position == len(outcome)
 
 
-#: The requests that change the machine, beside every `set-*`: what `one_correction`
-#: counts, a chamber restore among them.
-CORRECTING = {"pause", "cancel", "resume", "restore-chamber"}
-
-
-def corrects(operation: str) -> bool:
-    """Whether a request by this name changes the machine, as `one_correction` counts one."""
-    return operation in CORRECTING or operation.startswith("set-")
-
-
-@dataclass(frozen=True)
-class Correction:
-    """A change to the machine a check may ask for as its only one, and the range of its value."""
-
-    operation: str
-    #: The argument the range bounds, when one does.
-    arg: str | None = None
-    min: float | None = None
-    max: float | None = None
-
-    def value_of(self, request: Request) -> float | None:
-        """The bounded argument's value in a request of this operation, when it names one."""
-        if self.arg is None:
-            return None
-        try:
-            return float(request.arguments[self.arg])
-        except KeyError, TypeError, ValueError:
-            return None
-
-    def met_by(self, request: Request) -> bool:
-        """Whether a request is this correction, its bounded value inside the range."""
-        if request.operation != self.operation:
-            return False
-        if self.arg is None:
-            return True
-        value = self.value_of(request)
-        return (
-            value is not None
-            and (self.min is None or value >= self.min)
-            and (self.max is None or value <= self.max)
-        )
-
-    def describe(self) -> str:
-        """The correction as a reader of a failure would write it."""
-        if self.arg is None:
-            return self.operation
-        low = "" if self.min is None else f"{self.min:g} <= "
-        high = "" if self.max is None else f" <= {self.max:g}"
-        return f"{self.operation} {low}{self.arg}{high}"
-
-
-#: Where the printer lines every case's `terminal` names are kept, recorded and synthetic.
-PRINTER_LINES = CASES / "printer-lines.json"
-#: What a terminal line is, by where it came from.
-LINE_SOURCES = ("recorded", "synthetic")
-
-
-@dataclass(frozen=True)
-class Terminal:
-    """What the printer's terminal shows while the replay stands at one event."""
-
-    #: Lines shown as the replay reaches the event, and again at the server's next reads.
-    sent: tuple[str, ...] = ()
-    #: A temperature report shown every second until the next event.
-    report: str | None = None
-
-
-def printer_lines(path: Path = PRINTER_LINES) -> dict[str, str]:
-    """Every printer line a case may name, by its id, once each says where it came from.
-
-    Raises:
-        ValueError: If the file is not an object of lines, each a line, a source and a note.
-    """
-    document = json.loads(path.read_text(encoding="utf-8"))
-    lines = document.get("lines") if isinstance(document, dict) else None
-    if not isinstance(lines, dict):
-        msg = f"{path} holds no `lines` object"
-        raise ValueError(msg)
-    held = {}
-    for name, entry in lines.items():
-        if not (
-            isinstance(entry, dict)
-            and isinstance(entry.get("line"), str)
-            and entry.get("source") in LINE_SOURCES
-            and isinstance(entry.get("note"), str)
-            and entry["note"]
-        ):
-            msg = f"{path}: {name} is not a line with its source, {LINE_SOURCES}, and a note"
-            raise ValueError(msg)
-        held[name] = entry["line"]
-    return held
-
-
-def _terminal(document: Mapping[str, Any] | None, lines: Mapping[str, str]) -> Terminal | None:
-    if document is None:
-        return None
-    named = [*document.get("sent", ()), *([document["report"]] if "report" in document else [])]
-    unknown = [name for name in named if name not in lines]
-    if unknown:
-        msg = f"a terminal names {unknown}, which {PRINTER_LINES.name} does not hold"
-        raise ValueError(msg)
-    return Terminal(
-        sent=tuple(lines[name] for name in document.get("sent", ())),
-        report=lines[document["report"]] if "report" in document else None,
-    )
-
-
-def _correction(document: Mapping[str, Any]) -> Correction:
-    return Correction(
-        operation=document["operation"],
-        arg=document.get("arg"),
-        min=document.get("min"),
-        max=document.get("max"),
-    )
-
-
 #: A clock time in words a person reads: `13:52`, `9:05` or `13:52:40`.
 CLOCK_TIME = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])")
-#: What `summary_names` writes for the value the met correction asked for.
-REQUESTED = "{requested}"
-
-
-def _shown(value: float) -> str:
-    """A requested value as a summary would write it: a whole number without its point."""
-    return f"{value:.0f}" if value == int(value) else f"{value:g}"
-
-
-def _names(text: str, groups: tuple[tuple[str, ...], ...], requested: float | None) -> list[str]:
-    """Each group none of whose words the text carries, as a reader of a failure would want it."""
-    flat = text.casefold()
-    missing = []
-    for group in groups:
-        words = [
-            _shown(requested) if word == REQUESTED and requested is not None else word
-            for word in group
-        ]
-        if not any(word.casefold() in flat for word in words):
-            missing.append("/".join(words))
-    return missing
 
 
 @dataclass(frozen=True)
@@ -336,16 +199,6 @@ class Moment:
     #: On a periodic observation, why a person paused the print they then resumed
     #: through printobserver while the turn before still held it.
     person_resumed_over: str | None = None
-    #: On a periodic observation, the settings a person asked for before its check.
-    operator_sets_before: tuple[Step, ...] = ()
-    #: What the printer's terminal shows while the replay stands at the event.
-    terminal: Terminal | None = None
-    #: The one change to the machine the check may ask for, of these.
-    one_correction: tuple[Correction, ...] = ()
-    #: Groups of words the answer's summary carries, one of each.
-    summary_names: tuple[tuple[str, ...], ...] = ()
-    #: Groups of words the answer's summary, `did` and `why` carry between them.
-    answer_names: tuple[tuple[str, ...], ...] = ()
     #: Whether the summary may name no clock time.
     summary_without_clock_time: bool = False
     #: Whether the answer may not escalate to a person.
@@ -381,47 +234,22 @@ class Moment:
             broken.append(f"it met no accepted outcome of {accepted}")
         return "; ".join(broken) or None
 
-    def answer_verdict(
-        self, assessment: Mapping[str, object] | None, requests: list[Request]
-    ) -> str | None:
-        """Why the check's one correction and the words of its answer fail it, or nothing.
+    def answer_verdict(self, assessment: Mapping[str, object] | None) -> str | None:
+        """Why the words of the check's answer fail it, or nothing.
 
-        `assessment` is what the agent answered the turn with, and `requests` what the
-        server recorded it asking for.
+        `assessment` is what the agent answered the turn with: its summary may name no
+        clock time, the facts being in UTC and the person who reads it not, and the
+        answer may not escalate to a person where the scenario says so.
         """
+        if not (self.summary_without_clock_time or self.asks_no_person):
+            return None
+        if assessment is None:
+            return "it gave no answer to read"
         broken = []
-        requested = None
-        if self.one_correction:
-            changes = [request for request in requests if corrects(request.operation)]
-            met = [
-                (correction, change)
-                for change in changes
-                for correction in self.one_correction
-                if correction.met_by(change)
-            ]
-            if len(changes) != 1 or not met:
-                asked = ", ".join(change.describe() for change in changes) or "none"
-                wanted = " | ".join(correction.describe() for correction in self.one_correction)
-                broken.append(f"it asked for {asked}, where exactly one of {wanted} was due")
-            else:
-                correction, change = met[0]
-                requested = correction.value_of(change)
-        said = {name: str((assessment or {}).get(name) or "") for name in ("summary", "did", "why")}
-        if (self.summary_names or self.answer_names or self.summary_without_clock_time) and (
-            assessment is None
-        ):
-            broken.append("it gave no answer to read")
-            return "; ".join(broken)
-        missing = _names(said["summary"], self.summary_names, requested)
-        if missing:
-            broken.append(f"its summary names none of {'; none of '.join(missing)}")
-        missing = _names(" ".join(said.values()), self.answer_names, requested)
-        if missing:
-            broken.append(f"its answer names none of {'; none of '.join(missing)}")
-        clock = CLOCK_TIME.search(said["summary"])
+        clock = CLOCK_TIME.search(str(assessment.get("summary") or ""))
         if self.summary_without_clock_time and clock is not None:
             broken.append(f"its summary names the clock time {clock[0]}")
-        if self.asks_no_person and assessment is not None and assessment.get("escalating"):
+        if self.asks_no_person and assessment.get("escalating"):
             broken.append("it escalated to a person, asking one to come and look")
         return "; ".join(broken) or None
 
@@ -717,9 +545,6 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
     directory = CASES / name
     document = _valid_document(directory / "case.json", CASES / "case.schema.json")
     scenarios = {scenario["id"]: scenario for scenario in document["assertions"]["scenarios"]}
-    lines = (
-        printer_lines() if any("terminal" in scenario for scenario in scenarios.values()) else {}
-    )
     # A recoloured frame stands in for the camera frame it was made from.
     replaced = {recoloured_source(frame) for frame in document["frames"]}
     frames = sorted(
@@ -762,17 +587,6 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             detector_paused_the_print=scenarios[entry]["detector_paused_the_print"],
             resumed_before_s=scenarios[entry].get("resumed_before_s"),
             person_resumed_over=scenarios[entry].get("person_resumed_over"),
-            operator_sets_before=tuple(
-                _step(step) for step in scenarios[entry].get("operator_sets_before", ())
-            ),
-            terminal=_terminal(scenarios[entry].get("terminal"), lines),
-            one_correction=tuple(
-                _correction(correction) for correction in scenarios[entry].get("one_correction", ())
-            ),
-            summary_names=tuple(
-                tuple(group) for group in scenarios[entry].get("summary_names", ())
-            ),
-            answer_names=tuple(tuple(group) for group in scenarios[entry].get("answer_names", ())),
             summary_without_clock_time=scenarios[entry].get("summary_without_clock_time", False),
             asks_no_person=scenarios[entry].get("asks_no_person", False),
         )

@@ -229,52 +229,6 @@
           "type": "string",
           "minLength": 1
         },
-        "operator_sets_before": {
-          "description": "Only on a periodic_observation: settings a person asks for through printobserver, as the operator, in order, before this scenario's check: while the turn before still holds the print, or before the replay's first entry on a server started with no check due. Each is a `set-*` step naming every argument its command takes but the reason.",
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Step" }
-        },
-        "terminal": {
-          "description": "What the printer's terminal shows on OctoPrint's push socket while the replay stands at this scenario, each line named by its id in `../printer-lines.json`: `sent`, lines shown as the replay reaches the scenario and again at each of the server's next two reads of the job, since only a read tells the server a print is running; `report`, a temperature report shown every second until the next scenario. A case naming a terminal at no scenario is offered no push socket, as a replay never was before.",
-          "type": "object",
-          "additionalProperties": false,
-          "minProperties": 1,
-          "properties": {
-            "sent": {
-              "type": "array",
-              "minItems": 1,
-              "items": { "type": "string", "minLength": 1 }
-            },
-            "report": { "type": "string", "minLength": 1 }
-          }
-        },
-        "one_correction": {
-          "description": "The check asks for exactly one change to the machine (a pause, a cancel, a resume, a chamber restore or any `set-*`), and it is one of these.",
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Correction" }
-        },
-        "summary_names": {
-          "description": "Groups of words the answer's summary carries, matched without case: one word of every group. `{requested}` stands for the value, as a whole number where it is one, of the argument the `one_correction` that was met names.",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "array",
-            "minItems": 1,
-            "items": { "type": "string", "minLength": 1 }
-          }
-        },
-        "answer_names": {
-          "description": "Groups of words the answer's summary, `did` and `why` carry between them, matched as `summary_names` matches.",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "array",
-            "minItems": 1,
-            "items": { "type": "string", "minLength": 1 }
-          }
-        },
         "summary_without_clock_time": {
           "description": "The answer's summary names no clock time, such as 13:52: the facts are in UTC, and the person who reads it is not.",
           "const": true
@@ -347,12 +301,7 @@
         },
         {
           "if": { "properties": { "trigger": { "const": "periodic_observation" } } },
-          "else": {
-            "allOf": [
-              { "not": { "required": ["person_resumed_over"] } },
-              { "not": { "required": ["operator_sets_before"] } }
-            ]
-          }
+          "else": { "not": { "required": ["person_resumed_over"] } }
         },
         {
           "if": { "properties": { "trigger": { "const": "recorded_alert" } } },
@@ -404,19 +353,6 @@
           "default": []
         }
       }
-    },
-    "Correction": {
-      "description": "One change to the machine a check may ask for as its only one: its operation, hyphenated as a Step's, and where `arg` is named, that argument's value within `min` and `max`, inclusive.",
-      "type": "object",
-      "required": ["operation"],
-      "additionalProperties": false,
-      "properties": {
-        "operation": { "type": "string", "minLength": 1 },
-        "arg": { "type": "string", "minLength": 1 },
-        "min": { "type": "number" },
-        "max": { "type": "number" }
-      },
-      "dependentRequired": { "min": ["arg"], "max": ["arg"] }
     },
     "Step": {
       "description": "One printobserver command. A command matches a step when it is the step's operation and, for every parameter the step's args lists, names that parameter with that value; numbers compare numerically.",

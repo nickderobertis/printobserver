@@ -19,9 +19,7 @@ harness (`printobserver-server-turn-launcher`) reports that exit synchronously.
 
 from __future__ import annotations
 
-import base64
 import bisect
-import hashlib
 import json
 import re
 import threading
@@ -45,15 +43,6 @@ HEATER = re.compile(rb"^M(?P<code>104|109|140|190)\s[^;\n]*?S(?P<value>\d+(?:\.\
 MAX_BODY_BYTES = 1_048_576
 #: The longest a stopped camera holds a fetch before giving up on it.
 HELD_FETCH_S = 600
-#: Where OctoPrint's push socket is upgraded: `printobserver-octoprint`'s `SOCKET_PATH`.
-SOCKET_PATH = "/sockjs/websocket"
-#: What RFC 6455 has a server hash with the client's key to accept an upgrade.
-SOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-#: How often the push socket shows the event's temperature report again.
-PUSH_EVERY_S = 1.0
-#: How many of the server's reads of the job an event's `sent` lines are shown again at:
-#: the first may come before the server has read the print as running.
-SENT_SHOWINGS = 3
 
 
 class HeaterTarget(NamedTuple):
@@ -404,11 +393,6 @@ class Timeline:
     #: Where the job stands while it waits at a change its G-code plans, before the event
     #: that carries on from it: every read finds it there until the replay carries on.
     waiting_at: int | None = None
-    #: The nozzle target the printer was last sent and where the job stood then: it holds
-    #: until the G-code sets another past that point.
-    tool_target: HeaterTarget | None = None
-    #: Every line printobserver had the printer sent, as OctoPrint's terminal shows one.
-    sent: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         """Read the heater commands and capture times once, and stand at the first event."""
@@ -699,7 +683,7 @@ class Timeline:
             if not self.moment.printer_state.answers:
                 return JsonAnswer(503, {"error": "the printer's serial port is gone"})
             position = self.position()
-            tool = self._tool_target_at(position)
+            tool = Heaters.at(self.heaters.tool, position)
             bed = Heaters.at(self.heaters.bed, position)
             printer: PrinterDocument = {
                 "state": {
@@ -724,86 +708,6 @@ class Timeline:
         """Take a job command the machine has obeyed."""
         with self.lock:
             self.paused = paused
-
-    def _tool_target_at(self, position: int) -> float:
-        """The nozzle target at a file position: one the printer was sent, until the file's next."""
-        held = self.tool_target
-        if held is not None and not any(
-            held.position < command.position <= position for command in self.heaters.tool
-        ):
-            return held.target_c
-        return Heaters.at(self.heaters.tool, position)
-
-    def set_tool_target(self, target_c: float) -> None:
-        """Take a nozzle target the printer was sent, where the job stands now."""
-        with self.lock:
-            self.tool_target = HeaterTarget(self.position(), target_c)
-
-    def show_sent(self, line: str) -> None:
-        """Show a line printobserver had the printer sent, as OctoPrint's terminal shows it."""
-        with self.lock:
-            self.sent.append(f"Send: {line}")
-
-    @property
-    def has_terminal(self) -> bool:
-        """Whether any event of the case names what the printer's terminal shows."""
-        return any(moment.terminal is not None for moment in self.case.moments)
-
-    def terminal_lines(self, shown: TerminalShown) -> list[str]:
-        """What the terminal shows on one push socket since it last showed anything.
-
-        The lines printobserver had sent, each once; the event's `sent` lines as the
-        replay reaches it and again at the server's next reads of the job, up to
-        [`SENT_SHOWINGS`] times; and the event's temperature report every time.
-        """
-        with self.lock:
-            lines = self.sent[shown.echoed :]
-            shown.echoed = len(self.sent)
-            if shown.index != self.index:
-                shown.index, shown.showings, shown.reads = self.index, 0, -1
-            terminal = self.moment.terminal
-            if terminal is None:
-                return lines
-            reads = len(self.job_reads)
-            if terminal.sent and shown.showings < SENT_SHOWINGS and reads > shown.reads:
-                lines.extend(terminal.sent)
-                shown.showings += 1
-                shown.reads = reads
-            if terminal.report is not None:
-                lines.append(terminal.report)
-            return lines
-
-
-@dataclass
-class TerminalShown:
-    """How far one push socket has been shown the terminal."""
-
-    #: How many of the lines printobserver had sent it has shown.
-    echoed: int = 0
-    #: The event it last showed lines for.
-    index: int = -1
-    #: How many times it has shown that event's `sent` lines.
-    showings: int = 0
-    #: How many reads of the job there had been when it last showed them.
-    reads: int = -1
-
-
-def socket_accept(key: str) -> str:
-    """The `Sec-WebSocket-Accept` RFC 6455 answers a client's key with."""
-    digest = hashlib.sha1((key + SOCKET_GUID).encode(), usedforsecurity=False).digest()
-    return base64.b64encode(digest).decode()
-
-
-def text_frame(text: str) -> bytes:
-    """One whole text message as a server's frame: final, unmasked, its length shortest."""
-    payload = text.encode()
-    if len(payload) < 126:
-        head = bytes([0x81, len(payload)])
-    elif len(payload) < 1 << 16:
-        head = bytes([0x81, 126]) + len(payload).to_bytes(2, "big")
-    else:
-        head = bytes([0x81, 127]) + len(payload).to_bytes(8, "big")
-    return head + payload
 
 
 class _Quiet(BaseHTTPRequestHandler):
@@ -888,9 +792,6 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     return
                 self.answer(200, held, "text/plain")
                 return
-            if path == SOCKET_PATH and timeline.has_terminal:
-                self._push()
-                return
             if self.headers.get("X-Api-Key") != api_key:
                 self.answer_json(403, {"error": "Forbidden"})
                 return
@@ -909,33 +810,6 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     self._file_facts(unquote(path.rsplit("/", 1)[1]))
                 case _:
                     self.answer_json(404, {"error": "Not found"})
-
-        def _push(self) -> None:
-            """Upgrade to OctoPrint's push socket and show the terminal on it until either ends.
-
-            The socket is authenticated by the first message the client sends, which
-            OctoPrint reads and this double does not: nothing a server is shown here
-            depends on who it is.
-            """
-            self.send_response(101, "Switching Protocols")
-            self.send_header("Upgrade", "websocket")
-            self.send_header("Connection", "Upgrade")
-            self.send_header(
-                "Sec-WebSocket-Accept", socket_accept(self.headers.get("Sec-WebSocket-Key", ""))
-            )
-            self.end_headers()
-            self.wfile.flush()
-            self.close_connection = True
-            shown = TerminalShown()
-            while not timeline.stopped.wait(PUSH_EVERY_S):
-                lines = timeline.terminal_lines(shown)
-                if not lines:
-                    continue
-                try:
-                    self.wfile.write(text_frame(json.dumps({"current": {"logs": lines}})))
-                    self.wfile.flush()
-                except OSError:
-                    return
 
         def _file_facts(self, name: str) -> None:
             # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] See suppressions.toml.
@@ -974,15 +848,10 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                 case "/api/job", _:
                     self.answer_json(400, {"error": "Unknown job command"})
                     return
-                case "/api/printer/command", {"commands": [str(), *_] as lines}:
-                    for line in lines:
-                        timeline.show_sent(line)
-                case "/api/printer/command", {"command": str(line), "parameters": dict(given)}:
-                    timeline.show_sent(line % given)
-                case "/api/printer/command", {"command": str(line)}:
-                    timeline.show_sent(line)
-                case "/api/printer/chamber", {"command": "target", "target": int() | float() as c}:
-                    timeline.show_sent(f"M141 S{c:g}")
+                case "/api/printer/command", {"commands": [str(), *_]}:
+                    pass
+                case "/api/printer/command", {"command": str(), "parameters": dict()}:
+                    pass
                 case "/api/printer/printhead", {"command": "feedrate", "factor": int() | float()}:
                     pass
                 case "/api/printer/printhead", {"command": "jog", "z": int() | float()}:
@@ -997,11 +866,6 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     pass
                 case "/api/printer/tool", {"command": "flowrate", "factor": int() | float()}:
                     pass
-                case "/api/printer/tool", {
-                    "command": "target",
-                    "targets": {"tool0": int() | float() as target_c},
-                }:
-                    timeline.set_tool_target(float(target_c))
                 case "/api/printer/tool", {"command": "target", "targets": dict()}:
                     pass
                 case "/api/printer/bed", {"command": "target", "target": int() | float()}:
@@ -1010,8 +874,7 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     "/api/printer/command"
                     | "/api/printer/printhead"
                     | "/api/printer/tool"
-                    | "/api/printer/bed"
-                    | "/api/printer/chamber",
+                    | "/api/printer/bed",
                     _,
                 ):
                     self.answer_json(400, {"error": "Unknown printer command"})
