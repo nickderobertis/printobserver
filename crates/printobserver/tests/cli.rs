@@ -81,36 +81,76 @@ fn the_tracing_suites_unreachable_address_stays_unreachable_while_listeners_come
     stays_unreachable_while_listeners_come_and_go(held.address());
 }
 
+/// The fewest listeners each side of the race binds, and the fewest runs of the
+/// program made while they come and go.
+const LISTENERS_BOUND: usize = 200;
+const RUNS_MADE: usize = 3;
+
+/// How long the binding side waits between one listener closing and the next
+/// opening.
+///
+/// The claim is about which port the operating system hands a listener, which
+/// is the same on the first bind as on the thousandth, so nothing is proven by
+/// binding faster than the program runs beside it. What a faster rate does is
+/// spend sockets: back to back, the binds run thousands a second beside every
+/// other suite's connections, and a Windows host refuses a bind with
+/// `WSAENOBUFS` once its socket buffers are spent — a refusal that says nothing
+/// about `nowhere`. Paced, the side keeps one listener of each kind open at a
+/// time and binds a few hundred a second, while still opening and closing
+/// listeners throughout every run.
+const BETWEEN_LISTENERS: std::time::Duration = std::time::Duration::from_millis(2);
+
 /// Bind standard listeners at `nowhere` and on ephemeral ports while the
 /// program and plain connections are pointed at `nowhere`, and require that no
 /// listener came to be listening there and every run was reported unreachable.
+///
+/// Listeners keep coming and going until at least [`LISTENERS_BOUND`] of each
+/// kind have been bound and the program has run [`RUNS_MADE`] times beside
+/// them, so every run overlaps listeners opening and closing.
 fn stays_unreachable_while_listeners_come_and_go(nowhere: SocketAddr) {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
     let server = format!("http://{nowhere}");
-    let binding = std::thread::spawn(move || {
-        for _ in 0..2000 {
-            let ephemeral = TcpListener::bind("127.0.0.1:0").expect("an ephemeral listener binds");
-            let handed = ephemeral.local_addr().expect("the listener's address");
-            assert_ne!(
-                handed, nowhere,
-                "an ephemeral listener was handed {nowhere}"
-            );
-            match TcpListener::bind(nowhere) {
-                Ok(asked) => {
-                    let listening = asked.local_addr().expect("the listener's address");
+    let bound = Arc::new(AtomicUsize::new(0));
+    let enough = Arc::new(AtomicBool::new(false));
+    let binding = {
+        let bound = Arc::clone(&bound);
+        let enough = Arc::clone(&enough);
+        std::thread::spawn(move || {
+            while !enough.load(Ordering::Acquire) {
+                {
+                    let ephemeral =
+                        TcpListener::bind("127.0.0.1:0").expect("an ephemeral listener binds");
+                    let handed = ephemeral.local_addr().expect("the listener's address");
                     assert_ne!(
-                        listening, nowhere,
-                        "a listener came to be listening at {nowhere}"
+                        handed, nowhere,
+                        "an ephemeral listener was handed {nowhere}"
                     );
+                    match TcpListener::bind(nowhere) {
+                        Ok(asked) => {
+                            let listening = asked.local_addr().expect("the listener's address");
+                            assert_ne!(
+                                listening, nowhere,
+                                "a listener came to be listening at {nowhere}"
+                            );
+                        }
+                        Err(refused) => assert_eq!(
+                            refused.kind(),
+                            std::io::ErrorKind::AddrInUse,
+                            "binding {nowhere} failed otherwise than as held: {refused}"
+                        ),
+                    }
                 }
-                Err(refused) => assert_eq!(
-                    refused.kind(),
-                    std::io::ErrorKind::AddrInUse,
-                    "binding {nowhere} failed otherwise than as held: {refused}"
-                ),
+                bound.fetch_add(1, Ordering::Release);
+                std::thread::sleep(BETWEEN_LISTENERS);
             }
-        }
-    });
-    loop {
+        })
+    };
+    let mut runs = 0;
+    while !binding.is_finished()
+        && (runs < RUNS_MADE || bound.load(Ordering::Acquire) < LISTENERS_BOUND)
+    {
         assert!(
             TcpStream::connect(nowhere).is_err(),
             "something answered a connection at {nowhere}"
@@ -124,13 +164,17 @@ fn stays_unreachable_while_listeners_come_and_go(nowhere: SocketAddr) {
             Some(i32::from(Exit::Unreachable.status())),
             "a run against {nowhere} was not reported unreachable: {said}"
         );
-        if binding.is_finished() {
-            break;
-        }
+        runs += 1;
     }
+    enough.store(true, Ordering::Release);
     binding
         .join()
         .expect("no listener came to be listening at the address handed out");
+    assert!(
+        runs >= RUNS_MADE && bound.load(Ordering::Acquire) >= LISTENERS_BOUND,
+        "the race ran {runs} programs beside {} listeners of each kind",
+        bound.load(Ordering::Acquire)
+    );
 }
 
 /// The program prints its surface and exits zero.
