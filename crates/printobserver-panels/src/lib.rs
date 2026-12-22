@@ -51,7 +51,7 @@ pub use growth::{Growth, GrowthInputs, measure_growth};
 pub use occlusion::Occluders;
 pub use place::Place;
 pub use sheet::{SheetFit, SheetInputs, SheetOutline, SheetVerdict, UnjudgeableCause, fit_sheet};
-pub use sheet_edges::{LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges};
+pub use sheet_edges::{CornerView, LocatedBy, SheetEdges, SheetEdgesInputs, sheet_edges};
 pub use view::{
     FoundLandmark, ReferenceLandmark, ViewCorrection, ViewJudgement, ViewModel, ViewOutcome,
     found_landmarks, judge_found, judge_view, landmarks_in_frame,

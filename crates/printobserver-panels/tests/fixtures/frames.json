@@ -741,6 +741,15 @@
   },
   {
    "case": "bed-clear-check",
+   "file": "recolour-clear-04-white-purge-strand-2044.jpg",
+   "source": "tests/real-prints/bed-clear-check/recolour-clear-04-white-purge-strand-2044.jpg",
+   "captured_at": null,
+   "z_mm": null,
+   "progress_pct": null,
+   "file_position_bytes": null
+  },
+  {
+   "case": "bed-clear-check",
    "file": "clear-05-head-parked-2219.jpg",
    "source": "tests/real-prints/bed-clear-check/clear-05-head-parked-2219.jpg",
    "captured_at": null,
