@@ -38,6 +38,10 @@ gate test reads.
   on the print PC): its blank lines and missing `M117`s put every offset past
   its head somewhere other than the copy `OctoPrint` printed, whose offsets
   the job reports.
+- `petg-funnel.gcode` —
+  `tests/real-prints/petg-funnel-stalls-and-hairs/petg-funnel.gcode.xz`,
+  decompressed, whole: the PETG funnel the server's recorded-print journey
+  draws each of that case's kept frames from, at the position the case records.
 
 The panels crate's recorded-frame tests and `tools/camera-calibration`'s tests
 read these too, beside the bubbler plate's slice the server's tests carry.
