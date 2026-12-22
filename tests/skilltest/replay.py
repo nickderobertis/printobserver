@@ -318,10 +318,33 @@ def calibration_copy(calibration: Path, camera: str, into: Path) -> Path:
     return copied
 
 
+#: The ports a replay's server is given one from: below every platform's ephemeral
+#: range (Linux 32768-60999, macOS and Windows 49152-65535), so no port another
+#: process binds as port 0 — a double of a replay running beside this one — can be
+#: handed the port between this replay choosing it and its server binding it.
+SERVER_PORTS = range(20_000, 32_768)
+
+
 def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """A port no process holds now, out of `SERVER_PORTS`, chosen at random.
+
+    A port a kernel hands out for port 0 could be handed to another process in the
+    moment between this choosing it and the server binding it; one out of the
+    ephemeral range is handed to nothing that asks for any port.
+
+    Raises:
+        ReplayError: If every port tried is held.
+    """
+    for _ in range(200):
+        port = secrets.choice(SERVER_PORTS)
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    msg = f"no free port among {SERVER_PORTS.start}-{SERVER_PORTS.stop - 1}"
+    raise ReplayError(msg)
 
 
 def neutral_environment(bin_directory: Path, home: Path) -> dict[str, str]:
