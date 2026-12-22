@@ -201,8 +201,9 @@ fn the_whole_frame(handed: &Handed, frame: &[u8]) {
 /// the frame as the camera took it, scaled whole with nothing drawn, its code
 /// `bed_lowered`, and its message saying how far the bed is down, that it is
 /// expected while the printer waits, that the frame is compared with none
-/// taken at the plan's height, and that only `camera_view` says the camera
-/// moved.
+/// taken at the plan's height, that only `camera_view` says the camera
+/// moved, and that no pause is asked while it waits, which would stop the
+/// print again once a person continues it.
 fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: f64) {
     the_whole_frame(handed, frame);
     assert_eq!(
@@ -217,7 +218,10 @@ fn the_whole_frame_for_a_lowered_bed(handed: &Handed, frame: &[u8], lowered_mm: 
         message.contains(&format!("{lowered_mm:.0} mm below the plan's height"))
             && message.contains("expected while it waits")
             && message.contains("compare nothing in it with a frame taken at the plan's height")
-            && message.contains("only `camera_view` says whether the camera moved"),
+            && message.contains("only `camera_view` says whether the camera moved")
+            && message.contains(
+                "while it waits, ask no pause: one asked now stops the print again once a person continues it"
+            ),
         "{message}"
     );
 }
