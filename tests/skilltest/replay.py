@@ -1623,6 +1623,8 @@ class Replay:
         #: Each idle compaction's harness run, which serves no replay entry.
         self.compaction_runs: list[Run] = []
         self.errors: list[str] = []
+        #: The id of each alert the replay posted, as the server wrote it down.
+        self.delivered: list[str] = []
         self.servers = [
             doubles.octoprint(self.timeline, self.minted.octoprint_key),
             doubles.camera(self.timeline),
@@ -2140,6 +2142,20 @@ class Replay:
         turn is held until the last of those pictures is stored, after which the
         server hands the alert over without waiting on anything.
         """
+        deadline = time.monotonic() + ALERT_DEADLINE_S
+        alert = self._post_and_note_alert(moment)
+        stored_last = doubles.address(self.servers[1] if self._composes() else self.servers[2])
+        while not any(url.startswith(stored_last) for url in self._stored_pictures(alert)):
+            if time.monotonic() > deadline:
+                msg = f"the server never stored {moment.id}'s alert picture from {stored_last}"
+                raise ReplayError(msg)
+            time.sleep(0.05)
+
+    def _post_and_note_alert(self, moment: Moment) -> str:
+        """Post an alert, and note the id the server wrote it down under.
+
+        The replay ends only once a turn has answered every alert it noted.
+        """
         before = self._alert_ids()
         self._post_alert(moment)
         deadline = time.monotonic() + ALERT_DEADLINE_S
@@ -2149,12 +2165,8 @@ class Replay:
                 raise ReplayError(msg)
             time.sleep(0.05)
         (alert,) = written
-        stored_last = doubles.address(self.servers[1] if self._composes() else self.servers[2])
-        while not any(url.startswith(stored_last) for url in self._stored_pictures(alert)):
-            if time.monotonic() > deadline:
-                msg = f"the server never stored {moment.id}'s alert picture from {stored_last}"
-                raise ReplayError(msg)
-            time.sleep(0.05)
+        self.delivered.append(alert)
+        return alert
 
     def _alert_ids(self) -> set[str]:
         """The ids of every detector alert the print's history holds."""
@@ -2301,8 +2313,15 @@ class Replay:
             harness_exits = sum(1 for harness_run in self.runs if harness_run.ended_at)
             # A scheduled check the server fires between two events is a turn too,
             # and counts among those ended: the last event's own turn may still be
-            # running then, and stopping the server would cut its answer off.
-            if self.timeline.finished and ended >= wanted and harness_exits == len(self.runs):
+            # running then, and stopping the server would cut its answer off. An
+            # alert handed to such a check's turn is a turn of its own after it, whose
+            # harness has not started while its check is still being made.
+            if (
+                self.timeline.finished
+                and ended >= wanted
+                and harness_exits == len(self.runs)
+                and not unanswered_alerts(events, self.delivered)
+            ):
                 return
             # llmlint: ignore[changed_behavior_has_e2e] See suppressions.toml.
             if ended > harness_exits:
@@ -2343,7 +2362,7 @@ class Replay:
             self._wait_for_server()
             first = self.case.moments[0]
             if first.is_alert:
-                self._post_alert(first)
+                self._post_and_note_alert(first)
             self._wait_for_every_turn()
             self._wait_out_a_due_compaction(configured_compaction(config)["idle_compact_tokens"])
             self._read_alignment()
@@ -2556,6 +2575,16 @@ def named_event(event: HistoryEvent) -> str | None:
     elif event["kind"] == ASSESSED:
         named = (payload.get("check_image") or {}).get("event_id")
     return named if isinstance(named, str) else None
+
+
+def unanswered_alerts(events: list[HistoryEvent], delivered: list[str]) -> list[str]:
+    """The posted alerts no ended turn has answered yet, in the order they were posted.
+
+    A turn ends answering the event it was about, which its assessment names by
+    its check image and its failure by its event.
+    """
+    answered = {named_event(event) for event in events if event["kind"] in {ASSESSED, FAILED}}
+    return [alert for alert in delivered if alert not in answered]
 
 
 def decision_point(

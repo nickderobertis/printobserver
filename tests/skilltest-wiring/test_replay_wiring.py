@@ -97,6 +97,7 @@ from replay import (
     program,
     refuse_a_pointer,
     service_config,
+    unanswered_alerts,
 )
 from replay import Secrets as Minted
 from replay import TestRecord as RecordedTest
@@ -1229,6 +1230,37 @@ def test_a_turns_assessment_is_attributed_to_its_own_decision_point(scratch: Pat
         [point.assessment["summary"] for point in done.replayed.points if point.assessment],
         summaries,
     )
+
+
+def test_a_replay_waits_for_an_alert_queued_behind_a_check_that_ended() -> None:
+    """An alert handed to a check's turn is still owed its own turn once that check ends.
+
+    The history the server kept on a host where the alert was written down after a
+    resume's look had claimed the print: the look's turn ended, answering the look,
+    and the alert's own turn was still having its check made, no harness started,
+    when a replay counting ended turns alone stopped the server.
+    """
+
+    def event(identifier: str, kind: str, payload: dict[str, Any]) -> HistoryEvent:
+        return {
+            "id": identifier,
+            "kind": kind,
+            "received_at": "2026-10-09T21:09:21.533303862Z",
+            "payload": payload,
+        }
+
+    alert = event("alert", "obico_failure_alert", {})
+    look = event("look", "periodic_observation", {})
+    look_answered = event("look-answer", "agent_assessment", {"check_image": {"event_id": "look"}})
+    alert_answered = event(
+        "alert-answer", "agent_assessment", {"check_image": {"event_id": "alert"}}
+    )
+    alert_failed = event(
+        "alert-failure", "port_failure", {"site": "supervision_turn", "event_id": "alert"}
+    )
+    equal(unanswered_alerts([alert, look, look_answered], ["alert"]), ["alert"])
+    equal(unanswered_alerts([alert, look, look_answered, alert_answered], ["alert"]), [])
+    equal(unanswered_alerts([alert, look, look_answered, alert_failed], ["alert"]), [])
 
 
 def test_an_answer_belongs_to_the_turn_whose_event_it_names_when_the_clock_steps_back() -> None:
