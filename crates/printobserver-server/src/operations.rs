@@ -925,7 +925,7 @@ pub fn command_for(operation: &str) -> String {
 }
 
 /// Every public operation this server serves, and there is no other.
-pub const OPERATIONS: [Operation; 43] = [
+pub const OPERATIONS: [Operation; 45] = [
     // Takes nothing: it is how a caller finds the identifier every other
     // print-specific operation takes.
     // llmlint: ignore[names_match_behavior] suppressions.toml has the reason.
@@ -1091,6 +1091,16 @@ pub const OPERATIONS: [Operation; 43] = [
         "set_fan_percent",
         "/prints/{print_id}/actions/set_fan_percent",
         ActionKind::SetFanPercent,
+    ),
+    action(
+        "restore_chamber",
+        "/prints/{print_id}/actions/restore_chamber",
+        ActionKind::RestoreChamber,
+    ),
+    action(
+        "set_chamber_fan",
+        "/prints/{print_id}/actions/set_chamber_fan",
+        ActionKind::SetChamberFan,
     ),
     action(
         "acknowledge_failure",

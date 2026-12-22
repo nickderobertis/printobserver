@@ -21,7 +21,7 @@ use crate::records::{
     InterventionOutcome, JobManifest, PolicyDecision, Preflight, PrintAction, PrintRecord,
     RejectionReason,
 };
-use printobserver_printer_api::Adjustable;
+use printobserver_printer_api::{Adjustable, ChamberFanMode};
 use printobserver_printer_api::{PrinterSnapshot, PrinterState};
 use printobserver_types::{EventBody, EventId, EventSource, FileName, PrintId, Timestamp};
 
@@ -56,6 +56,15 @@ impl ActionOutcome {
     }
 }
 
+/// What stood before an adjustment, which a bounded one puts back.
+#[derive(Debug, Clone, Copy)]
+struct Prior<'a> {
+    /// The printer's snapshot, read before the request.
+    snapshot: Option<&'a PrinterSnapshot>,
+    /// How the chamber's fans ran before the request.
+    chamber_fan: ChamberFanMode,
+}
+
 /// Where an event about one actor's action came from.
 pub(crate) fn source_of(actor: &Actor) -> EventSource {
     match actor.class() {
@@ -72,8 +81,10 @@ fn duration_of(action: &PrintAction) -> Option<i64> {
         | PrintAction::SetFlowrateFactor { duration_s, .. }
         | PrintAction::SetToolTargetC { duration_s, .. }
         | PrintAction::SetBedTargetC { duration_s, .. }
-        | PrintAction::SetFanPercent { duration_s, .. } => *duration_s,
-        PrintAction::Pause { .. }
+        | PrintAction::SetFanPercent { duration_s, .. }
+        | PrintAction::SetChamberFan { duration_s, .. } => *duration_s,
+        PrintAction::RestoreChamber { .. }
+        | PrintAction::Pause { .. }
         | PrintAction::Resume { .. }
         | PrintAction::Cancel { .. }
         | PrintAction::StartPrint { .. }
@@ -86,10 +97,13 @@ fn duration_of(action: &PrintAction) -> Option<i64> {
 ///
 /// Absent means the printer reported no value for it, which is what makes an
 /// intervention's expiry restore nothing and say so rather than writing a
-/// guessed default onto the machine.
+/// guessed default onto the machine. A snapshot reports no chamber fan speed:
+/// the fan mode standing for a print is the supervisor's own
+/// ([`crate::chamber`]).
 #[must_use]
 pub fn reported_value(snapshot: &PrinterSnapshot, adjustable: Adjustable) -> Option<f64> {
     let reported = match adjustable {
+        Adjustable::ChamberFan => None,
         Adjustable::Feedrate => snapshot.feedrate_factor,
         Adjustable::Flowrate => snapshot.flowrate_factor,
         Adjustable::Fan => snapshot.fan_percent,
@@ -151,6 +165,8 @@ impl Supervisor {
         let print = self.stores().prints.print(print_id).await?;
         let bounds = self.bounds_for(print.as_ref(), print_id).await?;
         let snapshot = self.read_snapshot().await.ok();
+        // The fans' mode before this request, which a bounded speed puts back.
+        let chamber_fan_before = self.chamber_fan_standing(print_id);
         let since_last_agent_action = if actor.class() == ActorClass::Agent {
             self.since_last_agent_action(print_id).await?
         } else {
@@ -201,28 +217,19 @@ impl Supervisor {
                 .await?;
         }
         let intervention = self
-            .open_bounded_intervention(print_id, &action, &issued, snapshot.as_ref(), requested_at)
+            .open_bounded_intervention(
+                print_id,
+                &action,
+                &issued,
+                Prior {
+                    snapshot: snapshot.as_ref(),
+                    chamber_fan: chamber_fan_before,
+                },
+                requested_at,
+            )
             .await?;
-        // Where the print had last been read to have got: what places this
-        // change against the commands its file sets the same thing with.
-        let file_position_bytes = self
-            .stores()
-            .filament
-            .file_position(print_id)
-            .await
-            .ok()
-            .flatten()
-            .map(|position| position.bytes);
-        self.append_action_event(
-            print_id,
-            source,
-            EventBody::of(&ActionExecutedPayload {
-                action_id: issued.record.id,
-                intervention_id: intervention.as_ref().map(|opened| opened.id),
-                file_position_bytes,
-            })?,
-        )
-        .await?;
+        self.write_execution_down(print_id, source, &issued, intervention.as_ref())
+            .await?;
         self.follow_the_close(print_id, &action, closing_state.as_ref())
             .await?;
         Ok(ActionOutcome {
@@ -526,6 +533,37 @@ impl Supervisor {
         }
     }
 
+    /// Write one execution into its print's history, with the intervention it
+    /// opened and where the print had last been read to have got: what places
+    /// the change against the commands its file sets the same thing with.
+    async fn write_execution_down(
+        &self,
+        print_id: PrintId,
+        source: EventSource,
+        issued: &Issued,
+        intervention: Option<&Intervention>,
+    ) -> Result<(), CoreError> {
+        let file_position_bytes = self
+            .stores()
+            .filament
+            .file_position(print_id)
+            .await
+            .ok()
+            .flatten()
+            .map(|position| position.bytes);
+        self.append_action_event(
+            print_id,
+            source,
+            EventBody::of(&ActionExecutedPayload {
+                action_id: issued.record.id,
+                intervention_id: intervention.map(|opened| opened.id),
+                file_position_bytes,
+            })?,
+        )
+        .await
+        .map(drop)
+    }
+
     /// Append one event about an action, sourced from whoever asked for it,
     /// answering the event it was written as.
     async fn append_action_event(
@@ -624,15 +662,18 @@ impl Supervisor {
     /// An adjustable changed again before its expiry supersedes the earlier
     /// intervention rather than stacking with it, and the later one carries the
     /// earlier's prior value forward so that restoring still reaches the value
-    /// the print started from.
+    /// the print started from. A chamber fan speed's prior value is the speed
+    /// the fans were held at before it, and none when they ran on their own,
+    /// which is what its expiry hands them back to.
     async fn open_bounded_intervention(
         &self,
         print_id: PrintId,
         action: &PrintAction,
         issued: &Issued,
-        snapshot: Option<&PrinterSnapshot>,
+        prior: Prior<'_>,
         applied_at: Timestamp,
     ) -> Result<Option<Intervention>, CoreError> {
+        let snapshot = prior.snapshot;
         let (Some((adjustable, applied_value)), Some(duration_s)) =
             (adjustment(action), duration_of(action))
         else {
@@ -642,7 +683,11 @@ impl Supervisor {
         superseded.retain(|held| held.adjustable == adjustable);
         superseded.sort_by_key(|held| held.applied_at);
         let prior_value = superseded.first().map_or_else(
-            || snapshot.and_then(|taken| reported_value(taken, adjustable)),
+            || match (adjustable, prior.chamber_fan) {
+                (Adjustable::ChamberFan, ChamberFanMode::Percent { percent }) => Some(percent),
+                (Adjustable::ChamberFan, ChamberFanMode::Automatic) => None,
+                _ => snapshot.and_then(|taken| reported_value(taken, adjustable)),
+            },
             |earliest| earliest.prior_value,
         );
         let expires_at =

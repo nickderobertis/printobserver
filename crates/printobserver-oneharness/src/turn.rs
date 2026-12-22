@@ -23,7 +23,7 @@ use printobserver_supervisor_api::{
 };
 use printobserver_supervisor_api::{SessionPhase, SupervisionSession};
 use printobserver_types::serde_json::Value;
-use printobserver_types::{EventRecord, PrintId, Reported, Timestamp};
+use printobserver_types::{EventRecord, PrintId, Timestamp};
 
 use crate::config::{AgentCommand, HarnessIdentity, SupervisorConfig, TurnSeam, TurnTimeout};
 use crate::ledger::{
@@ -130,17 +130,10 @@ struct EndingState {
 /// it: the margin for writing its end down once its harness process is gone.
 const ENDING_MARGIN: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// `value` as a turn's prompt shows it: compact JSON with what the agent never
-/// reads taken out.
-///
-/// Every call of the session re-reads every check's prompt, so a field no
-/// judgement or command uses is paid for again on each of them. Out are an
-/// image's content digest, which identifies stored bytes the agent opens by
-/// path, and an event's `raw` body, the producer's own undecoded copy of the
-/// payload beside it; a reading inside its range is shown as its value alone,
-/// and one outside it keeps its flag.
+/// `value` as a turn's prompt shows it: [`printobserver_types::shown`], the
+/// one rendering this prompt and a measurement of its cost both call.
 fn shown<T: serde::Serialize>(value: &T, what: &str) -> Result<String, SupervisorError> {
-    shown_without(value, what, &[], &[])
+    printobserver_types::shown::shown(value).map_err(|error| unrenderable(what, &error))
 }
 
 /// The fields of the triggering event a turn's prompt leaves out, beside
@@ -159,65 +152,18 @@ const EVENT_PAYLOAD_FIELDS_UNSHOWN: [&str; 2] = ["printer", "job"];
 /// `id`, which a failure is acknowledged by, its kind, source and the rest of
 /// its payload stay.
 fn shown_event(event: &EventRecord) -> Result<String, SupervisorError> {
-    shown_without(
+    printobserver_types::shown::shown_without(
         event,
-        "the triggering event",
         &EVENT_FIELDS_UNSHOWN,
         &EVENT_PAYLOAD_FIELDS_UNSHOWN,
     )
+    .map_err(|error| unrenderable("the triggering event", &error))
 }
 
-/// [`shown`], leaving out `fields` at the top and `payload_fields` inside its
-/// `payload`.
-fn shown_without<T: serde::Serialize>(
-    value: &T,
-    what: &str,
-    fields: &[&str],
-    payload_fields: &[&str],
-) -> Result<String, SupervisorError> {
-    let unavailable = |error: serde_json::Error| SupervisorError::Unavailable {
+/// Why one part of a turn's prompt could not be written down.
+fn unrenderable(what: &str, error: &serde_json::Error) -> SupervisorError {
+    SupervisorError::Unavailable {
         detail: format!("{what} cannot be written down: {error}"),
-    };
-    let mut value = serde_json::to_value(value).map_err(unavailable)?;
-    if let Value::Object(top) = &mut value {
-        top.remove("raw");
-        for field in fields {
-            top.remove(*field);
-        }
-        if let Some(Value::Object(payload)) = top.get_mut("payload") {
-            for field in payload_fields {
-                payload.remove(*field);
-            }
-        }
-    }
-    trimmed(&mut value);
-    serde_json::to_string(&value).map_err(unavailable)
-}
-
-/// Take every content digest out of `value`, at every depth, and show each
-/// in-range reading as its value.
-///
-/// A reading is whatever [`Reported`]'s own deserializer reads as one, which
-/// refuses an object carrying any other field, so the shape is that type's
-/// rather than restated here.
-fn trimmed(value: &mut Value) {
-    match value {
-        Value::Object(fields) => {
-            fields.remove("sha256");
-            for field in fields.values_mut() {
-                trimmed(field);
-                let in_range = field
-                    .is_object()
-                    .then(|| serde_json::from_value::<Reported<f64>>(field.clone()).ok())
-                    .flatten()
-                    .filter(|reading| !reading.out_of_range());
-                if let Some(reading) = in_range {
-                    *field = Value::from(reading.value());
-                }
-            }
-        }
-        Value::Array(items) => items.iter_mut().for_each(trimmed),
-        _ => {}
     }
 }
 

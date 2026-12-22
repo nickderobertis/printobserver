@@ -66,9 +66,16 @@ pub struct PrinterSnapshot {
     /// The bed heater, when the printer reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bed: Option<HeaterSnapshot>,
-    /// The chamber heater, when the printer reports one.
+    /// The chamber, when the printer reports it or a target was sent for
+    /// it: its temperature as last reported within the last minute, and the
+    /// target last sent to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chamber: Option<HeaterSnapshot>,
+    /// The heatbreak — the cooled part of the print head between the heater
+    /// and the cold side — when the printer reported it within the last
+    /// minute: its temperature and its target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak: Option<HeaterSnapshot>,
     /// The feedrate multiplier, where one means one hundred percent.
     #[serde(
         default,
@@ -298,6 +305,7 @@ impl Sample for PrinterSnapshot {
             tools: vec![HeaterSnapshot::sample_full()],
             bed: Some(HeaterSnapshot::sample_full()),
             chamber: Some(HeaterSnapshot::sample_full()),
+            heatbreak: Some(HeaterSnapshot::sample_full()),
             feedrate_factor: Some(Reported::new(1.0, FEEDRATE_FACTOR_RANGE)),
             flowrate_factor: Some(Reported::new(1.0, FLOWRATE_FACTOR_RANGE)),
             fan_percent: Some(Reported::new(100.0, FAN_PERCENT_RANGE)),
@@ -311,6 +319,7 @@ impl Sample for PrinterSnapshot {
             tools: vec![],
             bed: None,
             chamber: None,
+            heatbreak: None,
             feedrate_factor: None,
             flowrate_factor: None,
             fan_percent: None,

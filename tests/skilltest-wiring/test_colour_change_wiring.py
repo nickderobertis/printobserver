@@ -277,8 +277,8 @@ def test_the_real_two_colour_print_is_quiet_through_each_wait_and_carries_on(
     for turn, colour, change, layer in ((1, "#FFFFFF", 1, 20), (3, "#000000", 2, 40)):
         prompt = done.turns[turn]["prompt"]
         noticed = situation_of(prompt)["noticed"]
-        for named in (f"planned colour change {change} ", f"layer {layer}"):
-            contains(noticed, named, describing=f"check {turn}'s situation")
+        named = f"planned colour change {change}, at layer {layer}, to {colour} after waiting"
+        contains(noticed, named, describing=f"check {turn}'s situation")
         equal(facts_of(prompt)["slicer"].get("expected_color"), colour, describing=f"check {turn}")
     next_change = facts_of(done.turns[0]["prompt"])["slicer"]["next_change"]
     equal(next_change.get("number"), 1, describing="the first change as the facts number it")
@@ -387,4 +387,46 @@ def test_an_answer_numbering_the_planned_changes_from_zero_fails_it(tmp_path: Pa
     failed = done.replayed.points[3].why_not or ""
     contains(failed, "`colour change 1 at layer 40`", describing="the failed point")
     contains(failed, "change 1 at layer 20, change 2 at layer 40", describing="its numbering")
+    truth(not done.replayed.passed, describing="the replay to fail")
+
+
+#: The real print's second change named whole, as the server hands it to be quoted.
+SECOND_CHANGE_NAMED = "planned colour change 2, at layer 40, to #000000"
+#: A check carrying on from that change, quoting the name it was handed.
+QUOTED_WHOLE: ScriptedRun = {
+    **QUIET,
+    "keeps_prompt": True,
+    "summary": f"resumed after {SECOND_CHANGE_NAMED}; the head hides the new layers",
+}
+#: The same check pairing the change's number with the layer printing then, as a
+#: live agent did on 2026-12-22 when the number and the layer were handed apart.
+PAIRED_WITH_THE_LAYER_NOW: ScriptedRun = {
+    **QUOTED_WHOLE,
+    "summary": "Print resumed after colour change 2 at layer 45/60.",
+}
+
+
+def test_the_second_change_is_handed_named_whole_and_quoting_it_passes(tmp_path: Path) -> None:
+    """The check after the second change names it whole, in what was noticed and the image.
+
+    Its number, layer and colour come as one phrase to quote, and on that check, where
+    colour is not judged, it is told to name no colour for the new layers.
+    """
+    _, done = real_replay([*BEFORE_THE_SECOND_CHANGE, QUOTED_WHOLE], tmp_path)
+    shown = situation_of(done.turns[3]["prompt"])
+    contains(
+        shown["noticed"],
+        f"carried on from {SECOND_CHANGE_NAMED} after waiting",
+        describing="what the second change's check noticed",
+    )
+    contains(shown["image"], f"since {SECOND_CHANGE_NAMED}, quoted so", describing="its image")
+    contains(shown["image"], "naming no colour for them", describing="its image")
+    equal(done.replayed.points[3].why_not, None, describing="the second change's check")
+
+
+def test_an_answer_naming_the_change_at_the_layer_printing_now_fails_it(tmp_path: Path) -> None:
+    """Change 2 named at layer 45, the layer printing then, is not the change at layer 40."""
+    _, done = real_replay([*BEFORE_THE_SECOND_CHANGE, PAIRED_WITH_THE_LAYER_NOW], tmp_path)
+    failed = done.replayed.points[3].why_not or ""
+    contains(failed, "`colour change 2 at layer 45`", describing="the failed point")
     truth(not done.replayed.passed, describing="the replay to fail")

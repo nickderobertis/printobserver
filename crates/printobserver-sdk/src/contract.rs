@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 43] = [
+pub const OPERATION_NAMES: [&str; 45] = [
     "prints",
     "status",
     "context",
@@ -43,6 +43,8 @@ pub const OPERATION_NAMES: [&str; 43] = [
     "set_tool_target_c",
     "set_bed_target_c",
     "set_fan_percent",
+    "restore_chamber",
+    "set_chamber_fan",
     "acknowledge_failure",
     "close_print",
     "register_spool",
@@ -228,6 +230,12 @@ pub enum ActionKind {
     /// Set the fan percentage.
     #[serde(rename = "set_fan_percent")]
     SetFanPercent,
+    /// Send the chamber's standing target and fan mode again.
+    #[serde(rename = "restore_chamber")]
+    RestoreChamber,
+    /// Hold the chamber's fans at a percentage.
+    #[serde(rename = "set_chamber_fan")]
+    SetChamberFan,
     /// Acknowledge a failure event.
     #[serde(rename = "acknowledge_failure")]
     AcknowledgeFailure,
@@ -389,7 +397,9 @@ pub struct AgentAssessmentPayload {
 /// case decides anything by it: the print's file, provider and times; the
 /// printer's and the job's own states (the print states it once); every
 /// heater's
-/// offset, the chamber and the time they were read; the printer's reported
+/// offset and the time they were read (the chamber and the heatbreak are
+/// stated once, beside them, as `chamber` and `heatbreak`); the printer's
+/// reported
 /// feedrate, flowrate and fan (the slicer's plan states the flow and fan in
 /// force, and no step reads the feedrate); the job's file, size, progress,
 /// time
@@ -407,9 +417,23 @@ pub struct AgentAssessmentPayload {
 pub struct AgentContext {
     /// The limits in force, so that the agent can see them before it asks.
     pub bounds: EffectiveBounds,
+    /// The chamber: its reading (`null` when it reported none in the last
+    /// minute), its standing target (`null` when nobody set one), whether the
+    /// printer received that target, and how its fans run. Absent only while
+    /// the printer has reported no chamber and no target stands for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber: Option<ChamberFacts>,
     /// What the failure detector's status is for this print: whether it is
     /// scoring the print and has flagged it, or what it is otherwise.
     pub detector: DetectorHealthStatus,
+    /// The cause of every chamber or heatbreak warning standing now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heat_warnings: Option<Vec<ChamberHeatCause>>,
+    /// The heatbreak: its reading (`null` when it reported none in the last
+    /// minute) and its target. Absent only while the printer has reported
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak: Option<HeatbreakFacts>,
     /// The interventions still active.
     pub interventions: Vec<Intervention>,
     /// The error the job stopped on, when it stopped on one.
@@ -928,6 +952,100 @@ pub struct CameraViewRefitPayload {
     pub frame_sha256: String,
     /// The correction now in force.
     pub view_correction: ViewCorrection,
+}
+
+/// The chamber as a print's supervision holds it: what it reads, the target
+/// standing for it, whether the printer received that target, and how its
+/// fans run.
+///
+/// Every field is always written: a reading absent from the last minute is
+/// `null`, as is a target nobody set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChamberFacts {
+    /// The temperature it reads, in degrees Celsius; `null` when it has not
+    /// reported one in the last minute.
+    pub actual_c: Option<f64>,
+    /// How its fans run, as the last command the printer received says.
+    pub fan: ChamberFanMode,
+    /// The standing target, in degrees Celsius, whether or not the printer
+    /// received it; `null` when nobody set one.
+    pub target_c: Option<f64>,
+    /// Whether the printer received the standing target. Both values are
+    /// real: a target the host dropped was never sent to the printer.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub target_sent: bool,
+}
+
+/// How the chamber's fans run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode")]
+pub enum ChamberFanMode {
+    /// On their own: the firmware drives them towards the chamber's target,
+    /// and runs none while there is no target.
+    #[serde(rename = "automatic")]
+    Automatic,
+    /// Held at a speed.
+    #[serde(rename = "percent")]
+    Percent {
+        /// The speed, in percent of full.
+        percent: f64,
+    },
+}
+
+/// Why the chamber or the heatbreak is warned about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChamberHeatCause {
+    /// The file or an actor asked for a chamber target and the host dropped
+    /// it: the printer never received it, and its chamber fans are not
+    /// driven towards it.
+    #[serde(rename = "target_not_sent")]
+    TargetNotSent,
+    /// The chamber has read 4 °C or more over its standing target for five
+    /// minutes.
+    #[serde(rename = "chamber_hot")]
+    ChamberHot,
+    /// The heatbreak has read 8 °C or more over its own target for five
+    /// minutes.
+    #[serde(rename = "heatbreak_hot")]
+    HeatbreakHot,
+}
+
+/// A cause a `ChamberHeatWarningPayload` named has ended.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChamberHeatClearedPayload {
+    /// The cause that ended.
+    pub cause: ChamberHeatCause,
+    /// That it ended, in one plain sentence.
+    pub message: String,
+}
+
+/// The chamber or the heatbreak needs a person's attention: written once per
+/// cause until it clears, and each gives the print's agent a turn at once.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChamberHeatWarningPayload {
+    /// Why.
+    pub cause: ChamberHeatCause,
+    /// The chamber's temperature as it was warned about, in degrees Celsius;
+    /// absent when it read none in the last minute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber_actual_c: Option<f64>,
+    /// The heatbreak's temperature, likewise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak_actual_c: Option<f64>,
+    /// The heatbreak's own target, as it last reported it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak_target_c: Option<f64>,
+    /// What is wrong and how to put it right, for a person, in plain
+    /// sentences.
+    pub message: String,
+    /// The chamber's standing target, in degrees Celsius; absent when nobody
+    /// set one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_c: Option<f64>,
+    /// Whether the printer received that target. Both values are real: a
+    /// target the host dropped was never sent.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub target_sent: bool,
 }
 
 /// The durable identity of one debit, so that a replay can never debit twice.
@@ -1614,6 +1732,18 @@ pub enum HarnessTurn {
     /// The turn was not tried, because the harness says it is not signed in.
     #[serde(rename = "not_tried")]
     NotTried,
+}
+
+/// The heatbreak as a print's supervision holds it: what it reads and its
+/// target, each in degrees Celsius. Both fields are always written: a reading
+/// absent from the last minute is `null`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeatbreakFacts {
+    /// The temperature it reads; `null` when it has not reported one in the
+    /// last minute.
+    pub actual_c: Option<f64>,
+    /// Its target, as it last reported it.
+    pub target_c: Option<f64>,
 }
 
 /// One tool heater whose target was above zero.
@@ -2920,6 +3050,32 @@ pub enum PrintAction {
         /// Why the actor is asking for this.
         reason: String,
     },
+    /// Send the chamber's standing target and fan mode to the printer again:
+    /// a person's own target and fan speed where one of theirs went through
+    /// `OctoPrint` after the file's, and otherwise the file's own target with
+    /// the fans handed back to the firmware. It takes no value: nothing it
+    /// sends is one the asker chose.
+    #[serde(rename = "restore_chamber")]
+    RestoreChamber {
+        /// Who is asking.
+        actor: Actor,
+        /// Why the actor is asking for this.
+        reason: String,
+    },
+    /// Hold the chamber's fans at a percentage. Bounded, it puts back the fan
+    /// mode that stood before it when it expires.
+    #[serde(rename = "set_chamber_fan")]
+    SetChamberFan {
+        /// Who is asking.
+        actor: Actor,
+        /// How long the change stands for, in whole seconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_s: Option<i64>,
+        /// The percentage asked for.
+        percent: f64,
+        /// Why the actor is asking for this.
+        reason: String,
+    },
     /// Acknowledge a failure event, with a disposition.
     #[serde(rename = "acknowledge_failure")]
     AcknowledgeFailure {
@@ -3179,7 +3335,9 @@ pub struct PrinterSnapshot {
     /// The bed heater, when the printer reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bed: Option<HeaterSnapshot>,
-    /// The chamber heater, when the printer reports one.
+    /// The chamber, when the printer reports it or a target was sent for
+    /// it: its temperature as last reported within the last minute, and the
+    /// target last sent to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chamber: Option<HeaterSnapshot>,
     /// The state the printer is in.
@@ -3193,6 +3351,11 @@ pub struct PrinterSnapshot {
     /// The flowrate multiplier, where one means one hundred percent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flowrate_factor: Option<Reported>,
+    /// The heatbreak — the cooled part of the print head between the heater
+    /// and the cold side — when the printer reported it within the last
+    /// minute: its temperature and its target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heatbreak: Option<HeaterSnapshot>,
     /// The instant this observation was taken.
     pub observed_at: Timestamp,
     /// The tool heaters, indexed by tool number.
@@ -5096,6 +5259,14 @@ impl EventPayloadKind for CameraViewRefitPayload {
     const KIND: &'static str = "camera_view_refit";
 }
 
+impl EventPayloadKind for ChamberHeatClearedPayload {
+    const KIND: &'static str = "chamber_heat_cleared";
+}
+
+impl EventPayloadKind for ChamberHeatWarningPayload {
+    const KIND: &'static str = "chamber_heat_warning";
+}
+
 impl EventPayloadKind for ChargePendedPayload {
     const KIND: &'static str = "charge_pended";
 }
@@ -5265,7 +5436,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 54] = [
+pub const EVENT_KINDS: [&str; 56] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -5278,6 +5449,8 @@ pub const EVENT_KINDS: [&str; 54] = [
     "camera_retry",
     "camera_view_judged",
     "camera_view_refit",
+    "chamber_heat_cleared",
+    "chamber_heat_warning",
     "charge_pended",
     "check_image_changed",
     "detector_health_changed",
@@ -5881,6 +6054,62 @@ impl Client {
     ) -> Result<ActionAnswer, ClientError> {
         crate::reason_given(reason)?;
         let target = format!("/v1/prints/{print_id}/actions/set_fan_percent");
+        let asked: Vec<(String, String)> = Vec::new();
+        let mut sending = serde_json::Map::new();
+        sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
+        if let Some(value) = duration_s {
+            sending.insert("duration_s".to_owned(), crate::as_value(&value)?);
+        }
+        sending.insert("percent".to_owned(), crate::as_value(&percent)?);
+        sending.insert("reason".to_owned(), crate::as_value(&reason)?);
+        let sending = Some(serde_json::Value::Object(sending));
+        self.call("POST", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `restore_chamber` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read, when this client
+    /// refuses the call before making it because the reason is empty, and
+    /// when the policy refused the action — which arrives as
+    /// `ClientError::Rejected`, carrying the reason, the value asked for and
+    /// the range allowed.
+    pub fn restore_chamber(
+        &self,
+        print_id: &str,
+        reason: &str,
+    ) -> Result<ActionAnswer, ClientError> {
+        crate::reason_given(reason)?;
+        let target = format!("/v1/prints/{print_id}/actions/restore_chamber");
+        let asked: Vec<(String, String)> = Vec::new();
+        let mut sending = serde_json::Map::new();
+        sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
+        sending.insert("reason".to_owned(), crate::as_value(&reason)?);
+        let sending = Some(serde_json::Value::Object(sending));
+        self.call("POST", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `set_chamber_fan` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read, when this client
+    /// refuses the call before making it because the reason is empty, and
+    /// when the policy refused the action — which arrives as
+    /// `ClientError::Rejected`, carrying the reason, the value asked for and
+    /// the range allowed.
+    pub fn set_chamber_fan(
+        &self,
+        print_id: &str,
+        percent: f64,
+        reason: &str,
+        duration_s: Option<i64>,
+    ) -> Result<ActionAnswer, ClientError> {
+        crate::reason_given(reason)?;
+        let target = format!("/v1/prints/{print_id}/actions/set_chamber_fan");
         let asked: Vec<(String, String)> = Vec::new();
         let mut sending = serde_json::Map::new();
         sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);

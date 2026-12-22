@@ -18,6 +18,8 @@
 use core::pin::Pin;
 use core::task::{Context, Poll};
 
+use crate::chamber::ChamberFanMode;
+
 /// A stream of values that arrive one at a time, asynchronously.
 ///
 /// The one shape [`PrinterPort::push_events`](crate::PrinterPort::push_events)
@@ -68,7 +70,7 @@ pub enum PrinterPush {
 /// The adapter alone knows how a line is spelled; everything above it reads
 /// one of these. The set grows one variant at a time, as a reader needs a
 /// line kind, and a line of a kind not here is no fact at all.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TerminalFact {
     /// The extruder's motor stalled, and the firmware stopped the print at
     /// its own screen for a person: it parks the head, waits there, and runs
@@ -83,6 +85,64 @@ pub enum TerminalFact {
     Busy,
     /// The firmware reported where the head is.
     Position(AxisPosition),
+    /// The firmware reported its temperatures, naming the chamber or the
+    /// heatbreak or both: a report naming neither is no fact.
+    Temperatures(TemperatureReport),
+    /// The host sent the printer a chamber command, or dropped one rather than
+    /// send it: whoever asked for it, the print's own file or anybody else.
+    Chamber {
+        /// What the command asks of the chamber.
+        command: ChamberCommand,
+        /// Whether it went out, or why it did not.
+        sent: CommandSent,
+    },
+}
+
+/// The chamber's and the heatbreak's part of one temperature report.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TemperatureReport {
+    /// The chamber's temperature, in degrees Celsius, when the report names
+    /// it. The report carries no chamber target.
+    pub chamber_actual_c: Option<f64>,
+    /// The heatbreak's temperature and its target, when the report names it.
+    pub heatbreak: Option<HeaterReading>,
+}
+
+/// One heater's temperature and target, as a report states the pair.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeaterReading {
+    /// The temperature, in degrees Celsius.
+    pub actual_c: f64,
+    /// The target, in degrees Celsius.
+    pub target_c: f64,
+}
+
+/// What one chamber command asks of the chamber.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ChamberCommand {
+    /// Drive the chamber towards a target, in degrees Celsius; zero turns the
+    /// target off.
+    Target {
+        /// The target.
+        target_c: f64,
+    },
+    /// Run the chamber's fans in one mode.
+    Fans {
+        /// The mode.
+        mode: ChamberFanMode,
+    },
+}
+
+/// Whether a command the host was given went out to the printer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CommandSent {
+    /// It went out.
+    Sent,
+    /// The host dropped it, and said why in its own words.
+    Dropped {
+        /// Why, as the host said it.
+        why: String,
+    },
 }
 
 /// What kind of error a printer pushed.

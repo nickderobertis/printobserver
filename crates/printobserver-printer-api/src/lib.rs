@@ -5,7 +5,8 @@
 //! things the action vocabulary names, plus that port's own error type — and
 //! the printer domain's vocabulary: the state a printer reports ([`state`],
 //! declared in `printobserver-types` and re-exported here), the closed set of
-//! things an adjustment may change ([`adjustable`]), the snapshots those reads
+//! things an adjustment may change ([`adjustable`]), how a chamber's fans run
+//! ([`chamber`]), the snapshots those reads
 //! answer ([`snapshot`]), what the printer knows of the files it holds and the
 //! filament they use ([`file`]) and the plausibility ranges their reported
 //! numbers are read against ([`ranges`]). A change to what a
@@ -54,6 +55,7 @@
 //! shape a trait object can carry.
 
 pub mod adjustable;
+pub mod chamber;
 pub mod file;
 pub mod push;
 pub mod ranges;
@@ -66,10 +68,11 @@ use core::pin::Pin;
 use printobserver_types::FileName;
 
 pub use adjustable::{Adjustable, AdjustableError};
+pub use chamber::ChamberFanMode;
 pub use file::{FileFacts, FilePrint, Footprint, GcodeSink, PrintedExtent, ToolFilament};
 pub use push::{
-    AxisPosition, BoxStream, HomeAxes, PrinterCommand, PrinterErrorReason, PrinterPush, Stream,
-    TerminalFact,
+    AxisPosition, BoxStream, ChamberCommand, CommandSent, HeaterReading, HomeAxes, PrinterCommand,
+    PrinterErrorReason, PrinterPush, Stream, TemperatureReport, TerminalFact,
 };
 pub use ranges::{
     COMPLETION_RANGE, FAN_PERCENT_RANGE, FEEDRATE_FACTOR_RANGE, FLOWRATE_FACTOR_RANGE,
@@ -120,6 +123,12 @@ pub enum PrinterError {
         /// What could not be read.
         detail: String,
     },
+    /// The host took the request and then did not send its command to the
+    /// printer: it dropped it, or never showed it going out.
+    NotSent {
+        /// What the host said, or that it said nothing.
+        detail: String,
+    },
 }
 
 impl core::fmt::Display for PrinterError {
@@ -151,6 +160,9 @@ impl core::fmt::Display for PrinterError {
                     formatter,
                     "the printer answered something unreadable: {detail}"
                 )
+            }
+            Self::NotSent { detail } => {
+                write!(formatter, "the command never reached the printer: {detail}")
             }
         }
     }
@@ -200,6 +212,29 @@ pub trait PrinterPort: Send + Sync {
 
     /// Set the part-cooling fan, in percent.
     fn set_fan_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>>;
+
+    /// Set the chamber's target temperature, in degrees Celsius.
+    ///
+    /// The host's answer says only that it took the request: whether the
+    /// command then went out to the printer is what the push channel's
+    /// [`TerminalFact::Chamber`] says. A printer that has no chamber is refused
+    /// with status 501, which is what an implementation that does not
+    /// override this answers.
+    fn set_chamber_target_c(&self, target_c: f64) -> BoxFuture<'_, Result<(), PrinterError>> {
+        let _ = target_c;
+        Box::pin(async { Err(not_supported("set_chamber_target_c")) })
+    }
+
+    /// Run the chamber's fans in one mode: on their own, or at a speed.
+    ///
+    /// As with the chamber's target, whether the command went out is what
+    /// the push channel says. A printer that has no chamber fans is refused
+    /// with status 501, which is what an implementation that does not
+    /// override this answers.
+    fn set_chamber_fan(&self, mode: ChamberFanMode) -> BoxFuture<'_, Result<(), PrinterError>> {
+        let _ = mode;
+        Box::pin(async { Err(not_supported("set_chamber_fan")) })
+    }
 
     /// Read what the printer knows of one file it holds.
     ///

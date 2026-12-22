@@ -350,6 +350,7 @@ def _configuration(
                 "feedrate": {"min": 0.5, "max": 1.5},
                 "flowrate": {"min": 0.9, "max": 1.1},
                 "fan": {"min": 0.0, "max": 100.0},
+                "chamber_fan": {"min": 0.0, "max": 100.0},
                 "bed_target": {"min": 0.0, "max": 110.0},
                 "tool_target:0": {"min": 0.0, "max": 260.0},
             },

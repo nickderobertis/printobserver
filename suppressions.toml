@@ -5054,3 +5054,21 @@ rule = "N801"
 file = "tools/camera-calibration/tests/test_plate_refit.py"
 site = "class expect:"
 reason = "As in `test_calibrate.py`: a namespace of assertions read as `expect.equal(...)`, matching the vocabulary of this repository's own suites (`repo_checks.expect`), which this suite does not import so that changes to `repo-checks` do not select it."
+
+[[suppression]]
+rule = "clippy::too_many_lines"
+file = "crates/printobserver-core/src/supervisor.rs"
+site = "pub(crate) async fn issue_decided_action("
+reason = "The chokepoint is one function by design: `crates/printobserver-core/tests/journeys/chokepoint.rs` refuses an action method of the printer port named anywhere else in this crate, so every arm that reaches the printer — each action, each recovery call, the chamber commands and the chamber fans' return at an expiry — has to sit in it. Splitting it to meet the line count would be exactly the second call site that check exists to refuse."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/chamber.rs"
+site = "pub target_sent: bool,"
+reason = "Both values are real states of the chamber's standing target, which the schema marks `x-two-valued-fact`: the printer received it, or the host dropped it and the printer never did. It is no tag over other fields — the target stands either way, and a chamber hot over a target the host dropped is warned about all the same — so a variant per value would only restate the target twice."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub target_sent: bool,"
+reason = "Generated from core's `ChamberFacts` and `ChamberHeatWarningPayload`, whose `target_sent` field the schema marks `x-two-valued-fact`: whether the printer received the chamber's standing target is a yes-or-no fact, and both answers are states a chamber is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."

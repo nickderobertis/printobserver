@@ -91,6 +91,8 @@ export const OPERATION_NAMES = [
   "set_tool_target_c",
   "set_bed_target_c",
   "set_fan_percent",
+  "restore_chamber",
+  "set_chamber_fan",
   "acknowledge_failure",
   "close_print",
   "register_spool",
@@ -177,6 +179,8 @@ export type ActionKind =
   | "set_tool_target_c"
   | "set_bed_target_c"
   | "set_fan_percent"
+  | "restore_chamber"
+  | "set_chamber_fan"
   | "acknowledge_failure"
   | "close_print"
   | "register_spool"
@@ -297,7 +301,9 @@ export interface AgentAssessmentPayload {
  * case decides anything by it: the print's file, provider and times; the
  * printer's and the job's own states (the print states it once); every
  * heater's
- * offset, the chamber and the time they were read; the printer's reported
+ * offset and the time they were read (the chamber and the heatbreak are
+ * stated once, beside them, as `chamber` and `heatbreak`); the printer's
+ * reported
  * feedrate, flowrate and fan (the slicer's plan states the flow and fan in
  * force, and no step reads the feedrate); the job's file, size, progress,
  * time
@@ -316,10 +322,25 @@ export interface AgentContext {
   /** The limits in force, so that the agent can see them before it asks. */
   bounds: EffectiveBounds;
   /**
+   * The chamber: its reading (`null` when it reported none in the last
+   * minute), its standing target (`null` when nobody set one), whether the
+   * printer received that target, and how its fans run. Absent only while
+   * the printer has reported no chamber and no target stands for one.
+   */
+  chamber?: ChamberFacts | null;
+  /**
    * What the failure detector's status is for this print: whether it is
    * scoring the print and has flagged it, or what it is otherwise.
    */
   detector: DetectorHealthStatus;
+  /** The cause of every chamber or heatbreak warning standing now. */
+  heat_warnings?: Array<ChamberHeatCause>;
+  /**
+   * The heatbreak: its reading (`null` when it reported none in the last
+   * minute) and its target. Absent only while the printer has reported
+   * none.
+   */
+  heatbreak?: HeatbreakFacts | null;
   /** The interventions still active. */
   interventions: Array<Intervention>;
   /** The error the job stopped on, when it stopped on one. */
@@ -797,6 +818,81 @@ export interface CameraViewRefitPayload {
   frame_sha256: string;
   /** The correction now in force. */
   view_correction: ViewCorrection;
+}
+
+/**
+ * The chamber as a print's supervision holds it: what it reads, the target
+ * standing for it, whether the printer received that target, and how its
+ * fans run.
+ *
+ * Every field is always written: a reading absent from the last minute is
+ * `null`, as is a target nobody set.
+ */
+export interface ChamberFacts {
+  /**
+   * The temperature it reads, in degrees Celsius; `null` when it has not
+   * reported one in the last minute.
+   */
+  actual_c: number | null;
+  /** How its fans run, as the last command the printer received says. */
+  fan: ChamberFanMode;
+  /**
+   * The standing target, in degrees Celsius, whether or not the printer
+   * received it; `null` when nobody set one.
+   */
+  target_c: number | null;
+  /**
+   * Whether the printer received the standing target. Both values are
+   * real: a target the host dropped was never sent to the printer.
+   */
+  target_sent: boolean;
+}
+
+/** How the chamber's fans run. */
+export type ChamberFanMode = { mode: "automatic" } | { mode: "percent"; percent: number };
+
+/** Why the chamber or the heatbreak is warned about. */
+export type ChamberHeatCause = "target_not_sent" | "chamber_hot" | "heatbreak_hot";
+
+/** A cause a `ChamberHeatWarningPayload` named has ended. */
+export interface ChamberHeatClearedPayload {
+  /** The cause that ended. */
+  cause: ChamberHeatCause;
+  /** That it ended, in one plain sentence. */
+  message: string;
+}
+
+/**
+ * The chamber or the heatbreak needs a person's attention: written once per
+ * cause until it clears, and each gives the print's agent a turn at once.
+ */
+export interface ChamberHeatWarningPayload {
+  /** Why. */
+  cause: ChamberHeatCause;
+  /**
+   * The chamber's temperature as it was warned about, in degrees Celsius;
+   * absent when it read none in the last minute.
+   */
+  chamber_actual_c?: number | null;
+  /** The heatbreak's temperature, likewise. */
+  heatbreak_actual_c?: number | null;
+  /** The heatbreak's own target, as it last reported it. */
+  heatbreak_target_c?: number | null;
+  /**
+   * What is wrong and how to put it right, for a person, in plain
+   * sentences.
+   */
+  message: string;
+  /**
+   * The chamber's standing target, in degrees Celsius; absent when nobody
+   * set one.
+   */
+  target_c?: number | null;
+  /**
+   * Whether the printer received that target. Both values are real: a
+   * target the host dropped was never sent.
+   */
+  target_sent: boolean;
 }
 
 /** The durable identity of one debit, so that a replay can never debit twice. */
@@ -1312,6 +1408,21 @@ export type HarnessSignedIn = "yes" | "no" | "unknown";
 
 /** What became of the check's one turn. */
 export type HarnessTurn = "answered" | "failed" | "not_tried";
+
+/**
+ * The heatbreak as a print's supervision holds it: what it reads and its
+ * target, each in degrees Celsius. Both fields are always written: a reading
+ * absent from the last minute is `null`.
+ */
+export interface HeatbreakFacts {
+  /**
+   * The temperature it reads; `null` when it has not reported one in the
+   * last minute.
+   */
+  actual_c: number | null;
+  /** Its target, as it last reported it. */
+  target_c: number | null;
+}
 
 /** One tool heater whose target was above zero. */
 export interface HeatedTool {
@@ -2280,6 +2391,14 @@ export type PrintAction =
       percent: number;
       reason: string;
     }
+  | { action: "restore_chamber"; actor: Actor; reason: string }
+  | {
+      action: "set_chamber_fan";
+      actor: Actor;
+      duration_s?: number | null;
+      percent: number;
+      reason: string;
+    }
   | {
       action: "acknowledge_failure";
       actor: Actor;
@@ -2482,7 +2601,11 @@ export interface PrinterResetPayload {
 export interface PrinterSnapshot {
   /** The bed heater, when the printer reports one. */
   bed?: HeaterSnapshot | null;
-  /** The chamber heater, when the printer reports one. */
+  /**
+   * The chamber, when the printer reports it or a target was sent for
+   * it: its temperature as last reported within the last minute, and the
+   * target last sent to it.
+   */
   chamber?: HeaterSnapshot | null;
   /** The state the printer is in. */
   connection: PrinterState;
@@ -2492,6 +2615,12 @@ export interface PrinterSnapshot {
   feedrate_factor?: Reported | null;
   /** The flowrate multiplier, where one means one hundred percent. */
   flowrate_factor?: Reported | null;
+  /**
+   * The heatbreak — the cooled part of the print head between the heater
+   * and the cold side — when the printer reported it within the last
+   * minute: its temperature and its target.
+   */
+  heatbreak?: HeaterSnapshot | null;
   /** The instant this observation was taken. */
   observed_at: Timestamp;
   /** The tool heaters, indexed by tool number. */
@@ -3625,6 +3754,8 @@ export interface EventPayloads {
   camera_retry: CameraRetryPayload;
   camera_view_judged: CameraViewJudgedPayload;
   camera_view_refit: CameraViewRefitPayload;
+  chamber_heat_cleared: ChamberHeatClearedPayload;
+  chamber_heat_warning: ChamberHeatWarningPayload;
   charge_pended: ChargePendedPayload;
   check_image_changed: CheckImageChangedPayload;
   detector_health_changed: DetectorHealthChangedPayload;
@@ -3683,6 +3814,8 @@ export const EVENT_KINDS = [
   "camera_retry",
   "camera_view_judged",
   "camera_view_refit",
+  "chamber_heat_cleared",
+  "chamber_heat_warning",
   "charge_pended",
   "check_image_changed",
   "detector_health_changed",
@@ -3868,6 +4001,8 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "set_tool_target_c",
    "set_bed_target_c",
    "set_fan_percent",
+   "restore_chamber",
+   "set_chamber_fan",
    "acknowledge_failure",
    "close_print",
    "register_spool",
@@ -4151,11 +4286,39 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "ref": "EffectiveBounds"
      }
     },
+    "chamber": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ChamberFacts"
+      }
+     }
+    },
     "detector": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "DetectorHealthStatus"
+     }
+    },
+    "heat_warnings": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "ChamberHeatCause"
+      },
+      "non_empty": false
+     }
+    },
+    "heatbreak": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeatbreakFacts"
+      }
      }
     },
     "interventions": {
@@ -5141,6 +5304,165 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "ref": "ViewCorrection"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberFacts": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "fan": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberFanMode"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_sent": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberFanMode": {
+  "union": {
+   "tag_field": "mode",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "percent": {
+     "fields": {
+      "percent": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
+  }
+ },
+ "ChamberHeatCause": {
+  "enum": [
+   "target_not_sent",
+   "chamber_hot",
+   "heatbreak_hot"
+  ]
+ },
+ "ChamberHeatClearedPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberHeatCause"
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ChamberHeatWarningPayload": {
+  "struct": {
+   "fields": {
+    "cause": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ChamberHeatCause"
+     }
+    },
+    "chamber_actual_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heatbreak_actual_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heatbreak_target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_sent": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
      }
     }
    },
@@ -6309,6 +6631,32 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "failed",
    "not_tried"
   ]
+ },
+ "HeatbreakFacts": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
  },
  "HeatedTool": {
   "struct": {
@@ -8592,6 +8940,26 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": false
     },
+    "restore_chamber": {
+     "fields": {
+      "actor": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Actor"
+       }
+      },
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "resume": {
      "fields": {
       "actor": {
@@ -8649,6 +9017,42 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "required": true,
        "shape": {
         "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "set_chamber_fan": {
+     "fields": {
+      "actor": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Actor"
+       }
+      },
+      "duration_s": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "nullable": {
+         "scalar": "integer"
+        }
+       }
+      },
+      "percent": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      },
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
        }
       }
      },
@@ -9338,6 +9742,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "ref": "Reported"
+      }
+     }
+    },
+    "heatbreak": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeaterSnapshot"
       }
      }
     },
@@ -13345,6 +13758,53 @@ export class GeneratedClient extends GeneratedSurface {
   ): Promise<ActionAnswer> {
     reasonGiven(reason);
     const target = `/v1/prints/${printId}/actions/set_fan_percent`;
+    const asked: Array<[string, string]> = [];
+    const sending: Record<string, unknown> = {};
+    sending.actor = this.actor;
+    if (durationS !== undefined) {
+      sending.duration_s = durationS;
+    }
+    sending.percent = percent;
+    sending.reason = reason;
+    return await this.call<ActionAnswer>("POST", target, asked, sending, "ActionAnswer");
+  }
+
+  /**
+   * Call `restore_chamber` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no. A call whose reason is empty is refused here, before a request
+   * is made, and the policy's own refusal arrives as `Rejected`, carrying
+   * the reason, the value asked for and the range allowed.
+   */
+  async restoreChamber(printId: string, reason: string): Promise<ActionAnswer> {
+    reasonGiven(reason);
+    const target = `/v1/prints/${printId}/actions/restore_chamber`;
+    const asked: Array<[string, string]> = [];
+    const sending: Record<string, unknown> = {};
+    sending.actor = this.actor;
+    sending.reason = reason;
+    return await this.call<ActionAnswer>("POST", target, asked, sending, "ActionAnswer");
+  }
+
+  /**
+   * Call `set_chamber_fan` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no. A call whose reason is empty is refused here, before a request
+   * is made, and the policy's own refusal arrives as `Rejected`, carrying
+   * the reason, the value asked for and the range allowed.
+   */
+  async setChamberFan(
+    printId: string,
+    percent: number,
+    reason: string,
+    durationS?: number,
+  ): Promise<ActionAnswer> {
+    reasonGiven(reason);
+    const target = `/v1/prints/${printId}/actions/set_chamber_fan`;
     const asked: Array<[string, string]> = [];
     const sending: Record<string, unknown> = {};
     sending.actor = this.actor;

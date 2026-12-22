@@ -809,6 +809,66 @@ def step_set_bed_target_c(client: Client, world: Supervisor, proxy: Proxy) -> No
     same("set_bed_target_c", answered, seen.answer)
 
 
+def step_set_chamber_fan(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`set_chamber_fan`, answered by a real supervisor."""
+    ready(client, world.print_id, "printing")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.set_chamber_fan(world.print_id, 40.0, REASON, 60)
+
+    seen = proxy.last()
+    equal(seen.method, "POST", describing="`set_chamber_fan`")
+    equal(
+        seen.target,
+        f"/v1/prints/{world.print_id}/actions/set_chamber_fan",
+        describing="`set_chamber_fan`",
+    )
+    equal(seen.status, 200, describing="`set_chamber_fan`")
+    sent = json.loads(seen.body)
+    equal(sent["actor"], "operator", describing="who `set_chamber_fan` acted as")
+    equal(
+        sent["duration_s"],
+        60,
+        describing="the `duration_s` `set_chamber_fan` sent",
+    )
+    equal(
+        sent["percent"],
+        40.0,
+        describing="the `percent` `set_chamber_fan` sent",
+    )
+    equal(
+        sent["reason"],
+        REASON,
+        describing="the `reason` `set_chamber_fan` sent",
+    )
+    same("set_chamber_fan", answered, seen.answer)
+
+
+def step_restore_chamber(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`restore_chamber`, answered by a real supervisor."""
+    ready(client, world.print_id, "printing")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.restore_chamber(world.print_id, REASON)
+
+    seen = proxy.last()
+    equal(seen.method, "POST", describing="`restore_chamber`")
+    equal(
+        seen.target,
+        f"/v1/prints/{world.print_id}/actions/restore_chamber",
+        describing="`restore_chamber`",
+    )
+    equal(seen.status, 200, describing="`restore_chamber`")
+    sent = json.loads(seen.body)
+    equal(sent["actor"], "operator", describing="who `restore_chamber` acted as")
+    equal(
+        sent["reason"],
+        REASON,
+        describing="the `reason` `restore_chamber` sent",
+    )
+    same("restore_chamber", answered, seen.answer)
+
+
 def step_acknowledge_failure(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`acknowledge_failure`, answered by a real supervisor."""
     ready(client, world.print_id, "")
@@ -1233,6 +1293,8 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_set_fan_percent(client, world, proxy)
         step_set_tool_target_c(client, world, proxy)
         step_set_bed_target_c(client, world, proxy)
+        step_set_chamber_fan(client, world, proxy)
+        step_restore_chamber(client, world, proxy)
         step_acknowledge_failure(client, world, proxy)
         step_pause(client, world, proxy)
         step_resume(client, world, proxy)
@@ -1249,7 +1311,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 43,
+            proxy.calls() >= 45,
             describing="every call to have gone through the proxy",
         )
 
@@ -1509,6 +1571,40 @@ def refused_set_bed_target_c(client: Client, world: Supervisor, proxy: Proxy) ->
         truth(False, describing="`set_bed_target_c` to be refused")
 
 
+def refused_set_chamber_fan(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`set_chamber_fan`, refused by a real supervisor's own policy."""
+    try:
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        client.set_chamber_fan(world.print_id, 40.0, REASON, 60)
+    except RejectedError as refused:
+        truth(
+            isinstance(refused.reason, dict) and "actor_may_not_request" in refused.reason,
+            describing="`set_chamber_fan` to be refused for the grant",
+        )
+        seen = proxy.last()
+        equal(seen.status, 409, describing="`set_chamber_fan`")
+        same("set_chamber_fan", refused.answer, seen.answer)
+    else:
+        truth(False, describing="`set_chamber_fan` to be refused")
+
+
+def refused_restore_chamber(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`restore_chamber`, refused by a real supervisor's own policy."""
+    try:
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        client.restore_chamber(world.print_id, REASON)
+    except RejectedError as refused:
+        truth(
+            isinstance(refused.reason, dict) and "actor_may_not_request" in refused.reason,
+            describing="`restore_chamber` to be refused for the grant",
+        )
+        seen = proxy.last()
+        equal(seen.status, 409, describing="`restore_chamber`")
+        same("restore_chamber", refused.answer, seen.answer)
+    else:
+        truth(False, describing="`restore_chamber` to be refused")
+
+
 def refused_acknowledge_failure(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`acknowledge_failure`, refused by a real supervisor's own policy."""
     try:
@@ -1706,6 +1802,8 @@ def test_every_action_is_refused_as_a_typed_rejection(
         refused_set_fan_percent(client, world, proxy)
         refused_set_tool_target_c(client, world, proxy)
         refused_set_bed_target_c(client, world, proxy)
+        refused_set_chamber_fan(client, world, proxy)
+        refused_restore_chamber(client, world, proxy)
         refused_acknowledge_failure(client, world, proxy)
         refused_pause(client, world, proxy)
         refused_resume(client, world, proxy)

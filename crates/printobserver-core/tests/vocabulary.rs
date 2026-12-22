@@ -24,7 +24,7 @@ use printobserver_types::serde_json::{Value, json};
 use records::declared;
 
 /// Every variant the contract names, in the spelling the wire carries.
-const STATED_VARIANTS: [&str; 11] = [
+const STATED_VARIANTS: [&str; 13] = [
     "pause",
     "resume",
     "cancel",
@@ -34,6 +34,8 @@ const STATED_VARIANTS: [&str; 11] = [
     "set_tool_target_c",
     "set_bed_target_c",
     "set_fan_percent",
+    "restore_chamber",
+    "set_chamber_fan",
     "acknowledge_failure",
     "close_print",
 ];

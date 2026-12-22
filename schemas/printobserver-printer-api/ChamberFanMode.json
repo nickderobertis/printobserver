@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the chamber's fans run.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "On their own: the firmware drives them towards the chamber's target,\nand runs none while there is no target.",
+      "properties": {
+        "mode": {
+          "const": "automatic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "Held at a speed.",
+      "properties": {
+        "mode": {
+          "const": "percent",
+          "type": "string"
+        },
+        "percent": {
+          "description": "The speed, in percent of full.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mode",
+        "percent"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "ChamberFanMode"
+}

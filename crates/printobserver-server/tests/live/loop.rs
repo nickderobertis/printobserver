@@ -8,11 +8,13 @@
 //!
 //! # Where each operation's effect is confirmed
 //!
-//! Seven of the eleven actions have a read-back at the machine — start, pause,
+//! Seven of the thirteen actions have a read-back at the machine — start, pause,
 //! resume, cancel, the two heater targets and the acknowledgement that stops a
-//! print — and are confirmed by a status read afterwards. Three have none:
+//! print — and are confirmed by a status read afterwards. Five have none:
 //! `OctoPrint` reports neither an applied feedrate factor nor an applied
-//! flowrate factor nor a fan setting. For those the observable is **what the
+//! flowrate factor nor a fan setting, the chamber fans' included, and
+//! restoring the chamber of a print whose file set no chamber target sends the
+//! chamber fans' speed alone. For those the observable is **what the
 //! instance received**, read out of a recording proxy that forwards every
 //! request verbatim to the real machine — so what was recorded is what the
 //! machine ruled on rather than what this server believed it sent. The value
@@ -20,7 +22,7 @@
 //! conversion, because the number on the wire is that adapter's business and no
 //! crate but that adapter may spell one.
 //!
-//! The eleventh, `close_print`, closes a record the machine has finished with,
+//! The thirteenth, `close_print`, closes a record the machine has finished with,
 //! and this walk's machine is never idle under an open record: a read ends one
 //! the moment its job is over. So what is proven of it here is what the real
 //! machine makes it refuse — a record whose job is running, and a record a
@@ -29,7 +31,8 @@
 use printobserver_core::AgentAssessmentPayload;
 use printobserver_obico::ObicoFailureAlertPayload;
 use printobserver_octoprint::{
-    FAN_PWM_PARAMETER, FAN_SET_COMMAND, fan_pwm_of_percent, percent_of_multiplier,
+    CHAMBER_FAN_SET_COMMAND, FAN_PWM_PARAMETER, FAN_SET_COMMAND, fan_pwm_of_percent,
+    percent_of_multiplier,
 };
 use printobserver_server::StartupReconciliationPayload;
 use printobserver_server::{Effect, OPERATIONS, Operation};
@@ -51,6 +54,9 @@ const HOLD_FILE: &str = "hold.gcode";
 
 /// Obico's own identifier for the print this walk's alerts are about.
 const OBICO_PRINT: i64 = 4211;
+
+/// The chamber fans' speed the operator holds, which restoring then puts back.
+const CHAMBER_FAN_PERCENT: f64 = 40.0;
 
 /// How long a bounded adjustment stands for, in the step that bounds one.
 const DURATION_S: i64 = 600;
@@ -245,6 +251,16 @@ fn live(name: &str) -> Live {
             received: vec![percent_of_multiplier(1.07).to_string()],
             adjustable: Some("flowrate"),
         },
+        "set_fan_percent" | "set_chamber_fan" | "restore_chamber" => live_fans(name),
+        "close_print" => refused_at_the_machine(&[("outcome", json!("interrupted"))]),
+        other => panic!("`{other}` is a mutating operation this walk does not know"),
+    }
+}
+
+/// What each fan operation is asked: the three `OctoPrint` reports nothing of,
+/// confirmed by the fan command the instance received.
+fn live_fans(name: &str) -> Live {
+    match name {
         "set_fan_percent" => Live {
             accepted: body(&[("percent", json!(55.0))]),
             rejected: body(&[("percent", json!(500.0))]),
@@ -260,8 +276,39 @@ fn live(name: &str) -> Live {
             ],
             adjustable: Some("fan"),
         },
-        "close_print" => refused_at_the_machine(&[("outcome", json!("interrupted"))]),
-        other => panic!("`{other}` is a mutating operation this walk does not know"),
+        "set_chamber_fan" => Live {
+            accepted: body(&[("percent", json!(CHAMBER_FAN_PERCENT))]),
+            rejected: body(&[("percent", json!(500.0))]),
+            reaches: None,
+            reported: None,
+            // `OctoPrint` reports no fan of the chamber's either, so what is
+            // read is the instance receiving the chamber fans' own command,
+            // its parameter and the duty the adapter's conversion gives.
+            received: vec![
+                CHAMBER_FAN_SET_COMMAND.to_owned(),
+                FAN_PWM_PARAMETER.to_owned(),
+                fan_pwm_of_percent(CHAMBER_FAN_PERCENT).to_string(),
+            ],
+            adjustable: Some("chamber_fan"),
+        },
+        // The hold print's file sets no chamber target and nobody here sets
+        // one, so restoring sends no target — which an instance whose profile
+        // has no heated chamber would refuse — and puts back the fan speed the
+        // operator's own `set_chamber_fan` set just before it, a person's own
+        // setting, which the instance takes and sends.
+        "restore_chamber" => Live {
+            accepted: body(&[]),
+            rejected: as_the_agent(&[]),
+            reaches: None,
+            reported: None,
+            received: vec![
+                CHAMBER_FAN_SET_COMMAND.to_owned(),
+                FAN_PWM_PARAMETER.to_owned(),
+                fan_pwm_of_percent(CHAMBER_FAN_PERCENT).to_string(),
+            ],
+            adjustable: None,
+        },
+        other => panic!("`{other}` is no fan operation"),
     }
 }
 
@@ -1069,20 +1116,22 @@ async fn every_adjustment_applies_the_duration_it_is_given(world: &Composed, pri
     }
     assert_eq!(
         walked.len(),
-        5,
-        "this walk bounded {} adjustments, and the vocabulary declares five: {walked:?}",
+        6,
+        "this walk bounded {} adjustments, and the vocabulary declares six: {walked:?}",
         walked.len()
     );
 }
 
 /// The order a shared machine admits while the print runs: the adjustments,
 /// then pause and resume, then the acknowledgement.
-const WHILE_IT_RUNS: [&str; 8] = [
+const WHILE_IT_RUNS: [&str; 10] = [
     "set_bed_target_c",
     "set_tool_target_c",
     "set_feedrate_factor",
     "set_flowrate_factor",
     "set_fan_percent",
+    "set_chamber_fan",
+    "restore_chamber",
     "pause",
     "resume",
     "acknowledge_failure",

@@ -41,7 +41,8 @@ const fn action_reaching(method: PrinterMethod) -> Option<ActionKind> {
         | PrinterMethod::ReadGcode
         | PrinterMethod::ReadPosition
         | PrinterMethod::PushEvents
-        | PrinterMethod::SendCommand => None,
+        | PrinterMethod::SendCommand
+        | PrinterMethod::SetChamberTargetC => None,
         PrinterMethod::Start => Some(ActionKind::StartPrint),
         PrinterMethod::Pause => Some(ActionKind::Pause),
         PrinterMethod::Resume => Some(ActionKind::Resume),
@@ -51,6 +52,7 @@ const fn action_reaching(method: PrinterMethod) -> Option<ActionKind> {
         PrinterMethod::SetToolTargetC => Some(ActionKind::SetToolTargetC),
         PrinterMethod::SetBedTargetC => Some(ActionKind::SetBedTargetC),
         PrinterMethod::SetFanPercent => Some(ActionKind::SetFanPercent),
+        PrinterMethod::SetChamberFan => Some(ActionKind::SetChamberFan),
     }
 }
 
@@ -68,8 +70,10 @@ const fn action_reaching(method: PrinterMethod) -> Option<ActionKind> {
 /// is — are answered as a recovery refusal where recovery reads them, and the
 /// server's recovery journeys walk them there. The whole-file read the G-code
 /// index is built from is answered as a context that says the index is not
-/// there (`gcode_index`).
-const NOT_YET_CALLED: [PrinterMethod; 9] = [
+/// there (`gcode_index`). The chamber's target is sent only for a print a
+/// chamber command was read for, which needs the push channel this walk does
+/// not drive; the server's chamber journeys walk its refusal there.
+const NOT_YET_CALLED: [PrinterMethod; 10] = [
     PrinterMethod::FileFacts,
     PrinterMethod::FilamentTypes,
     PrinterMethod::PrintedFiles,
@@ -79,6 +83,7 @@ const NOT_YET_CALLED: [PrinterMethod; 9] = [
     PrinterMethod::ReadPosition,
     PrinterMethod::PushEvents,
     PrinterMethod::SendCommand,
+    PrinterMethod::SetChamberTargetC,
 ];
 
 /// The failure induced at every site of this walk.

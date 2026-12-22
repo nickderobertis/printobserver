@@ -408,6 +408,22 @@ Set the fan percentage.
 
 Takes `print_id` (path), `actor` (body), `duration_s` (body, optional), `percent` (body), `reason` (body).
 
+### restore_chamber
+
+Send the chamber's standing target and fan mode again.
+
+`POST /v1/prints/{print_id}/actions/restore_chamber` — answers success, rejected.
+
+Takes `print_id` (path), `actor` (body), `reason` (body).
+
+### set_chamber_fan
+
+Hold the chamber's fans at a percentage.
+
+`POST /v1/prints/{print_id}/actions/set_chamber_fan` — answers success, rejected.
+
+Takes `print_id` (path), `actor` (body), `duration_s` (body, optional), `percent` (body), `reason` (body).
+
 ### acknowledge_failure
 
 Record what was made of a failure event and what should happen next.
@@ -771,6 +787,16 @@ temperature and returns `ActionAnswer`.
 
 `client.set_fan_percent(print_id, percent, reason, duration_s)` requests a fan
 percentage and returns `ActionAnswer`.
+
+#### restore_chamber
+
+`client.restore_chamber(print_id, reason)` sends the chamber's standing target and
+fan mode again and returns `ActionAnswer`.
+
+#### set_chamber_fan
+
+`client.set_chamber_fan(print_id, percent, reason, duration_s)` holds the chamber's
+fans at a percentage and returns `ActionAnswer`.
 
 #### acknowledge_failure
 

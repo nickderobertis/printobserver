@@ -32,7 +32,7 @@ pub const EPOCH_SECONDS: i64 = 1_700_000_000;
 ///
 /// The walk over the vocabulary asserts this is exactly what the contracts
 /// declare, so a variant added there cannot go undriven here.
-pub const ACTION_KINDS: [ActionKind; 11] = [
+pub const ACTION_KINDS: [ActionKind; 13] = [
     ActionKind::Pause,
     ActionKind::Resume,
     ActionKind::Cancel,
@@ -42,6 +42,8 @@ pub const ACTION_KINDS: [ActionKind; 11] = [
     ActionKind::SetToolTargetC,
     ActionKind::SetBedTargetC,
     ActionKind::SetFanPercent,
+    ActionKind::RestoreChamber,
+    ActionKind::SetChamberFan,
     ActionKind::AcknowledgeFailure,
     ActionKind::ClosePrint,
 ];
@@ -59,6 +61,7 @@ pub fn permissive_envelope() -> SafetyEnvelope {
     allowed.insert(Adjustable::ToolTarget { tool: 0 }, Range::new(180.0, 250.0));
     allowed.insert(Adjustable::BedTarget, Range::new(0.0, 80.0));
     allowed.insert(Adjustable::Fan, Range::new(0.0, 100.0));
+    allowed.insert(Adjustable::ChamberFan, Range::new(0.0, 100.0));
     let mut actions = BTreeMap::new();
     for class in [ActorClass::Agent, ActorClass::Operator, ActorClass::System] {
         actions.insert(class, ACTION_KINDS.to_vec());
@@ -165,6 +168,7 @@ impl World {
                 &self.turns
             ))))
         );
+        self.printer.echoes_chamber_commands_to(&core);
         core
     }
 
@@ -234,6 +238,7 @@ impl World {
             Arc::clone(&clock) as Arc<dyn printobserver_core::Clock>,
         );
         agent.attach(&core);
+        printer.echoes_chamber_commands_to(&core);
         let turns = Arc::new(crate::fakes::FakeTurnAuthority::default());
         if authority {
             assert!(

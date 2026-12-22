@@ -13,7 +13,7 @@ naming no print; "still clean" never skips it: [how](reference/common-operations
 
 ## Workflow
 
-1. **Decide from what is in front of you:** event, facts, frame; full context only if needed.
+1. **Decide from what is in front of you:** event, facts, frame; full context if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
    may wait up to 90 s; open each. A repeated capture time is no newer frame, no defect.
@@ -31,7 +31,7 @@ Place first, every check: a part in view off its walls or place, or the image no
 measured `it has moved`, no other fact saying so: pause now, whatever was resumed.
 
 1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
-   or overhang a later check sees sag or curl; nothing else has one. Read the stated flow and fan first, settings, never design;
+   or overhang a later check sees sag or curl, chamber on heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
    change one only for a clear defect its stated value explains, or one the plan calls at odds,
    wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
 2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
@@ -65,7 +65,7 @@ included, with nothing new or worse seen, is no pause; a position not yet advanc
 ## Colour changes
 
 Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
-change, `filament_change_planned_resumed`, names the colour from its layer up. The image line says whether colour is judged on this check, and what to do where not.
+change, `filament_change_planned_resumed`, names the colour from its layer up. Quote a planned change as the line names it, whole. The image line says whether colour is judged on this check, and what to do where not.
 Loose filament left from the change, off the part or a strand reaching its foot, is no
 defect unless over its top, wound round the part or nozzle, or grown since a check after the change's own. Where judged, new layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,

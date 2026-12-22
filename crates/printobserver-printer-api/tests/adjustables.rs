@@ -17,6 +17,7 @@ fn every_adjustable_round_trips_through_its_string() {
         (Adjustable::Flowrate, "flowrate"),
         (Adjustable::BedTarget, "bed_target"),
         (Adjustable::Fan, "fan"),
+        (Adjustable::ChamberFan, "chamber_fan"),
         (Adjustable::ToolTarget { tool: 0 }, "tool_target:0"),
         (Adjustable::ToolTarget { tool: -1 }, "tool_target:-1"),
     ];

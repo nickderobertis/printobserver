@@ -77,6 +77,7 @@ pub mod labelled;
 pub mod printer_state;
 pub mod raw;
 pub mod reported;
+pub mod shown;
 pub mod timestamp;
 
 pub use contract::{

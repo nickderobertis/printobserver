@@ -66,7 +66,7 @@ fn the_redaction_universe_drives_every_method_the_port_declares() {
 const FIXTURE_PORT_WITH_AN_UNDRIVEN_METHOD: &str = r"
 pub trait PrinterPort: Send + Sync {
     fn snapshot(&self) -> BoxFuture<'_, Result<PrinterSnapshot, PrinterError>>;
-    fn set_chamber_target_c(&self, target_c: f64) -> BoxFuture<'_, Result<(), PrinterError>>;
+    fn set_filtration_percent(&self, percent: f64) -> BoxFuture<'_, Result<(), PrinterError>>;
 }
 ";
 
@@ -80,7 +80,7 @@ fn the_check_refuses_a_port_method_the_redaction_universe_does_not_drive() {
             &declared,
             &method_calls(&test_source("journeys/redaction.rs"))
         ),
-        vec!["set_chamber_target_c".to_owned()]
+        vec!["set_filtration_percent".to_owned()]
     );
 }
 
@@ -211,7 +211,7 @@ fn the_check_refuses_an_action_method_the_acting_walk_does_not_drive() {
 
     assert_eq!(
         uncovered(&declared, &method_calls(&test_source("live/acting.rs"))),
-        vec!["set_chamber_target_c".to_owned()]
+        vec!["set_filtration_percent".to_owned()]
     );
 }
 

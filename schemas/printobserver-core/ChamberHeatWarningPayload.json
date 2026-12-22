@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "ChamberHeatCause": {
+      "description": "Why the chamber or the heatbreak is warned about.",
+      "oneOf": [
+        {
+          "const": "target_not_sent",
+          "description": "The file or an actor asked for a chamber target and the host dropped\nit: the printer never received it, and its chamber fans are not\ndriven towards it.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_hot",
+          "description": "The chamber has read 4 °C or more over its standing target for five\nminutes.",
+          "type": "string"
+        },
+        {
+          "const": "heatbreak_hot",
+          "description": "The heatbreak has read 8 °C or more over its own target for five\nminutes.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The chamber or the heatbreak needs a person's attention: written once per\ncause until it clears, and each gives the print's agent a turn at once.",
+  "properties": {
+    "cause": {
+      "$ref": "#/$defs/ChamberHeatCause",
+      "description": "Why."
+    },
+    "chamber_actual_c": {
+      "description": "The chamber's temperature as it was warned about, in degrees Celsius;\nabsent when it read none in the last minute.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heatbreak_actual_c": {
+      "description": "The heatbreak's temperature, likewise.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heatbreak_target_c": {
+      "description": "The heatbreak's own target, as it last reported it.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "What is wrong and how to put it right, for a person, in plain\nsentences.",
+      "type": "string"
+    },
+    "target_c": {
+      "description": "The chamber's standing target, in degrees Celsius; absent when nobody\nset one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "target_sent": {
+      "description": "Whether the printer received that target. Both values are real: a\ntarget the host dropped was never sent.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    }
+  },
+  "required": [
+    "cause",
+    "target_sent",
+    "message"
+  ],
+  "title": "ChamberHeatWarningPayload",
+  "type": "object",
+  "x-event-kind": "chamber_heat_warning"
+}

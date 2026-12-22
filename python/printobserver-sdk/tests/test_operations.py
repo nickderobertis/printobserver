@@ -121,20 +121,23 @@ def test_status_sends_what_it_declares_and_answers_what_was_sent() -> None:
         '_range": true, "value": 1.5}}, "connection": "operational", '
         '"fan_percent": {"out_of_range": true, "value": 1.5}, "feedra'
         'te_factor": {"out_of_range": true, "value": 1.5}, "flowrate_'
-        'factor": {"out_of_range": true, "value": 1.5}, "observed_at"'
-        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": [{"actual'
-        '_c": {"out_of_range": true, "value": 1.5}, "offset_c": {"out'
-        '_of_range": true, "value": 1.5}, "target_c": {"out_of_range"'
-        ': true, "value": 1.5}}]}, "printer_stop": {"cause": "extrude'
-        'r_stall", "held_by": "printer_screen", "nozzle_heater_off": '
-        'true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "ses'
-        'sion": {"close_reason": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
-        'c", "closed_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "cr'
-        'eated_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "harness_'
-        'identity": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "last_tur'
-        'n_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print_id": "'
-        '0198f0a1-2b3c-7d4e-8f90-123456789abc", "session_name": "0198'
-        'f0a1-2b3c-7d4e-8f90-123456789abc"}}'
+        'factor": {"out_of_range": true, "value": 1.5}, "heatbreak": '
+        '{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c'
+        '": {"out_of_range": true, "value": 1.5}, "target_c": {"out_o'
+        'f_range": true, "value": 1.5}}, "observed_at": "0198f0a1-2b3'
+        'c-7d4e-8f90-123456789abc", "tools": [{"actual_c": {"out_of_r'
+        'ange": true, "value": 1.5}, "offset_c": {"out_of_range": tru'
+        'e, "value": 1.5}, "target_c": {"out_of_range": true, "value"'
+        ': 1.5}}]}, "printer_stop": {"cause": "extruder_stall", "held'
+        '_by": "printer_screen", "nozzle_heater_off": true, "since": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "session": {"close_'
+        'reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "closed_at"'
+        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc", "created_at": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "harness_identity": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "last_turn_at": "0198f0a'
+        '1-2b3c-7d4e-8f90-123456789abc", "print_id": "0198f0a1-2b3c-7'
+        'd4e-8f90-123456789abc", "session_name": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc"}}'
     )
 
     with Host(200, answer) as host:
@@ -153,47 +156,50 @@ def test_context_sends_what_it_declares_and_answers_what_was_sent() -> None:
     """`context` sends what it declares and answers what the server sent."""
     answer = json.loads(
         '{"context": {"bounds": {"allowed": {"feedrate": {"max": 1.5,'
-        ' "min": 1.5}}}, "detector": "scoring_nothing_flagged", "inte'
-        'rventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
-        ' "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "appl'
-        'ied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-1234'
-        '56789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "ou'
-        'tcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90'
-        '-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1'
-        '-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "pr'
-        'inter", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "la'
-        'st_resume": {"ago_s": 7, "file_position_advanced": true, "re'
-        'sumed_by": "operator", "resumed_over": {"event_id": "0198f0a'
-        '1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3c-7d4'
-        'e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a1-2b3'
-        'c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f9'
-        '0-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-1'
-        '23456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f'
-        '90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
-        'c", "state": "operational"}, "printer": {"bed": {"actual_c":'
-        ' 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_'
-        'c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "hel'
-        'd_by": "printer_screen", "nozzle_heater_off": true, "since":'
-        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": ['
-        '{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198'
-        'f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "'
-        '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198'
-        'f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ['
-        '"fan_off_over_bridges"], "change_waiting": {"color": "0198f0'
-        'a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "la'
-        'yer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expe'
-        'cted_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_pe'
-        'rcent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "f'
-        'low_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "min'
-        'utes_left": 7, "minutes_to_next_change": 7, "next_change": {'
-        '"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "co'
-        'lor_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_'
-        'mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "ri'
-        'se": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-12'
-        '3456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789ab'
-        'c"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "019'
-        '8f0a1-2b3c-7d4e-8f90-123456789abc"}'
+        ' "min": 1.5}}}, "chamber": {"actual_c": 1.5, "fan": {"mode":'
+        ' "automatic"}, "target_c": 1.5, "target_sent": true}, "detec'
+        'tor": "scoring_nothing_flagged", "heat_warnings": ["target_n'
+        'ot_sent"], "heatbreak": {"actual_c": 1.5, "target_c": 1.5}, '
+        '"interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123'
+        '456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789'
+        'abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", '
+        '"applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90'
+        '-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"'
+        ', "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e'
+        '-8f90-123456789abc", "prior_value": 1.5, "restored_at": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source"'
+        ': "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}'
+        ', "last_resume": {"ago_s": 7, "file_position_advanced": true'
+        ', "resumed_by": "operator", "resumed_over": {"event_id": "01'
+        '98f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3'
+        'c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a'
+        '1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8'
+        'f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "state": "operational"}, "printer": {"bed": {"actua'
+        'l_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "ta'
+        'rget_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall",'
+        ' "held_by": "printer_screen", "nozzle_heater_off": true, "si'
+        'nce": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_event'
+        's": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anythin'
+        'g": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odd'
+        's": ["fan_off_over_bridges"], "change_waiting": {"color": "0'
+        '198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change"'
+        ', "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, '
+        '"expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "f'
+        'an_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.'
+        '5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7,'
+        ' "minutes_left": 7, "minutes_to_next_change": 7, "next_chang'
+        'e": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind"'
+        ': "color_change", "layer": 7, "number": 7, "offset_bytes": 7'
+        ', "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]]'
+        ', "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path":'
+        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc"}'
     )
 
     with Host(200, answer) as host:
@@ -380,10 +386,13 @@ def test_look_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'ction": "operational", "fan_percent": {"out_of_range": true,'
         ' "value": 1.5}, "feedrate_factor": {"out_of_range": true, "v'
         'alue": 1.5}, "flowrate_factor": {"out_of_range": true, "valu'
-        'e": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
-        'bc", "tools": [{"actual_c": {"out_of_range": true, "value": '
-        '1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "tar'
-        'get_c": {"out_of_range": true, "value": 1.5}}]}}'
+        'e": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "'
+        'value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.'
+        '5}, "target_c": {"out_of_range": true, "value": 1.5}}, "obse'
+        'rved_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": ['
+        '{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c'
+        '": {"out_of_range": true, "value": 1.5}, "target_c": {"out_o'
+        'f_range": true, "value": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -442,10 +451,13 @@ def test_printer_look_sends_what_it_declares_and_answers_what_was_sent() -> None
         'ction": "operational", "fan_percent": {"out_of_range": true,'
         ' "value": 1.5}, "feedrate_factor": {"out_of_range": true, "v'
         'alue": 1.5}, "flowrate_factor": {"out_of_range": true, "valu'
-        'e": 1.5}, "observed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
-        'bc", "tools": [{"actual_c": {"out_of_range": true, "value": '
-        '1.5}, "offset_c": {"out_of_range": true, "value": 1.5}, "tar'
-        'get_c": {"out_of_range": true, "value": 1.5}}]}}'
+        'e": 1.5}, "heatbreak": {"actual_c": {"out_of_range": true, "'
+        'value": 1.5}, "offset_c": {"out_of_range": true, "value": 1.'
+        '5}, "target_c": {"out_of_range": true, "value": 1.5}}, "obse'
+        'rved_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "tools": ['
+        '{"actual_c": {"out_of_range": true, "value": 1.5}, "offset_c'
+        '": {"out_of_range": true, "value": 1.5}, "target_c": {"out_o'
+        'f_range": true, "value": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1830,6 +1842,235 @@ def test_set_fan_percent_makes_no_request_when_the_reason_is_empty() -> None:
         client = Client(host.address, ACTOR)
         try:
             client.set_fan_percent("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", 7)
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="a blank reason to be refused")
+
+        equal(host.requests(), 0, describing="what a blank reason sent")
+
+
+def test_restore_chamber_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`restore_chamber` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-1234'
+        '56789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "'
+        'applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-'
+        '123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "a'
+        'ccepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome"'
+        ': "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-12345678'
+        '9abc", "request": {"action": {"action": "pause", "actor": {"'
+        'agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "a'
+        'ctor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-1'
+        '23456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123'
+        '456789abc"}}}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.restore_chamber(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking"
+        )
+        received = host.received()
+
+    equal(received.method, "POST")
+    equal(
+        received.target, "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/restore_chamber"
+    )
+    equal(
+        json.loads(received.body),
+        json.loads(
+            '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
+            '0-123456789abc"}}, "reason": "a generated walk is asking"}'
+        ),
+        describing="what this call sent",
+    )
+    equal(answered, answer, describing="what this call answered")
+
+
+def test_restore_chamber_surfaces_the_policys_own_refusal() -> None:
+    """`restore_chamber` surfaces the policy's own refusal, typed."""
+    refusal = json.loads(
+        '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-1234'
+        '56789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "'
+        'applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-'
+        '123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"'
+        'rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7'
+        'd4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}'
+        ', "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
+        'c", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "request": {"action": {"action": "pause"'
+        ', "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-12345'
+        '6789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3'
+        'c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-'
+        '7d4e-8f90-123456789abc"}}}'
+    )
+
+    with Host(409, refusal) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+            client.restore_chamber(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc", "a generated walk is asking"
+            )
+        except RejectedError as refused:
+            equal(refused.requested, 1.5)
+            equal(refused.allowed, {"min": 0.5, "max": 1.25})
+            truth(
+                isinstance(refused.reason, dict) and "out_of_bounds" in refused.reason,
+                describing="the refusal itself to be carried",
+            )
+            equal(refused.answer, refusal)
+        else:
+            truth(False, describing="the policy's refusal to arrive as one")
+
+
+def test_restore_chamber_makes_no_request_when_the_reason_is_empty() -> None:
+    """`restore_chamber` refuses a call with no reason before it is made."""
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.restore_chamber("0198f0a1-2b3c-7d4e-8f90-123456789abc", "")
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="an absent reason to be refused")
+
+        equal(host.requests(), 0, describing="what an absent reason sent")
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.restore_chamber("0198f0a1-2b3c-7d4e-8f90-123456789abc", "   ")
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="a blank reason to be refused")
+
+        equal(host.requests(), 0, describing="what a blank reason sent")
+
+
+def test_set_chamber_fan_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`set_chamber_fan` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-1234'
+        '56789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "'
+        'applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-'
+        '123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": "a'
+        'ccepted", "executed_at": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome"'
+        ': "succeeded", "print_id": "0198f0a1-2b3c-7d4e-8f90-12345678'
+        '9abc", "request": {"action": {"action": "pause", "actor": {"'
+        'agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "a'
+        'ctor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-1'
+        '23456789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-123'
+        '456789abc"}}}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.set_chamber_fan(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "a generated walk is asking", 7
+        )
+        received = host.received()
+
+    equal(received.method, "POST")
+    equal(
+        received.target, "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/actions/set_chamber_fan"
+    )
+    equal(
+        json.loads(received.body),
+        json.loads(
+            '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
+            '0-123456789abc"}}, "duration_s": 7, "percent": 1.5, "reason"'
+            ': "a generated walk is asking"}'
+        ),
+        describing="what this call sent",
+    )
+    equal(answered, answer, describing="what this call answered")
+
+
+def test_set_chamber_fan_surfaces_the_policys_own_refusal() -> None:
+    """`set_chamber_fan` surfaces the policy's own refusal, typed."""
+    refusal = json.loads(
+        '{"intervention": {"action_id": "0198f0a1-2b3c-7d4e-8f90-1234'
+        '56789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "'
+        'applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-'
+        '123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc",'
+        ' "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_refusal": "0198'
+        'f0a1-2b3c-7d4e-8f90-123456789abc", "record": {"decision": {"'
+        'rejected": {"out_of_bounds": {"adjustable": "0198f0a1-2b3c-7'
+        'd4e-8f90-123456789abc", "allowed": {"max": 1.25, "min": 0.5}'
+        ', "requested": 1.5}}}, "executed_at": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
+        'c", "outcome": "succeeded", "print_id": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "request": {"action": {"action": "pause"'
+        ', "actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc"}}, "reason": "0198f0a1-2b3c-7d4e-8f90-12345'
+        '6789abc"}, "actor": {"agent": {"session_name": "0198f0a1-2b3'
+        'c-7d4e-8f90-123456789abc"}}, "requested_at": "0198f0a1-2b3c-'
+        '7d4e-8f90-123456789abc"}}}'
+    )
+
+    with Host(409, refusal) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+            client.set_chamber_fan(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "a generated walk is asking", 7
+            )
+        except RejectedError as refused:
+            equal(refused.requested, 1.5)
+            equal(refused.allowed, {"min": 0.5, "max": 1.25})
+            truth(
+                isinstance(refused.reason, dict) and "out_of_bounds" in refused.reason,
+                describing="the refusal itself to be carried",
+            )
+            equal(refused.answer, refusal)
+        else:
+            truth(False, describing="the policy's refusal to arrive as one")
+
+
+def test_set_chamber_fan_makes_no_request_when_the_reason_is_empty() -> None:
+    """`set_chamber_fan` refuses a call with no reason before it is made."""
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.set_chamber_fan("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "", 7)
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="an absent reason to be refused")
+
+        equal(host.requests(), 0, describing="what an absent reason sent")
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.set_chamber_fan("0198f0a1-2b3c-7d4e-8f90-123456789abc", 1.5, "   ", 7)
         except NoReasonError:
             pass
         else:
