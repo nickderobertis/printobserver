@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.23.0](https://github.com/nickderobertis/printobserver/compare/v0.22.0...v0.23.0) - 2026-12-22
+
+### Fixed
+
+- *(supervisor)* act on what the server measured, and enlarge the bed's clip corners before a start ([#486](https://github.com/nickderobertis/printobserver/pull/486))
 ## [0.22.0](https://github.com/nickderobertis/printobserver/compare/v0.20.2...v0.22.0) - 2026-12-22
 
 ### Added
