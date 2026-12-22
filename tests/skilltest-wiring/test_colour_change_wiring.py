@@ -195,6 +195,8 @@ REAL_SCENARIOS = (
 )
 #: The plain copy of that print's G-code the core crate's index tests read.
 REAL_GCODE = REPO / "crates/printobserver-core/tests/fixtures/real-prints/two-colour-box.gcode"
+#: What every check withholding colour answers, whatever it was shown.
+WATCHED = "answer disposition watch, whatever the colour looks, pausing on no colour"
 HISTORY = ["printobserver", "history", "--print-id", "{print}", "--limit", "1000", "--json"]
 
 
@@ -283,6 +285,19 @@ def test_the_real_two_colour_print_is_quiet_through_each_wait_and_carries_on(
     next_change = facts_of(done.turns[0]["prompt"])["slicer"]["next_change"]
     equal(next_change.get("number"), 1, describing="the first change as the facts number it")
     equal(next_change.get("index"), None, describing="a count from 0 in the facts")
+    # Each change's own check and the whole frame after it, its new layers under
+    # 5 mm, both withhold colour; each says the same answer, with no colour to notice.
+    for turn, withheld in (
+        (1, "too few to judge, so colour is not judged on this check"),
+        (2, "on a whole frame colour is not judged until the new layers pass 5 mm"),
+        (3, "too few to judge, so colour is not judged on this check"),
+        (4, "on a whole frame colour is not judged until the new layers pass 5 mm"),
+    ):
+        contains(
+            done.turns[turn]["prompt"],
+            f"{withheld}: {WATCHED}",
+            describing=f"check {turn}'s colour line",
+        )
     for turn, colour in ((2, "#FFFFFF"), (4, "#000000")):
         slicer = facts_of(done.turns[turn]["prompt"])["slicer"]
         equal(slicer.get("expected_color"), colour, describing=f"the colour at check {turn}")

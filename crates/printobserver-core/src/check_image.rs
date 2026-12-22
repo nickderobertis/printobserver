@@ -445,8 +445,8 @@ pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> O
     } else if kind == ImageKind::WholeFrame && mm <= WHOLE_FRAME_COLOUR_WATCHED_MM {
         format!(
             "on a whole frame colour is not judged until the new layers pass \
-             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: colour off plan is answered disposition \
-             watch, not paused"
+             {WHOLE_FRAME_COLOUR_WATCHED_MM:.0} mm: answer disposition watch, whatever the \
+             colour looks, pausing on no colour"
         )
     } else {
         judged
