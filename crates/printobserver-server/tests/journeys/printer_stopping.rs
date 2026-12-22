@@ -273,7 +273,14 @@ impl Bench {
 
     /// Step the clock to `minutes` after the journey began, and let the watch
     /// read the machine at that time.
+    ///
+    /// Two reads come first, at the time it is now: a poll that read the
+    /// machine before the journey's last change to it could otherwise read
+    /// the stepped clock and act on what the machine no longer reports. The
+    /// second of them belongs to a poll begun after the first, so whatever
+    /// the step makes due is decided on the machine as the journey left it.
     pub(crate) async fn at_minute(&self, minutes: i64) {
+        self.polled(2).await;
         self.clock.to_minutes(minutes);
         self.polled(3).await;
     }
