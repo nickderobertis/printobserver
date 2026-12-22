@@ -333,6 +333,12 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
 /// to cut a close-up of its edges from.
 pub const NO_SHEET_CLAUSE: &str = "; no sheet was found in it, so nothing in it is dimmed and no close-up of the sheet's edges is shown";
 
+/// What the line of a look at the printer says of panel 3: each of the
+/// sheet's corners as the frame shows it, enlarged, so a pale strand by a
+/// clip — a few grey levels off the sheet and no hue, less than a clear sheet
+/// varies by — is looked at close rather than noticed in a wide view.
+pub const CORNERS_CLAUSE: &str = "; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame, so a strand by a clip is looked at close: however pale, it is a band with edges along the rim, where a clear sheet shows only its own printed marks";
+
 /// What the line of a look at the printer ends with when the sheet's whole
 /// outline was found, and panel 1 is dimmed beyond it.
 pub const DIMMED_CLAUSE: &str = "; panel 1 is dimmed beyond the sheet and its clips, because only what lies on the sheet or its clips counts";
@@ -357,7 +363,7 @@ pub fn sheet_edges_note(reason: &WholeFrameReason, dimmed: bool) -> String {
         NOT_WHOLE_CLAUSE
     };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down{dimming}"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down{CORNERS_CLAUSE}{dimming}"
     )
 }
 

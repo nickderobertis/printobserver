@@ -79,7 +79,7 @@ stop.
 
 ## Starting a print
 
-Check each edge and clip in panel 2; no tool enlarges it. Start only on a clear
+Check each edge and clip in panels 2 and 3; nothing enlarges them. Start only on a clear
 bed of the right sheet, naming its label: textured-pei, bronze or gold;
 smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything

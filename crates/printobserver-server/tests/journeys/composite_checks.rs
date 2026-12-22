@@ -1697,6 +1697,150 @@ async fn looks_at_the_printer(case: &str, file: &str, dimmed: bool) {
     }
 }
 
+/// Where the whitened strand by the right clip lies on the frame its case
+/// derives from clear-04, along the middle of the polygon its case records the
+/// whitening inside.
+const PALE_STRAND: [[f64; 2]; 3] = [[1086.0, 196.0], [1072.0, 226.0], [1058.0, 256.0]];
+
+/// The bed picture a start request's turn is handed — a look at the printer,
+/// naming no print — shows each of the sheet's corners as the frame shows it
+/// in panel 3, at least three times its size in the camera frame, and its line
+/// says so. On the frame whose purge strand by the right clip was whitened,
+/// the strand lies inside the corner view by that clip, and the picture's
+/// pixels there are the frame's own; the recorded clear bed is shown the same
+/// views.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_bed_picture_shows_each_corner_of_the_sheet_enlarged_with_the_pale_strand_in_view() {
+    let pale = "recolour-clear-04-white-purge-strand-2044.jpg";
+    let clear = "clear-02-bed-raised-1921.jpg";
+    let (pale_located, pale_shown, pale_source) = bed_picture(pale).await;
+    let (clear_located, clear_shown, _) = bed_picture(clear).await;
+    for (file, located, shown) in [
+        (pale, &pale_located, &pale_shown),
+        (clear, &clear_located, &clear_shown),
+    ] {
+        assert_eq!(located.corners.len(), 4, "{file}");
+        assert!(
+            located.corner_scale >= 3.0,
+            "{file}: panel 3 at {}",
+            located.corner_scale
+        );
+        assert_eq!(
+            shown.dimensions(),
+            (located.width, located.height),
+            "{file}: the served picture is not the bed picture"
+        );
+    }
+    let names = |located: &printobserver_panels::SheetEdges| {
+        located
+            .corners
+            .iter()
+            .map(|view| (view.name, view.rect))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&pale_located), names(&clear_located));
+    let views: Vec<_> = PALE_STRAND
+        .iter()
+        .map(|point| {
+            let holding: Vec<_> = pale_located
+                .corners
+                .iter()
+                .filter(|view| {
+                    let [_, _, w, h] = view.rect;
+                    let at = [0, 1]
+                        .map(|axis| (point[axis] - view.origin[axis]) * pale_located.corner_scale);
+                    at[0] >= 0.0 && at[1] >= 0.0 && at[0] < f64::from(w) && at[1] < f64::from(h)
+                })
+                .collect();
+            assert_eq!(holding.len(), 1, "{point:?} is in {} views", holding.len());
+            let view = holding[0];
+            assert!(
+                view.corner[0] > 1000.0 && view.corner[1] < 260.0,
+                "{point:?} is in the view of the corner at {:?}, not the one by the right clip",
+                view.corner
+            );
+            // The picture shows the frame there: the strand's own pale grey.
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a point inside the view, checked just above"
+            )]
+            let at = [0, 1].map(|axis| {
+                view.rect[axis]
+                    + ((point[axis] - view.origin[axis]) * pale_located.corner_scale) as u32
+            });
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a recorded point inside the frame"
+            )]
+            let frame = f64::from(pale_source.get_pixel(point[0] as u32, point[1] as u32).0[0]);
+            let picture = f64::from(pale_shown.get_pixel(at[0], at[1]).0[0]);
+            assert!(
+                (picture - frame).abs() < 24.0,
+                "{point:?}: the picture shows {picture} where the frame shows {frame}"
+            );
+            view.name
+        })
+        .collect();
+    assert!(views.windows(2).all(|pair| pair[0] == pair[1]), "{views:?}");
+}
+
+/// Take a look at the printer whose camera serves one recorded start-check
+/// frame, and answer the bed picture as the panels crate locates it, the
+/// picture the server served, and the frame; its line is held to saying what
+/// panel 3 is.
+async fn bed_picture(
+    file: &str,
+) -> (
+    printobserver_panels::SheetEdges,
+    image::GrayImage,
+    image::GrayImage,
+) {
+    let bytes = slice("jar-top-petg.gcode");
+    let shot = frame("bed-clear-check", file);
+    let located = sheet_edges(&SheetEdgesInputs {
+        frame_jpeg: &shot,
+        calibration: None,
+    })
+    .expect("the frame decodes")
+    .expect("the sheet is located in the frame");
+    let journey = Journey::new(INSTALLERS[0], &bytes, 0);
+    journey.octoprint.reports("Operational", JobScript::idle());
+    let camera = Camera {
+        host: ScriptedHost::answering(vec![Scripted::frame(shot.clone())]).await,
+        calibration: Some(committed()),
+        snapshot: true,
+    };
+    let started = journey.start(&camera, 3600, &json!([])).await;
+    let look: Value = presenting(OPERATOR)
+        .get(format!("{}/look", started.server.base_url()))
+        .send()
+        .await
+        .expect("the server answers")
+        .json()
+        .await
+        .expect("JSON");
+    let note = look["image_note"].as_str().unwrap_or_default();
+    assert!(
+        note.contains(
+            "; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame"
+        ),
+        "{file}: {look}"
+    );
+    let shown = image::load_from_memory(
+        &std::fs::read(look["image_path"].as_str().expect("a path"))
+            .expect("the look's image is readable"),
+    )
+    .expect("the look's image decodes")
+    .to_luma8();
+    started.server.stop().await;
+    let source = image::load_from_memory(&shot)
+        .expect("the frame decodes")
+        .to_luma8();
+    (located, shown, source)
+}
+
 /// Wait until a condition holds.
 async fn until(what: &str, mut condition: impl FnMut() -> bool) {
     let deadline = tokio::time::Instant::now() + PATIENCE;

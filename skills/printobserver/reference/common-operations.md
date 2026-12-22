@@ -688,7 +688,8 @@ before a print, between prints and after one — the bed check before a start,
 say. It takes a frame now, keeps it with its look in the printer's own history,
 belonging to no print, and answers at `image_path` that frame, dimmed beyond
 the sheet and its clips where the sheet's whole outline is found, over a
-close-up of the sheet's edges and clips; it waits
+close-up of the sheet's edges and clips and, under that, each of the sheet's
+corners enlarged at least four times; it waits
 on nothing a print's agent is owed, so it never takes an event meant for one,
 and it answers nothing under `arrived`. It is the operator's: a supervision
 turn's credential is refused it. `printobserver image` reads the frame back with
@@ -711,7 +712,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_print
 image_fallback.message: no print is named, so there is no planned toolpath to draw on it
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame, so a strand by a clip is looked at close: however pale, it is a band with edges along the rim, where a clear sheet shows only its own printed marks; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
 image_path: STATE_DIR/check-images/4f-4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4-1280x720-undimmed-sheet-edges.jpg
 job.completion.out_of_range: false
 job.completion.value: 0.42
@@ -1530,7 +1531,9 @@ belonging to no print, and it waits on nothing printobserver's agent is owed,
 so it never takes an event meant for that agent. A look naming the print is
 that agent's to take and would take such an event from it, so it is never
 yours. Open the image at the `image_path` the look answers and judge it
-yourself: the whole frame over a close-up of the sheet's edges and clips.
+yourself: the whole frame over a close-up of the sheet's edges and clips, and
+under that each of the sheet's corners, where its clips stand, enlarged at least
+four times: look at each corner close for a strand, however pale.
 `printobserver image --image-id` with the frame's `frame.id` names the frame
 as the camera gave it.
 
@@ -1542,7 +1545,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_print
 image_fallback.message: no print is named, so there is no planned toolpath to draw on it
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no print is named, so there is no planned toolpath to draw on it, as panel 1; panel 2 under it is a close-up of the sheet's edges and clips at twice that scale, cut from the full frame, each edge unrolled into a strip named by the way it faces, outside up and sheet down; panel 3 under that is each of the sheet's corners, where its clips stand, as the frame shows it at four times panel 1's scale or more, cut from the full frame, so a strand by a clip is looked at close: however pale, it is a band with edges along the rim, where a clear sheet shows only its own printed marks; the sheet's whole outline was not found in it, so sheet a part could sit on is hidden, and this frame cannot show the bed clear; nothing in panel 1 is dimmed
 image_path: STATE_DIR/check-images/4f-4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4-1280x720-undimmed-sheet-edges.jpg
 ```
 
