@@ -19,7 +19,7 @@ use std::time::Duration;
 use printobserver_supervisor_api::TurnRequest;
 use printobserver_types::serde_json::{Value, json};
 
-use crate::printer_stop_fixture::{RECORDED_CONTINUE, RECORDED_STALL};
+use crate::printer_stop_fixture::{NOZZLE_C, RECORDED_CONTINUE, RECORDED_STALL};
 use crate::printer_stopping::{Bench, decided, stall_position};
 use crate::stalling_firmware::MOVE_BYTES;
 use crate::world::{failure_alert, presenting, set};
@@ -38,6 +38,10 @@ const AGENT_REASON: &str = "the agent asked for it";
 
 /// The reason the operator gives for every action.
 const OPERATOR_REASON: &str = "the operator asked for it";
+
+/// What the nozzle reads from the agent's pause on, a few degrees under the
+/// target it printed at.
+const COOLED_C: f64 = NOZZLE_C - 5.0;
 
 /// How long after a resume a print still unmoved is left alone, in seconds.
 const SETTLE_S: i64 = 180;
@@ -408,30 +412,76 @@ async fn the_agents_resume_of_its_own_pause_is_the_agents() {
     );
 }
 
+/// Whether an event is a check that read the nozzle at `actual_c`.
+fn reads_nozzle_at(event: &Value, actual_c: f64) -> bool {
+    event["kind"] == json!("periodic_observation")
+        && event["payload"]["printer"]["tools"][0]["actual_c"]["value"].as_f64() == Some(actual_c)
+}
+
+/// The checks written down that read the nozzle at `actual_c`.
+async fn checks_reading(bench: &Bench, actual_c: f64) -> usize {
+    bench
+        .events("periodic_observation")
+        .await
+        .iter()
+        .filter(|check| reads_nozzle_at(check, actual_c))
+        .count()
+}
+
+/// The looks the agent was handed whose check read the nozzle at `actual_c`.
+fn looks_reading(bench: &Bench, actual_c: f64) -> Vec<TurnRequest> {
+    looks(bench)
+        .into_iter()
+        .filter(|turn| {
+            let event = printobserver_types::serde_json::to_value(&turn.event)
+                .expect("a turn's event is JSON");
+            reads_nozzle_at(&event, actual_c)
+        })
+        .collect()
+}
+
 /// After a person's resume in `OctoPrint` with the file position unchanged,
 /// neither the look nor any scheduled check starts, however many intervals
 /// pass; the look starts the moment the position moves, and the facts it is
 /// handed say who resumed, how long ago, over what, and that it has moved.
+///
+/// A check the server started as the agent's pause was sent reads the print
+/// still printing and may be written down, and handed to the agent, after
+/// the pause is taken; the nozzle reads a few degrees cooler from the pause
+/// on, so only the checks and looks that read the printer after it count.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_resumed_print_is_looked_at_once_it_moves() {
     let bench = Bench::printing(INTERVAL).await;
-    let pause = the_agent_pauses(&bench).await;
-    let observed = bench.events("periodic_observation").await.len();
-    let handed = looks(&bench).len();
+    let paused = bench.as_agent("pause", json!({})).await;
+    assert_eq!(decided(&paused), "accepted", "{paused}");
+    bench.octoprint.tools_read(COOLED_C);
+    bench.state("Paused");
+    bench.polled(3).await;
+    let pause = the_pause_request(&bench).await;
     resumed_in_octoprint(&bench).await;
     bench.until("print_resumed", 1).await;
 
     tokio::time::sleep(INTERVAL * 4).await;
     bench.polled(3).await;
     assert_eq!(
-        bench.events("periodic_observation").await.len(),
-        observed,
-        "a look or a check started before the print moved"
+        checks_reading(&bench, COOLED_C).await,
+        0,
+        "a look or a check started after the pause, before the print moved"
     );
-    assert_eq!(looks(&bench).len(), handed);
+    assert!(looks_reading(&bench, COOLED_C).is_empty());
 
     bench.at(bench.position() + MOVE_BYTES);
-    let turn = looked(&bench, handed + 1).await.remove(handed);
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    let turn = loop {
+        if let Some(turn) = looks_reading(&bench, COOLED_C).into_iter().next() {
+            break turn;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the agent was handed no look once the print moved"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
     let last = last_resume_of(&turn);
     assert_eq!(last["resumed_by"], json!("operator"), "{last}");
     assert_eq!(last["file_position_advanced"], json!(true), "{last}");

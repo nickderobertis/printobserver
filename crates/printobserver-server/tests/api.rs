@@ -122,6 +122,11 @@ mod printer_looking;
 mod printer_stopping;
 #[path = "journeys/reconciling.rs"]
 mod reconciling;
+// The responder binary this journey runs is built only under the feature this
+// crate's own test target is run with.
+#[cfg(feature = "test-responder")]
+#[path = "journeys/recorded_prints.rs"]
+mod recorded_prints;
 #[path = "journeys/recovering.rs"]
 mod recovering;
 #[path = "journeys/refusing.rs"]

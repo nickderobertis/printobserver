@@ -52,7 +52,7 @@ from cases import (
 )
 from jsonschema import Draft202012Validator
 from repo_checks import platforms
-from repo_checks.checks_real_prints import pointer
+from repo_checks.checks_real_prints import pointer, printed_bytes
 from repo_checks.docs import skill_prose
 from repo_checks.model import Repo
 from repo_checks.shell import run, start
@@ -2923,7 +2923,7 @@ def image_probe(harness: str) -> ImageProbeRecord:
     try:
         composite = root / "check-image.jpg"
         size = composed_check_image(
-            refuse_a_pointer(case.gcode.read_bytes(), case.name, case.gcode.name),
+            refuse_a_pointer(printed_bytes(case.directory), case.name, case.gcode.name),
             case.directory / moment.event_image,
             moment.file_position_bytes,
             case.camera_calibration,

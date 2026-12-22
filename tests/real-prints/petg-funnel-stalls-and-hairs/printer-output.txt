@@ -1,0 +1,33 @@
+# Real lines the printer (Prusa CORE One, PETG) sent OctoPrint, in the order they arrived. "Recv: " is OctoPrint's prefix.
+# Lines beginning with # are notes. Times were not recorded for each line.
+
+# First stall: the firmware notices, lowers the bed 50 mm (Z reads 69 at layer height 19) and parks the head. The job still reads "printing".
+Recv: E-motor stall detected
+Recv: X:94.83 Y:74.69 Z:69.00 E:91.75 Count A:17222 B:2046 Z:27824
+Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636
+Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636
+
+# A pause asked for during the stop: OctoPrint goes to "Pausing" and stays there until a person continues at the screen.
+Changing monitoring state from "Printing" to "Pausing"
+
+# The person clears the filament and continues at the screen: the head returns, the pause finishes, and the firmware asks for one of its own.
+Recv: X:202.00 Y:-13.00 Z:69.00 E:41.75 Count A:19200 B:21841 Z:27636
+Recv: X:94.83 Y:74.69 Z:69.00 E:89.75 Count A:17222 B:2046 Z:27824
+Recv: X:92.15 Y:77.17 Z:19.00 E:99.94 Count A:17201 B:1523 Z:7827
+Changing monitoring state from "Pausing" to "Paused"
+Recv: echo:enqueueing "M118 A1 action:pause"
+Recv: // action:pause
+Pausing on request of the printer...
+Recv: X:202.00 Y:211.00 Z:168.00 E:91.94 Count A:41956 B:-914 Z:67179
+
+# Second stall.
+Recv: E-motor stall detected
+Recv: X:75.79 Y:110.00 Z:20.60 E:0.00 Count A:22624 B:8478 Z:8377
+Recv: X:75.79 Y:110.00 Z:70.60 E:-8.00 Count A:18874 B:-3475 Z:28471
+Recv: X:202.00 Y:-13.00 Z:70.60 E:-8.00 Count A:19200 B:21841 Z:28276
+Recv: X:202.00 Y:-13.00 Z:70.60 E:-8.00 Count A:19200 B:21841 Z:28276
+
+# Temperature reports while printing: T nozzle, B bed, X the filament side of the print head, A board; the number after / is the target.
+Recv:  T:251.02/250.00 B:84.95/85.00 X:50.45/36.00 A:52.71/0.00 @:137 B@:73 C@:41.61 HBR@:255
+Recv:  T:250.85/250.00 B:84.91/85.00 X:50.19/36.00 A:52.69/0.00 @:138 B@:75 C@:41.50 HBR@:255
+Recv:  T:248.41/250.00 B:85.39/85.00 X:48.15/36.00 A:53.13/0.00 @:96 B@:66 C@:40.41 HBR@:255

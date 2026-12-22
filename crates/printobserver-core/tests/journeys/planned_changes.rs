@@ -1367,8 +1367,9 @@ fn the_agents_own_pause_is_left_alone_and_its_resume_is_looked_at_at_once() {
 }
 
 /// A pause somebody else made keeps its scheduled checks; a scheduled check
-/// that reads the print printing again before the watch does has seen it carry
-/// on, so the watch owes it no second look.
+/// that reads the print printing again before the watch does leaves it to the
+/// watch, which records the resume and, the print having moved, looks at it
+/// once, and the next check is an interval after that look.
 #[test]
 fn a_pause_somebody_else_made_keeps_its_checks_and_is_looked_at_once() {
     let (world, _, _) = colour_world();
@@ -1393,11 +1394,19 @@ fn a_pause_somebody_else_made_keeps_its_checks_and_is_looked_at_once() {
 
     printing_at(&world, position + 64);
     world.clock.advance(interval);
-    let check = observe(&world);
-    assert_eq!(check.len(), 1);
-    run(&world, check);
+    assert!(
+        observe(&world).is_empty(),
+        "a check ran before the watch recorded the resume"
+    );
+    let look = watch(&world);
+    assert_eq!(look.len(), 1, "the print carried on was not looked at");
+    run(&world, look);
     let checks = world.agent.turns().len();
     assert!(watch(&world).is_empty(), "the watch looked again");
+    assert!(
+        observe(&world).is_empty(),
+        "a check ran inside the interval after the look"
+    );
     assert_eq!(world.agent.turns().len(), checks);
     world.journal.assert_no_violations();
 }

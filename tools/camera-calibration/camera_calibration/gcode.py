@@ -5,12 +5,15 @@ at the frame's layer: the outer walls (`External perimeter`, `Overhang
 perimeter`) of the last layer at a height, or every extrusion of the first
 layer that lays any — the brim included. Arcs are cut into chords of at most
 half a millimetre. The printobserver server reads G-code in its own core; this
-offline tool reads it only to fit a camera.
+offline tool reads it only to fit a camera. A slice named `.xz` is read
+decompressed, as a real-print case carries its largest plates.
 """
 
 from __future__ import annotations
 
+import lzma
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -116,80 +119,99 @@ def _height(text: str, path: Path) -> float:
     return height
 
 
+def _lines(path: Path) -> Iterator[str]:
+    """A slice's lines, decompressed when it is named `.xz`.
+
+    Raises:
+        GcodeError: If a slice named `.xz` is no xz stream.
+    """
+    if path.suffix != ".xz":
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            yield from handle
+        return
+    try:
+        with lzma.open(path, "rt", encoding="utf-8", errors="replace") as handle:
+            yield from handle
+    except lzma.LZMAError as error:
+        msg = f"{path} is named .xz and is no xz stream: {error}"
+        raise GcodeError(msg) from error
+
+
 def parse(path: Path) -> list[Layer]:
     """Every layer of a slice, with its extrusion segments and outer walls.
 
+    A slice named `.xz` is read as the G-code it decompresses to.
+
     Raises:
-        GcodeError: If the file marks no layer.
+        GcodeError: If the file marks no layer, or is named `.xz` and is no xz stream.
     """
     layers: list[Layer] = []
     pending = False
     kind = ""
     x = y = e = 0.0
     relative_axes = relative_e = False
-    with path.open(encoding="utf-8", errors="replace") as handle:
-        for raw in handle:
-            line = raw.strip()
-            if line.startswith(";"):
-                if line == ";LAYER_CHANGE":
-                    pending = True
-                elif line.startswith(";Z:") and pending:
-                    layers.append(Layer(_height(line[3:], path)))
-                    pending = False
-                elif line.startswith(";TYPE:"):
-                    kind = line[6:].strip()
+    for raw in _lines(path):
+        line = raw.strip()
+        if line.startswith(";"):
+            if line == ";LAYER_CHANGE":
+                pending = True
+            elif line.startswith(";Z:") and pending:
+                layers.append(Layer(_height(line[3:], path)))
+                pending = False
+            elif line.startswith(";TYPE:"):
+                kind = line[6:].strip()
+            continue
+        code = line.split(";", 1)[0].strip()
+        head = code.split(" ", 1)[0]
+        match head:
+            case "G0" | "G1" | "G2" | "G3":
+                pass
+            case "G90" | "G91":
+                relative_axes = head == "G91"
                 continue
-            code = line.split(";", 1)[0].strip()
-            head = code.split(" ", 1)[0]
-            match head:
-                case "G0" | "G1" | "G2" | "G3":
-                    pass
-                case "G90" | "G91":
-                    relative_axes = head == "G91"
-                    continue
-                case "M82" | "M83":
-                    relative_e = head == "M83"
-                    continue
-                case "G92":
-                    e = _words(code, path).get("E", e)
-                    continue
-                case _:
-                    continue
-            words = _words(code[len(head) :], path)
-            if relative_axes:
-                nx, ny = x + words.get("X", 0.0), y + words.get("Y", 0.0)
+            case "M82" | "M83":
+                relative_e = head == "M83"
+                continue
+            case "G92":
+                e = _words(code, path).get("E", e)
+                continue
+            case _:
+                continue
+        words = _words(code[len(head) :], path)
+        if relative_axes:
+            nx, ny = x + words.get("X", 0.0), y + words.get("Y", 0.0)
+        else:
+            nx, ny = words.get("X", x), words.get("Y", y)
+        fed = 0.0
+        if "E" in words:
+            if relative_e or relative_axes:
+                fed = words["E"]
+                e += fed
             else:
-                nx, ny = words.get("X", x), words.get("Y", y)
-            fed = 0.0
-            if "E" in words:
-                if relative_e or relative_axes:
-                    fed = words["E"]
-                    e += fed
-                else:
-                    fed = words["E"] - e
-                    e = words["E"]
-            arc = head in ("G2", "G3")
-            if fed > 0 and layers and (arc or (nx, ny) != (x, y)):
-                points = (
-                    _arc(
-                        (x, y),
-                        (nx, ny),
-                        (words.get("I", 0.0), words.get("J", 0.0)),
-                        head == "G2",
-                        path,
-                    )
-                    if arc
-                    else [(nx, ny)]
+                fed = words["E"] - e
+                e = words["E"]
+        arc = head in ("G2", "G3")
+        if fed > 0 and layers and (arc or (nx, ny) != (x, y)):
+            points = (
+                _arc(
+                    (x, y),
+                    (nx, ny),
+                    (words.get("I", 0.0), words.get("J", 0.0)),
+                    head == "G2",
+                    path,
                 )
-                previous = (x, y)
-                for point in points:
-                    segment = (previous[0], previous[1], point[0], point[1])
-                    layers[-1].segments.append(segment)
-                    layers[-1].kinds.append(kind)
-                    if kind in OUTER_WALLS:
-                        layers[-1].outer.append(segment)
-                    previous = point
-            x, y = nx, ny
+                if arc
+                else [(nx, ny)]
+            )
+            previous = (x, y)
+            for point in points:
+                segment = (previous[0], previous[1], point[0], point[1])
+                layers[-1].segments.append(segment)
+                layers[-1].kinds.append(kind)
+                if kind in OUTER_WALLS:
+                    layers[-1].outer.append(segment)
+                previous = point
+        x, y = nx, ny
     if not layers:
         msg = f"{path} marks no layer (`;LAYER_CHANGE` with `;Z:`): no slicer's layered output"
         raise GcodeError(msg)

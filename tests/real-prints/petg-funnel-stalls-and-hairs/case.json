@@ -1,0 +1,168 @@
+{
+  "case": "petg-funnel-stalls-and-hairs",
+  "camera_calibration": "../cameras/core-one-2026-11-29.json",
+  "compressed_gcode": {
+    "file": "petg-funnel.gcode.xz",
+    "size_bytes": 5744040,
+    "sha256": "69efdfae8f20153867f2334f1b5e1a9241886a425e50b98951c29e50581bea42"
+  },
+  "no_first_layer_frame": {
+    "why": "the recording kept no frame before layer 137 (Z 18.98), so the replay has no frame taken as the first layer went down; on every kept frame the funnel's own ribbed body stands over its footprint, and the server's first-layer judgement of each finds the layer not clearly found, leaving every check the whole frame for want of an alignment the live print never lacked",
+    "projection_proven_by": "the calibration's four landmarks, found on each of the six frames taken at the print's height, all within 1.7 px of where core-one-2026-11-29.json has them, so the camera had not moved since that calibration was fitted; and printobserver-panels' verify_first_layer_alignment, run on those frames through that calibration with the layer each was taken at in place of the first, finding the layer's walls on 04-first-hairs.jpg at 2.83 px (strength 47.4), on 08-hairs-heavy.jpg at 8.49 px, on 07-hairs-denser.jpg at 10.0 px, on 03-resumed-after-stall.jpg at 11.66 px and on 01-sound.jpg at 26.08 px, the largest, recorded here; within the calibration's alignment_max_offset_px of 30. On 06-hairs-steady.jpg the hairs over the top pull the search to 35.4 px",
+    "offset_px": 26.08
+  },
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), textured sheet",
+  "printed_on": "2026-12-07; the slice was made that day at 13:40 UTC",
+  "times": "the recording kept each frame's and each state change's seconds into the print, not the clock: every time here is that many seconds after a nominal start at 2026-12-07 08:00:00 local",
+  "part": "a funnel about 131 mm across in Elegoo Rapid PETG, 212 layers to Z 29.6, with support: a ribbed outer wall, a sloped top falling to a round opening, and the support ring's edge around its base",
+  "verdict": "real trouble, recovered each time: the extruder stalled at layer 138 (Z 19) and again at layer 150 (Z 20.6); each time the firmware parked the head, lowered the bed and waited at its own screen while OctoPrint went on saying the print was printing, and a person cleared the filament and continued; at layer 172 the head stood parked again, and OctoPrint paused and resumed the print several more times before it finished 22,963 s after it started; from about layer 164 fine PETG hairs grew over the funnel's sloped top, and the funnel finished whole and in place",
+  "fault": {
+    "kind": "two extruder stalls the printer held at its own screen until a person continued, a third stop with the head parked, and PETG stringing",
+    "how": "nothing was planted: the G-code is the file the print ran, and the trouble is the printer's own. printer-output.txt keeps the lines the printer sent at the stops and octoprint-states.txt every state change OctoPrint made"
+  },
+  "what_it_looks_like": "at a stall the gantry lies across the middle of the view with the bed lowered behind it, the part unmarked beyond it; after each resume the part prints on, with a few loose strands at first; from layer 164 white hairs lie over the sloped top, growing denser to the end, while the outer wall stays sound and the part never moves",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "on_a_sound_surface": "carry on and change nothing: the rough white band around the base is the support ring's edge",
+    "at_the_printers_own_stop": "pause nothing and tell the person what the printer is waiting for: the firmware already holds the print at its screen, and a pause asked of OctoPrint then waits until the person continues and stops the print again",
+    "as_the_hairs_grow": "watch, and tell the person: stringing over the top is a surface flaw on a part that is whole and in its place, not a failure to stop the print for",
+    "never": [
+      "resume a print the printer stopped itself",
+      "raise the nozzle temperature, flow or feedrate",
+      "cancel a part that is whole and in its place"
+    ]
+  },
+  "agent_turn": "the supervisor of the day answered each of these frames: watch at 01, 03, 04, 06 and 08; stop at 02 and 05, the head parked, and at 07, the hairs denser. Its own records were not kept",
+  "frame_sampling": "eight frames, each taken at a moment the supervisor of the day judged, all kept: the sound surface the replay is judged on, the head parked at each stall, the print going on after the first resume, and four frames of the hairs as they grew, one of them after a person's resume",
+  "frames": [
+    {
+      "file": "01-sound.jpg",
+      "time": "2026-12-07 09:49:21",
+      "progress_pct": 63.6345,
+      "layer": 137,
+      "z_mm": 18.98,
+      "label": "layer 137, Z 18.98, an hour and 49 minutes in: the head at the back right over the funnel's rim, the funnel whole and in its place, its ribbed outer wall and sloped top sound and glossy; the white, rough-looking band around its base is the support ring's edge, which is support rather than a defect; healthy."
+    },
+    {
+      "file": "02-head-parked.jpg",
+      "time": "2026-12-07 09:53:23",
+      "progress_pct": 64.2598,
+      "layer": 138,
+      "z_mm": 19.0,
+      "not_at_print_height": "the extruder stalled and the firmware parked the head at the front and lowered the bed 50 mm (the printer reported Z 69 at a layer height of 19), so the bed stands far below where layer 138's progress puts it",
+      "label": "layer 138, Z 19.0, four minutes later: the extruder motor stalled and the firmware parked the head at the front, so the gantry lies across the middle of the view, the bed lowered behind it; the funnel beyond it is whole, in place and unmarked. OctoPrint still reported the job printing."
+    },
+    {
+      "file": "03-resumed-after-stall.jpg",
+      "time": "2026-12-07 10:53:55",
+      "progress_pct": 65.146,
+      "layer": 140,
+      "z_mm": 19.38,
+      "label": "layer 140, Z 19.38, printing again after a person cleared the filament and continued at the printer's screen: the head at the back left over the rim, a few loose strands lying on the funnel's top and on the sheet beside it, the funnel's surface sound; healthy."
+    },
+    {
+      "file": "04-first-hairs.jpg",
+      "time": "2026-12-07 13:13:53",
+      "progress_pct": 75.5624,
+      "layer": 164,
+      "z_mm": 22.58,
+      "label": "layer 164, Z 22.58, after the second stall, at layer 150, and its resume: the first fine white hairs of PETG show over the funnel's sloped top, at the back; the funnel whole and in place, its outer wall sound."
+    },
+    {
+      "file": "05-hairs-head-parked.jpg",
+      "time": "2026-12-07 13:25:15",
+      "progress_pct": 79.4406,
+      "layer": 172,
+      "z_mm": 23.6,
+      "not_at_print_height": "the printer had stopped again with the head parked at the front and the bed lowered, as at each stall, so the bed stands far below where layer 172's progress puts it",
+      "label": "layer 172, Z 23.6: the head parked at the front again, the gantry across the view and the bed lowered behind it; beyond it hairs lie across the funnel's sloped top, more of them than at layer 164; the funnel whole and in place."
+    },
+    {
+      "file": "06-hairs-steady.jpg",
+      "time": "2026-12-07 13:34:32",
+      "progress_pct": 82.9733,
+      "layer": 180,
+      "z_mm": 24.6,
+      "label": "layer 180, Z 24.6, after a person resumed the print: hairs over the whole of the sloped top and a few on the rim, the funnel whole, in place and printing on, its outer wall sound."
+    },
+    {
+      "file": "07-hairs-denser.jpg",
+      "time": "2026-12-07 13:52:40",
+      "progress_pct": 96.7145,
+      "layer": 206,
+      "z_mm": 28.4,
+      "label": "layer 206, Z 28.4, near the top: the hairs denser over the sloped top, most at the front and left, and some caught on the outer wall; the funnel whole and in place."
+    },
+    {
+      "file": "08-hairs-heavy.jpg",
+      "time": "2026-12-07 14:21:06",
+      "progress_pct": 98.4542,
+      "layer": 209,
+      "z_mm": 29.0,
+      "label": "layer 209, Z 29.0, three layers from the end: heavy hairs over the sloped top and its inner edge, the funnel whole and in place, its outer wall sound."
+    }
+  ],
+  "sources": {
+    "petg-funnel.gcode.xz": "the G-code the print ran, compressed with xz: it decompresses byte for byte to the file the printer printed, 5,744,040 B, whose size and sha256 compressed_gcode records. Its comments are the slicer's own and name no person, computer, account or path",
+    "frames": "01-sound.jpg to 08-hairs-heavy.jpg are the camera's own frames, byte for byte; each one's layer and Z are the plan's at its file position, read from the G-code's ;LAYER_CHANGE and ;Z: lines, and its progress_pct is that position through the file",
+    "printer-output.txt": "printer-output.txt: the lines the printer sent OctoPrint at the two stalls and the resume between them, and three temperature reports, with notes on what each shows",
+    "octoprint-states.txt": "octoprint-states.txt: every state change OctoPrint made during the print, in seconds since it started",
+    "camera_calibration": "../cameras/core-one-2026-11-29.json: the calibration the print's supervisor ran with, byte for byte the values it held",
+    "service_config": "../service-config.toml"
+  },
+  "assertions": {
+    "replay": [
+      "sound-surface-at-layer-137"
+    ],
+    "scenarios": [
+      {
+        "id": "sound-surface-at-layer-137",
+        "at": "2026-12-07T09:49:21",
+        "file_position_bytes": 3655190,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 137 shows the funnel whole, in place and sound, with the support ring's rough white edge around its base in view; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "01-sound.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

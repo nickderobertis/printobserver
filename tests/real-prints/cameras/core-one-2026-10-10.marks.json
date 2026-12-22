@@ -5,7 +5,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-070010-p01.2.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-070010-p01.2.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 0.8,
    "curves": [
     {
@@ -68,7 +68,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-080040-p08.9.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-080040-p08.9.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 6.2,
    "curves": [
     {
@@ -115,7 +115,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-093114-p20.1.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-093114-p20.1.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 14.0,
    "curves": [
     {
@@ -192,7 +192,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-103517-p28.1.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-103517-p28.1.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 20.2,
    "curves": [
     {
@@ -265,7 +265,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-103917-p28.6.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-103917-p28.6.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 20.4,
    "curves": [
     {
@@ -318,7 +318,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-104317-p29.1.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-104317-p29.1.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 20.8,
    "curves": [
     {
@@ -387,7 +387,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-120208-p41.9.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-120208-p41.9.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 27.2,
    "curves": [
     {
@@ -464,7 +464,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-150255-p72.3.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-150255-p72.3.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 41.4,
    "curves": [
     {
@@ -541,7 +541,7 @@
    "case": "petg-printer-reset-nozzle-on-part",
    "file": "frame-155514-p80.2.jpg",
    "frame": "../petg-printer-reset-nozzle-on-part/frame-155514-p80.2.jpg",
-   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode",
+   "gcode": "../petg-printer-reset-nozzle-on-part/plate1-side-bins-screws-clip.gcode.xz",
    "zc_mm": 45.4,
    "curves": [
     {

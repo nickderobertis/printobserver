@@ -29,6 +29,7 @@ it.
 | `two-colour-planned-change` | a black-white-black box with two colour changes the G-code plans; each loaded with the planned colour | silent | quiet through each wait; carried on after each change, judging each new colour expected once the part showed | carry on; never pause for a planned change |
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
+| `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; watch the hairs |
 
 Each directory holds one case:
 
@@ -234,6 +235,37 @@ where the file plans black, resuming with no spool record.
   and tool names in the start request replaced by neutral words and the Obico
   alert's raw body re-encoded with its host made `obico-server.invalid`.
 
+## The PETG funnel that stalled and grew hairs
+
+`petg-funnel-stalls-and-hairs` is a real print of 2026-12-07: a PETG funnel,
+212 layers to Z 29.6 with support, on the camera fitted as
+`cameras/core-one-2026-11-29.json`, whose four landmarks lie within 1.7 px of
+it on every kept frame taken at the print's height. Its extruder stalled at
+layer 138 and again at layer 150; each time the firmware parked the head,
+lowered the bed and waited at its own screen while OctoPrint still said
+printing, and a person cleared the filament and continued. From layer 164,
+fine hairs of PETG grew over the funnel's sloped top until it finished.
+
+- Its eight frames are every frame the recording kept, each with the layer
+  and height the plan has at its file position and that position's progress:
+  the sound surface at layer 137, the head parked after the first stall, the
+  print going on after the first resume, four of the hairs as they grew, one
+  of them after a person's resume, and the head parked again at layer 172.
+  Each shows a stage no other case shows. The two of the parked head say
+  `not_at_print_height`.
+- The recording kept seconds into the print rather than the clock, so its
+  times count those seconds from a nominal start at 08:00.
+- `printer-output.txt` keeps the lines the printer sent at the stalls and the
+  resume, and `octoprint-states.txt` every state change OctoPrint made.
+- Its G-code is the file it printed, compressed as `petg-funnel.gcode.xz`.
+- Its one replayed moment is the sound surface at layer 137, with the support
+  ring's rough white edge in view, which must not be paused. It keeps no frame
+  of its first layer, so it records its alignment (`no_first_layer_frame`).
+- The server's journey `recorded_prints` draws every kept frame from a plain
+  copy of the G-code at its recorded layer through that calibration, and shows
+  each parked frame, checked while the printer reports the print paused, as
+  the whole frame.
+
 ## The empty sheets, and the camera checked before a print
 
 `cameras/core-one-2026-11-28-empty-sheets/` holds the frames the camera check
@@ -282,9 +314,21 @@ names each the way it names every other file: by its name, or as
 `spaghetti-debris-warning` and `filament-stall-air-print` print
 `spaghetti-small-nest`'s.
 
+The plates of tens of megabytes are carried compressed with xz, as
+`<name>.gcode.xz`: `petg-spool-jam-air-print`'s and
+`petg-clip-detach-and-stringing-web`'s 37 MB plate, one file printed twice and
+one object, `petg-printer-reset-nozzle-on-part`'s 26 MB plate and
+`petg-funnel-stalls-and-hairs`'s 5.7 MB funnel. Each case's `case.json` records under
+`compressed_gcode` the size and sha256 of the file the printer held, and
+`checks_real_prints.printed_bytes` decompresses it to those bytes, which is
+what the replay serves under the printer's own name; a checkout holding only
+the pointer reads the printed size from that record. So no position, layer or
+plan the replay reads moves, and each plate is about a ninth of its size. The
+camera calibration tool reads a marks file's `.xz` slice the same way.
+
 ## They are in Git LFS, and not downloaded by default
 
-Every G-code, `.jpg`, `.jpeg` and `.png` here is a Git LFS object; every other
+Every G-code, compressed G-code, `.jpg`, `.jpeg` and `.png` here is a Git LFS object; every other
 file is plain. `.lfsconfig` excludes this whole directory from LFS downloads, so
 a clone, a checkout, a pull or a new worktree holds a small pointer for each.
 To read the pictures and the G-code, fetch them on purpose:
@@ -413,4 +457,6 @@ are in its case's history and its images are files of the case
 parameters (`real-prints-operations`); and `service-config.toml` parses with
 every credential redacted (`real-prints-service-config`); and every `replay` names
 its case's scenarios in strictly increasing `at`, with every position required
-present and inside its G-code (`real-prints-replay`).
+present and inside its G-code (`real-prints-replay`). A compressed G-code is
+the one its `compressed_gcode` records, and where the checkout holds its bytes
+they decompress to that size and sha256 (`real-prints-files`).
