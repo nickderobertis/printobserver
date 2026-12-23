@@ -35,8 +35,8 @@ The rules the real-print suite is held to, and why.
   fails the next run rather than passing with an empty record.
 - **A check's calls are the supervisor port's record of them,** each ledger turn's
   `calls`, which `OneHarness` reads off Claude Code's stream-json output. A check
-  is acting when the server recorded it asking for a pause, cancel, resume or any
-  `set-*`, else quiet; its requests run until the next harness run starts, because
+  is acting when the server recorded it asking for a pause, cancel, resume, chamber
+  restore or any `set-*`, else quiet; its requests run until the next harness run starts, because
   a turn that acknowledged nothing by command is acknowledged from its answer once
   its harness exits. A check that runs `look` after acting fails.
 - **The replays run the installer's compaction settings,** `idle_compact_tokens`
@@ -83,6 +83,14 @@ The rules the real-print suite is held to, and why.
   layer, that is not the file's change of that number starting that layer, counted
   from 1 in file order: the live agent of 2026-11-29 called the change at layer 40
   `change 1`.
+- **A scenario's `chamber_report` shows on the terminal every second while the replay
+  stands at it,** after the file's own `M141` target goes out once, and the replay goes
+  on only once the server's context states that reading and target. A chamber command
+  printobserver has OctoPrint send shows as `Send: <line>`, as OctoPrint's terminal
+  shows one, because the server takes a chamber action as done only once it sees that;
+  and a nozzle target the printer was sent holds until the G-code sets another.
+- **A check's `one_correction` is exactly one change to the machine,** of the kinds and
+  ranges it names: a correction order is proven one step a check, never two at once.
 - **A person's resume before a check goes through the real program,** as the
   operator, while the turn before holds the print.
 - **A case's position and time are data,** in `case.json`; `checks_real_prints` and

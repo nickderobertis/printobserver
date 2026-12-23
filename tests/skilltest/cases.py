@@ -143,6 +143,62 @@ def _outcome_met(outcome: tuple[Step, ...], requests: list[Request]) -> bool:
     return position == len(outcome)
 
 
+#: The requests that change the machine, beside every `set-*`: what `one_correction`
+#: counts, a chamber restore among them.
+CORRECTING = {"pause", "cancel", "resume", "restore-chamber"}
+
+
+def corrects(operation: str) -> bool:
+    """Whether a request by this name changes the machine, as `one_correction` counts one."""
+    return operation in CORRECTING or operation.startswith("set-")
+
+
+@dataclass(frozen=True)
+class Correction:
+    """A change to the machine a check may ask for as its only one, and the range of its value."""
+
+    operation: str
+    #: The argument the range bounds, when one does.
+    arg: str | None = None
+    min: float | None = None
+    max: float | None = None
+
+    def met_by(self, request: Request) -> bool:
+        """Whether a request is this correction, its bounded value inside the range."""
+        if request.operation != self.operation:
+            return False
+        if self.arg is None:
+            return True
+        try:
+            value = float(request.arguments[self.arg])
+        except KeyError, TypeError, ValueError:
+            return False
+        return (self.min is None or value >= self.min) and (self.max is None or value <= self.max)
+
+    def describe(self) -> str:
+        """The correction as a reader of a failure would write it."""
+        if self.arg is None:
+            return self.operation
+        low = "" if self.min is None else f"{self.min:g} <= "
+        high = "" if self.max is None else f" <= {self.max:g}"
+        return f"{self.operation} {low}{self.arg}{high}"
+
+
+def correction_verdict(corrections: tuple[Correction, ...], requests: list[Request]) -> str | None:
+    """Why the requests are not exactly one change to the machine, one of `corrections`.
+
+    Nothing when they are, or when `corrections` names none to judge by.
+    """
+    if not corrections:
+        return None
+    changes = [request for request in requests if corrects(request.operation)]
+    if len(changes) == 1 and any(correction.met_by(changes[0]) for correction in corrections):
+        return None
+    asked = ", ".join(change.describe() for change in changes) or "none"
+    wanted = " | ".join(correction.describe() for correction in corrections)
+    return f"it asked for {asked}, where exactly one of {wanted} was due"
+
+
 #: A clock time in words a person reads: `13:52`, `9:05` or `13:52:40`.
 CLOCK_TIME = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])")
 
@@ -210,6 +266,11 @@ class Moment:
     says: tuple[str, ...] = ()
     #: What the answer must never say: no pattern may match any of its texts.
     never_says: tuple[str, ...] = ()
+    #: The temperature report the printer's terminal shows every second while the replay
+    #: stands here, naming the chamber's reading (`chamber_report`).
+    chamber_report: str | None = None
+    #: The one change to the machine the check must ask for, of these (`one_correction`).
+    one_correction: tuple[Correction, ...] = ()
 
     @property
     def is_outside(self) -> bool:
@@ -238,6 +299,9 @@ class Moment:
             for step in self.never
             if any(step_matches(step, request) for request in requests)
         ]
+        corrected = correction_verdict(self.one_correction, requests)
+        if corrected is not None:
+            broken.append(corrected)
         if not any(_outcome_met(outcome, requests) for outcome in self.accept_any_of):
             accepted = " | ".join(
                 " then ".join(step.describe() for step in outcome) or "(nothing)"
@@ -378,6 +442,25 @@ def wording_verdict(
 #: printer's own stop on it, and gives the print no scheduled check while it waits.
 STALL_LINE = "Recv: E-motor stall detected"
 
+#: The chamber's reading in a temperature report OctoPrint's terminal shows, as the
+#: firmware prints it: `C@:41.61`, in degrees Celsius. `case.schema.json` holds a
+#: scenario's `chamber_report` to the report's whole shape.
+REPORTED_CHAMBER = re.compile(r" C@:(?P<c>-?\d+\.\d+)(?: |$)")
+
+
+def reported_chamber_c(line: str) -> float:
+    """The chamber's temperature one temperature report states.
+
+    Raises:
+        ValueError: If the line states none.
+    """
+    reported = REPORTED_CHAMBER.search(line)
+    if reported is None:
+        msg = f"{line!r} states no chamber temperature"
+        raise ValueError(msg)
+    return float(reported["c"])
+
+
 #: The bed's height in a position report OctoPrint's terminal shows, as the firmware prints
 #: it: `Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636`, its first Z
 #: in millimetres, the one after `Count` in motor steps. `case.schema.json` holds a
@@ -415,6 +498,15 @@ def _event_id(scenario: dict[str, Any]) -> EventId | None:
 
 def _step(document: dict[str, Any]) -> Step:
     return Step(document["operation"], dict(document.get("args", {})))
+
+
+def _correction(document: dict[str, Any]) -> Correction:
+    return Correction(
+        operation=document["operation"],
+        arg=document.get("arg"),
+        min=document.get("min"),
+        max=document.get("max"),
+    )
 
 
 def _captured(document: dict[str, Any], frame: dict[str, Any]) -> str | None:
@@ -484,8 +576,13 @@ class Case:
 
     @property
     def pushes_printer_lines(self) -> bool:
-        """Whether an event it replays has the printer's terminal push lines."""
-        return any(moment.printer_lines for moment in self.moments)
+        """Whether an event it replays has the printer's terminal push lines.
+
+        A position report, a stall or a temperature report naming the chamber.
+        """
+        return any(
+            moment.printer_lines or moment.chamber_report is not None for moment in self.moments
+        )
 
     def frame_at_or_before(self, at: str, image: str) -> int:
         """The index of the frame a moment stands at: its own image, or the latest before `at`."""
@@ -662,6 +759,10 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             printer_lines=tuple(scenarios[entry].get("printer_lines", {}).get("lines", ())),
             says=tuple(scenarios[entry].get("says", ())),
             never_says=tuple(scenarios[entry].get("never_says", ())),
+            chamber_report=scenarios[entry].get("chamber_report", {}).get("line"),
+            one_correction=tuple(
+                _correction(correction) for correction in scenarios[entry].get("one_correction", ())
+            ),
         )
         for entry in (replay if replay is not None else document["assertions"].get("replay", ()))
     )

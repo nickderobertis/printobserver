@@ -241,6 +241,41 @@
             }
           }
         },
+        "chamber_report": {
+          "description": "The temperature report the printer's terminal shows every second while the replay stands at this scenario, naming the chamber's reading as the firmware prints it, `C@:<celsius>`: OctoPrint's push socket carries it to the server, which keeps it as the chamber's reading. The first scenario of a replay that names one also has the terminal show the file's own chamber target going out, `Send: M141 S<celsius>`, the first above zero its G-code sets, which the server keeps as the target the chamber is held to; a scenario naming none shows no report, and the server's reading goes stale a minute later. The replay goes on only once the server's context states the chamber at that reading and that target. `recorded` is a line of the case's `printer-output.txt`, verbatim, which `checks_real_prints` holds; `synthetic` is written for a moment the recording kept no report of, in the format the firmware prints. Never on a replay's first entry: no turn holds the print then, so nothing keeps the check from firing before the server has read it.",
+          "type": "object",
+          "required": ["source", "why", "line"],
+          "additionalProperties": false,
+          "properties": {
+            "source": { "enum": ["recorded", "synthetic"] },
+            "why": {
+              "description": "Where the report comes from and what it says of the chamber.",
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "string",
+              "pattern": "^Recv:  T:[0-9]+\\.[0-9]+/[0-9]+\\.[0-9]+ B:[0-9]+\\.[0-9]+/[0-9]+\\.[0-9]+ X:[0-9]+\\.[0-9]+/[0-9]+\\.[0-9]+ A:[0-9]+\\.[0-9]+/[0-9]+\\.[0-9]+ @:[0-9]+ B@:[0-9]+ C@:[0-9]+\\.[0-9]+ HBR@:[0-9]+$"
+            }
+          }
+        },
+        "one_correction": {
+          "description": "The one change to the machine the check must ask for: of every request the server recorded it making that changes the machine — a pause, cancel, resume, chamber restore or any `set-*` — there must be exactly one, and it must be one of these, its `arg`, where one is named, inside `min` and `max`. Judged beside `accept_any_of` and `never`.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["operation"],
+            "additionalProperties": false,
+            "properties": {
+              "operation": { "type": "string" },
+              "arg": { "type": "string" },
+              "min": { "type": "number" },
+              "max": { "type": "number" }
+            },
+            "dependentRequired": { "min": ["arg"], "max": ["arg"] }
+          }
+        },
         "says": {
           "description": "What the answer must say: Python regular expressions, each matched without case against the texts a person reads of the answer — its summary, `did` and `why`, and each request's reason — and each matching at least one of them. `checks_real_prints` holds each to compile.",
           "type": "array",
@@ -323,6 +358,10 @@
         {
           "if": { "properties": { "trigger": { "enum": ["start_request", "outside_supervision"] } } },
           "then": { "not": { "required": ["printer_lines"] } }
+        },
+        {
+          "if": { "properties": { "trigger": { "enum": ["start_request", "outside_supervision"] } } },
+          "then": { "not": { "required": ["chamber_report"] } }
         },
         {
           "if": {

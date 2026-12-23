@@ -414,6 +414,9 @@ class Scenario:
     #: Whether its printer lines are `recorded` or `synthetic`; none when it pushes none.
     printer_lines_source: Literal["recorded", "synthetic"] | None = None
     printer_lines: tuple[str, ...] = ()
+    #: Whether its chamber report is `recorded` or `synthetic`; none when it stands none.
+    chamber_report_source: Literal["recorded", "synthetic"] | None = None
+    chamber_report: str | None = None
     #: The patterns its answer must, and must never, match.
     wording: tuple[str, ...] = ()
 
@@ -435,6 +438,8 @@ class Scenario:
             never=tuple(Step.read(step) for step in raw["never"]),
             printer_lines_source=raw.get("printer_lines", {}).get("source"),
             printer_lines=tuple(raw.get("printer_lines", {}).get("lines", ())),
+            chamber_report_source=raw.get("chamber_report", {}).get("source"),
+            chamber_report=raw.get("chamber_report", {}).get("line"),
             wording=(*raw.get("says", ()), *raw.get("never_says", ())),
         )
 
@@ -811,8 +816,16 @@ def _scenario_findings(case: Case, scenario: Scenario, states: frozenset[str]) -
 
 
 def _printer_line_findings(case: Case, scenario: Scenario) -> Iterator[str]:
-    """Each `recorded` printer line of a scenario that its case's printer output lacks."""
-    if scenario.printer_lines_source != "recorded":
+    """Each `recorded` printer line or chamber report of a scenario its printer output lacks."""
+    recorded = [
+        *(scenario.printer_lines if scenario.printer_lines_source == "recorded" else ()),
+        *(
+            (scenario.chamber_report,)
+            if scenario.chamber_report_source == "recorded" and scenario.chamber_report
+            else ()
+        ),
+    ]
+    if not recorded:
         return
     where = f"{case.name}: scenario {scenario.id}"
     output = case.directory / PRINTER_OUTPUT
@@ -820,7 +833,7 @@ def _printer_line_findings(case: Case, scenario: Scenario) -> Iterator[str]:
         yield f"{where} pushes recorded printer lines, but the case keeps no {PRINTER_OUTPUT}"
         return
     kept = set(output.read_text(encoding="utf-8").splitlines())
-    for line in scenario.printer_lines:
+    for line in recorded:
         if line not in kept:
             yield f"{where} pushes `{line}` as recorded, which is no line of {PRINTER_OUTPUT}"
 
@@ -1199,7 +1212,11 @@ def _replay_findings(case: Case) -> Iterator[str]:
     nothing keeps that check from firing before the server has read them.
     """
     moments = {scenario.id: scenario.at for scenario in case.scenarios}
-    pushing = {scenario.id for scenario in case.scenarios if scenario.printer_lines}
+    pushing = {
+        scenario.id
+        for scenario in case.scenarios
+        if scenario.printer_lines or scenario.chamber_report
+    }
     if case.replay and case.replay[0] in pushing:
         yield (
             f"{case.name}: replay starts with {case.replay[0]}, which pushes printer lines "

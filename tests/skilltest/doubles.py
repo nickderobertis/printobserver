@@ -26,6 +26,7 @@ import json
 import re
 import socket
 import threading
+import time
 import traceback
 import zlib
 from collections.abc import Callable
@@ -352,6 +353,9 @@ CONNECTED = {"connected": {"version": "1.11.8"}}
 AUTH_WAIT_S = 10
 #: How often a socket waiting for lines looks again whether it is still open.
 SOCKET_POLL_S = 0.25
+#: How often the terminal shows its standing temperature report again, as the firmware's
+#: automatic report does: well inside the minute the server holds a reading fresh for.
+REPORT_EVERY_S = 1.0
 #: The websocket opcodes the socket reads and writes.
 TEXT_OPCODE = 0x1
 CLOSE_OPCODE = 0x8
@@ -401,16 +405,36 @@ class Terminal:
 
     #: The messages pushed and not yet written, each one `current` message's lines.
     unsent: list[list[str]] = field(default_factory=list)
-    #: Every line written to a socket, in order.
+    #: Every line written to a socket, in order, the standing report's showings left out.
     sent: list[str] = field(default_factory=list)
     #: How many sockets are open now.
     open_sockets: int = 0
+    #: The temperature report the terminal shows every `REPORT_EVERY_S` while it stands.
+    report: str | None = None
+    #: How many times a socket has shown the standing report.
+    reports_written: int = 0
     changed: threading.Condition = field(default_factory=threading.Condition)
 
     def push(self, lines: tuple[str, ...]) -> None:
         """Push lines, in one message, to the socket open now or the next to open."""
         with self.changed:
             self.unsent.append(list(lines))
+            self.changed.notify_all()
+
+    def echo(self, line: str) -> None:
+        """Show a line OctoPrint sent the printer, as its terminal shows one: `Send: <line>`."""
+        self.push((f"Send: {line}",))
+
+    def stand_report(self, line: str | None) -> None:
+        """Show this temperature report from now on, every `REPORT_EVERY_S`; none for nothing."""
+        with self.changed:
+            self.report = line
+            self.changed.notify_all()
+
+    def report_written(self) -> None:
+        """Note the standing report shown once more."""
+        with self.changed:
+            self.reports_written += 1
             self.changed.notify_all()
 
     def take(self, timeout_s: float) -> list[str] | None:
@@ -476,10 +500,21 @@ def serve_push_socket(
 
     threading.Thread(target=read_until_closed, daemon=True).start()
     terminal.opened(+1)
+    reported_at = 0.0
     try:
         while not ended.is_set() and not stopped.is_set():
             lines = terminal.take(SOCKET_POLL_S)
+            report = terminal.report
             if lines is None:
+                if report is None or time.monotonic() - reported_at < REPORT_EVERY_S:
+                    continue
+                message = {"current": {"logs": [report], "messages": []}}
+                try:
+                    connection.sendall(server_frame(TEXT_OPCODE, json.dumps(message).encode()))
+                except OSError:
+                    return
+                reported_at = time.monotonic()
+                terminal.report_written()
                 continue
             message = {"current": {"logs": lines, "messages": []}}
             try:
@@ -559,6 +594,9 @@ class Timeline:
     waiting_at: int | None = None
     #: The printer's terminal, which a case pushing printer lines opens a push socket on.
     terminal: Terminal = field(default_factory=Terminal)
+    #: The nozzle target the printer was last sent and where the job stood then: it holds
+    #: until the G-code sets another past that point.
+    tool_target: HeaterTarget | None = None
 
     def __post_init__(self) -> None:
         """Read the heater commands and capture times once, and stand at the first event."""
@@ -851,7 +889,7 @@ class Timeline:
             if not self.moment.printer_state.answers:
                 return JsonAnswer(503, {"error": "the printer's serial port is gone"})
             position = self.position()
-            tool = Heaters.at(self.heaters.tool, position)
+            tool = self._tool_target_at(position)
             bed = Heaters.at(self.heaters.bed, position)
             printer: PrinterDocument = {
                 "state": {
@@ -876,6 +914,20 @@ class Timeline:
         """Take a job command the machine has obeyed."""
         with self.lock:
             self.paused = paused
+
+    def _tool_target_at(self, position: int) -> float:
+        """The nozzle target at a file position: one the printer was sent, until the file's next."""
+        held = self.tool_target
+        if held is not None and not any(
+            held.position < command.position <= position for command in self.heaters.tool
+        ):
+            return held.target_c
+        return Heaters.at(self.heaters.tool, position)
+
+    def set_tool_target(self, target_c: float) -> None:
+        """Take a nozzle target the printer was sent, where the job stands now."""
+        with self.lock:
+            self.tool_target = HeaterTarget(self.position(), target_c)
 
 
 class _Quiet(BaseHTTPRequestHandler):
@@ -1041,10 +1093,15 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                 case "/api/job", _:
                     self.answer_json(400, {"error": "Unknown job command"})
                     return
-                case "/api/printer/command", {"commands": [str(), *_]}:
-                    pass
-                case "/api/printer/command", {"command": str(), "parameters": dict()}:
-                    pass
+                case "/api/printer/command", {"commands": [str(), *_] as lines}:
+                    for line in lines:
+                        timeline.terminal.echo(line)
+                case "/api/printer/command", {"command": str(line), "parameters": dict(given)}:
+                    timeline.terminal.echo(line % given)
+                case "/api/printer/command", {"command": str(line)}:
+                    timeline.terminal.echo(line)
+                case "/api/printer/chamber", {"command": "target", "target": int() | float() as c}:
+                    timeline.terminal.echo(f"M141 S{c:g}")
                 case "/api/printer/printhead", {"command": "feedrate", "factor": int() | float()}:
                     pass
                 case "/api/printer/printhead", {"command": "jog", "z": int() | float()}:
@@ -1059,6 +1116,11 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     pass
                 case "/api/printer/tool", {"command": "flowrate", "factor": int() | float()}:
                     pass
+                case "/api/printer/tool", {
+                    "command": "target",
+                    "targets": {"tool0": int() | float() as target_c},
+                }:
+                    timeline.set_tool_target(float(target_c))
                 case "/api/printer/tool", {"command": "target", "targets": dict()}:
                     pass
                 case "/api/printer/bed", {"command": "target", "target": int() | float()}:
@@ -1067,7 +1129,8 @@ def octoprint(timeline: Timeline, api_key: str) -> ThreadingHTTPServer:
                     "/api/printer/command"
                     | "/api/printer/printhead"
                     | "/api/printer/tool"
-                    | "/api/printer/bed",
+                    | "/api/printer/bed"
+                    | "/api/printer/chamber",
                     _,
                 ):
                     self.answer_json(400, {"error": "Unknown printer command"})
