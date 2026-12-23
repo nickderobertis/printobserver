@@ -46,6 +46,9 @@ use crate::supervisor::Supervisor;
 
 /// How long a command this supervisor sent is waited for on the host's
 /// terminal, so that its own line is not taken for somebody else's.
+///
+/// A wait for something a real socket delivers, so it is measured on the
+/// host's own clock rather than the one supervision is driven by.
 const OWN_SEEN_FOR: Duration = Duration::from_secs(30);
 
 /// One setting a resume may put back beside the chamber's.
@@ -114,8 +117,8 @@ struct Expected {
     setting: Setting,
     /// To what.
     value: f64,
-    /// When it stops being waited for.
-    until: Duration,
+    /// When, on the host's own clock, it stops being waited for.
+    until: std::time::Instant,
 }
 
 /// A command a resume sent, waiting for the host's terminal to say what
@@ -253,7 +256,7 @@ impl Supervisor {
     /// Say that printobserver is about to send one setting, which its own
     /// line on the host's terminal is then read as.
     pub(crate) fn expect_setting(&self, setting: Setting, value: f64) {
-        let until = self.clock().elapsed() + OWN_SEEN_FOR;
+        let until = std::time::Instant::now() + OWN_SEEN_FOR;
         self.standing().expected.push(Expected {
             setting,
             value,
@@ -432,7 +435,7 @@ impl Supervisor {
             return Ok(());
         };
         {
-            let now = self.clock().elapsed();
+            let now = std::time::Instant::now();
             let mut held = self.standing();
             held.expected.retain(|expected| expected.until >= now);
             if let Some(at) = held.expected.iter().position(|expected| {

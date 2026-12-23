@@ -89,6 +89,11 @@ const HEAT_POLL: Duration = Duration::from_millis(500);
 
 /// How long a speed this supervisor sent is waited for on the host's terminal,
 /// so that its own `M220` is not taken for somebody else's.
+///
+/// A wait for something a real socket delivers, so it is measured on the
+/// host's own clock rather than the one supervision is driven by: a bounded
+/// slow-down's minute passing is no reason to read its own line as anybody
+/// else's.
 const OWN_SPEED_SEEN_FOR: Duration = Duration::from_secs(30);
 
 /// The tool the rule follows: the one the file's targets are read for.
@@ -490,8 +495,9 @@ pub(crate) struct NozzleWatch {
     /// print.
     followed_mark: BTreeMap<PrintId, u64>,
     /// The speeds, in whole percent, this supervisor sent and has not yet seen
-    /// go out on the host's terminal, each with when it stops waiting.
-    own_speeds: Vec<(i64, Duration)>,
+    /// go out on the host's terminal, each with when, on the host's own clock,
+    /// it stops waiting.
+    own_speeds: Vec<(i64, std::time::Instant)>,
 }
 
 /// The material a start's check read off the spool on tool 0.
@@ -793,7 +799,7 @@ impl Supervisor {
     /// Note a speed this supervisor is about to send, which its own `M220` on
     /// the host's terminal is then read as.
     pub(crate) fn expect_own_speed(&self, factor: f64) {
-        let until = self.clock().elapsed() + OWN_SPEED_SEEN_FOR;
+        let until = std::time::Instant::now() + OWN_SPEED_SEEN_FOR;
         self.nozzle_watch()
             .own_speeds
             .push((whole_percent(factor), until));
@@ -861,7 +867,7 @@ impl Supervisor {
     /// record could not be written.
     pub(crate) async fn note_speed_on_terminal(&self, percent: f64) -> Result<(), CoreError> {
         let whole = whole_percent(percent / 100.0);
-        let now = self.clock().elapsed();
+        let now = std::time::Instant::now();
         {
             let mut watch = self.nozzle_watch();
             watch.own_speeds.retain(|(_, until)| *until >= now);
