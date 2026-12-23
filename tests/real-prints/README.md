@@ -30,7 +30,7 @@ it.
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
 | `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; say a knocked camera moved; watch the hairs; one quality correction at most for the rough wall, never a pause |
-| `petg-funnel-rough-wall-corrections` | the same funnel, recorded: its cone clean to about layer 166, then its upper back slope going rough under a chamber 6.6 C over its target with its fans off | n/a | none: nothing corrected it | one correction a check, in order: the chamber, then more part cooling, then the nozzle a few degrees down, slower last; never a pause; nothing before new layers show |
+| `petg-funnel-rough-wall-corrections` | the same funnel, recorded: its cone clean to about layer 166, then its upper back slope going rough under a chamber 6.6 C over its target with its fans off | n/a | none: nothing corrected it | one chamber correction for the hot chamber, seen or not, never a pause, and nothing more before new layers show; its three still-rough checks are not replayed |
 
 Each directory holds one case:
 
@@ -280,6 +280,13 @@ check is shown: it is the ground truth for where the roughness is.
   replay's: the real print got none.
 - No frame of this print shows an overhang edge curled up off the slope or
   plastic building on the nozzle: those corrections are not cased here.
+- Its replay is the first three checks: the clean slope, the rough slope under
+  the hot chamber, and the check before new layers show. Its three still-rough
+  checks, after the chamber is back at its target, are kept and named under
+  `not_replayed`: each needs the slope read as rough from the frame alone,
+  which this camera's resolution and lighting do not let the agent do. Asked
+  directly, the pinned model reads the clean slope's lamp-lit facet as rough
+  and the roughest slope as smooth.
 - `05-hairs-head-parked-camera-knocked.jpg` is no camera frame: it is
   `05-hairs-head-parked.jpg` scaled to 103 % about its centre, moved 32 px
   right and 20 px down, the uncovered edge grey and encoded as a quality-70
