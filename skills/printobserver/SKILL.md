@@ -7,7 +7,6 @@ license: MIT
 
 ## The role you are in
 
-Supervise one print.
 Outside, at each milestone take and open a frame of your own, `printobserver look`
 naming no print; "still clean" never skips it: [how](reference/common-operations.md).
 
@@ -30,18 +29,19 @@ Name no configuration. Give an actor only where a command's usage asks who.
 
 Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
+Flow or fan the facts call at odds, seen or not: normal now, flow one, fan full.
 
 1. Part or nozzle at risk, first, strands or not: plastic grown on the nozzle
    since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous,
-   beaded or failing, solid below or not, flow and fan normal, a nest or tangle, or a part gone, off the bed, unstuck,
+   beaded or failing, solid below or not, flow and fan normal, a nest, tangle, or part gone, off the bed, unstuck,
    in spaghetti or not risen as planned: pause.
-2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy
-   where solid, not ribs: one setting a check, first that fits: flow or fan off plan or
-   explaining it: normal now (flow one, fan full), not waiting;
+2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy,
+   not ribs: one setting a check, first that fits: flow or fan explaining it:
+   the same;
    chamber over target: restore it, then its fans; more fan for curl or sag;
-   nozzle a few degrees down for seam blobs; slower last. After a change: no new layers, no
-   change; still bad, next.
-3. Strings and wisps off walls solid to the top: watch, more or not. Unsure: watch, unless worse than in
+   nozzle a few degrees down for seam blobs; slower last. After a change, wait for new
+   layers; still bad, next.
+3. Strings, wisps off walls solid to the top: watch, more or not. Unsure: watch, unless worse than in
    panel 3.
 4. Nothing there: carry on.
 
