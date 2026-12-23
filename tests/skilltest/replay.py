@@ -1977,7 +1977,9 @@ class Replay:
         resumed = timeline.paused and upcoming.printer_state == "printing"
         if upcoming.person_resumed_over is not None:
             self._person_resumes_over(upcoming.person_resumed_over)
-        elif resumed:
+        elif resumed and upcoming.resumed_before_s is None:
+            # A resume the recording places just before the alert is made there,
+            # by `_operator_resumed_before`, rather than here at the pause.
             self._operator_resumes()
         ended = instant(timeline.moment.at)
         with timeline.lock:
@@ -2107,7 +2109,8 @@ class Replay:
 
         Both go through the real program as the operator's, while the turn that ended
         still holds the print, and the job stands where it stood until the event: a
-        print resumed this recently has not moved yet.
+        print resumed this recently has not moved yet. A print already paused, by the
+        detector or a turn, is only resumed: the person cleared what paused it.
         """
         print_id = self._print_id()
         if not self.timeline.paused:

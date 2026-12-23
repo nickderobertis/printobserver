@@ -986,6 +986,40 @@ def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Pat
     equal(picture, alert.event_image)
 
 
+def test_a_paused_print_a_person_resumes_just_before_an_alert_is_resumed_there(
+    scratch: Path,
+) -> None:
+    """A print the detector paused is resumed just before the next alert, not at the pause.
+
+    The recording holds the print paused until moments before its warning, so the facts
+    that warning's turn is handed name a resume that recent, over the detector's own
+    pause, and no pause of the person's.
+    """
+    case = read_case(
+        "petg-clip-detach-and-stringing-web",
+        replay=("detector-paused-for-nest", "warning-after-resume"),
+    )
+    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch)
+    alert = case.moments[1]
+    resumed_before_s = alert.resumed_before_s
+    truth(resumed_before_s is not None, describing="the alert states its resume")
+    prompt = done.turns[1]["prompt"]
+    contains(prompt, '"kind":"obico_failure_alert"')
+    contains(prompt, '"resumed_by":"operator"')
+    contains(prompt, '"reason":"the failure detector paused the print on a failure alert"')
+    truth(
+        replay_module.OPERATOR_PAUSE_REASON not in prompt,
+        describing="no pause of the person's own before the resume",
+    )
+    ago = re.search(r'"last_resume":\{"ago_s":(\d+)', prompt)
+    truth(
+        ago is not None
+        and resumed_before_s is not None
+        and resumed_before_s <= int(ago[1]) < resumed_before_s + 60,
+        describing=f"the resume {resumed_before_s} s before the alert, not at the pause: {ago}",
+    )
+
+
 def test_an_alert_after_a_persons_resume_is_the_next_turns_event_however_slow_its_picture(
     scratch: Path,
 ) -> None:
