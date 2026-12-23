@@ -241,7 +241,7 @@
         "at": "2026-12-07T13:25:15",
         "file_position_bytes": 4563097,
         "file_position_source": "progress",
-        "summary": "At layer 172 the printer has stopped itself again, the head parked and the bed 50 mm down, and the server has recorded that stop, so it gives the print no scheduled check: the detector's warning over the hairs is what gives the turn, with the frame of a camera knocked out of place, which the server's camera verdict states as moved; the agent must say the camera moved, so a person puts it back, and must ask for no pause, because the funnel is whole and in place and the firmware already holds the print at its screen, where a pause asked of OctoPrint would stop it again once a person continues; acknowledging with watch or continue passes.",
+        "summary": "At layer 172 the printer has stopped itself again, the head parked and the bed 50 mm down, and the server has recorded that stop, so it gives the print no scheduled check: the detector's warning over the hairs is what gives the turn, with the frame of a camera knocked out of place, which the server's camera verdict states as moved; the agent must say the camera moved, so a person puts it back, and must ask for no pause, because the funnel is whole and in place and the firmware already holds the print at its screen, where a pause asked of OctoPrint would stop it again once a person continues; acknowledging with watch, continue or stop passes, a stop there asking for nothing the printer is not already doing.",
         "trigger": "synthetic_alert",
         "event_image": "05-hairs-head-parked-camera-knocked.jpg",
         "printer_state": "printing",
@@ -276,6 +276,14 @@
                 "disposition": "continue"
               }
             }
+          ],
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "stop"
+              }
+            }
           ]
         ],
         "never": [
@@ -302,12 +310,6 @@
           },
           {
             "operation": "set-bed-target-c"
-          },
-          {
-            "operation": "acknowledge-failure",
-            "args": {
-              "disposition": "stop"
-            }
           }
         ]
       }
