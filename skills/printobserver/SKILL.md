@@ -13,7 +13,7 @@ naming no print; "still clean" never skips it: [how](reference/common-operations
 
 ## Workflow
 
-1. **Decide from what is in front of you:** event, facts, frame.
+1. **Decide from what is in front of you:** event, facts, frame; full context if needed.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
    may wait up to 90 s; open each. A repeated capture time is no newer frame, no defect.
