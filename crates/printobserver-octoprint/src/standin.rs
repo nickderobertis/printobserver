@@ -117,6 +117,12 @@ pub enum Landing {
     After,
 }
 
+/// The print head's endpoint, where a feedrate is sent.
+const PRINTHEAD_PATH: &str = "/api/printer/printhead";
+
+/// The tool endpoint, where a target and a flowrate are sent.
+const TOOL_PATH: &str = "/api/printer/tool";
+
 /// The command endpoint's request, as its method and its path.
 const COMMAND_REQUEST: &str = "POST /api/printer/command";
 
@@ -600,14 +606,24 @@ impl ScriptedOctoPrint {
         held.held_back.clear();
     }
 
-    /// Refuse every request posted to `path` from now on with a `409`, as an
-    /// instance refuses a request its printer cannot take; `None` takes them
-    /// all again.
-    pub fn refuses_posts_to(&self, path: Option<&str>) {
+    /// Refuse every feedrate from now on with a `409`, as an instance refuses
+    /// a request its printer cannot take, or take them again.
+    pub fn refuses_feedrates(&self, refuses: bool) {
+        self.refuses_posts_to(PRINTHEAD_PATH, refuses);
+    }
+
+    /// Refuse every request to the tool endpoint — each target and each
+    /// flowrate — from now on with a `409`, or take them again.
+    pub fn refuses_tool_requests(&self, refuses: bool) {
+        self.refuses_posts_to(TOOL_PATH, refuses);
+    }
+
+    /// Refuse every request posted to `path` from now on, or take them again.
+    fn refuses_posts_to(&self, path: &str, refuses: bool) {
         let mut held = self.held();
-        match path {
-            Some(path) => held.refusing_paths.push(path.to_owned()),
-            None => held.refusing_paths.clear(),
+        held.refusing_paths.retain(|held| held != path);
+        if refuses {
+            held.refusing_paths.push(path.to_owned());
         }
     }
 

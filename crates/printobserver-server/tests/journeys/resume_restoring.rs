@@ -897,7 +897,7 @@ async fn a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold()
             "the first move's speed"
         );
         if case == "refused" {
-            bench.octoprint.refuses_posts_to(Some("/api/printer/tool"));
+            bench.octoprint.refuses_tool_requests(true);
         }
         let restored_before = bench.events("resume_restored").await.len();
         bench.at(to).await;
@@ -1055,10 +1055,8 @@ async fn a_speed_or_nozzle_that_did_not_reach_the_printer_is_never_sent() {
         stopped(&bench, Route::Octoprint, at).await;
         carried_on(&bench, Route::Octoprint, at).await;
         match (blocked, how) {
-            ("speed", "refused") => bench
-                .octoprint
-                .refuses_posts_to(Some("/api/printer/printhead")),
-            ("nozzle", "refused") => bench.octoprint.refuses_posts_to(Some("/api/printer/tool")),
+            ("speed", "refused") => bench.octoprint.refuses_feedrates(true),
+            ("nozzle", "refused") => bench.octoprint.refuses_tool_requests(true),
             ("speed", _) => bench.octoprint.holds_back_commands("M220"),
             _ => bench.octoprint.holds_back_commands("M104"),
         }

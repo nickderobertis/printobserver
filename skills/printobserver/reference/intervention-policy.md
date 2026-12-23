@@ -118,13 +118,21 @@ under way. "Stops the printer makes by itself" below says when each applies:
   resume did not say a person approved it. It carries `stop_event_id`. Ask
   again once a person has, saying so.
 
-One more refuses a resume:
+Two more refuse a resume:
 
 - `print_not_resumable` — a recovery action was executed while the print was
   paused. The head moved, and the printer restores no position on resume, so
   the rest of the layer would print at the wrong height. It carries
   `recovery_event_id`, the recovery's own executed event that made it so. Cancel
   the print instead.
+- `nozzle_not_ready` — an operator's resume of a print whose nozzle is cold,
+  under a pause the firmware is not known to hold itself: nothing would warm
+  the nozzle before the head moves, and nobody here knows the head is clear of
+  the part. Nothing is sent and the print stays paused. It carries `nozzle_c`,
+  what the nozzle reads, `target_c`, the target the print starts again with —
+  each null when not known — and a `message` saying, in order, to look at the
+  printer, see that the nozzle is clear of the part, warm it, purge, and ask
+  again. "The check before a resume" below says when it applies.
 
 Four more belong to the filament ledger. The first three refuse a start the
 filament check objected to, and the fourth a spool command the ledger could not
@@ -210,9 +218,9 @@ A bounded intervention that runs out while its print is stopped or paused —
 or resumed and not yet moving — sends **nothing** to the printer, whatever it
 changed: the print starts again as it stopped, such as at 80% and 240 C, which
 belong together. Once the file position moves on, each one that ran out is
-ended, and what is put back is what stands by then
-(`a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold` in
-`crates/printobserver-server/tests/journeys/resume_restoring.rs`).
+ended, and what is put back is what stands by then. The resume-restore
+journeys in `crates/printobserver-server/tests/journeys/resume_restoring.rs`
+drive it through the real server.
 
 If the restoration is refused — by the policy or by the machine — the
 intervention is **settled** rather than left active, because the expiry did
@@ -628,14 +636,9 @@ and the one to be put back. A hotter nozzle is never refused as cold. The
 chamber is ready at no more than 4 °C over its standing target, and is only
 ever named, never a reason to hold back.
 
-printobserver sends no heat before a resume. One more refusal belongs to it:
-
-- `nozzle_not_ready` — an operator's resume of a print whose nozzle is cold,
-  under a pause the firmware is not known to hold itself, so nothing would warm
-  the nozzle before the head moves and nobody here knows the head is clear of
-  the part. Nothing is sent and the print stays paused. It carries `nozzle_c`,
-  `target_c` and a `message` saying, in order, to look at the printer, see that
-  the nozzle is clear of the part, warm it, purge, and ask again.
+printobserver sends no heat before a resume. An operator's resume of a cold
+nozzle under a pause the firmware is not known to hold itself is refused
+`nozzle_not_ready` instead, as "What a rejection carries" above says.
 
 The firmware is known to hold its own pause when, in this pause, `M601` was
 seen going out and the firmware answered `// action:pause`, and `OctoPrint`'s
