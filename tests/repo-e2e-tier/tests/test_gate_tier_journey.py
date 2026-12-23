@@ -445,6 +445,7 @@ def test_the_affected_rust_report_is_over_every_crate_when_the_change_reaches_on
     contains(output, "coverage: over the projects the change since")
     contains(output, "printobserver-vision-api/src/lib.rs", describing="the Rust report")
     truth("rust lines not measured" not in output, describing=f"a Rust total in:\n{output}")
+    contains(output, "and every crate, because it reaches one")
     contains(output, "printobserver-octoprint/src/", describing="a crate the change did not reach")
 
 

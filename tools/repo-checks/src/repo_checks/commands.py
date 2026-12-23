@@ -475,6 +475,8 @@ def measured_for(repo: Repo, tier: str) -> Measured:
     if reached is None or gate_tier.reaches_a_crate(declared, reached, narrowed):
         rust = tuple(project.root for project in side if checks_graph.RUST in project.tags)
     reason = scope.reason if narrowed is None else f"{scope.reason}, only {narrowed}'s side"
+    if reached is not None and rust:
+        reason = f"{reason}, and every crate, because it reaches one"
     return Measured(rust=rust, python=measured_sources(repo, graph), reason=reason)
 
 
