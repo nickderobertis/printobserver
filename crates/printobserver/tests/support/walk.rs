@@ -280,6 +280,13 @@ fn ordered(world: &World) -> Vec<Entry> {
         // A check of the failure detector's record asks nothing of the machine
         // either, and needs no print.
         named("check-detector", Reports::Printing, vec![]),
+        // A check before a resume asks nothing of the machine either, and is
+        // answered for a printing print too: there is nothing to resume.
+        named(
+            "check-resume",
+            Reports::Printing,
+            vec![("print_id".to_owned(), world.print_id())],
+        ),
     ];
     found.extend(recovery());
     found.extend(actions(world));

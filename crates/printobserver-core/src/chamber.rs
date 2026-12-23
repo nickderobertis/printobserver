@@ -99,6 +99,17 @@ pub const HOT_FOR: Duration = Duration::from_secs(5 * 60);
 /// host's own clock rather than the one supervision is driven by.
 pub const SENT_WAIT: Duration = Duration::from_secs(5);
 
+/// What a chamber command the host accepted is left at while its push channel
+/// is down, so that no terminal can show it going out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unread {
+    /// The host's own answer decides: a chamber action's.
+    HostDecides,
+    /// Only the terminal counts, and a command it never shows going out is
+    /// not sent: a resume's putting back, whose record says so.
+    TerminalOnly,
+}
+
 /// The reason the command a person is handed to send the chamber's target
 /// again carries, word for word.
 pub const RESEND_REASON: &str = "OctoPrint dropped the chamber target";
@@ -148,7 +159,7 @@ pub(crate) enum CommandOrigin {
 
 impl CommandOrigin {
     /// The origin of a command printobserver sent for one actor class.
-    const fn of(class: ActorClass) -> Self {
+    pub(crate) const fn of(class: ActorClass) -> Self {
         match class {
             ActorClass::Agent => Self::Agent,
             ActorClass::System => Self::System,
@@ -412,6 +423,16 @@ struct Awaited {
     answer: Option<CommandSent>,
 }
 
+/// What a resume puts back of one print's chamber: the target, when one
+/// stands, and the fans, each with whose it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ChamberPutBack {
+    /// The target and whose it is.
+    pub(crate) target: Option<(f64, CommandOrigin)>,
+    /// The fans' mode and whose it is.
+    pub(crate) fans: (ChamberFanMode, CommandOrigin),
+}
+
 /// What this supervisor holds of the chamber and the heatbreak.
 #[derive(Debug, Default)]
 pub(crate) struct ChamberWatch {
@@ -464,7 +485,7 @@ pub fn resend_command(print_id: PrintId) -> String {
 
 /// What to do about a target the host dropped: the setting to turn on, then
 /// the command that sends the target again.
-fn resend_steps(print_id: PrintId) -> String {
+pub(crate) fn resend_steps(print_id: PrintId) -> String {
     format!(
         "In OctoPrint, turn on \"Heated chamber\" in the printer profile, then send the target \
          again with: {}",
@@ -720,6 +741,41 @@ impl Supervisor {
         )
     }
 
+    /// What a resume puts back of one print's chamber, when anything stands
+    /// for it: the target restoring the chamber chooses, with whose it is, and
+    /// the fans — a speed the agent set, still standing and not `fan_ending`,
+    /// as it was, and otherwise as restoring the chamber chooses them.
+    pub(crate) fn chamber_standing_for_put_back(
+        &self,
+        print_id: PrintId,
+        fan_ending: bool,
+    ) -> Option<ChamberPutBack> {
+        let held = self.chamber_watch();
+        let print = held.prints.get(&print_id)?;
+        if print.target.is_none() && print.fan.is_none() {
+            return None;
+        }
+        let target = print
+            .person_target
+            .map(|target| (target, CommandOrigin::Operator))
+            .or(print
+                .file_target
+                .map(|target| (target, CommandOrigin::File)));
+        let fans = match (print.fan, print.person_fan) {
+            (
+                Some(Standing {
+                    value,
+                    origin: CommandOrigin::Agent,
+                    ..
+                }),
+                _,
+            ) if !fan_ending => (value, CommandOrigin::Agent),
+            (_, Some(mode)) => (mode, CommandOrigin::Operator),
+            _ => (ChamberFanMode::Automatic, CommandOrigin::File),
+        };
+        Some(ChamberPutBack { target, fans })
+    }
+
     /// The chamber commands one chamber action sends, in order: restoring
     /// sends the target standing to be put back, when there is one, and then
     /// the fan mode; a fan speed sends that speed alone.
@@ -772,12 +828,14 @@ impl Supervisor {
     /// its terminal showed within [`SENT_WAIT`] — going out, dropped with its
     /// reason, or nothing at all, which is no command sent. A command that
     /// went out stands for the print it was sent for, as whose it was.
+    /// `unread` says what a push channel that is down leaves it at.
     pub(crate) async fn chamber_command_sent(
         &self,
         ticket: u64,
         command: &ChamberCommand,
         answered: Result<(), PrinterError>,
         print_id: PrintId,
+        unread: Unread,
     ) -> Result<(), PrinterError> {
         let origin = self
             .chamber_watch()
@@ -785,7 +843,9 @@ impl Supervisor {
             .iter()
             .find(|awaited| awaited.ticket == ticket)
             .map(|awaited| awaited.origin);
-        let sent = self.terminal_answer(ticket, command, answered).await;
+        let sent = self
+            .terminal_answer(ticket, command, answered, unread)
+            .await;
         if sent.is_ok()
             && let Some(origin) = origin
         {
@@ -807,10 +867,12 @@ impl Supervisor {
         ticket: u64,
         command: &ChamberCommand,
         answered: Result<(), PrinterError>,
+        unread: Unread,
     ) -> Result<(), PrinterError> {
         // With the push channel down there is no terminal to read, and the
-        // host's own answer is all there is.
-        if answered.is_err() || self.watch_state().channel_is_down() {
+        // host's own answer is all there is, unless only the terminal counts.
+        let host_decides = unread == Unread::HostDecides && self.watch_state().channel_is_down();
+        if answered.is_err() || host_decides {
             self.chamber_watch()
                 .awaited
                 .retain(|held| held.ticket != ticket);
@@ -819,6 +881,8 @@ impl Supervisor {
         let started = std::time::Instant::now();
         let wait = self.config().chamber_sent_wait;
         loop {
+            // Read before the chamber lock is taken, never under it.
+            let channel_down = self.watch_state().channel_is_down();
             let answer = {
                 let mut held = self.chamber_watch();
                 let at = held.awaited.iter().position(|held| held.ticket == ticket);
@@ -829,9 +893,14 @@ impl Supervisor {
                     }
                     None if started.elapsed() >= wait => {
                         held.awaited.retain(|held| held.ticket != ticket);
+                        let unread = if channel_down {
+                            ", its push channel being down"
+                        } else {
+                            ""
+                        };
                         return Err(PrinterError::NotSent {
                             detail: format!(
-                                "OctoPrint's terminal did not show {} going out within {:?}",
+                                "OctoPrint's terminal did not show {} going out within {:?}{unread}",
                                 command_words(command),
                                 wait
                             ),

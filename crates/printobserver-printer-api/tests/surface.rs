@@ -50,11 +50,10 @@ fn variant(name: &str, fields: &[(&str, &str)]) -> Variant {
     }
 }
 
-/// Every method the printer port is stated to declare, and no other.
-#[test]
-fn printer_port_declares_exactly_the_stated_methods() {
-    let source = parse(&crate_source(CRATE));
-    let expected = vec![
+/// The methods the printer port is stated to declare up to its actions, in
+/// their order: its two reads of the machine and every action.
+fn stated_actions() -> Vec<Method> {
+    vec![
         method(
             "snapshot",
             &[],
@@ -104,6 +103,14 @@ fn printer_port_declares_exactly_the_stated_methods() {
             &[("mode", "ChamberFanMode")],
             "BoxFuture<'_,Result<(),PrinterError>>",
         ),
+    ]
+}
+
+/// The methods the printer port is stated to declare after its actions, in
+/// their order: the reads of the files it holds, where the head is, the push
+/// channel, the pause scripts and the one command.
+fn stated_reads() -> Vec<Method> {
+    vec![
         method(
             "file_facts",
             &[("file_name", "FileName")],
@@ -145,11 +152,24 @@ fn printer_port_declares_exactly_the_stated_methods() {
             "BoxFuture<'_,Result<BoxStream<'static,PrinterPush>,PrinterError>>",
         ),
         method(
+            "pause_scripts",
+            &[],
+            "BoxFuture<'_,Result<PauseScripts,PrinterError>>",
+        ),
+        method(
             "send_command",
             &[("command", "PrinterCommand")],
             "BoxFuture<'_,Result<(),PrinterError>>",
         ),
-    ];
+    ]
+}
+
+/// Every method the printer port is stated to declare, and no other.
+#[test]
+fn printer_port_declares_exactly_the_stated_methods() {
+    let source = parse(&crate_source(CRATE));
+    let mut expected = stated_actions();
+    expected.extend(stated_reads());
     assert_eq!(trait_methods(&source, "PrinterPort"), expected);
 }
 

@@ -1167,6 +1167,9 @@ async fn every_operation_while_it_runs_has_its_own_effect(
     let mut walked = Vec::new();
     for name in WHILE_IT_RUNS {
         let plan = live(name);
+        if name == "resume" {
+            nozzle_warmed(world, print_id).await;
+        }
         proxy.forget();
         let (code, answer) = ask(world, print_id, name, &plan.accepted).await;
         assert_eq!(code, 200, "`{name}` was not accepted: {answer}");
@@ -1213,6 +1216,23 @@ async fn every_operation_while_it_runs_has_its_own_effect(
         walked.push(name);
     }
     walked
+}
+
+/// Wait until the nozzle reads no more than 5 C below its target, as a person
+/// warming it would: the virtual printer holds no pause of its own and so
+/// does not reheat on resume, and a resume asked of a colder nozzle is refused
+/// as `nozzle_not_ready` with nothing sent.
+async fn nozzle_warmed(world: &Composed, print_id: PrintId) {
+    until("the nozzle to warm to within 5 C of its target", || async {
+        let read = status(world, print_id).await;
+        let actual = at(&read, "printer.tools.0.actual_c.value").as_f64();
+        let target = at(&read, "printer.tools.0.target_c.value").as_f64();
+        match (actual, target) {
+            (Some(actual), Some(target)) if actual >= target - 5.0 => None,
+            _ => Some(format!("{actual:?} C against a target of {target:?} C")),
+        }
+    })
+    .await;
 }
 
 /// A close is refused while the job runs, a cancel ends the print — a read of

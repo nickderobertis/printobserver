@@ -759,7 +759,17 @@ def test_pause_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -807,7 +817,16 @@ def test_pause_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -872,7 +891,17 @@ def test_resume_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -921,7 +950,16 @@ def test_resume_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -988,7 +1026,17 @@ def test_cancel_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1036,7 +1084,16 @@ def test_cancel_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1101,7 +1158,17 @@ def test_start_print_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1180,7 +1247,16 @@ def test_start_print_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1308,7 +1384,17 @@ def test_set_feedrate_factor_sends_what_it_declares_and_answers_what_was_sent() 
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1360,7 +1446,16 @@ def test_set_feedrate_factor_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1427,7 +1522,17 @@ def test_set_flowrate_factor_sends_what_it_declares_and_answers_what_was_sent() 
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1479,7 +1584,16 @@ def test_set_flowrate_factor_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1546,7 +1660,17 @@ def test_set_tool_target_c_sends_what_it_declares_and_answers_what_was_sent() ->
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1597,7 +1721,16 @@ def test_set_tool_target_c_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1664,7 +1797,17 @@ def test_set_bed_target_c_sends_what_it_declares_and_answers_what_was_sent() -> 
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1715,7 +1858,16 @@ def test_set_bed_target_c_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1782,7 +1934,17 @@ def test_set_fan_percent_sends_what_it_declares_and_answers_what_was_sent() -> N
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1833,7 +1995,16 @@ def test_set_fan_percent_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -1900,7 +2071,17 @@ def test_restore_chamber_sends_what_it_declares_and_answers_what_was_sent() -> N
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -1950,7 +2131,16 @@ def test_restore_chamber_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -2017,7 +2207,17 @@ def test_set_chamber_fan_sends_what_it_declares_and_answers_what_was_sent() -> N
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -2068,7 +2268,16 @@ def test_set_chamber_fan_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -2135,7 +2344,17 @@ def test_acknowledge_failure_sends_what_it_declares_and_answers_what_was_sent() 
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -2191,7 +2410,16 @@ def test_acknowledge_failure_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -2271,7 +2499,17 @@ def test_close_print_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "reason": "'
         '0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor": {"agent": {'
         '"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "r'
-        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}}'
+        'equested_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "res'
+        'ume": {"chamber": {"actual_c": 1.5, "ready": true, "target_c'
+        '": 1.5}, "held_by": "printer_screen", "look_for": ["0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "next_step": "resume", "nozzle": {"ac'
+        'tual_c": 1.5, "heater_off": true, "ready": true, "reheats_it'
+        'self": true, "target_c": 1.5}, "paused_s": 7, "ready": true,'
+        ' "reasons": ["held_at_printer_screen"], "stopped_by": "agent'
+        '", "will_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456'
+        '789abc", "setting": "chamber_target", "source": "file", "val'
+        'ue": {"celsius": 1.5}}]}}'
     )
 
     with Host(200, answer) as host:
@@ -2322,7 +2560,16 @@ def test_close_print_surfaces_the_policys_own_refusal() -> None:
         ', "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "actor"'
         ': {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456'
         '789abc"}}, "requested_at": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc"}}}'
+        '9abc"}}, "resume": {"chamber": {"actual_c": 1.5, "ready": tr'
+        'ue, "target_c": 1.5}, "held_by": "printer_screen", "look_for'
+        '": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "message": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "next_step": "resume", "'
+        'nozzle": {"actual_c": 1.5, "heater_off": true, "ready": true'
+        ', "reheats_itself": true, "target_c": 1.5}, "paused_s": 7, "'
+        'ready": true, "reasons": ["held_at_printer_screen"], "stoppe'
+        'd_by": "agent", "will_restore": [{"note": "0198f0a1-2b3c-7d4'
+        'e-8f90-123456789abc", "setting": "chamber_target", "source":'
+        ' "file", "value": {"celsius": 1.5}}]}}'
     )
 
     with Host(409, refusal) as host:
@@ -3874,6 +4121,33 @@ def test_check_detector_sends_what_it_declares_and_answers_what_was_sent() -> No
 
     equal(received.method, "GET")
     equal(received.target, "/v1/detector/check")
+    equal(received.body, "")
+    equal(answered, answer, describing="what this call answered")
+
+
+def test_check_resume_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`check_resume` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"chamber": {"actual_c": 1.5, "ready": true, "target_c": 1.5'
+        '}, "held_by": "printer_screen", "look_for": ["0198f0a1-2b3c-'
+        '7d4e-8f90-123456789abc"], "message": "0198f0a1-2b3c-7d4e-8f9'
+        '0-123456789abc", "next_step": "resume", "nozzle": {"actual_c'
+        '": 1.5, "heater_off": true, "ready": true, "reheats_itself":'
+        ' true, "target_c": 1.5}, "paused_s": 7, "ready": true, "reas'
+        'ons": ["held_at_printer_screen"], "stopped_by": "agent", "wi'
+        'll_restore": [{"note": "0198f0a1-2b3c-7d4e-8f90-123456789abc'
+        '", "setting": "chamber_target", "source": "file", "value": {'
+        '"celsius": 1.5}}]}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.check_resume("0198f0a1-2b3c-7d4e-8f90-123456789abc")
+        received = host.received()
+
+    equal(received.method, "GET")
+    equal(received.target, "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/check_resume")
     equal(received.body, "")
     equal(answered, answer, describing="what this call answered")
 

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a person does next about a resume.",
+  "oneOf": [
+    {
+      "const": "resume",
+      "description": "Resume it: an operator's approved resume is sent.",
+      "type": "string"
+    },
+    {
+      "const": "continue_at_printer",
+      "description": "Continue it at the printer's own screen, which holds it.",
+      "type": "string"
+    },
+    {
+      "const": "wait",
+      "description": "Wait: `OctoPrint` is part-way into or out of a pause, or the print is\nnot paused at all.",
+      "type": "string"
+    },
+    {
+      "const": "warm_nozzle_first",
+      "description": "Warm the nozzle first, at the printer or in `OctoPrint`.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeNextStep"
+}

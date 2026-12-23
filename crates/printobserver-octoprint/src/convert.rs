@@ -66,6 +66,16 @@ pub const CHAMBER_FAN_SET_COMMAND: &str = "M106 P3 S%(fan_pwm)s";
 /// drives them towards the chamber's target on its own.
 pub const CHAMBER_FAN_AUTOMATIC_COMMAND: &str = "M106 P3 R";
 
+/// The parameterized command that sets input shaping on one axis: the axis a
+/// letter, the shaper's type a whole number, the frequency in hertz and the
+/// damping ratio, each carried in a parameter of its own.
+pub const INPUT_SHAPING_AXIS_COMMAND: &str =
+    "M593 %(axis)s T%(shaper)s F%(frequency_hz)s D%(damping)s";
+
+/// The parameterized command that sets input shaping on both axes at once,
+/// carrying the same three numbers and no axis.
+pub const INPUT_SHAPING_COMMAND: &str = "M593 T%(shaper)s F%(frequency_hz)s D%(damping)s";
+
 /// The whole set of commands this adapter will ever send a printer.
 ///
 /// It is fixed and it is closed: no method of the printer port takes text, and
@@ -75,12 +85,60 @@ pub const CHAMBER_FAN_AUTOMATIC_COMMAND: &str = "M106 P3 R";
 /// firmware's own control carries nothing at all; a further adjustable that
 /// needed G-code would join this array rather than build a string somewhere
 /// else. The chamber's target needs none: `OctoPrint`'s own chamber endpoint
-/// takes it.
-pub const COMMAND_SET: [&str; 3] = [
+/// takes it. Input shaping is one of two, with an axis or without, each
+/// carrying three numbers.
+pub const COMMAND_SET: [&str; 5] = [
     FAN_SET_COMMAND,
     CHAMBER_FAN_SET_COMMAND,
     CHAMBER_FAN_AUTOMATIC_COMMAND,
+    INPUT_SHAPING_AXIS_COMMAND,
+    INPUT_SHAPING_COMMAND,
 ];
+
+/// The command endpoint's body that sets input shaping as one command of a
+/// print's file gave it: the command from [`COMMAND_SET`] and its numbers.
+/// Nothing when the command left out its type, its frequency or its damping,
+/// which no member of the set can carry, or gave one outside its domain
+/// ([`printobserver_printer_api::InputShaping::in_domain`]).
+#[must_use]
+pub fn input_shaping_body(
+    shaping: &printobserver_printer_api::InputShaping,
+) -> Option<serde_json::Value> {
+    if !shaping.in_domain() {
+        return None;
+    }
+    let mut parameters = serde_json::Map::new();
+    parameters.insert("shaper".to_owned(), serde_json::json!(shaping.shaper?));
+    parameters.insert(
+        "frequency_hz".to_owned(),
+        serde_json::json!(shaping.frequency_hz?),
+    );
+    parameters.insert("damping".to_owned(), serde_json::json!(shaping.damping?));
+    let command = match shaping.axis {
+        Some(axis) => {
+            let letter = match axis {
+                printobserver_printer_api::ShapedAxis::X => "X",
+                printobserver_printer_api::ShapedAxis::Y => "Y",
+            };
+            parameters.insert("axis".to_owned(), serde_json::json!(letter));
+            INPUT_SHAPING_AXIS_COMMAND
+        }
+        None => INPUT_SHAPING_COMMAND,
+    };
+    Some(serde_json::json!({ "command": command, "parameters": parameters }))
+}
+
+/// Whether one script `OctoPrint` runs sends the firmware's own resume,
+/// `M602`, on a line of its own: a comment is no command.
+#[must_use]
+pub fn sends_firmware_resume(script: &str) -> bool {
+    script.lines().any(|line| {
+        let line = line.split_once(';').map_or(line, |(command, _)| command);
+        line.split_whitespace()
+            .next()
+            .is_some_and(|code| code.eq_ignore_ascii_case("M602"))
+    })
+}
 
 /// The fraction `OctoPrint`'s own percentage denotes.
 #[must_use]

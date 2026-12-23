@@ -222,6 +222,20 @@ impl Watching {
         }
     }
 
+    /// Read lines for at most `wait`, answering whether what was read then
+    /// satisfies `done`.
+    fn within(&mut self, wait: Duration, done: impl Fn(&[String]) -> bool) -> bool {
+        let deadline = Instant::now() + wait;
+        while !done(&self.seen) {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.lines.recv_timeout(left) {
+                Ok(line) => self.seen.push(line),
+                Err(_) => return false,
+            }
+        }
+        true
+    }
+
     /// Wait for the stream to end, and answer every line, the exit and what
     /// it said on standard error.
     fn finished_saying(mut self) -> (Vec<String>, ExitStatus, String) {
@@ -1129,7 +1143,28 @@ fn a_watch_over_no_print_streams_every_event_stored_after_it_began() {
     let own = Standalone::beside(&world, "streaming");
     let earlier = own.record(vec![notable(None)]);
     let mut stream = watch(&own, &["--json", "--kind", NOTABLE, "--reconnect-s", "1"]);
-    std::thread::sleep(Duration::from_millis(500));
+    // The stream begins where the server takes its first read, which no
+    // fixed sleep is sure to be past on a loaded host. So a probe is stored
+    // until one is printed: from then on the stream has begun, and every
+    // probe stored after it began is printed as well.
+    let deadline = Instant::now() + PATIENCE;
+    let mut probes: Vec<String> = Vec::new();
+    loop {
+        let probe = own.record(vec![notable(None)])[0].id.to_string();
+        probes.push(probe);
+        own.nudge(&world);
+        let any_probe = |seen: &[String]| {
+            seen.iter()
+                .any(|line| probes.iter().any(|probe| line.contains(probe)))
+        };
+        if stream.within(Duration::from_secs(1), any_probe) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the stream printed none of the probes stored after it started: {probes:?}"
+        );
+    }
     let later = own.record(vec![
         notable(Some(print(&own.print_id))),
         notable(Some(print(&own.elsewhere))),
@@ -1144,15 +1179,13 @@ fn a_watch_over_no_print_streams_every_event_stored_after_it_began() {
     let (lines, status) = stream.finished();
     let lines = documents(&lines);
 
-    assert_eq!(
-        printed_ids(&lines),
-        later
-            .iter()
-            .map(|event| event.id.to_string())
-            .collect::<Vec<_>>(),
-        "earlier {}: {lines:#?}",
-        earlier[0].id
-    );
+    // The probes stored after the stream began, which are the last of them,
+    // then everything stored after them, and nothing stored before it began.
+    let printed = printed_ids(&lines);
+    let printed_probes = printed.iter().take_while(|id| probes.contains(id)).count();
+    let mut expected = probes[probes.len() - printed_probes..].to_vec();
+    expected.extend(later.iter().map(|event| event.id.to_string()));
+    assert_eq!(printed, expected, "earlier {}: {lines:#?}", earlier[0].id);
     assert_eq!(ending(&lines)["reason"], json!("unreachable"), "{lines:#?}");
     assert_eq!(status.code(), Some(3), "{lines:#?}");
 }

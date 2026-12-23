@@ -41,6 +41,7 @@ const fn action_reaching(method: PrinterMethod) -> Option<ActionKind> {
         | PrinterMethod::ReadGcode
         | PrinterMethod::ReadPosition
         | PrinterMethod::PushEvents
+        | PrinterMethod::PauseScripts
         | PrinterMethod::SendCommand
         | PrinterMethod::SetChamberTargetC => None,
         PrinterMethod::Start => Some(ActionKind::StartPrint),
@@ -72,8 +73,11 @@ const fn action_reaching(method: PrinterMethod) -> Option<ActionKind> {
 /// index is built from is answered as a context that says the index is not
 /// there (`gcode_index`). The chamber's target is sent only for a print a
 /// chamber command was read for, which needs the push channel this walk does
-/// not drive; the server's chamber journeys walk its refusal there.
-const NOT_YET_CALLED: [PrinterMethod; 10] = [
+/// not drive; the server's chamber journeys walk its refusal there. The
+/// scripts sent around a pause are read only by a check before a resume,
+/// which reads one that cannot be answered as not knowing the firmware holds
+/// its pause; the server's resume-restore journeys walk that there.
+const NOT_YET_CALLED: [PrinterMethod; 11] = [
     PrinterMethod::FileFacts,
     PrinterMethod::FilamentTypes,
     PrinterMethod::PrintedFiles,
@@ -82,6 +86,7 @@ const NOT_YET_CALLED: [PrinterMethod; 10] = [
     PrinterMethod::ReadGcode,
     PrinterMethod::ReadPosition,
     PrinterMethod::PushEvents,
+    PrinterMethod::PauseScripts,
     PrinterMethod::SendCommand,
     PrinterMethod::SetChamberTargetC,
 ];

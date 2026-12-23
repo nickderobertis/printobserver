@@ -93,6 +93,7 @@ use crate::kinds::{
 use crate::planned::position_of;
 use crate::printer_stop::waited_words;
 use crate::records::{ActorClass, PrintRecord};
+use crate::resume_restore::{HoldFacts, StoppedBy};
 use crate::store::EventDraft;
 use crate::supervisor::Supervisor;
 
@@ -107,15 +108,17 @@ pub(crate) struct Over {
     record: ResumedOver,
     /// What a message calls it: `the agent's pause`, `the printer's own stop`.
     named: String,
+    /// What made it.
+    by: StoppedBy,
 }
 
 impl Over {
     /// A pause asked here and taken, by an actor of `class`.
     pub(crate) fn asked(class: ActorClass, reason: &str, event_id: EventId) -> Self {
-        let named = match class {
-            ActorClass::Agent => "the agent's pause",
-            ActorClass::Operator => "the operator's pause",
-            ActorClass::System => "printobserver's pause",
+        let (named, by) = match class {
+            ActorClass::Agent => ("the agent's pause", StoppedBy::Agent),
+            ActorClass::Operator => ("the operator's pause", StoppedBy::Operator),
+            ActorClass::System => ("printobserver's pause", StoppedBy::Printobserver),
         };
         Self {
             record: ResumedOver {
@@ -123,6 +126,7 @@ impl Over {
                 event_id,
             },
             named: named.to_owned(),
+            by,
         }
     }
 
@@ -139,6 +143,7 @@ impl Over {
                 event_id,
             },
             named: "the failure detector's pause".to_owned(),
+            by: StoppedBy::FailureDetector,
         }
     }
 
@@ -150,6 +155,7 @@ impl Over {
                 event_id,
             },
             named: "the printer's own stop".to_owned(),
+            by: StoppedBy::Printer,
         }
     }
 }
@@ -426,6 +432,55 @@ impl Supervisor {
         })
     }
 
+    /// What holds a print, as a check before a resume reads it: when the hold
+    /// began and what made it. Nothing while no hold is open that a read
+    /// found taken or a printer stop holds.
+    pub(crate) fn hold_facts(&self, print_id: PrintId) -> Option<HoldFacts> {
+        let mut memos = self.pause_memos();
+        let hold = memos
+            .get_mut(&print_id)?
+            .holding
+            .hold_mut()
+            .filter(|hold| hold.taken != Taken::Unread || hold.stop)?;
+        Some(HoldFacts {
+            since: hold.since,
+            by: hold.over.as_ref().map(|over| over.by),
+        })
+    }
+
+    /// Whether a print resumed has moved on past where it stood as it was
+    /// resumed, by its job read now.
+    pub(crate) fn resume_moved(&self, print: &PrintRecord, job: &JobSnapshot) -> bool {
+        let mut memos = self.pause_memos();
+        let Some(resumed) = memos
+            .get_mut(&print.id)
+            .and_then(|memo| memo.resumed.as_mut())
+        else {
+            return false;
+        };
+        note_moved(resumed, position_of(print, job));
+        resumed.moved
+    }
+
+    /// Whether a print stands still: a printer stop, or a pause a read found
+    /// taken, holds it, a resume sent here has not been found taken, or it was
+    /// resumed and has not moved on — or moved on and is still owed its
+    /// putting back. Nothing is sent to it meanwhile
+    /// ([`crate::resume_restore`]).
+    pub(crate) fn standing_still(&self, print_id: PrintId) -> bool {
+        if self.printer_stop_open(print_id) || self.owed_put_back(print_id).is_some() {
+            return true;
+        }
+        // A hold no read has found taken — a pause the detector says it made
+        // that the job never showed — holds nothing still.
+        self.pause_memos().get(&print_id).is_some_and(|memo| {
+            memo.paused
+                || matches!(&memo.holding, Holding::Held(hold) if hold.taken != Taken::Unread)
+                || memo.holding == Holding::ResumedHere
+                || memo.resumed.as_ref().is_some_and(|resumed| !resumed.moved)
+        })
+    }
+
     /// Forget a print's pauses, once it has closed.
     pub(crate) fn forget_pauses(&self, print_id: PrintId) {
         self.pause_memos().remove(&print_id);
@@ -574,6 +629,9 @@ impl Supervisor {
                 raw: None,
             })
             .await;
+        if let Ok(event) = &written {
+            self.owe_put_back(print_id, event.id, route);
+        }
         let mut memos = self.pause_memos();
         let memo = memos.entry(print_id).or_default();
         if let Err(error) = written {

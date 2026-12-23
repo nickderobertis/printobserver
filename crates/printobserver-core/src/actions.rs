@@ -49,9 +49,25 @@ pub struct ActionOutcome {
     /// What a speed change did with the nozzle, by the speed rule
     /// ([`crate::nozzle_follow`]); absent for every other request.
     pub nozzle: Option<crate::nozzle_follow::NozzleAnswer>,
+    /// The check an operator's resume was decided on
+    /// ([`crate::resume_restore`]): the nozzle's temperature, and whether the
+    /// printer warms it first. Absent for every other request.
+    pub resume: Option<crate::resume_restore::ResumeCheck>,
 }
 
 impl ActionOutcome {
+    /// What became of one request the chokepoint answered, with the bounded
+    /// intervention it opened.
+    fn of(issued: Issued, intervention: Option<Intervention>) -> Self {
+        Self {
+            record: issued.record,
+            executed: issued.executed,
+            intervention,
+            nozzle: issued.nozzle,
+            resume: issued.resume_check.map(|check| *check),
+        }
+    }
+
     /// The decision policy took on the request.
     #[must_use]
     pub const fn decision(&self) -> &PolicyDecision {
@@ -211,12 +227,7 @@ impl Supervisor {
             .write_decision_down(print_id, &source, &action, &issued, preflight.as_ref())
             .await?;
         if !issued.succeeded() {
-            return Ok(ActionOutcome {
-                record: issued.record,
-                executed: issued.executed,
-                intervention: None,
-                nozzle: issued.nozzle,
-            });
+            return Ok(ActionOutcome::of(issued, None));
         }
         self.note_stop_carried_out(print_id, &action);
         self.follow_an_accepted_action(print_id, &action, snapshot.as_ref(), requested)
@@ -247,12 +258,7 @@ impl Supervisor {
             .await?;
         self.follow_the_close(print_id, &action, closing_state.as_ref())
             .await?;
-        Ok(ActionOutcome {
-            record: issued.record,
-            executed: issued.executed,
-            intervention,
-            nozzle: issued.nozzle,
-        })
+        Ok(ActionOutcome::of(issued, intervention))
     }
 
     /// The decision taken, or — for a pause, a resume or an adjustment of a
@@ -388,13 +394,25 @@ impl Supervisor {
                 }
                 Ok(Some(checked))
             }
-            PrintAction::Resume { .. } => {
+            PrintAction::Resume { actor, .. } => {
                 if let Some(print) = print
                     && let Some(recovery_event_id) = self.recovery_while_open(print).await?
                 {
                     *decision = PolicyDecision::Rejected(RejectionReason::PrintNotResumable {
                         recovery_event_id,
                     });
+                }
+                // Before an operator's resume, the printer is checked ready:
+                // a cold nozzle the printer does not warm itself is refused,
+                // and nothing heats it from here ([`crate::resume_restore`]).
+                if let (Some(print), PolicyDecision::Accepted, ActorClass::Operator) =
+                    (print, &*decision, actor.class())
+                {
+                    let (refusal, check) = self.check_before_resume(print.id).await?;
+                    if let Some(refusal) = refusal {
+                        *decision = PolicyDecision::Rejected(refusal);
+                    }
+                    self.keep_resume_check(print.id, check);
                 }
                 Ok(None)
             }
@@ -696,7 +714,9 @@ impl Supervisor {
     /// earlier's prior value forward so that restoring still reaches the value
     /// the print started from. A chamber fan speed's prior value is the speed
     /// the fans were held at before it, and none when they ran on their own,
-    /// which is what its expiry hands them back to.
+    /// which is what its expiry hands them back to. A part-cooling fan speed's
+    /// is the one the printer reports, or — for a printer reporting none — the
+    /// one the print's file sets where it is.
     async fn open_bounded_intervention(
         &self,
         print_id: PrintId,
@@ -714,6 +734,13 @@ impl Supervisor {
         let mut superseded = self.stores().actions.active_interventions(print_id).await?;
         superseded.retain(|held| held.adjustable == adjustable);
         superseded.sort_by_key(|held| held.applied_at);
+        // A printer that reports no part-cooling fan is put back to the speed
+        // the print's file sets where it is.
+        let file_fan = if adjustable == Adjustable::Fan && superseded.is_empty() {
+            self.file_fan_now(print_id).await
+        } else {
+            None
+        };
         let prior_value = superseded.first().map_or_else(
             || match (adjustable, prior.chamber_fan) {
                 (Adjustable::ChamberFan, ChamberFanMode::Percent { percent }) => Some(percent),
@@ -723,6 +750,9 @@ impl Supervisor {
                 (Adjustable::Feedrate, _) => snapshot
                     .and_then(|taken| reported_value(taken, adjustable))
                     .or(Some(prior.speed)),
+                (Adjustable::Fan, _) => snapshot
+                    .and_then(|taken| reported_value(taken, adjustable))
+                    .or(file_fan),
                 _ => snapshot.and_then(|taken| reported_value(taken, adjustable)),
             },
             |earliest| earliest.prior_value,
@@ -744,6 +774,7 @@ impl Supervisor {
             )
             .await?;
         self.count_down(&opened);
+        self.tag_intervention(print_id, adjustable, opened.id);
         for earlier in superseded {
             self.stores()
                 .actions

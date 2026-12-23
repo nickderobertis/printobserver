@@ -19,9 +19,10 @@ use crate::surface::{
 /// channel is driven by `journeys/pushing.rs` against the scripted instance,
 /// the material a file was sliced for by `journeys/settings.rs` against it,
 /// what a file printed by `live/files.rs`, a file's whole G-code by
-/// `journeys/whole.rs`, and where the head is by `live/acting.rs` reading each
-/// move back.
-const READING_METHODS: [&str; 10] = [
+/// `journeys/whole.rs`, where the head is by `live/acting.rs` reading each
+/// move back, and the scripts sent around a pause by `journeys/pushing.rs`
+/// against the scripted instance.
+const READING_METHODS: [&str; 11] = [
     "snapshot",
     "job",
     "file_facts",
@@ -32,6 +33,7 @@ const READING_METHODS: [&str; 10] = [
     "read_gcode",
     "read_position",
     "push_events",
+    "pause_scripts",
 ];
 
 /// Everything declared that the journey does not cover.

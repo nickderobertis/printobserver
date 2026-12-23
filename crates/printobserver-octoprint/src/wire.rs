@@ -689,3 +689,30 @@ fn heater_of(value: Option<&serde_json::Value>) -> Option<HeaterSnapshot> {
             .map(|value| Reported::new(value, HEATER_OFFSET_C_RANGE)),
     })
 }
+
+/// What `GET /api/settings` answers with, as far as this adapter reads it: the
+/// scripts the instance sends around a print.
+#[derive(Debug, Default, Deserialize)]
+pub(crate) struct SettingsPayload {
+    /// The scripts.
+    #[serde(default)]
+    scripts: ScriptsPayload,
+}
+
+/// The scripts of the instance's settings.
+#[derive(Debug, Default, Deserialize)]
+struct ScriptsPayload {
+    /// The G-code scripts, by the moment each is sent at.
+    #[serde(default)]
+    gcode: BTreeMap<String, serde_json::Value>,
+}
+
+impl SettingsPayload {
+    /// The script sent before a print is resumed, when the instance has one.
+    pub(crate) fn before_print_resumed(&self) -> Option<&str> {
+        self.scripts
+            .gcode
+            .get("beforePrintResumed")
+            .and_then(serde_json::Value::as_str)
+    }
+}

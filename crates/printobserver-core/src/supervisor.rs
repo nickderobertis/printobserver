@@ -48,12 +48,15 @@ use crate::records::{
 };
 use printobserver_printer_api::{
     AxisPosition, ChamberCommand, ChamberFanMode, FileFacts, JobSnapshot, PrintedExtent,
-    PrinterCommand, PrinterError, PrinterPort, PrinterSnapshot, ToolFilament,
+    PrinterCommand, PrinterError, PrinterPort, PrinterSnapshot, SettingCommand, ToolFilament,
 };
 use printobserver_supervisor_api::SupervisorPort;
 use printobserver_types::{EventPayload as _, EventRecord, FileName, PrintId, Timestamp};
 use printobserver_vision_api::VisionPort;
 
+use crate::chamber::Unread;
+use crate::resume_restore::PutBack;
+use crate::standing::Setting;
 use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT, Stores};
 
 use crate::block_on::block_on;
@@ -79,6 +82,9 @@ pub struct Issued {
     /// What a speed change did with the nozzle, by the speed rule
     /// ([`crate::nozzle_follow`]); absent for every other request.
     pub nozzle: Option<crate::nozzle_follow::NozzleAnswer>,
+    /// The check an operator's resume was decided on
+    /// ([`crate::resume_restore`]); absent for every other request.
+    pub resume_check: Option<Box<crate::resume_restore::ResumeCheck>>,
 }
 
 impl Issued {
@@ -184,6 +190,15 @@ pub(crate) enum Decided {
         /// The print the speed was held on.
         print_id: PrintId,
     },
+    /// One item a resume puts back ([`crate::resume_restore`]): a value that
+    /// already stood for the print, sent again as the system's, which the
+    /// policy it passed when it was first sent has nothing more to bound.
+    PutBack {
+        /// The print it is put back for.
+        print_id: PrintId,
+        /// What is sent.
+        send: crate::resume_restore::PutBack,
+    },
 }
 
 /// What the chokepoint answers for what reached it.
@@ -196,6 +211,9 @@ pub(crate) enum IssuedAs {
     /// The chamber fans handed back to the firmware, and what the printer made
     /// of it.
     ChamberFansBack(Result<(), PrinterError>),
+    /// One item a resume put back, and what became of it: sent only once the
+    /// host's terminal showed it going out.
+    PutBack(Result<(), PrinterError>),
 }
 
 /// What became of one recovery request.
@@ -344,6 +362,9 @@ pub struct Supervisor {
     /// target the speed rule last followed, and the speeds this supervisor
     /// sent and waits to see on the host's terminal ([`crate::nozzle_follow`]).
     pub(crate) nozzle_follow: Mutex<crate::nozzle_follow::NozzleWatch>,
+    /// What stands of every open print's speed, flow and nozzle target, and
+    /// what each print's resume owes it ([`crate::standing`]).
+    pub(crate) standing: Mutex<crate::standing::StandingWatch>,
     /// The bed's height the printer last reported, while it stands.
     pub(crate) bed: Mutex<crate::bed::BedWatch>,
 }
@@ -441,6 +462,7 @@ impl Supervisor {
             pauses_asked: Mutex::new(BTreeMap::new()),
             chamber: Mutex::new(crate::chamber::ChamberWatch::default()),
             nozzle_follow: Mutex::new(crate::nozzle_follow::NozzleWatch::default()),
+            standing: Mutex::new(crate::standing::StandingWatch::default()),
             bed: Mutex::new(crate::bed::BedWatch::default()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
@@ -449,6 +471,7 @@ impl Supervisor {
             .spawn(move || {
                 while let Some(supervisor) = weak.upgrade() {
                     let _ = block_on(supervisor.sweep_expired());
+                    block_on(supervisor.run_put_backs());
                     block_on(supervisor.resume_due_detector_pauses());
                     drop(supervisor);
                     std::thread::sleep(poll);
@@ -872,9 +895,80 @@ impl Supervisor {
                 let ticket = self.await_chamber_command(command, ActorClass::System);
                 let answered = self.printer.set_chamber_fan(mode).await;
                 return Ok(IssuedAs::ChamberFansBack(
-                    self.chamber_command_sent(ticket, &command, answered, print_id)
-                        .await,
+                    self.chamber_command_sent(
+                        ticket,
+                        &command,
+                        answered,
+                        print_id,
+                        Unread::HostDecides,
+                    )
+                    .await,
                 ));
+            }
+            // Done once the host's terminal shows it going out
+            // ([`crate::resume_restore`]).
+            Decided::PutBack { print_id, send } => {
+                let sent = match send {
+                    PutBack::ChamberTarget(target_c) => {
+                        let command = ChamberCommand::Target { target_c };
+                        let ticket = self.await_chamber_command(command, ActorClass::System);
+                        let answered = self.printer.set_chamber_target_c(target_c).await;
+                        self.chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            print_id,
+                            Unread::TerminalOnly,
+                        )
+                        .await
+                    }
+                    PutBack::ChamberFans(mode) => {
+                        let command = ChamberCommand::Fans { mode };
+                        let ticket = self.await_chamber_command(command, ActorClass::System);
+                        let answered = self.printer.set_chamber_fan(mode).await;
+                        self.chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            print_id,
+                            Unread::TerminalOnly,
+                        )
+                        .await
+                    }
+                    PutBack::Speed(percent) => {
+                        let command = SettingCommand::Speed { percent };
+                        self.expect_own_speed(percent / 100.0);
+                        let ticket = self.await_setting(command);
+                        let answered = self.printer.set_feedrate_factor(percent / 100.0).await;
+                        let sent = self.setting_sent(ticket, &command, answered).await;
+                        if sent.is_ok() {
+                            self.note_speed_in_force(print_id, percent / 100.0);
+                        }
+                        sent
+                    }
+                    PutBack::Flow(percent) => {
+                        let command = SettingCommand::Flow { percent };
+                        let ticket = self.await_setting(command);
+                        let answered = self.printer.set_flowrate_factor(percent / 100.0).await;
+                        self.setting_sent(ticket, &command, answered).await
+                    }
+                    PutBack::Nozzle(target_c) => {
+                        let command = SettingCommand::NozzleTarget { tool: 0, target_c };
+                        let ticket = self.await_setting(command);
+                        let answered = self.printer.set_tool_target_c(0, target_c).await;
+                        self.setting_sent(ticket, &command, answered).await
+                    }
+                    PutBack::InputShaping(shaping) => {
+                        let command = SettingCommand::InputShaping(shaping);
+                        let ticket = self.await_setting(command);
+                        let answered = self
+                            .printer
+                            .send_command(PrinterCommand::InputShaping(shaping))
+                            .await;
+                        self.setting_sent(ticket, &command, answered).await
+                    }
+                };
+                return Ok(IssuedAs::PutBack(sent));
             }
         };
         // A close is asked of the record it names, which may have ended or may
@@ -893,11 +987,16 @@ impl Supervisor {
                     .await?
             }
         };
+        let resume_check = matches!(request.action, PrintAction::Resume { .. })
+            .then(|| self.take_resume_check(record.print_id))
+            .flatten()
+            .map(Box::new);
         if decision != PolicyDecision::Accepted {
             return Ok(IssuedAs::Action(Issued {
                 record,
                 executed: None,
                 nozzle: None,
+                resume_check,
             }));
         }
         let mut nozzle = None;
@@ -912,9 +1011,13 @@ impl Supervisor {
             // speed that needs it hotter, and only once it reads near its new
             // target; cooled after a speed that slows the print
             // ([`crate::nozzle_follow`]).
-            PrintAction::SetFeedrateFactor { factor, .. } => {
+            PrintAction::SetFeedrateFactor { factor, actor, .. } => {
                 self.expect_own_speed(*factor);
+                self.expect_setting(Setting::Speed, factor * 100.0);
                 let plan = self.nozzle_plan(record.print_id, *factor, None).await?;
+                if let Some((to_c, _)) = plan.sends() {
+                    self.expect_setting(Setting::Nozzle, to_c);
+                }
                 let (sped, cooled) = match plan.sends() {
                     Some((to_c, true)) => {
                         let heated = self.printer.set_tool_target_c(0, to_c).await;
@@ -947,6 +1050,20 @@ impl Supervisor {
                     None => (self.printer.set_feedrate_factor(*factor).await, None),
                 };
                 if sped.is_ok() {
+                    self.stand_own_setting(
+                        record.print_id,
+                        Setting::Speed,
+                        factor * 100.0,
+                        actor.class(),
+                    );
+                    if let (Some((to_c, _)), None | Some(Ok(()))) = (plan.sends(), &cooled) {
+                        self.stand_own_setting(
+                            record.print_id,
+                            Setting::Nozzle,
+                            to_c,
+                            ActorClass::System,
+                        );
+                    }
                     nozzle = Some(
                         self.speed_followed(record.print_id, *factor, &plan, cooled)
                             .await?,
@@ -954,11 +1071,38 @@ impl Supervisor {
                 }
                 sped
             }
-            PrintAction::SetFlowrateFactor { factor, .. } => {
-                self.printer.set_flowrate_factor(*factor).await
+            PrintAction::SetFlowrateFactor { factor, actor, .. } => {
+                self.expect_setting(Setting::Flow, factor * 100.0);
+                let set = self.printer.set_flowrate_factor(*factor).await;
+                if set.is_ok() {
+                    self.stand_own_setting(
+                        record.print_id,
+                        Setting::Flow,
+                        factor * 100.0,
+                        actor.class(),
+                    );
+                }
+                set
             }
-            PrintAction::SetToolTargetC { tool, target_c, .. } => {
-                self.printer.set_tool_target_c(*tool, *target_c).await
+            PrintAction::SetToolTargetC {
+                tool,
+                target_c,
+                actor,
+                ..
+            } => {
+                if *tool == 0 {
+                    self.expect_setting(Setting::Nozzle, *target_c);
+                }
+                let set = self.printer.set_tool_target_c(*tool, *target_c).await;
+                if set.is_ok() && *tool == 0 {
+                    self.stand_own_setting(
+                        record.print_id,
+                        Setting::Nozzle,
+                        *target_c,
+                        actor.class(),
+                    );
+                }
+                set
             }
             PrintAction::SetBedTargetC { target_c, .. } => {
                 self.printer.set_bed_target_c(*target_c).await
@@ -981,7 +1125,13 @@ impl Supervisor {
                         ChamberCommand::Fans { mode } => self.printer.set_chamber_fan(mode).await,
                     };
                     executed = self
-                        .chamber_command_sent(ticket, &command, answered, record.print_id)
+                        .chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            record.print_id,
+                            Unread::HostDecides,
+                        )
                         .await;
                     if executed.is_err() {
                         break;
@@ -1009,7 +1159,15 @@ impl Supervisor {
             record,
             executed: Some(executed),
             nozzle,
+            resume_check,
         }))
+    }
+
+    /// Read what the host sends around a pause and a resume of its own.
+    pub(crate) async fn read_pause_scripts(
+        &self,
+    ) -> Result<printobserver_printer_api::PauseScripts, PrinterError> {
+        self.printer.pause_scripts().await
     }
 
     /// Issue one print action through the chokepoint, answering what became
@@ -1031,7 +1189,7 @@ impl Supervisor {
             IssuedAs::Action(issued) => Ok(issued),
             // The chokepoint answers each request in its own kind, so this is
             // a chokepoint that has come apart from its callers.
-            IssuedAs::Recovery(_) | IssuedAs::ChamberFansBack(_) => {
+            IssuedAs::Recovery(_) | IssuedAs::ChamberFansBack(_) | IssuedAs::PutBack(_) => {
                 Err(CoreError::Unrepresentable {
                     detail: "a print action was answered as a recovery".to_owned(),
                 })

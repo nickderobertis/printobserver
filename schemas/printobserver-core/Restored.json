@@ -1,0 +1,238 @@
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One setting a resume puts back, and its value, whose form is that\nsetting's own: `setting` names it and `value` carries the value.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Restored"
+}

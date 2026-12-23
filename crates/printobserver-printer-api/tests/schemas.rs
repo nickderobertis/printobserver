@@ -69,6 +69,16 @@ const DECLARED_FIELDS: &[(&str, &[StatedField])] = &[
         &[("mode", "string", true), ("percent", "number", true)],
     ),
     ("ErrorSource", &[]),
+    ("ShapedAxis", &[]),
+    (
+        "InputShaping",
+        &[
+            ("axis", "ShapedAxis", false),
+            ("damping", "number", false),
+            ("frequency_hz", "number", false),
+            ("shaper", "integer", false),
+        ],
+    ),
     (
         "JobError",
         &[("source", "ErrorSource", true), ("text", "string", true)],
@@ -228,8 +238,8 @@ fn an_absent_optional_is_absent_from_the_serialized_object() {
         }
     }
     assert_eq!(
-        checked, 24,
-        "the twenty-four optional fields were not all checked"
+        checked, 28,
+        "the twenty-eight optional fields were not all checked"
     );
 }
 

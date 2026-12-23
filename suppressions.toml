@@ -5084,3 +5084,39 @@ rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub target_sent: bool,"
 reason = "Generated from core's `ChamberFacts` and `ChamberHeatWarningPayload`, whose `target_sent` field the schema marks `x-two-valued-fact`: whether the printer received the chamber's standing target is a yes-or-no fact, and both answers are states a chamber is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/resume_restore.rs"
+site = "pub ready: bool,"
+reason = "Both values are real answers of a readiness judgement, which the schema marks `x-two-valued-fact`: a heater at or within its margin of the target it is judged by, or not, and a print a resume sent now would go through for, or not. It is no tag over other fields — the actual and the target are written either way, and a chamber that is not ready still lets a resume through — so a variant per value would only restate the readings twice."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/resume_restore.rs"
+site = "pub heater_off: bool,"
+reason = "Both values are real states of the nozzle's heater as the printer reports it, which the schema marks `x-two-valued-fact`: its target read at 0 C during a stop, or not. It is no tag over other fields — the nozzle's reading and target are written either way — so a variant per value would only restate the nozzle twice."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/resume_restore.rs"
+site = "pub reheats_itself: bool,"
+reason = "Both values are real answers about the printer, which the schema marks `x-two-valued-fact`: it heats its nozzle back to its own target before it moves — at its own screen, or under a pause its firmware is known to hold — or nothing is known to. It is no tag over other fields — the nozzle's reading, target and readiness are written either way — so a variant per value would only restate the nozzle twice."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub ready: bool,"
+reason = "Generated from core's `HeaterReadiness`, `NozzleReadiness` and `ResumeCheck`, whose `ready` field the schema marks `x-two-valued-fact`: whether a heater is within its margin of its target, and whether a resume sent now goes through, are yes-or-no answers, and both are states a print is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub heater_off: bool,"
+reason = "Generated from core's `NozzleReadiness`, whose `heater_off` field the schema marks `x-two-valued-fact`: whether the printer reports the nozzle's target at 0 C is a yes-or-no fact, and both answers are states a nozzle is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub reheats_itself: bool,"
+reason = "Generated from core's `NozzleReadiness`, whose `reheats_itself` field the schema marks `x-two-valued-fact`: whether the printer heats its nozzle back before it moves is a yes-or-no answer, and both are states a printer is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."

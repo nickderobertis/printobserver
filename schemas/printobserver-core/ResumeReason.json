@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing a check before a resume found.",
+  "oneOf": [
+    {
+      "const": "held_at_printer_screen",
+      "description": "The printer's own screen holds the print.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` is part-way into or out of a pause.",
+      "properties": {
+        "pause_state_changing": {
+          "properties": {
+            "state": {
+              "$ref": "#/$defs/PauseTransition",
+              "description": "Which way."
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "pause_state_changing"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "not_paused",
+      "description": "The print is not paused.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The nozzle reads more than 5 °C below its target.",
+      "properties": {
+        "nozzle_cold": {
+          "properties": {
+            "actual_c": {
+              "description": "What it reads, in degrees Celsius, when it gave a reading.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "target_c": {
+              "description": "Its target, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "target_c"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "nozzle_cold"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "nozzle_heater_off",
+      "description": "The nozzle's heater is off.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The chamber reads more than 4 °C over its target. It holds no resume\nback.",
+      "properties": {
+        "chamber_hot": {
+          "properties": {
+            "actual_c": {
+              "description": "What it reads, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            },
+            "target_c": {
+              "description": "Its target, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "actual_c",
+            "target_c"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "chamber_hot"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "settings_before_restart_unknown",
+      "description": "printobserver restarted during the print, so nothing set before that\nis put back.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeReason"
+}

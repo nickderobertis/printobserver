@@ -117,6 +117,12 @@ pub enum Landing {
     After,
 }
 
+/// The print head's endpoint, where a feedrate is sent.
+const PRINTHEAD_PATH: &str = "/api/printer/printhead";
+
+/// The tool endpoint, where a target and a flowrate are sent.
+const TOOL_PATH: &str = "/api/printer/tool";
+
 /// The command endpoint's request, as its method and its path.
 const COMMAND_REQUEST: &str = "POST /api/printer/command";
 
@@ -223,6 +229,17 @@ struct Script {
     /// Every line it sent the printer, in the order it sent them: what the
     /// printer received.
     sent: Vec<String>,
+    /// Commands it takes and then never sends nor shows on its terminal, each
+    /// by the text it begins with.
+    held_back: Vec<String>,
+    /// The lines its pause script sends after it pauses a print.
+    after_paused: Vec<String>,
+    /// The lines its resume script sends before it resumes a print.
+    before_resumed: Vec<String>,
+    /// Every request to the tool endpoint, as its body.
+    tool_requests: Vec<Value>,
+    /// The endpoints that refuse every request posted to them, by path.
+    refusing_paths: Vec<String>,
 }
 
 /// When a read of the job [`ScriptedOctoPrint::holds_next_job_read`] holds is
@@ -354,6 +371,11 @@ impl ScriptedOctoPrint {
             chamber_target: None,
             drops: Vec::new(),
             sent: Vec::new(),
+            held_back: Vec::new(),
+            after_paused: Vec::new(),
+            before_resumed: Vec::new(),
+            tool_requests: Vec::new(),
+            refusing_paths: Vec::new(),
         }));
         let sockets = Arc::new(Mutex::new(Vec::new()));
         let stopped = Arc::new(AtomicBool::new(false));
@@ -570,6 +592,54 @@ impl ScriptedOctoPrint {
         self.held().drops.push((prefix.to_owned(), why.to_owned()));
     }
 
+    /// Take every command beginning with `prefix` from now on and then neither
+    /// send it nor show it on the terminal, as an instance whose queue never
+    /// passes a line on does. Its endpoint still answers a success.
+    pub fn holds_back_commands(&self, prefix: &str) {
+        self.held().held_back.push(prefix.to_owned());
+    }
+
+    /// Stop dropping and holding back commands: every one is sent again.
+    pub fn sends_every_command(&self) {
+        let mut held = self.held();
+        held.drops.clear();
+        held.held_back.clear();
+    }
+
+    /// Refuse every feedrate from now on with a `409`, as an instance refuses
+    /// a request its printer cannot take, or take them again.
+    pub fn refuses_feedrates(&self, refuses: bool) {
+        self.refuses_posts_to(PRINTHEAD_PATH, refuses);
+    }
+
+    /// Refuse every request to the tool endpoint — each target and each
+    /// flowrate — from now on with a `409`, or take them again.
+    pub fn refuses_tool_requests(&self, refuses: bool) {
+        self.refuses_posts_to(TOOL_PATH, refuses);
+    }
+
+    /// Refuse every request posted to `path` from now on, or take them again.
+    fn refuses_posts_to(&self, path: &str, refuses: bool) {
+        let mut held = self.held();
+        held.refusing_paths.retain(|held| held != path);
+        if refuses {
+            held.refusing_paths.push(path.to_owned());
+        }
+    }
+
+    /// Have its pause script send `after_paused` once it pauses a print, and
+    /// its resume script send `before_resumed` before it resumes one, as
+    /// `OctoPrint`'s `afterPrintPaused` and `beforePrintResumed` scripts do;
+    /// its settings answer both.
+    pub fn pause_scripts(&self, after_paused: &[&str], before_resumed: &[&str]) {
+        let mut held = self.held();
+        held.after_paused = after_paused.iter().map(|line| (*line).to_owned()).collect();
+        held.before_resumed = before_resumed
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect();
+    }
+
     /// Send the printer these lines of the file it is printing, as
     /// `OctoPrint` sends a file's lines: each is sent, or dropped by the same
     /// rules its command endpoint applies, and the terminal shows which.
@@ -577,7 +647,11 @@ impl ScriptedOctoPrint {
         let mut held = self.held();
         let shown: Vec<String> = lines.iter().map(|line| queued(&mut held, line)).collect();
         drop(held);
-        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
+        let shown: Vec<&str> = shown
+            .iter()
+            .filter(|line| !line.is_empty())
+            .map(String::as_str)
+            .collect();
         broadcast_to(&self.sockets, &current_with(&shown));
     }
 
@@ -800,9 +874,9 @@ impl ScriptedOctoPrint {
     #[must_use]
     pub fn tool_target_requests(&self) -> usize {
         self.held()
-            .requests
+            .tool_requests
             .iter()
-            .filter(|request| request.as_str() == "POST /api/printer/tool")
+            .filter(|request| request["command"] == "target")
             .count()
     }
 
@@ -1070,17 +1144,10 @@ fn answer(
         }
         ("GET", path) if path.starts_with("/api/printer") => printer_body(&held),
         ("GET", "/api/job") => (200, job_body(&held.job).to_string()),
-        ("POST", "/api/job") => {
-            let command = body["command"].as_str().unwrap_or_default().to_owned();
-            if command == "cancel" {
-                "Operational".clone_into(&mut held.job.state);
-                held.job.completion = None;
-                held.job.filepos = None;
-                "Operational".clone_into(&mut held.connection);
-            }
-            held.job_commands.push(command);
-            held.job_requests.push(body);
-            (204, String::new())
+        ("POST", "/api/job") => job_commanded(held, sockets, body),
+        ("GET", "/api/settings") => (200, settings_body(&held).to_string()),
+        ("POST", path) if held.refusing_paths.iter().any(|refused| refused == path) => {
+            (409, r#"{"error":"Printer is not operational"}"#.to_owned())
         }
         ("POST", "/api/printer/command") if held.failing.commands => {
             (409, r#"{"error":"Printer is not operational"}"#.to_owned())
@@ -1103,7 +1170,7 @@ fn answer(
             r#"{"error":"Printer is currently printing"}"#.to_owned(),
         ),
         ("POST", "/api/printer/printhead") => moved(&mut held, body),
-        ("POST", "/api/printer/tool") => tool_targeted(&mut held, &body),
+        ("POST", "/api/printer/tool") => tool_targeted(held, sockets, &body),
         ("POST", "/api/printer/bed") if held.bed_refusal == Some(501) => {
             (501, r#"{"error":"Not implemented"}"#.to_owned())
         }
@@ -1142,6 +1209,49 @@ fn answer(
         }
         _ => (404, r#"{"error":"Not found"}"#.to_owned()),
     }
+}
+
+/// A pause, a resume or a cancel of the job: each recorded, a cancel setting
+/// the job down, and a pause or a resume sending what its script sends, as
+/// `OctoPrint`'s `afterPrintPaused` and `beforePrintResumed` scripts do.
+fn job_commanded(
+    mut held: MutexGuard<'_, Script>,
+    sockets: &Mutex<Vec<TcpStream>>,
+    body: Value,
+) -> (u16, String) {
+    let command = body["command"].as_str().unwrap_or_default().to_owned();
+    if command == "cancel" {
+        "Operational".clone_into(&mut held.job.state);
+        held.job.completion = None;
+        held.job.filepos = None;
+        "Operational".clone_into(&mut held.connection);
+    }
+    let script = match (command.as_str(), body["action"].as_str()) {
+        ("pause", Some("resume")) => held.before_resumed.clone(),
+        ("pause", _) => held.after_paused.clone(),
+        _ => Vec::new(),
+    };
+    held.job_commands.push(command);
+    held.job_requests.push(body);
+    let shown: Vec<String> = script.iter().map(|line| queued(&mut held, line)).collect();
+    drop(held);
+    for line in &shown {
+        shows(sockets, line);
+    }
+    (204, String::new())
+}
+
+/// What `GET /api/settings` answers, as far as a journey scripts it: the
+/// scripts sent around a pause and a resume.
+fn settings_body(held: &Script) -> Value {
+    json!({
+        "scripts": {
+            "gcode": {
+                "afterPrintPaused": held.after_paused.join("\n"),
+                "beforePrintResumed": held.before_resumed.join("\n"),
+            },
+        },
+    })
 }
 
 /// Where a file of the instance's own storage is read and selected.
@@ -1335,8 +1445,12 @@ fn commanded(
         }
     }
     drop(held);
+    let shown: Vec<&str> = shown
+        .iter()
+        .filter(|line| !line.is_empty())
+        .map(String::as_str)
+        .collect();
     if !shown.is_empty() {
-        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
         broadcast_to(sockets, &current_with(&shown));
     }
     if answer {
@@ -1355,10 +1469,12 @@ fn feedrate_taken(
     let percent = body["factor"].as_f64();
     held.printhead.push(body);
     if let Some(percent) = percent {
-        held.heat_and_speed.push(HeatOrSpeed::Speed { percent });
         let shown = queued(&mut held, &format!("M220 S{}", whole(percent)));
+        if shown.starts_with(SENT_PREFIX) {
+            held.heat_and_speed.push(HeatOrSpeed::Speed { percent });
+        }
         drop(held);
-        broadcast_to(sockets, &current_with(&[shown.as_str()]));
+        shows(sockets, &shown);
     }
     (204, String::new())
 }
@@ -1378,19 +1494,60 @@ pub enum HeatOrSpeed {
     },
 }
 
-/// The tools' targets: a tool the printer does not report is taken and changes
-/// nothing, as `OctoPrint` takes it.
-fn tool_targeted(held: &mut Script, body: &Value) -> (u16, String) {
-    let targets = held.tool_targets.len();
-    for (tool, slot) in (0..targets).zip(held.tool_targets.iter_mut()) {
-        if let Some(target) = body["targets"][format!("tool{tool}")].as_f64() {
-            *slot = target;
+/// The tools' targets, each sent as `OctoPrint` sends one, `M104 S<c>` with
+/// `T<tool>` before it on a printer of more than one tool, and the flowrate,
+/// sent as `M221 S<percent>`: a tool the printer does not report is taken and
+/// changes nothing, as `OctoPrint` takes it, and a target that does not go out
+/// changes nothing the printer holds.
+fn tool_targeted(
+    mut held: MutexGuard<'_, Script>,
+    sockets: &Mutex<Vec<TcpStream>>,
+    body: &Value,
+) -> (u16, String) {
+    held.tool_requests.push(body.clone());
+    let mut shown = Vec::new();
+    if body["command"] == "flowrate" {
+        if let Some(percent) = body["factor"].as_f64() {
+            shown.push(queued(&mut held, &format!("M221 S{}", whole(percent))));
+        }
+    } else {
+        let targets = held.tool_targets.len();
+        for tool in 0..targets {
+            let Some(target) = body["targets"][format!("tool{tool}")].as_f64() else {
+                continue;
+            };
+            let line = if targets > 1 {
+                format!("M104 T{tool} S{}", whole(target))
+            } else {
+                format!("M104 S{}", whole(target))
+            };
+            let went = queued(&mut held, &line);
+            if went.starts_with(SENT_PREFIX) {
+                held.tool_targets[tool] = target;
+                if tool == 0 {
+                    held.heat_and_speed
+                        .push(HeatOrSpeed::Nozzle { target_c: target });
+                }
+            }
+            shown.push(went);
         }
     }
-    if let Some(target_c) = body["targets"]["tool0"].as_f64() {
-        held.heat_and_speed.push(HeatOrSpeed::Nozzle { target_c });
+    drop(held);
+    for line in &shown {
+        shows(sockets, line);
     }
     (204, String::new())
+}
+
+/// The prefix the terminal shows a line it sent with.
+const SENT_PREFIX: &str = "Send: ";
+
+/// Show one terminal line on every open push socket; an empty one is a line
+/// the instance held back and shows nothing of.
+fn shows(sockets: &Mutex<Vec<TcpStream>>, line: &str) {
+    if !line.is_empty() {
+        broadcast_to(sockets, &current_with(&[line]));
+    }
 }
 
 /// A chamber target: refused outright while the printer profile says there is
@@ -1412,7 +1569,7 @@ fn chamber_targeted(
     };
     let shown = queued(&mut held, &format!("M141 S{}", whole(target)));
     drop(held);
-    broadcast_to(sockets, &current_with(&[&shown]));
+    shows(sockets, &shown);
     (204, String::new())
 }
 
@@ -1433,6 +1590,13 @@ fn queued(held: &mut Script, line: &str) -> String {
         .find(|(prefix, _)| line.starts_with(prefix.as_str()))
     {
         return format!("Warn: Not sending \"{line}\", {why}");
+    }
+    if held
+        .held_back
+        .iter()
+        .any(|prefix| line.starts_with(prefix.as_str()))
+    {
+        return String::new();
     }
     if chamber {
         held.chamber_target = line

@@ -222,6 +222,9 @@ class Ordered(NamedTuple):
     #: is what the walk's world answers rather than what any world would: it
     #: is used only where that world lacks what the operation needs.
     declined: str = ""
+    #: Whether the walk first waits for tool 0 to read within 5 C of its
+    #: target, as a person warms a nozzle before asking for a resume.
+    warmed: bool = False
 
 
 #: The status a server declines an operation under when what the operation
@@ -282,6 +285,10 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # machine is: it asks nothing of the machine. The world configures no
     # Obico API, so the answer is that it is not — an answer, as a check's is.
     Ordered("check_detector", ""),
+    # Whether the print is ready to resume, answered from wherever the machine
+    # is: it asks nothing of the machine. The print is printing here, so the
+    # answer is that there is nothing to resume — an answer, as a check's is.
+    Ordered("check_resume", ""),
     # The bring-up left a print running, so the walk sets it down and starts
     # one — which is also the only order in which both are answered.
     Ordered("cancel", "printing"),
@@ -315,8 +322,11 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     Ordered("pause", "printing"),
     # Last of the actions that move the machine, so the walk leaves it
     # printing — where the bring-up left it, and where the scripted
-    # environment's own suite expects it.
-    Ordered("resume", "paused"),
+    # environment's own suite expects it. The virtual printer holds no pause of
+    # its own, so it does not warm its nozzle on resume, and a resume asked of
+    # one colder than 5 C below its target is refused as `nozzle_not_ready`:
+    # the walk waits for it to warm first, as the refusal tells a person to.
+    Ordered("resume", "paused", warmed=True),
     # A close of the print the machine is running is refused, naming the state
     # it is in: the print is not over. Closing one the machine has finished is
     # proven against a stood-in machine, which can be left idle with a record
@@ -452,6 +462,8 @@ class LiveStep:
     #: The words the server declines it with under `DECLINED_STATUS`, or empty
     #: when it is carried out.
     declined: str = ""
+    #: Whether it first waits for tool 0 to read within 5 C of its target.
+    warmed: bool = False
 
     @property
     def name(self) -> str:
@@ -491,7 +503,8 @@ def plan_live(contract: Contract) -> tuple[LiveStep, ...]:
         raise ValueError(msg)
 
     steps: list[LiveStep] = []
-    for name, state, refused, declined in LIVE_ORDER:
+    for ordered in LIVE_ORDER:
+        name = ordered.name
         operation = served[name]
         supplied: list[tuple[Parameter, str]] = []
         for parameter in operation.supplied():
@@ -509,10 +522,11 @@ def plan_live(contract: Contract) -> tuple[LiveStep, ...]:
         steps.append(
             LiveStep(
                 operation=operation,
-                state=state,
+                state=ordered.state,
                 arguments=tuple(supplied),
-                refused=refused,
-                declined=declined,
+                refused=ordered.refused,
+                declined=ordered.declined,
+                warmed=ordered.warmed,
             )
         )
     return tuple(steps)

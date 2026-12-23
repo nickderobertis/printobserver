@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What holds a stopped print.",
+  "oneOf": [
+    {
+      "const": "printer_screen",
+      "description": "The printer's own screen.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "`OctoPrint`'s pause.",
+      "type": "string"
+    },
+    {
+      "const": "firmware",
+      "description": "The firmware's own pause, which it is known to hold.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeHolder"
+}

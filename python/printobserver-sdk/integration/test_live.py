@@ -84,6 +84,33 @@ def ready(client: Client, print_id: str, wanted: str) -> None:
     raise AssertionError(message)
 
 
+def warmed(client: Client, print_id: str) -> None:
+    """Wait until tool 0 reads no more than 5 C below its target.
+
+    As a person warms a nozzle before asking for a resume: a printer that
+    holds no pause of its own does not warm it on resume, and a colder one
+    is refused.
+
+    Raises:
+        AssertionError: If it does not, saying what it read instead.
+    """
+    deadline = time.monotonic() + PATIENCE_SECONDS
+    last: object = "nothing was reported"
+    while time.monotonic() < deadline:
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        printer = client.status(print_id).get("printer")
+        tools = printer["tools"] if printer is not None else []
+        if tools:
+            actual = (tools[0].get("actual_c") or {}).get("value")
+            target = (tools[0].get("target_c") or {}).get("value")
+            if actual is not None and target is not None and actual >= target - 5.0:
+                return
+            last = f"{actual} C against a target of {target} C"
+        time.sleep(0.5)
+    message = f"the nozzle read {last}, and a resume needs it warm"
+    raise AssertionError(message)
+
+
 @pytest.fixture(scope="module")
 def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Supervisor]:
     """A real supervisor over the scripted `OctoPrint`, held up for this module."""
@@ -332,6 +359,21 @@ def step_check_detector(client: Client, world: Supervisor, proxy: Proxy) -> None
     equal(seen.status, 200, describing="`check_detector`")
     equal(seen.body, "", describing="what `check_detector` sent")
     same("check_detector", answered, seen.answer)
+
+
+def step_check_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`check_resume`, answered by a real supervisor."""
+    ready(client, world.print_id, "")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.check_resume(world.print_id)
+
+    seen = proxy.last()
+    equal(seen.method, "GET", describing="`check_resume`")
+    equal(seen.target, f"/v1/prints/{world.print_id}/check_resume", describing="`check_resume`")
+    equal(seen.status, 200, describing="`check_resume`")
+    equal(seen.body, "", describing="what `check_resume` sent")
+    same("check_resume", answered, seen.answer)
 
 
 def step_cancel(client: Client, world: Supervisor, proxy: Proxy) -> None:
@@ -928,6 +970,7 @@ def step_pause(client: Client, world: Supervisor, proxy: Proxy) -> None:
 def step_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`resume`, answered by a real supervisor."""
     ready(client, world.print_id, "paused")
+    warmed(client, world.print_id)
 
     # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
     answered = client.resume(world.print_id, REASON, False)
@@ -1277,6 +1320,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_check_camera(client, world, proxy)
         step_check_harness(client, world, proxy)
         step_check_detector(client, world, proxy)
+        step_check_resume(client, world, proxy)
         step_cancel(client, world, proxy)
         step_recover_status(client, world, proxy)
         step_bed_clear(client, world, proxy)
@@ -1311,7 +1355,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 45,
+            proxy.calls() >= 46,
             describing="every call to have gone through the proxy",
         )
 

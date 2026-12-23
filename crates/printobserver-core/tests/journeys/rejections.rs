@@ -151,7 +151,8 @@ fn refuse(reason: &RejectionReason) -> Refused {
         | RejectionReason::PauseAlreadyPending
         | RejectionReason::ContinueAtPrinter { .. }
         | RejectionReason::PauseStateChanging { .. }
-        | RejectionReason::ResumeNotApproved { .. } => {
+        | RejectionReason::ResumeNotApproved { .. }
+        | RejectionReason::NozzleNotReady { .. } => {
             unreachable!("{reason:?} is driven by the server's printer-stop journeys")
         }
     };
@@ -259,8 +260,10 @@ fn as_reached(stated: RejectionReason, decision: &PolicyDecision) -> RejectionRe
 /// `pause_already_pending`, `continue_at_printer`, `pause_state_changing` and
 /// `resume_not_approved` — read what the printer's terminal and `OctoPrint`'s
 /// job say, which the server's printer-stop journeys drive through the
-/// scripted `OctoPrint` and assert the refused request reaches nothing.
-const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 15] = [
+/// scripted `OctoPrint` and assert the refused request reaches nothing; and
+/// `nozzle_not_ready` reads the nozzle and what the host sends around a pause,
+/// which the server's resume-restore journeys drive the same way.
+const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 16] = [
     "InsufficientFilament",
     "UnverifiedSpool",
     "AnalysisUnavailable",
@@ -276,6 +279,7 @@ const DECLARED_AHEAD_OF_THEIR_PRODUCER: [&str; 15] = [
     "ContinueAtPrinter",
     "PauseStateChanging",
     "ResumeNotApproved",
+    "NozzleNotReady",
 ];
 
 /// Every rejected variant the contracts declare, each built to be reached.

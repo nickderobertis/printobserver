@@ -169,3 +169,29 @@ export async function ready(client: Client, printId: string, wanted: string): Pr
     `the machine reported ${JSON.stringify(last)} and the next step needs \`${wanted}\``,
   );
 }
+
+/**
+ * Wait until tool 0 reads no more than 5 C below its target, as a person warms
+ * a nozzle before asking for a resume: a printer that holds no pause of its own
+ * does not warm it on resume, and a colder one is refused.
+ *
+ * @throws {Error} If it does not, saying what it read instead.
+ */
+export async function warmed(client: Client, printId: string): Promise<void> {
+  const deadline = Date.now() + PATIENCE_MS;
+  let last = "nothing was reported";
+  while (Date.now() < deadline) {
+    const answered = await client.status(printId);
+    const tool = answered.printer?.tools[0];
+    if (tool !== undefined) {
+      const actual = tool.actual_c?.value;
+      const target = tool.target_c?.value;
+      if (actual !== undefined && target !== undefined && actual >= target - 5.0) {
+        return;
+      }
+      last = `${actual} C against a target of ${target} C`;
+    }
+    await Bun.sleep(500);
+  }
+  throw new Error(`the nozzle read ${last}, and a resume needs it warm`);
+}

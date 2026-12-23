@@ -32,6 +32,11 @@
 //!   returned to: a reason string alone would not say what the machine is
 //!   holding now, which is the whole point of recording it.
 //!
+//! A bounded change that runs out while its print stands still — stopped,
+//! paused, or resumed and not yet moving — is none of the three yet: it sends
+//! nothing, and is ended by the resume's putting back once the print moves on
+//! ([`crate::resume_restore`]).
+//!
 //! Nothing here retries. A retry would be machinery this crate's manifest rule
 //! forbids it, and absorbing a transient store failure belongs behind the store
 //! port rather than here.
@@ -361,7 +366,8 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             .to_owned(),
         RejectionReason::SpoolRefused { message, .. }
         | RejectionReason::ContinueAtPrinter { message, .. }
-        | RejectionReason::PauseStateChanging { message, .. } => message.clone(),
+        | RejectionReason::PauseStateChanging { message, .. }
+        | RejectionReason::NozzleNotReady { message, .. } => message.clone(),
         RejectionReason::ResumeNotApproved { stop_event_id } => format!(
             "the printer stopped this print by itself (stop {stop_event_id}), and a resume \
              while it waits is sent only when it says a person approved it (`user_approved`)"
@@ -414,6 +420,13 @@ impl Supervisor {
     pub async fn sweep_expired(&self) -> Result<(), CoreError> {
         self.adopt_left_active().await?;
         for intervention in self.deadlines().due(self.clock().elapsed()) {
+            // One that runs out while its print stands still sends nothing:
+            // it is ended once the print moves on ([`crate::resume_restore`]).
+            if self.standing_still(intervention.print_id) {
+                self.deadlines().forget(intervention.id);
+                self.defer_lapsed(intervention);
+                continue;
+            }
             let _ = self.expire_intervention(&intervention).await;
         }
         Ok(())
@@ -619,7 +632,8 @@ impl Supervisor {
                 }
                 // The chokepoint answers each request in its own kind.
                 crate::supervisor::IssuedAs::Action(_)
-                | crate::supervisor::IssuedAs::Recovery(_) => {
+                | crate::supervisor::IssuedAs::Recovery(_)
+                | crate::supervisor::IssuedAs::PutBack(_) => {
                     return Err(CoreError::Unrepresentable {
                         detail: "the chamber fans' return was answered as another request"
                             .to_owned(),
@@ -627,6 +641,23 @@ impl Supervisor {
                 }
             },
         )
+    }
+
+    /// Settle one intervention a resume's putting back ended, with what became
+    /// of its setting, under the print's expiries, and stop counting it down.
+    ///
+    /// # Errors
+    ///
+    /// Returns the store's own error when the outcome could not be settled.
+    pub(crate) async fn settle_expired(
+        &self,
+        intervention: &crate::records::Intervention,
+        outcome: InterventionOutcome,
+    ) -> Result<InterventionOutcome, CoreError> {
+        let _expiring = self.expiring().acquire(intervention.print_id).await;
+        let settled = self.settle(intervention, outcome).await;
+        self.deadlines().forget(intervention.id);
+        settled
     }
 
     /// Settle one intervention, answering the outcome that won.

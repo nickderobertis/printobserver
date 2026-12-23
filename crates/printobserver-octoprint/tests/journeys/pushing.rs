@@ -16,8 +16,8 @@ use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint, minted};
 use printobserver_octoprint::{OctoPrintConfig, OctoPrintPrinter};
 use printobserver_printer_api::{
     AxisPosition, BoxStream, ChamberCommand, ChamberFanMode, CommandSent, HeaterReading,
-    PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _, PrinterPush, PrinterState,
-    TemperatureReport, TerminalFact,
+    InputShaping, PrinterCommand, PrinterError, PrinterErrorReason, PrinterPort as _, PrinterPush,
+    PrinterState, SettingCommand, ShapedAxis, TemperatureReport, TerminalFact,
 };
 use printobserver_types::serde_json::json;
 
@@ -254,6 +254,87 @@ fn temperature_and_chamber_lines_are_pushed_with_the_facts_they_state() {
     ]);
 }
 
+/// Each speed, flow, nozzle target and input shaping `OctoPrint` shows sent
+/// or dropped, and the firmware's own pause it shows sent, reaches the port as
+/// the line and then the fact it states. The lines are synthetic, written as
+/// `OctoPrint` 1.11.8's terminal shows them.
+#[test]
+fn setting_lines_are_pushed_with_the_facts_they_state() {
+    each_pushed_with_its_fact(vec![
+        (
+            "Send: N4412 M220 S80*17",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::Speed { percent: 80.0 },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M221 S95",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::Flow { percent: 95.0 },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M104 S240.0",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::NozzleTarget {
+                    tool: 0,
+                    target_c: 240.0,
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M104 T1 S215",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::NozzleTarget {
+                    tool: 1,
+                    target_c: 215.0,
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: N20 M109 R250 ; wait*3",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::NozzleTarget {
+                    tool: 0,
+                    target_c: 250.0,
+                },
+                sent: CommandSent::Sent,
+            }),
+        ),
+        (
+            "Send: M593 X T2 F49.4 D0.04",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::InputShaping(InputShaping {
+                    axis: Some(ShapedAxis::X),
+                    shaper: Some(2),
+                    frequency_hz: Some(49.4),
+                    damping: Some(0.04),
+                }),
+                sent: CommandSent::Sent,
+            }),
+        ),
+        ("Send: N31 M601*40", Some(TerminalFact::FirmwarePauseSent)),
+        (
+            "Warn: Not sending \"M104 S240\", the queue is held",
+            Some(TerminalFact::Setting {
+                command: SettingCommand::NozzleTarget {
+                    tool: 0,
+                    target_c: 240.0,
+                },
+                sent: CommandSent::Dropped {
+                    why: "the queue is held".to_owned(),
+                },
+            }),
+        ),
+        ("Send: M220", None),
+        ("Send: M602", None),
+    ]);
+}
+
 /// Push each line, and read back the line and then the fact it states — or
 /// nothing more, for a line stating nothing.
 fn each_pushed_with_its_fact(read: Vec<(&str, Option<TerminalFact>)>) {
@@ -351,6 +432,37 @@ fn a_chamber_target_is_dropped_without_a_heated_chamber_and_sent_with_one() {
         chamber.target_c.map(|target| target.value()),
         Some(35.0),
         "the target sent is the one reported"
+    );
+}
+
+/// The scripts the instance sends around a pause and a resume are read from
+/// its settings: a resume script carrying `M602` on a line of its own sends the
+/// firmware's own resume, and one with none — or with it only in a comment —
+/// does not. A flow and a nozzle target go out as the lines `OctoPrint` sends,
+/// and one held back changes nothing the printer holds.
+#[test]
+fn the_pause_scripts_are_read_and_a_flow_and_a_nozzle_target_go_out_as_lines() {
+    let standin = ScriptedOctoPrint::start();
+    let printer = adapter(&standin);
+    let read = || {
+        block_on(printer.pause_scripts())
+            .expect("the settings are read")
+            .resume_sends_firmware_resume
+    };
+    assert!(!read(), "no script sends nothing");
+    standin.pause_scripts(&["M601"], &["G4 S0 ; wait", "M602"]);
+    assert!(read());
+    standin.pause_scripts(&["M601"], &["; M602 is not sent"]);
+    assert!(!read());
+
+    block_on(printer.set_flowrate_factor(0.95)).expect("the flow is taken");
+    block_on(printer.set_tool_target_c(0, 240.0)).expect("the target is taken");
+    standin.holds_back_commands("M104");
+    block_on(printer.set_tool_target_c(0, 250.0)).expect("the target is taken");
+    assert_eq!(standin.printer_received(), vec!["M221 S95", "M104 S240"]);
+    assert!(
+        (standin.reported_targets().0 - 240.0).abs() < f64::EPSILON,
+        "a held-back target changed what the printer holds"
     );
 }
 

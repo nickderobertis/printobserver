@@ -285,6 +285,21 @@ pub enum RejectionReason {
         /// The stop's `printer_stop_reached` event.
         stop_event_id: EventId,
     },
+    /// An operator's resume was refused because the nozzle is more than 5 °C
+    /// below the target the print starts again with, under a pause the
+    /// firmware is not known to hold itself: nothing warms it before the head
+    /// moves, and nothing here heats a nozzle that may rest on the part.
+    #[schemars(transform = crate::gcode_index::null_is_sent)]
+    NozzleNotReady {
+        /// What the nozzle reads, in degrees Celsius; null when it gave no
+        /// reading.
+        nozzle_c: Option<f64>,
+        /// The target the print starts again with, in degrees Celsius; null
+        /// when none is known.
+        target_c: Option<f64>,
+        /// Why, and what to do at the printer, in order, for a person.
+        message: String,
+    },
     /// A spool command could not be carried out.
     SpoolRefused {
         /// Why, in a form a client acts on without reading `message`.

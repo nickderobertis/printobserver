@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A percentage put back: of the file's own speed or flow.",
+  "properties": {
+    "percent": {
+      "description": "The percentage.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "percent"
+  ],
+  "title": "RestoredPercent",
+  "type": "object"
+}

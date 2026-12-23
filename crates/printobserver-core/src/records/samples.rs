@@ -516,6 +516,15 @@ impl Sample for RejectionReason {
             Self::ResumeNotApproved {
                 stop_event_id: EventId::sample_full(),
             },
+            Self::NozzleNotReady {
+                nozzle_c: Some(150.0),
+                target_c: Some(215.0),
+                message: "The nozzle reads 150 C, more than 5 C below the 215 C the print \
+                          starts again with. So look at the printer and check that the nozzle \
+                          is clear of the part, warm the nozzle to 215 C there or in OctoPrint, \
+                          purge until plastic flows cleanly, then ask to resume again."
+                    .to_owned(),
+            },
         ]
     }
 }

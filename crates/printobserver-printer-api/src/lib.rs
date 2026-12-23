@@ -71,8 +71,9 @@ pub use adjustable::{Adjustable, AdjustableError};
 pub use chamber::ChamberFanMode;
 pub use file::{FileFacts, FilePrint, Footprint, GcodeSink, PrintedExtent, ToolFilament};
 pub use push::{
-    AxisPosition, BoxStream, ChamberCommand, CommandSent, HeaterReading, HomeAxes, PrinterCommand,
-    PrinterErrorReason, PrinterPush, Stream, TemperatureReport, TerminalFact,
+    AxisPosition, BoxStream, ChamberCommand, CommandSent, HeaterReading, HomeAxes, InputShaping,
+    PrinterCommand, PrinterErrorReason, PrinterPush, SettingCommand, ShapedAxis, Stream,
+    TemperatureReport, TerminalFact,
 };
 pub use ranges::{
     COMPLETION_RANGE, FAN_PERCENT_RANGE, FEEDRATE_FACTOR_RANGE, FLOWRATE_FACTOR_RANGE,
@@ -333,6 +334,15 @@ pub trait PrinterPort: Send + Sync {
         Box::pin(async { Err(not_supported("push_events")) })
     }
 
+    /// Read what the host sends the printer around a pause and a resume of
+    /// its own.
+    ///
+    /// A printer that cannot answer is refused with status 501, which is what
+    /// an implementation that does not override this answers.
+    fn pause_scripts(&self) -> BoxFuture<'_, Result<PauseScripts, PrinterError>> {
+        Box::pin(async { Err(not_supported("pause_scripts")) })
+    }
+
     /// Send one command of the closed vocabulary [`PrinterCommand`] names,
     /// rendered by the implementation to its own line.
     ///
@@ -343,6 +353,15 @@ pub trait PrinterPort: Send + Sync {
         let _ = command;
         Box::pin(async { Err(not_supported("send_command")) })
     }
+}
+
+/// What the host sends the printer around a pause and a resume of its own,
+/// as far as this program reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PauseScripts {
+    /// Whether what it sends before it resumes a print carries the firmware's
+    /// own resume, which ends a pause the firmware holds itself.
+    pub resume_sends_firmware_resume: bool,
 }
 
 /// What a printer that does not implement one of the optional methods answers.

@@ -109,6 +109,7 @@ OPERATION_NAMES: tuple[str, ...] = (
     "check_camera",
     "check_harness",
     "check_detector",
+    "check_resume",
 )
 
 
@@ -149,6 +150,10 @@ class ActionAnswer(TypedDict):
     # request's rejection is here, carrying its reason, the value asked for
     # and the range allowed, so a caller can ask again inside the range.
     record: ActionRecord
+    # The check an operator's resume was decided on: the nozzle's
+    # temperature, whether the printer warms it first, and what is put back
+    # once the print moves. Absent for every other request.
+    resume: NotRequired[ResumeCheck | None]
 
 
 class ActionExecutedPayload(TypedDict):
@@ -1753,6 +1758,21 @@ class HeatedTool(TypedDict):
     tool: int
 
 
+class HeaterReadiness(TypedDict):
+    """`HeaterReadiness`, as the contracts declare it.
+
+    A heater's reading against the target it is judged by.
+    """
+
+    # What it reads, in degrees Celsius; `null` when it gave no reading.
+    actual_c: float | None
+    # Whether it is ready: a reading missing does not hold anything back.
+    ready: bool
+    # The target it is judged by, in degrees Celsius; `null` when there is
+    # none.
+    target_c: float | None
+
+
 class HeaterSnapshot(TypedDict):
     """`HeaterSnapshot`, as the contracts declare it.
 
@@ -1864,6 +1884,24 @@ class ImageRef(TypedDict):
     id: ImageId
     # The SHA-256 of its bytes, lowercase hexadecimal.
     sha256: str
+
+
+class InputShaping(TypedDict):
+    """`InputShaping`, as the contracts declare it.
+
+    Input shaping as one command sets it: the axis it names, when it names
+    one, and each value it gives. A value it does not give is left as the
+    firmware holds it.
+    """
+
+    # The axis; absent when the command names none, which shapes both.
+    axis: NotRequired[ShapedAxis | None]
+    # The damping ratio.
+    damping: NotRequired[float | None]
+    # The frequency, in hertz.
+    frequency_hz: NotRequired[float | None]
+    # The shaper's type, as the firmware numbers it.
+    shaper: NotRequired[int | None]
 
 
 class Intervention(TypedDict):
@@ -2415,6 +2453,27 @@ class NozzleFollowedSpeedPayload(TypedDict):
     to_c: NotRequired[float | None]
 
 
+class NozzleReadiness(TypedDict):
+    """`NozzleReadiness`, as the contracts declare it.
+
+    The nozzle, as a check before a resume judges it.
+    """
+
+    # What it reads, in degrees Celsius; `null` when it gave no reading.
+    actual_c: float | None
+    # Whether its heater is off: the printer reports its target at 0 °C.
+    heater_off: bool
+    # Whether it reads no more than 5 °C below that target.
+    ready: bool
+    # Whether the printer heats it back to its own target before it moves:
+    # at its own screen, and under a pause the firmware is known to hold.
+    reheats_itself: bool
+    # The target the print starts again with, in degrees Celsius: the lower
+    # of the one held when the print stopped and the one to be put back;
+    # `null` when neither is known.
+    target_c: float | None
+
+
 class ObicoFailureAlertPayload(TypedDict):
     """`ObicoFailureAlertPayload`, as the contracts declare it.
 
@@ -2654,6 +2713,96 @@ class PlannedChanges(TypedDict):
     # The index of the change the printer is waiting at now; null when it is
     # waiting at none.
     waiting: int | None
+
+
+class PlannedRestoreCommon(TypedDict):
+    """What every arm of `PlannedRestore` carries beside its own payload.
+
+    One item a resume will put back, before it is sent.
+    """
+
+    # Why it has that value, in one sentence; absent when its source says
+    # it all.
+    note: NotRequired[str | None]
+    # Whose value it is.
+    source: RestoredSource
+
+
+class PlannedRestoreChamberTarget(PlannedRestoreCommon):
+    """The `chamber_target` arm of `PlannedRestore`.
+
+    The chamber's target.
+    """
+
+    setting: Literal["chamber_target"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class PlannedRestoreChamberFans(PlannedRestoreCommon):
+    """The `chamber_fans` arm of `PlannedRestore`.
+
+    How the chamber's fans run.
+    """
+
+    setting: Literal["chamber_fans"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredFans
+
+
+class PlannedRestoreFlow(PlannedRestoreCommon):
+    """The `flow` arm of `PlannedRestore`.
+
+    The flow, as a percentage of the file's own.
+    """
+
+    setting: Literal["flow"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class PlannedRestoreSpeed(PlannedRestoreCommon):
+    """The `speed` arm of `PlannedRestore`.
+
+    The speed, as a percentage of the file's own.
+    """
+
+    setting: Literal["speed"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class PlannedRestoreNozzle(PlannedRestoreCommon):
+    """The `nozzle` arm of `PlannedRestore`.
+
+    Tool 0's nozzle target.
+    """
+
+    setting: Literal["nozzle"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class PlannedRestoreInputShaping(PlannedRestoreCommon):
+    """The `input_shaping` arm of `PlannedRestore`.
+
+    Input shaping.
+    """
+
+    setting: Literal["input_shaping"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredShaping
+
+
+# PlannedRestore, as the contracts declare it.
+PlannedRestore: TypeAlias = (
+    PlannedRestoreChamberTarget
+    | PlannedRestoreChamberFans
+    | PlannedRestoreFlow
+    | PlannedRestoreSpeed
+    | PlannedRestoreNozzle
+    | PlannedRestoreInputShaping
+)
 
 
 class PlannedSegment(TypedDict):
@@ -4587,6 +4736,37 @@ class RejectionReasonResumeNotApproved(TypedDict):
     resume_not_approved: RejectionReasonResumeNotApprovedPayload
 
 
+class RejectionReasonNozzleNotReadyPayload(TypedDict):
+    """What the `nozzle_not_ready` arm of `RejectionReason` carries.
+
+    An operator's resume was refused because the nozzle is more than 5 °C
+    below the target the print starts again with, under a pause the
+    firmware is not known to hold itself: nothing warms it before the head
+    moves, and nothing here heats a nozzle that may rest on the part.
+    """
+
+    # Why, and what to do at the printer, in order, for a person.
+    message: str
+    # What the nozzle reads, in degrees Celsius; null when it gave no
+    # reading.
+    nozzle_c: float | None
+    # The target the print starts again with, in degrees Celsius; null
+    # when none is known.
+    target_c: float | None
+
+
+class RejectionReasonNozzleNotReady(TypedDict):
+    """The `nozzle_not_ready` arm of `RejectionReason`.
+
+    An operator's resume was refused because the nozzle is more than 5 °C
+    below the target the print starts again with, under a pause the
+    firmware is not known to hold itself: nothing warms it before the head
+    moves, and nothing here heats a nozzle that may rest on the part.
+    """
+
+    nozzle_not_ready: RejectionReasonNozzleNotReadyPayload
+
+
 class RejectionReasonSpoolRefusedPayload(TypedDict):
     """What the `spool_refused` arm of `RejectionReason` carries.
 
@@ -4632,6 +4812,7 @@ RejectionReason: TypeAlias = (
     | RejectionReasonContinueAtPrinter
     | RejectionReasonPauseStateChanging
     | RejectionReasonResumeNotApproved
+    | RejectionReasonNozzleNotReady
     | RejectionReasonSpoolRefused
     | Literal[
         "no_active_print", "sheet_not_declared", "print_already_ended", "pause_already_pending"
@@ -4650,6 +4831,325 @@ class Reported(TypedDict):
     out_of_range: bool
     # One shape of the contracts, which say nothing more about it.
     value: float
+
+
+class RestoreOutcomeDroppedPayload(TypedDict):
+    """What the `dropped` arm of `RestoreOutcome` carries.
+
+    `OctoPrint` did not pass it on.
+    """
+
+    # Why, as far as `OctoPrint` said.
+    reason: str
+
+
+class RestoreOutcomeDropped(TypedDict):
+    """The `dropped` arm of `RestoreOutcome`.
+
+    `OctoPrint` did not pass it on.
+    """
+
+    dropped: RestoreOutcomeDroppedPayload
+
+
+class RestoreOutcomeFailedPayload(TypedDict):
+    """What the `failed` arm of `RestoreOutcome` carries.
+
+    `OctoPrint` refused it otherwise, or did not answer.
+    """
+
+    # Why.
+    reason: str
+
+
+class RestoreOutcomeFailed(TypedDict):
+    """The `failed` arm of `RestoreOutcome`.
+
+    `OctoPrint` refused it otherwise, or did not answer.
+    """
+
+    failed: RestoreOutcomeFailedPayload
+
+
+# What became of one item a resume put back.
+RestoreOutcome: TypeAlias = RestoreOutcomeDropped | RestoreOutcomeFailed | Literal["sent"]
+
+
+class RestoredCelsius(TypedDict):
+    """`RestoredCelsius`, as the contracts declare it.
+
+    A temperature put back, in degrees Celsius.
+    """
+
+    # The temperature.
+    celsius: float
+
+
+class RestoredFansPercent(TypedDict):
+    """The `percent` arm of `RestoredFans`.
+
+    At a percentage of their full speed.
+    """
+
+    percent: float
+
+
+# How the chamber's fans are put back to run.
+RestoredFans: TypeAlias = RestoredFansPercent | Literal["automatic"]
+
+
+class RestoredItemCommon(TypedDict):
+    """What every arm of `RestoredItem` carries beside its own payload.
+
+    One item a resume put back, and what became of it.
+    """
+
+    # Why it has that value, in one sentence; absent when its source says
+    # it all.
+    note: NotRequired[str | None]
+    # What became of it.
+    outcome: RestoreOutcome
+    # Whose value it is.
+    source: RestoredSource
+
+
+class RestoredItemChamberTarget(RestoredItemCommon):
+    """The `chamber_target` arm of `RestoredItem`.
+
+    The chamber's target.
+    """
+
+    setting: Literal["chamber_target"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class RestoredItemChamberFans(RestoredItemCommon):
+    """The `chamber_fans` arm of `RestoredItem`.
+
+    How the chamber's fans run.
+    """
+
+    setting: Literal["chamber_fans"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredFans
+
+
+class RestoredItemFlow(RestoredItemCommon):
+    """The `flow` arm of `RestoredItem`.
+
+    The flow, as a percentage of the file's own.
+    """
+
+    setting: Literal["flow"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class RestoredItemSpeed(RestoredItemCommon):
+    """The `speed` arm of `RestoredItem`.
+
+    The speed, as a percentage of the file's own.
+    """
+
+    setting: Literal["speed"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class RestoredItemNozzle(RestoredItemCommon):
+    """The `nozzle` arm of `RestoredItem`.
+
+    Tool 0's nozzle target.
+    """
+
+    setting: Literal["nozzle"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class RestoredItemInputShaping(RestoredItemCommon):
+    """The `input_shaping` arm of `RestoredItem`.
+
+    Input shaping.
+    """
+
+    setting: Literal["input_shaping"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredShaping
+
+
+# RestoredItem, as the contracts declare it.
+RestoredItem: TypeAlias = (
+    RestoredItemChamberTarget
+    | RestoredItemChamberFans
+    | RestoredItemFlow
+    | RestoredItemSpeed
+    | RestoredItemNozzle
+    | RestoredItemInputShaping
+)
+
+
+class RestoredPercent(TypedDict):
+    """`RestoredPercent`, as the contracts declare it.
+
+    A percentage put back: of the file's own speed or flow.
+    """
+
+    # The percentage.
+    percent: float
+
+
+class RestoredShaping(TypedDict):
+    """`RestoredShaping`, as the contracts declare it.
+
+    Input shaping put back, as the file set it.
+    """
+
+    # The file's own command.
+    input_shaping: InputShaping
+
+
+# Whose value is put back.
+RestoredSource: TypeAlias = Literal["file", "operator", "agent", "speed_rule"]
+
+
+class ResumeCheck(TypedDict):
+    """`ResumeCheck`, as the contracts declare it.
+
+    Whether the active print is ready to resume, and what a resume puts
+    back.
+    """
+
+    # The chamber, against the target the chamber warning judges it by; a
+    # chamber with no reading does not hold a resume back.
+    chamber: HeaterReadiness
+    # What holds it; `null` when nothing does.
+    held_by: ResumeHolder | None
+    # What a person should check on the part after this stop.
+    look_for: list[str]
+    # That, in plain words for a person.
+    message: str
+    # What a person does next.
+    next_step: ResumeNextStep
+    # The nozzle.
+    nozzle: NozzleReadiness
+    # How long the print has stood still, in whole seconds; `null` when it
+    # is not stopped.
+    paused_s: int | None
+    # Whether a resume sent now goes through.
+    ready: bool
+    # What the check found, each a reason the answer is what it is.
+    reasons: list[ResumeReason]
+    # What stopped it; `null` when nothing is known to have.
+    stopped_by: StoppedBy | None
+    # What a resume puts back once the print moves, in the order it is sent.
+    will_restore: list[PlannedRestore]
+
+
+# What holds a stopped print.
+ResumeHolder: TypeAlias = Literal["printer_screen", "octoprint", "firmware"]
+
+
+# What a person does next about a resume.
+ResumeNextStep: TypeAlias = Literal["resume", "continue_at_printer", "wait", "warm_nozzle_first"]
+
+
+class ResumeReasonPauseStateChangingPayload(TypedDict):
+    """What the `pause_state_changing` arm of `ResumeReason` carries.
+
+    `OctoPrint` is part-way into or out of a pause.
+    """
+
+    # Which way.
+    state: PauseTransition
+
+
+class ResumeReasonPauseStateChanging(TypedDict):
+    """The `pause_state_changing` arm of `ResumeReason`.
+
+    `OctoPrint` is part-way into or out of a pause.
+    """
+
+    pause_state_changing: ResumeReasonPauseStateChangingPayload
+
+
+class ResumeReasonNozzleColdPayload(TypedDict):
+    """What the `nozzle_cold` arm of `ResumeReason` carries.
+
+    The nozzle reads more than 5 °C below its target.
+    """
+
+    # What it reads, in degrees Celsius, when it gave a reading.
+    actual_c: NotRequired[float | None]
+    # Its target, in degrees Celsius.
+    target_c: float
+
+
+class ResumeReasonNozzleCold(TypedDict):
+    """The `nozzle_cold` arm of `ResumeReason`.
+
+    The nozzle reads more than 5 °C below its target.
+    """
+
+    nozzle_cold: ResumeReasonNozzleColdPayload
+
+
+class ResumeReasonChamberHotPayload(TypedDict):
+    """What the `chamber_hot` arm of `ResumeReason` carries.
+
+    The chamber reads more than 4 °C over its target. It holds no resume
+    back.
+    """
+
+    # What it reads, in degrees Celsius.
+    actual_c: float
+    # Its target, in degrees Celsius.
+    target_c: float
+
+
+class ResumeReasonChamberHot(TypedDict):
+    """The `chamber_hot` arm of `ResumeReason`.
+
+    The chamber reads more than 4 °C over its target. It holds no resume
+    back.
+    """
+
+    chamber_hot: ResumeReasonChamberHotPayload
+
+
+# One thing a check before a resume found.
+ResumeReason: TypeAlias = (
+    ResumeReasonPauseStateChanging
+    | ResumeReasonNozzleCold
+    | ResumeReasonChamberHot
+    | Literal[
+        "held_at_printer_screen",
+        "not_paused",
+        "nozzle_heater_off",
+        "settings_before_restart_unknown",
+    ]
+)
+
+
+class ResumeRestoredPayload(TypedDict):
+    """`ResumeRestoredPayload`, as the contracts declare it.
+
+    What a resume put back, written once its last item is settled.
+    """
+
+    # The chamber as the print moved on, against its standing target.
+    chamber: HeaterReadiness
+    # Each item put back, in the order it was sent.
+    items: list[RestoredItem]
+    # What was put back, what did not reach the printer and what was not at
+    # its target, in one line for a person.
+    message: str
+    # The nozzle as the print moved on, against the target it started again
+    # with.
+    nozzle: HeaterReadiness
+    # The resume's `print_resumed`.
+    resumed_event_id: EventId
 
 
 # Where a resume was made, claimed only as far as the evidence shows it.
@@ -4723,6 +5223,10 @@ class SetValue(TypedDict):
     changed: NotRequired[float | None]
     # What the file's own commands set it to, by the current position.
     file: NotRequired[float | None]
+
+
+# The axis an input shaping command shapes.
+ShapedAxis: TypeAlias = Literal["x", "y"]
 
 
 # A build sheet's identifier as the sheet table names it, such as
@@ -5481,6 +5985,12 @@ class StatusAnswer(TypedDict):
     session: NotRequired[SupervisionSession | None]
 
 
+# What stopped a print.
+StoppedBy: TypeAlias = Literal[
+    "agent", "operator", "printobserver", "failure_detector", "printer", "outside"
+]
+
+
 class SupervisionSession(TypedDict):
     """`SupervisionSession`, as the contracts declare it.
 
@@ -5892,6 +6402,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "recovery_executed": RecoveryExecutedPayload,
     "recovery_rejected": RecoveryRejectedPayload,
     "recovery_requested": RecoveryRequestedPayload,
+    "resume_restored": ResumeRestoredPayload,
     "spool_adjusted": SpoolAdjustedPayload,
     "spool_command_rejected": SpoolCommandRejectedPayload,
     "spool_loaded": SpoolLoadedPayload,
@@ -6171,6 +6682,12 @@ def payload_of(
 
 @overload
 def payload_of(
+    event: EventRecord, kind: Literal["resume_restored"]
+) -> ResumeRestoredPayload | None: ...
+
+
+@overload
+def payload_of(
     event: EventRecord, kind: Literal["spool_adjusted"]
 ) -> SpoolAdjustedPayload | None: ...
 
@@ -6332,6 +6849,15 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "ref": "ActionRecord"
+     }
+    },
+    "resume": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumeCheck"
+      }
      }
     }
    },
@@ -9124,6 +9650,39 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "HeaterReadiness": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "HeaterSnapshot": {
   "struct": {
    "fields": {
@@ -9324,6 +9883,50 @@ SHAPES: dict[str, object] = json.loads(
      "required": true,
      "shape": {
       "scalar": "string"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "InputShaping": {
+  "struct": {
+   "fields": {
+    "axis": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ShapedAxis"
+      }
+     }
+    },
+    "damping": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "frequency_hz": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "shaper": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
      }
     }
    },
@@ -10352,6 +10955,53 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "NozzleReadiness": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reheats_itself": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "ObicoFailureAlertPayload": {
   "struct": {
    "fields": {
@@ -10782,6 +11432,109 @@ SHAPES: dict[str, object] = json.loads(
    },
    "tag_field": "",
    "variants": {}
+  }
+ },
+ "PlannedRestore": {
+  "struct": {
+   "fields": {
+    "note": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSource"
+     }
+    }
+   },
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
   }
  },
  "PlannedSegment": {
@@ -13471,6 +14224,37 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": true
     },
+    "nozzle_not_ready": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "nozzle_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "out_of_bounds": {
      "fields": {
       "adjustable": {
@@ -13749,6 +14533,469 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "RestoreOutcome": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "dropped": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "failed": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "sent": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "RestoredCelsius": {
+  "struct": {
+   "fields": {
+    "celsius": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredFans": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
+ "RestoredItem": {
+  "struct": {
+   "fields": {
+    "note": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoreOutcome"
+     }
+    },
+    "source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSource"
+     }
+    }
+   },
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
+  }
+ },
+ "RestoredPercent": {
+  "struct": {
+   "fields": {
+    "percent": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredShaping": {
+  "struct": {
+   "fields": {
+    "input_shaping": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "InputShaping"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredSource": {
+  "enum": [
+   "file",
+   "operator",
+   "agent",
+   "speed_rule"
+  ]
+ },
+ "ResumeCheck": {
+  "struct": {
+   "fields": {
+    "chamber": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "held_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "ResumeHolder"
+      }
+     }
+    },
+    "look_for": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "scalar": "string"
+      },
+      "non_empty": false
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeNextStep"
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "NozzleReadiness"
+     }
+    },
+    "paused_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reasons": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "ResumeReason"
+      },
+      "non_empty": false
+     }
+    },
+    "stopped_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "StoppedBy"
+      }
+     }
+    },
+    "will_restore": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "PlannedRestore"
+      },
+      "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ResumeHolder": {
+  "enum": [
+   "printer_screen",
+   "octoprint",
+   "firmware"
+  ]
+ },
+ "ResumeNextStep": {
+  "enum": [
+   "resume",
+   "continue_at_printer",
+   "wait",
+   "warm_nozzle_first"
+  ]
+ },
+ "ResumeReason": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "chamber_hot": {
+     "fields": {
+      "actual_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "held_at_printer_screen": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "not_paused": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "nozzle_cold": {
+     "fields": {
+      "actual_c": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle_heater_off": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "pause_state_changing": {
+     "fields": {
+      "state": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PauseTransition"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "settings_before_restart_unknown": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "ResumeRestoredPayload": {
+  "struct": {
+   "fields": {
+    "chamber": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "items": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "RestoredItem"
+      },
+      "non_empty": false
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "resumed_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "ResumeRoute": {
   "enum": [
    "printobserver",
@@ -13858,6 +15105,12 @@ SHAPES: dict[str, object] = json.loads(
    "tag_field": "",
    "variants": {}
   }
+ },
+ "ShapedAxis": {
+  "enum": [
+   "x",
+   "y"
+  ]
  },
  "SheetId": {
   "alias": {
@@ -15170,6 +16423,16 @@ SHAPES: dict[str, object] = json.loads(
    "tag_field": "",
    "variants": {}
   }
+ },
+ "StoppedBy": {
+  "enum": [
+   "agent",
+   "operator",
+   "printobserver",
+   "failure_detector",
+   "printer",
+   "outside"
+  ]
  },
  "SupervisionSession": {
   "struct": {
@@ -17021,3 +18284,22 @@ class GeneratedClient(GeneratedSurface):
         # `call` has held the answer to the type `operations.json` declares
         # for it, so this cast names that type.
         return cast(DetectorReadiness, answered)
+
+    def check_resume(self, print_id: PrintId) -> ResumeCheck:
+        """Call `check_resume` on the configured supervisor.
+
+        Raises:
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+        """
+        target = f"/v1/prints/{print_id}/check_resume"
+        asked: list[tuple[str, str]] = []
+        sending = None
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("GET", target, asked, sending, "ResumeCheck")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(ResumeCheck, answered)

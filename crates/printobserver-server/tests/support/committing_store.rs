@@ -8,7 +8,9 @@
 //!
 //! It stands beside [`crate::failing_store`], which fails everything, and
 //! [`crate::refusing_prints`], which refuses one aggregate: this one fails
-//! nothing that did not happen.
+//! nothing that did not happen — unless built with [`CommitThenFail::refusing_once`],
+//! which fails its one named write before carrying it out, as a store that
+//! failed for a moment does.
 
 use std::sync::{Arc, Mutex};
 
@@ -33,6 +35,9 @@ use printobserver_types::{
 /// What the store says of the write it carried out.
 pub const DETAIL: &str = "the process died after this write committed";
 
+/// What the store says of the write it refused.
+pub const REFUSED: &str = "the store failed this write and carried nothing out";
+
 /// The real store, with one named write reported as failed after it commits.
 #[derive(Debug)]
 pub struct CommitThenFail {
@@ -40,6 +45,8 @@ pub struct CommitThenFail {
     inner: Arc<SqliteStore>,
     /// The write to report as failed, until it has been once.
     failing: Mutex<Option<&'static str>>,
+    /// Whether that write is carried out before it is reported as failed.
+    commits: bool,
 }
 
 impl CommitThenFail {
@@ -51,6 +58,19 @@ impl CommitThenFail {
         Stores::of(Arc::new(Self {
             inner: Arc::new(inner),
             failing: Mutex::new(Some(write)),
+            commits: true,
+        }))
+    }
+
+    /// The stores over `inner`, whose next `write` fails without being
+    /// carried out; every later call, that write's included, is answered as
+    /// the store answers it.
+    #[must_use]
+    pub fn refusing_once(inner: SqliteStore, write: &'static str) -> Stores {
+        Stores::of(Arc::new(Self {
+            inner: Arc::new(inner),
+            failing: Mutex::new(Some(write)),
+            commits: false,
         }))
     }
 
@@ -62,9 +82,18 @@ impl CommitThenFail {
         done: BoxFuture<'a, Result<T, StoreError>>,
     ) -> BoxFuture<'a, Result<T, StoreError>> {
         Box::pin(async move {
+            if !self.commits {
+                let mut failing = self.failing.lock().expect("the wrapper is not poisoned");
+                if *failing == Some(name) {
+                    *failing = None;
+                    return Err(StoreError::Database {
+                        detail: REFUSED.to_owned(),
+                    });
+                }
+            }
             let answered = done.await?;
             let mut failing = self.failing.lock().expect("the wrapper is not poisoned");
-            if *failing == Some(name) {
+            if self.commits && *failing == Some(name) {
                 *failing = None;
                 return Err(StoreError::Database {
                     detail: DETAIL.to_owned(),
@@ -186,6 +215,8 @@ impl EventStore for CommitThenFail {
         // events before it, which would otherwise be the ones to fail.
         let name = if draft.body.kind == SupervisionSessionClosedPayload::kind() {
             "append_session_closed"
+        } else if draft.body.kind == printobserver_core::ResumeRestoredPayload::kind() {
+            "append_resume_restored"
         } else {
             "append_event"
         };

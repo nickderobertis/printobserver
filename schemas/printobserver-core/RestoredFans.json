@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the chamber's fans are put back to run.",
+  "oneOf": [
+    {
+      "const": "automatic",
+      "description": "Handed back to the firmware.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "At a percentage of their full speed.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoredFans"
+}

@@ -17,7 +17,7 @@ use printobserver_core::{
     PrintRecord, RecoveryAction, RecoveryActionKind, RecoveryDecision, SpoolCommand, SpoolId,
     SpoolRecord, SpoolTrust,
 };
-use printobserver_core::{AgentContext, DetectorHealth, NozzleAnswer, PlannedChanges};
+use printobserver_core::{AgentContext, DetectorHealth, NozzleAnswer, PlannedChanges, ResumeCheck};
 use printobserver_printer_api::{JobSnapshot, PrinterSnapshot};
 use printobserver_supervisor_api::SupervisionSession;
 use printobserver_types::schemars::JsonSchema;
@@ -344,6 +344,11 @@ pub struct ActionAnswer {
     /// went or why it stayed, in one sentence. Absent for every other request.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nozzle: Option<NozzleAnswer>,
+    /// The check an operator's resume was decided on: the nozzle's
+    /// temperature, whether the printer warms it first, and what is put back
+    /// once the print moves. Absent for every other request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resume: Option<ResumeCheck>,
 }
 
 /// The spool command one request asks for, assembled from its body.

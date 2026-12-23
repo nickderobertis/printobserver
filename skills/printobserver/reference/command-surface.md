@@ -354,9 +354,9 @@ Reached at `POST /v1/prints/{print_id}/actions/resume`.
 - `--reason` — why this change is being made, in the actor's own words (required).
 - `--user-approved` — written `--user-approved true` to say a person approved this resume (optional). Only an operator's counts. While the printer has stopped a print by itself and `OctoPrint` holds it paused, a resume without it is refused `resume_not_approved`; an ordinary resume does not need it.
 
-**Output.** The action record, carrying the request, who asked, the reason and the policy's decision; the bounded intervention it opened, when it opened one; and what the printer said, when the request reached it and it refused.
+**Output.** The action record, carrying the request, who asked, the reason and the policy's decision; the bounded intervention it opened, when it opened one; what the printer said, when the request reached it and it refused; and, for an operator's resume, `resume`, the `check-resume` answer it was decided on: the nozzle's temperature, and whether the printer warms it first.
 
-**Failures.** `rejected` when the policy refuses: the answer is still the record, and it carries the rejection's reason, the value asked for and the range allowed, which is what a second request is composed from. While the printer has stopped a print by itself, the reason is `continue_at_printer`, its message giving the steps at the printer, or `resume_not_approved`; and `pause_state_changing` while `OctoPrint` is still pausing or resuming. `refused` when the policy accepted it and the machine did not. `unreachable` when nothing answers at the configured address.
+**Failures.** `rejected` when the policy refuses: the answer is still the record, and it carries the rejection's reason, the value asked for and the range allowed, which is what a second request is composed from. While the printer has stopped a print by itself, the reason is `continue_at_printer`, its message giving the steps at the printer, or `resume_not_approved`; and `pause_state_changing` while `OctoPrint` is still pausing or resuming. `nozzle_not_ready` when the nozzle is cold under a pause the firmware is not known to hold itself: nothing is sent, and its message says what to do at the printer, in order. `refused` when the policy accepted it and the machine did not. `unreachable` when nothing answers at the configured address.
 
 ### cancel
 
@@ -876,6 +876,20 @@ Reached at `GET /v1/detector/check`.
 **Output.** `ready`, true only when a printer is known and its record was read just now; `printer_id`, Obico's id for it, `null` when none is known; `printer_source` — `configured`, `webhook`, `found` or `none`; `reason`, one sentence saying why it is not ready — with several printers, how many, each id and name, and the setting — and `next_step`, what to do; both `null` when it is ready. A detector that is not read is this answer, under `success`.
 
 **Failures.** `refused` when the supervisor answers something this program will not act on; `unreachable` when nothing answers at the configured address.
+
+### check-resume
+
+Whether an open print is ready to resume, and what a resume puts back once it moves. Nothing is sent to the printer and nothing is recorded. It answers the same way for a print the printer stopped itself and for an ordinary pause, after the refusals a printer stop makes: a stop held at the printer's screen answers `continue_at_printer`, and `OctoPrint` still pausing or resuming answers `wait`. Otherwise the nozzle decides. A hot chamber is named, and never holds a resume back.
+
+Reached at `GET /v1/prints/{print_id}/check_resume`.
+
+**Arguments.**
+
+- `--print-id` — the print this command is about (required).
+
+**Output.** `ready`; `next_step` — `resume`, `continue_at_printer`, `wait` or `warm_nozzle_first`; `message`, the same in plain words, starting with clearing the heater message on the printer's screen whenever the nozzle heater is off; `paused_s`, `stopped_by` and `held_by`; `reasons`; `nozzle` and `chamber`, each with its actual, its target and whether it is `ready`, the nozzle also with `heater_off` and `reheats_itself`; `will_restore`, each item a resume puts back once the print moves, with its `setting`, `value`, `source` and any `note`; and `look_for`, what to check on the part after a long stop.
+
+**Failures.** `refused` when the print has ended, does not exist, or the credential is not the operator's or the print's own turn's; `unreachable` when nothing answers at the configured address.
 
 ### watch
 

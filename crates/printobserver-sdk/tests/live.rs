@@ -80,6 +80,36 @@ fn ready(client: &Client, print_id: &str, wanted: &str) {
     panic!("the machine reported {last} and the next step needs `{wanted}`");
 }
 
+/// Wait until tool 0 reads no more than 5 C below its target, as a person
+/// warms a nozzle before asking for a resume: a printer that holds no pause
+/// of its own does not warm it on resume, and a colder one is refused.
+///
+/// # Panics
+///
+/// Panics saying what it read instead.
+fn warmed(client: &Client, print_id: &str) {
+    let deadline = std::time::Instant::now() + PATIENCE;
+    let mut last = String::from("nothing was reported");
+    while std::time::Instant::now() < deadline {
+        let status = client.status(print_id).expect("a status read is answered");
+        let tool = status
+            .printer
+            .and_then(|printer| printer.tools.into_iter().next());
+        if let Some(tool) = tool {
+            let actual = tool.actual_c.map(|reported| reported.value);
+            let target = tool.target_c.map(|reported| reported.value);
+            if let (Some(actual), Some(target)) = (actual, target)
+                && actual >= target - 5.0
+            {
+                return;
+            }
+            last = format!("{actual:?} C against a target of {target:?} C");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    panic!("the nozzle read {last}, and a resume needs it warm");
+}
+
 /// `status`, answered by a real supervisor.
 fn step_status(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "");
@@ -407,6 +437,29 @@ fn step_check_detector(client: &Client, world: &supervisor::Supervisor, proxy: &
     assert_eq!(seen.status, 200, "`check_detector`");
     assert_eq!(seen.body, "", "`check_detector` sends no body");
     live::same("check_detector", &answered, &seen.answer);
+}
+
+/// `check_resume`, answered by a real supervisor.
+fn step_check_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let answered = client
+        .check_resume(&world.print_id)
+        .expect("`check_resume` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "GET", "`check_resume`");
+    assert_eq!(
+        seen.target,
+        format!(
+            "/v1/prints/{print_id}/check_resume",
+            print_id = world.print_id
+        ),
+        "`check_resume`"
+    );
+    assert_eq!(seen.status, 200, "`check_resume`");
+    assert_eq!(seen.body, "", "`check_resume` sends no body");
+    live::same("check_resume", &answered, &seen.answer);
 }
 
 /// `cancel`, answered by a real supervisor.
@@ -1190,6 +1243,7 @@ fn step_pause(client: &Client, world: &supervisor::Supervisor, proxy: &live::Pro
 /// `resume`, answered by a real supervisor.
 fn step_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "paused");
+    warmed(client, &world.print_id);
 
     let answered = client
         .resume(&world.print_id, REASON, Some(false))
@@ -2179,6 +2233,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_check_camera(&client, &world, &proxy);
     step_check_harness(&client, &world, &proxy);
     step_check_detector(&client, &world, &proxy);
+    step_check_resume(&client, &world, &proxy);
     step_cancel(&client, &world, &proxy);
     step_recover_status(&client, &world, &proxy);
     step_bed_clear(&client, &world, &proxy);
@@ -2212,7 +2267,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 45, "every call went through the proxy");
+    assert!(proxy.calls() >= 46, "every call went through the proxy");
     standing.stop();
 }
 

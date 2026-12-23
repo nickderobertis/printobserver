@@ -1,0 +1,77 @@
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Input shaping put back, as the file set it.",
+  "properties": {
+    "input_shaping": {
+      "$ref": "#/$defs/InputShaping",
+      "description": "The file's own command."
+    }
+  },
+  "required": [
+    "input_shaping"
+  ],
+  "title": "RestoredShaping",
+  "type": "object"
+}

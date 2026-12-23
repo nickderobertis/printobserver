@@ -307,6 +307,7 @@ pub fn the_effect_is_confirmed_by_reading_it_back(
         "check-camera" => the_camera_check_was_recorded(world, one, &said),
         "check-harness" => the_check_found_no_harness_to_run(&said),
         "check-detector" => the_check_found_no_obico_api(&said),
+        "check-resume" => the_check_found_nothing_to_resume(&said),
         recovering if recovering.starts_with("recover-") => {
             the_recovery_was_carried_out(one, &said);
         }
@@ -330,6 +331,21 @@ fn the_check_found_no_harness_to_run(said: &BTreeMap<String, String>) {
     );
     assert!(
         at(said, "next_step").contains("`printobserver check-harness` again"),
+        "{said:#?}"
+    );
+}
+
+/// A check before a resume of a print that is printing: nothing holds it, so
+/// there is nothing to resume, and nothing is put back. The server's own
+/// `resume_restoring.rs` journeys drive every other answer against the
+/// scripted `OctoPrint`; this holds the walk's own.
+fn the_check_found_nothing_to_resume(said: &BTreeMap<String, String>) {
+    assert_eq!(at(said, "ready"), "false", "{said:#?}");
+    assert_eq!(at(said, "next_step"), "wait", "{said:#?}");
+    assert_eq!(at(said, "reasons.0"), "not_paused", "{said:#?}");
+    assert_eq!(at(said, "held_by"), "null", "{said:#?}");
+    assert!(
+        at(said, "message").contains("nothing to resume"),
         "{said:#?}"
     );
 }

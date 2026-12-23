@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-277 types. The set is every type any crate declares under
+296 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -844,6 +844,83 @@ Declared by `printobserver-server`.
       "title": "FileName",
       "type": "string"
     },
+    "HeaterReadiness": {
+      "additionalProperties": false,
+      "description": "A heater's reading against the target it is judged by.",
+      "properties": {
+        "actual_c": {
+          "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ready": {
+          "description": "Whether it is ready: a reading missing does not hold anything back.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "target_c": {
+          "description": "The target it is judged by, in degrees Celsius; `null` when there is\nnone.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ready",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Intervention": {
       "additionalProperties": false,
       "description": "One adjustment made for a bounded time.\n\n`prior_value` is read from the printer snapshot taken before the change, and\nis absent when the printer reported none \u2014 in which case expiry restores\nnothing and the outcome says so rather than guessing a default.",
@@ -1246,6 +1323,51 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "NozzleReadiness": {
+      "additionalProperties": false,
+      "description": "The nozzle, as a check before a resume judges it.",
+      "properties": {
+        "actual_c": {
+          "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heater_off": {
+          "description": "Whether its heater is off: the printer reports its target at 0 \u00b0C.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "ready": {
+          "description": "Whether it reads no more than 5 \u00b0C below that target.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "reheats_itself": {
+          "description": "Whether the printer heats it back to its own target before it moves:\nat its own screen, and under a pause the firmware is known to hold.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "target_c": {
+          "description": "The target the print starts again with, in degrees Celsius: the lower\nof the one held when the print stopped and the one to be put back;\n`null` when neither is known.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ready",
+        "heater_off",
+        "reheats_itself",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
     "PauseTransition": {
       "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
       "oneOf": [
@@ -1260,6 +1382,130 @@ Declared by `printobserver-server`.
           "type": "string"
         }
       ]
+    },
+    "PlannedRestore": {
+      "description": "One item a resume will put back, before it is sent.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "note": {
+          "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/RestoredSource",
+          "description": "Whose value it is."
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
     },
     "PolicyDecision": {
       "description": "The decision policy took on one request.",
@@ -2489,6 +2735,47 @@ Declared by `printobserver-server`.
         },
         {
           "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A spool command could not be carried out.",
           "properties": {
             "spool_refused": {
@@ -2517,6 +2804,343 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeCheck": {
+      "additionalProperties": false,
+      "description": "Whether the active print is ready to resume, and what a resume puts back.",
+      "properties": {
+        "chamber": {
+          "$ref": "#/$defs/HeaterReadiness",
+          "description": "The chamber, against the target the chamber warning judges it by; a\nchamber with no reading does not hold a resume back."
+        },
+        "held_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumeHolder"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What holds it; `null` when nothing does."
+        },
+        "look_for": {
+          "description": "What a person should check on the part after this stop.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "message": {
+          "description": "That, in plain words for a person.",
+          "type": "string"
+        },
+        "next_step": {
+          "$ref": "#/$defs/ResumeNextStep",
+          "description": "What a person does next."
+        },
+        "nozzle": {
+          "$ref": "#/$defs/NozzleReadiness",
+          "description": "The nozzle."
+        },
+        "paused_s": {
+          "description": "How long the print has stood still, in whole seconds; `null` when it\nis not stopped.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ready": {
+          "description": "Whether a resume sent now goes through.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "reasons": {
+          "description": "What the check found, each a reason the answer is what it is.",
+          "items": {
+            "$ref": "#/$defs/ResumeReason"
+          },
+          "type": "array"
+        },
+        "stopped_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StoppedBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What stopped it; `null` when nothing is known to have."
+        },
+        "will_restore": {
+          "description": "What a resume puts back once the print moves, in the order it is sent.",
+          "items": {
+            "$ref": "#/$defs/PlannedRestore"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ready",
+        "next_step",
+        "message",
+        "reasons",
+        "nozzle",
+        "chamber",
+        "will_restore",
+        "look_for",
+        "held_by",
+        "paused_s",
+        "stopped_by"
+      ],
+      "type": "object"
+    },
+    "ResumeHolder": {
+      "description": "What holds a stopped print.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`'s pause.",
+          "type": "string"
+        },
+        {
+          "const": "firmware",
+          "description": "The firmware's own pause, which it is known to hold.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeNextStep": {
+      "description": "What a person does next about a resume.",
+      "oneOf": [
+        {
+          "const": "resume",
+          "description": "Resume it: an operator's approved resume is sent.",
+          "type": "string"
+        },
+        {
+          "const": "continue_at_printer",
+          "description": "Continue it at the printer's own screen, which holds it.",
+          "type": "string"
+        },
+        {
+          "const": "wait",
+          "description": "Wait: `OctoPrint` is part-way into or out of a pause, or the print is\nnot paused at all.",
+          "type": "string"
+        },
+        {
+          "const": "warm_nozzle_first",
+          "description": "Warm the nozzle first, at the printer or in `OctoPrint`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeReason": {
+      "description": "One thing a check before a resume found.",
+      "oneOf": [
+        {
+          "const": "held_at_printer_screen",
+          "description": "The printer's own screen holds the print.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` is part-way into or out of a pause.",
+          "properties": {
+            "pause_state_changing": {
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way."
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "not_paused",
+          "description": "The print is not paused.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The nozzle reads more than 5 \u00b0C below its target.",
+          "properties": {
+            "nozzle_cold": {
+              "properties": {
+                "actual_c": {
+                  "description": "What it reads, in degrees Celsius, when it gave a reading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "Its target, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_cold"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "nozzle_heater_off",
+          "description": "The nozzle's heater is off.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The chamber reads more than 4 \u00b0C over its target. It holds no resume\nback.",
+          "properties": {
+            "chamber_hot": {
+              "properties": {
+                "actual_c": {
+                  "description": "What it reads, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "target_c": {
+                  "description": "Its target, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "actual_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "chamber_hot"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "settings_before_restart_unknown",
+          "description": "printobserver restarted during the print, so nothing set before that\nis put back.",
+          "type": "string"
+        }
+      ]
+    },
     "SegmentSpool": {
       "additionalProperties": false,
       "description": "The spool meant for one stretch after a planned change.",
@@ -2537,6 +3161,21 @@ Declared by `printobserver-server`.
         "spool_id"
       ],
       "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
     },
     "SheetId": {
       "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
@@ -2921,6 +3560,41 @@ Declared by `printobserver-server`.
         }
       ]
     },
+    "StoppedBy": {
+      "description": "What stopped a print.",
+      "oneOf": [
+        {
+          "const": "agent",
+          "description": "The supervising agent's pause.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "An operator's pause through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "printobserver",
+          "description": "printobserver's own pause.",
+          "type": "string"
+        },
+        {
+          "const": "failure_detector",
+          "description": "The failure detector's pause.",
+          "type": "string"
+        },
+        {
+          "const": "printer",
+          "description": "The printer stopped itself.",
+          "type": "string"
+        },
+        {
+          "const": "outside",
+          "description": "A pause made outside printobserver.",
+          "type": "string"
+        }
+      ]
+    },
     "Timestamp": {
       "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
       "format": "date-time",
@@ -3073,6 +3747,17 @@ Declared by `printobserver-server`.
     "record": {
       "$ref": "#/$defs/ActionRecord",
       "description": "The record of the request and the decision taken on it. A rejected\nrequest's rejection is here, carrying its reason, the value asked for\nand the range allowed, so a caller can ask again inside the range."
+    },
+    "resume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResumeCheck"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The check an operator's resume was decided on: the nozzle's\ntemperature, whether the printer warms it first, and what is put back\nonce the print moves. Absent for every other request."
     }
   },
   "required": [
@@ -5064,6 +5749,47 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A spool command could not be carried out.",
           "properties": {
             "spool_refused": {
@@ -6799,6 +7525,47 @@ Declared by `printobserver-core`.
           },
           "required": [
             "resume_not_approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
           ],
           "type": "object"
         },
@@ -18506,6 +19273,48 @@ Declared by `printobserver-core`.
 }
 ```
 
+### HeaterReadiness
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A heater's reading against the target it is judged by.",
+  "properties": {
+    "actual_c": {
+      "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "ready": {
+      "description": "Whether it is ready: a reading missing does not hold anything back.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "target_c": {
+      "description": "The target it is judged by, in degrees Celsius; `null` when there is\nnone.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "ready",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "HeaterReadiness",
+  "type": "object"
+}
+```
+
 ### HeaterSnapshot
 
 Declared by `printobserver-printer-api`.
@@ -19257,6 +20066,76 @@ Declared by `printobserver-panels`.
     }
   ],
   "title": "InconclusiveReason"
+}
+```
+
+### InputShaping
+
+Declared by `printobserver-printer-api`.
+
+```json
+{
+  "$defs": {
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+  "properties": {
+    "axis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShapedAxis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The axis; absent when the command names none, which shapes both."
+    },
+    "damping": {
+      "description": "The damping ratio.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "frequency_hz": {
+      "description": "The frequency, in hertz.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "shaper": {
+      "description": "The shaper's type, as the firmware numbers it.",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "title": "InputShaping",
+  "type": "object"
 }
 ```
 
@@ -22566,6 +23445,60 @@ Declared by `printobserver-core`.
 }
 ```
 
+### NozzleReadiness
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The nozzle, as a check before a resume judges it.",
+  "properties": {
+    "actual_c": {
+      "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heater_off": {
+      "description": "Whether its heater is off: the printer reports its target at 0 \u00b0C.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "ready": {
+      "description": "Whether it reads no more than 5 \u00b0C below that target.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "reheats_itself": {
+      "description": "Whether the printer heats it back to its own target before it moves:\nat its own screen, and under a pause the firmware is known to hold.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "target_c": {
+      "description": "The target the print starts again with, in degrees Celsius: the lower\nof the one held when the print stopped and the one to be put back;\n`null` when neither is known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "ready",
+    "heater_off",
+    "reheats_itself",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "NozzleReadiness",
+  "type": "object"
+}
+```
+
 ### ObicoEventType
 
 Declared by `printobserver-obico`.
@@ -24664,6 +25597,293 @@ Declared by `printobserver-core`.
 }
 ```
 
+### PlannedRestore
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One item a resume will put back, before it is sent.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
+  "properties": {
+    "note": {
+      "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "$ref": "#/$defs/RestoredSource",
+      "description": "Whose value it is."
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "title": "PlannedRestore",
+  "type": "object"
+}
+```
+
 ### PlannedSegment
 
 Declared by `printobserver-core`.
@@ -25805,6 +27025,47 @@ Declared by `printobserver-core`.
           },
           "required": [
             "resume_not_approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
           ],
           "type": "object"
         },
@@ -43079,6 +44340,47 @@ Declared by `printobserver-core`.
     },
     {
       "additionalProperties": false,
+      "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+      "properties": {
+        "nozzle_not_ready": {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "description": "Why, and what to do at the printer, in order, for a person.",
+              "type": "string"
+            },
+            "nozzle_c": {
+              "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "target_c": {
+              "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "message",
+            "nozzle_c",
+            "target_c"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "nozzle_not_ready"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
       "description": "A spool command could not be carried out.",
       "properties": {
         "spool_refused": {
@@ -43133,6 +44435,2138 @@ Declared by `printobserver-types`.
   ],
   "title": "Reported",
   "type": "object"
+}
+```
+
+### RestoreOutcome
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of one item a resume put back.",
+  "oneOf": [
+    {
+      "const": "sent",
+      "description": "`OctoPrint`'s terminal showed the command go out.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` did not pass it on.",
+      "properties": {
+        "dropped": {
+          "properties": {
+            "reason": {
+              "description": "Why, as far as `OctoPrint` said.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "dropped"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` refused it otherwise, or did not answer.",
+      "properties": {
+        "failed": {
+          "properties": {
+            "reason": {
+              "description": "Why.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "failed"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoreOutcome"
+}
+```
+
+### Restored
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One setting a resume puts back, and its value, whose form is that\nsetting's own: `setting` names it and `value` carries the value.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Restored"
+}
+```
+
+### RestoredCelsius
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A temperature put back, in degrees Celsius.",
+  "properties": {
+    "celsius": {
+      "description": "The temperature.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "celsius"
+  ],
+  "title": "RestoredCelsius",
+  "type": "object"
+}
+```
+
+### RestoredFans
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the chamber's fans are put back to run.",
+  "oneOf": [
+    {
+      "const": "automatic",
+      "description": "Handed back to the firmware.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "At a percentage of their full speed.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoredFans"
+}
+```
+
+### RestoredItem
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoreOutcome": {
+      "description": "What became of one item a resume put back.",
+      "oneOf": [
+        {
+          "const": "sent",
+          "description": "`OctoPrint`'s terminal showed the command go out.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` did not pass it on.",
+          "properties": {
+            "dropped": {
+              "properties": {
+                "reason": {
+                  "description": "Why, as far as `OctoPrint` said.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "dropped"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "properties": {
+            "failed": {
+              "properties": {
+                "reason": {
+                  "description": "Why.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "failed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One item a resume put back, and what became of it.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
+  "properties": {
+    "note": {
+      "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "$ref": "#/$defs/RestoreOutcome",
+      "description": "What became of it."
+    },
+    "source": {
+      "$ref": "#/$defs/RestoredSource",
+      "description": "Whose value it is."
+    }
+  },
+  "required": [
+    "source",
+    "outcome"
+  ],
+  "title": "RestoredItem",
+  "type": "object"
+}
+```
+
+### RestoredPercent
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A percentage put back: of the file's own speed or flow.",
+  "properties": {
+    "percent": {
+      "description": "The percentage.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "percent"
+  ],
+  "title": "RestoredPercent",
+  "type": "object"
+}
+```
+
+### RestoredShaping
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Input shaping put back, as the file set it.",
+  "properties": {
+    "input_shaping": {
+      "$ref": "#/$defs/InputShaping",
+      "description": "The file's own command."
+    }
+  },
+  "required": [
+    "input_shaping"
+  ],
+  "title": "RestoredShaping",
+  "type": "object"
+}
+```
+
+### RestoredSource
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whose value is put back.",
+  "oneOf": [
+    {
+      "const": "file",
+      "description": "The print's own file.",
+      "type": "string"
+    },
+    {
+      "const": "operator",
+      "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+      "type": "string"
+    },
+    {
+      "const": "agent",
+      "description": "The supervising agent.",
+      "type": "string"
+    },
+    {
+      "const": "speed_rule",
+      "description": "The speed rule, for a nozzle target it gave the speed put back.",
+      "type": "string"
+    }
+  ],
+  "title": "RestoredSource"
+}
+```
+
+### ResumeCheck
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "HeaterReadiness": {
+      "additionalProperties": false,
+      "description": "A heater's reading against the target it is judged by.",
+      "properties": {
+        "actual_c": {
+          "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ready": {
+          "description": "Whether it is ready: a reading missing does not hold anything back.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "target_c": {
+          "description": "The target it is judged by, in degrees Celsius; `null` when there is\nnone.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ready",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "NozzleReadiness": {
+      "additionalProperties": false,
+      "description": "The nozzle, as a check before a resume judges it.",
+      "properties": {
+        "actual_c": {
+          "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heater_off": {
+          "description": "Whether its heater is off: the printer reports its target at 0 \u00b0C.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "ready": {
+          "description": "Whether it reads no more than 5 \u00b0C below that target.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "reheats_itself": {
+          "description": "Whether the printer heats it back to its own target before it moves:\nat its own screen, and under a pause the firmware is known to hold.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "target_c": {
+          "description": "The target the print starts again with, in degrees Celsius: the lower\nof the one held when the print stopped and the one to be put back;\n`null` when neither is known.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ready",
+        "heater_off",
+        "reheats_itself",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
+    "PlannedRestore": {
+      "description": "One item a resume will put back, before it is sent.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "note": {
+          "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/RestoredSource",
+          "description": "Whose value it is."
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeHolder": {
+      "description": "What holds a stopped print.",
+      "oneOf": [
+        {
+          "const": "printer_screen",
+          "description": "The printer's own screen.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "`OctoPrint`'s pause.",
+          "type": "string"
+        },
+        {
+          "const": "firmware",
+          "description": "The firmware's own pause, which it is known to hold.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeNextStep": {
+      "description": "What a person does next about a resume.",
+      "oneOf": [
+        {
+          "const": "resume",
+          "description": "Resume it: an operator's approved resume is sent.",
+          "type": "string"
+        },
+        {
+          "const": "continue_at_printer",
+          "description": "Continue it at the printer's own screen, which holds it.",
+          "type": "string"
+        },
+        {
+          "const": "wait",
+          "description": "Wait: `OctoPrint` is part-way into or out of a pause, or the print is\nnot paused at all.",
+          "type": "string"
+        },
+        {
+          "const": "warm_nozzle_first",
+          "description": "Warm the nozzle first, at the printer or in `OctoPrint`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumeReason": {
+      "description": "One thing a check before a resume found.",
+      "oneOf": [
+        {
+          "const": "held_at_printer_screen",
+          "description": "The printer's own screen holds the print.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` is part-way into or out of a pause.",
+          "properties": {
+            "pause_state_changing": {
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way."
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "not_paused",
+          "description": "The print is not paused.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The nozzle reads more than 5 \u00b0C below its target.",
+          "properties": {
+            "nozzle_cold": {
+              "properties": {
+                "actual_c": {
+                  "description": "What it reads, in degrees Celsius, when it gave a reading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "Its target, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_cold"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "nozzle_heater_off",
+          "description": "The nozzle's heater is off.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The chamber reads more than 4 \u00b0C over its target. It holds no resume\nback.",
+          "properties": {
+            "chamber_hot": {
+              "properties": {
+                "actual_c": {
+                  "description": "What it reads, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "target_c": {
+                  "description": "Its target, in degrees Celsius.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "actual_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "chamber_hot"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "settings_before_restart_unknown",
+          "description": "printobserver restarted during the print, so nothing set before that\nis put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    },
+    "StoppedBy": {
+      "description": "What stopped a print.",
+      "oneOf": [
+        {
+          "const": "agent",
+          "description": "The supervising agent's pause.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "An operator's pause through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "printobserver",
+          "description": "printobserver's own pause.",
+          "type": "string"
+        },
+        {
+          "const": "failure_detector",
+          "description": "The failure detector's pause.",
+          "type": "string"
+        },
+        {
+          "const": "printer",
+          "description": "The printer stopped itself.",
+          "type": "string"
+        },
+        {
+          "const": "outside",
+          "description": "A pause made outside printobserver.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Whether the active print is ready to resume, and what a resume puts back.",
+  "properties": {
+    "chamber": {
+      "$ref": "#/$defs/HeaterReadiness",
+      "description": "The chamber, against the target the chamber warning judges it by; a\nchamber with no reading does not hold a resume back."
+    },
+    "held_by": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResumeHolder"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What holds it; `null` when nothing does."
+    },
+    "look_for": {
+      "description": "What a person should check on the part after this stop.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "message": {
+      "description": "That, in plain words for a person.",
+      "type": "string"
+    },
+    "next_step": {
+      "$ref": "#/$defs/ResumeNextStep",
+      "description": "What a person does next."
+    },
+    "nozzle": {
+      "$ref": "#/$defs/NozzleReadiness",
+      "description": "The nozzle."
+    },
+    "paused_s": {
+      "description": "How long the print has stood still, in whole seconds; `null` when it\nis not stopped.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "ready": {
+      "description": "Whether a resume sent now goes through.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "reasons": {
+      "description": "What the check found, each a reason the answer is what it is.",
+      "items": {
+        "$ref": "#/$defs/ResumeReason"
+      },
+      "type": "array"
+    },
+    "stopped_by": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StoppedBy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What stopped it; `null` when nothing is known to have."
+    },
+    "will_restore": {
+      "description": "What a resume puts back once the print moves, in the order it is sent.",
+      "items": {
+        "$ref": "#/$defs/PlannedRestore"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "ready",
+    "next_step",
+    "message",
+    "reasons",
+    "nozzle",
+    "chamber",
+    "will_restore",
+    "look_for",
+    "held_by",
+    "paused_s",
+    "stopped_by"
+  ],
+  "title": "ResumeCheck",
+  "type": "object"
+}
+```
+
+### ResumeHolder
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What holds a stopped print.",
+  "oneOf": [
+    {
+      "const": "printer_screen",
+      "description": "The printer's own screen.",
+      "type": "string"
+    },
+    {
+      "const": "octoprint",
+      "description": "`OctoPrint`'s pause.",
+      "type": "string"
+    },
+    {
+      "const": "firmware",
+      "description": "The firmware's own pause, which it is known to hold.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeHolder"
+}
+```
+
+### ResumeNextStep
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a person does next about a resume.",
+  "oneOf": [
+    {
+      "const": "resume",
+      "description": "Resume it: an operator's approved resume is sent.",
+      "type": "string"
+    },
+    {
+      "const": "continue_at_printer",
+      "description": "Continue it at the printer's own screen, which holds it.",
+      "type": "string"
+    },
+    {
+      "const": "wait",
+      "description": "Wait: `OctoPrint` is part-way into or out of a pause, or the print is\nnot paused at all.",
+      "type": "string"
+    },
+    {
+      "const": "warm_nozzle_first",
+      "description": "Warm the nozzle first, at the printer or in `OctoPrint`.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeNextStep"
+}
+```
+
+### ResumeReason
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing a check before a resume found.",
+  "oneOf": [
+    {
+      "const": "held_at_printer_screen",
+      "description": "The printer's own screen holds the print.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` is part-way into or out of a pause.",
+      "properties": {
+        "pause_state_changing": {
+          "properties": {
+            "state": {
+              "$ref": "#/$defs/PauseTransition",
+              "description": "Which way."
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "pause_state_changing"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "not_paused",
+      "description": "The print is not paused.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The nozzle reads more than 5 \u00b0C below its target.",
+      "properties": {
+        "nozzle_cold": {
+          "properties": {
+            "actual_c": {
+              "description": "What it reads, in degrees Celsius, when it gave a reading.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "target_c": {
+              "description": "Its target, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "target_c"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "nozzle_cold"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "nozzle_heater_off",
+      "description": "The nozzle's heater is off.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The chamber reads more than 4 \u00b0C over its target. It holds no resume\nback.",
+      "properties": {
+        "chamber_hot": {
+          "properties": {
+            "actual_c": {
+              "description": "What it reads, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            },
+            "target_c": {
+              "description": "Its target, in degrees Celsius.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "actual_c",
+            "target_c"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "chamber_hot"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "settings_before_restart_unknown",
+      "description": "printobserver restarted during the print, so nothing set before that\nis put back.",
+      "type": "string"
+    }
+  ],
+  "title": "ResumeReason"
+}
+```
+
+### ResumeRestoredPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    },
+    "HeaterReadiness": {
+      "additionalProperties": false,
+      "description": "A heater's reading against the target it is judged by.",
+      "properties": {
+        "actual_c": {
+          "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ready": {
+          "description": "Whether it is ready: a reading missing does not hold anything back.",
+          "type": "boolean",
+          "x-two-valued-fact": true
+        },
+        "target_c": {
+          "description": "The target it is judged by, in degrees Celsius; `null` when there is\nnone.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ready",
+        "actual_c",
+        "target_c"
+      ],
+      "type": "object"
+    },
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoreOutcome": {
+      "description": "What became of one item a resume put back.",
+      "oneOf": [
+        {
+          "const": "sent",
+          "description": "`OctoPrint`'s terminal showed the command go out.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` did not pass it on.",
+          "properties": {
+            "dropped": {
+              "properties": {
+                "reason": {
+                  "description": "Why, as far as `OctoPrint` said.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "dropped"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "properties": {
+            "failed": {
+              "properties": {
+                "reason": {
+                  "description": "Why.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "failed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredItem": {
+      "description": "One item a resume put back, and what became of it.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "note": {
+          "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/RestoreOutcome",
+          "description": "What became of it."
+        },
+        "source": {
+          "$ref": "#/$defs/RestoredSource",
+          "description": "Whose value it is."
+        }
+      },
+      "required": [
+        "source",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a resume put back, written once its last item is settled.",
+  "properties": {
+    "chamber": {
+      "$ref": "#/$defs/HeaterReadiness",
+      "description": "The chamber as the print moved on, against its standing target."
+    },
+    "items": {
+      "description": "Each item put back, in the order it was sent.",
+      "items": {
+        "$ref": "#/$defs/RestoredItem"
+      },
+      "type": "array"
+    },
+    "message": {
+      "description": "What was put back, what did not reach the printer and what was not at\nits target, in one line for a person.",
+      "type": "string"
+    },
+    "nozzle": {
+      "$ref": "#/$defs/HeaterReadiness",
+      "description": "The nozzle as the print moved on, against the target it started again\nwith."
+    },
+    "resumed_event_id": {
+      "$ref": "#/$defs/EventId",
+      "description": "The resume's `print_resumed`."
+    }
+  },
+  "required": [
+    "resumed_event_id",
+    "items",
+    "nozzle",
+    "chamber",
+    "message"
+  ],
+  "title": "ResumeRestoredPayload",
+  "type": "object",
+  "x-event-kind": "resume_restored"
 }
 ```
 
@@ -43566,6 +47000,30 @@ Declared by `printobserver-core`.
   },
   "title": "SetValue",
   "type": "object"
+}
+```
+
+### ShapedAxis
+
+Declared by `printobserver-printer-api`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The axis an input shaping command shapes.",
+  "oneOf": [
+    {
+      "const": "x",
+      "description": "X.",
+      "type": "string"
+    },
+    {
+      "const": "y",
+      "description": "Y.",
+      "type": "string"
+    }
+  ],
+  "title": "ShapedAxis"
 }
 ```
 
@@ -46998,6 +50456,47 @@ Declared by `printobserver-server`.
         },
         {
           "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A spool command could not be carried out.",
           "properties": {
             "spool_refused": {
@@ -48926,6 +52425,47 @@ Declared by `printobserver-core`.
           },
           "required": [
             "resume_not_approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
           ],
           "type": "object"
         },
@@ -53935,6 +57475,50 @@ Declared by `printobserver-server`.
   ],
   "title": "StatusAnswer",
   "type": "object"
+}
+```
+
+### StoppedBy
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What stopped a print.",
+  "oneOf": [
+    {
+      "const": "agent",
+      "description": "The supervising agent's pause.",
+      "type": "string"
+    },
+    {
+      "const": "operator",
+      "description": "An operator's pause through printobserver.",
+      "type": "string"
+    },
+    {
+      "const": "printobserver",
+      "description": "printobserver's own pause.",
+      "type": "string"
+    },
+    {
+      "const": "failure_detector",
+      "description": "The failure detector's pause.",
+      "type": "string"
+    },
+    {
+      "const": "printer",
+      "description": "The printer stopped itself.",
+      "type": "string"
+    },
+    {
+      "const": "outside",
+      "description": "A pause made outside printobserver.",
+      "type": "string"
+    }
+  ],
+  "title": "StoppedBy"
 }
 ```
 
@@ -59438,6 +63022,33 @@ Declared by `printobserver-server`.
         {
           "answer": "success",
           "type": "DetectorReadiness"
+        }
+      ]
+    },
+    {
+      "accepts": null,
+      "answers": "application/json",
+      "effect": "read",
+      "image_path_field": null,
+      "method": "GET",
+      "name": "check_resume",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "path",
+          "name": "print_id",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/v1/prints/{print_id}/check_resume",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "ResumeCheck"
         }
       ]
     }
