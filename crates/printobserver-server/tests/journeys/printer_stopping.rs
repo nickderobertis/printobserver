@@ -76,6 +76,8 @@ const STALL_MESSAGE: &str = "The printer stopped itself: its extruder motor stal
 pub(crate) struct SteppedClock {
     /// What has been stepped, in seconds.
     stepped_s: AtomicI64,
+    /// What [`Clock::elapsed`] answers while a journey holds it still.
+    held_still: Mutex<Option<Duration>>,
 }
 
 impl SteppedClock {
@@ -87,6 +89,18 @@ impl SteppedClock {
     /// Step the clock to `seconds` after it started.
     pub(crate) fn to_seconds(&self, seconds: i64) {
         self.stepped_s.store(seconds, Ordering::SeqCst);
+    }
+
+    /// Let no time pass on [`Clock::elapsed`] until [`Self::runs`]: what the
+    /// server measures there comes out at nothing, however slow the host.
+    fn holds_still(&self) {
+        let now = self.elapsed();
+        *self.held_still.lock().expect("the clock is not poisoned") = Some(now);
+    }
+
+    /// Let time pass on [`Clock::elapsed`] again.
+    fn runs(&self) {
+        *self.held_still.lock().expect("the clock is not poisoned") = None;
     }
 
     /// What has been stepped, in seconds.
@@ -103,6 +117,9 @@ impl Clock for SteppedClock {
     }
 
     fn elapsed(&self) -> Duration {
+        if let Some(held) = *self.held_still.lock().expect("the clock is not poisoned") {
+            return held;
+        }
         SystemClock.elapsed()
             + Duration::from_secs(u64::try_from(self.stepped_s()).unwrap_or_default())
     }
@@ -851,14 +868,17 @@ async fn reminders_come_at_ten_and_twenty_five_minutes_and_the_end_says_how_long
 async fn lines_sent_ahead_of_the_stall_do_not_end_it() {
     let bench = Bench::printing(UNREACHED).await;
     let at = stall_position(&bench);
+    // The sent-ahead lines go through at once: the job is never read twice a
+    // poll apart at a position they pass, which would be it standing there.
+    bench.clock.holds_still();
     bench.stalls_at(at).await;
-
-    // One read of each position the sent-ahead lines take the job to, and
-    // never two a poll apart.
     for ahead in [40, 95, 160, 230] {
         bench.at(at + ahead);
         bench.polled(1).await;
     }
+    // Time passes again only once the watch has read the last of them.
+    bench.polled(3).await;
+    bench.clock.runs();
     bench.polled(5).await;
     assert_eq!(bench.stop_counts().await, [1, 0, 0]);
 
