@@ -13,7 +13,7 @@
 //! calibration, and the real supervisor port with only the paid provider
 //! replaced by this crate's responder. The position reports are pushed on the
 //! scripted instance's push socket, in the firmware's own format
-//! (`support/printer_stop_fixture.rs`). Each check is held open while the
+//! ([`parked_at`]). Each check is held open while the
 //! journey moves the printer on, so every check reads exactly the bed and the
 //! frame the journey means.
 //!
@@ -43,7 +43,6 @@ use crate::composite_checks::{
 };
 use crate::installed_detector::INSTALLERS;
 use crate::lean_checks::handed;
-use crate::printer_stop_fixture::parked_at;
 use crate::recorded_prints::{
     CASE, SLICE, calibration, job_at, kept, write_the_recorded_alignment,
 };
@@ -146,6 +145,14 @@ async fn context(server: &Running, print_id: PrintId) -> Value {
         .await
         .expect("JSON");
     body["context"].clone()
+}
+
+/// Synthetic: a position report for the head parked at the front with the bed
+/// at `z_mm`, in the format of the recorded stall's parked lines
+/// (`support/printer_stop_fixture.rs`), for a plan whose layer height is not the
+/// recorded print's.
+fn parked_at(z_mm: f64) -> String {
+    format!("Recv: X:202.00 Y:-13.00 Z:{z_mm:.2} E:91.75 Count A:19200 B:21841 Z:27636")
 }
 
 /// Push one position report on the printer's terminal, and wait until a
