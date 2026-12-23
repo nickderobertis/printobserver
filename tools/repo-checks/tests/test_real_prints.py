@@ -1157,6 +1157,53 @@ def test_a_replay_starting_with_printer_lines_is_refused(
     refused_with(check("real-prints-replay", copy), FUNNEL, RECORDED_LINES, "pushes printer lines")
 
 
+#: The case whose replay stands the chamber's reports, and its first that stands one.
+ROUGH = "petg-funnel-rough-wall-corrections"
+HOT = "rough-wall-under-a-hot-chamber"
+
+
+def test_a_recorded_chamber_report_the_printer_never_sent_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A `recorded` chamber report is a line of the printer output; a synthetic one need not be."""
+    copy = tree()
+    data = case_json(copy, ROUGH)
+    invented = (
+        "Recv:  T:251.02/250.00 B:84.95/85.00 X:50.45/36.00 A:52.71/0.00 @:137 B@:73 C@:45.00 "
+        "HBR@:255"
+    )
+    _funnel_scenario(data, HOT)["chamber_report"]["line"] = invented
+    write_case(copy, ROUGH, data)
+    result = check("real-prints-scenarios", copy)
+    refused_with(result, ROUGH, HOT, invented, "no line of printer-output.txt")
+    equal(len(result[1].splitlines()), 1, describing=f"one finding, the hot one:\n{result[1]}")
+    _funnel_scenario(data, HOT)["chamber_report"]["source"] = "synthetic"
+    write_case(copy, ROUGH, data)
+    equal(check("real-prints-scenarios", copy)[0], 0, describing="a synthetic report")
+
+
+def test_a_chamber_report_that_names_no_chamber_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """A chamber report is the firmware's temperature report, its chamber's `C@:` in it."""
+    copy = tree()
+    data = case_json(copy, ROUGH)
+    _funnel_scenario(data, HOT)["chamber_report"]["line"] = "Recv:  T:251.02/250.00 B:84.95/85.00"
+    write_case(copy, ROUGH, data)
+    refused_with(check("real-prints-schema", copy), ROUGH, "chamber_report", "does not match")
+
+
+def test_a_replay_starting_with_a_chamber_report_is_refused(
+    check: Run, tree: Callable[[], Tree]
+) -> None:
+    """No turn holds the print before a replay's first event, so its report could come late."""
+    copy = tree()
+    data = case_json(copy, ROUGH)
+    data["assertions"]["replay"] = data["assertions"]["replay"][1:]
+    write_case(copy, ROUGH, data)
+    refused_with(check("real-prints-replay", copy), ROUGH, HOT, "pushes printer lines")
+
+
 def test_a_wording_pattern_that_does_not_compile_is_refused(
     check: Run, tree: Callable[[], Tree]
 ) -> None:

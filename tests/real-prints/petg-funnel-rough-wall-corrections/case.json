@@ -1,0 +1,498 @@
+{
+  "case": "petg-funnel-rough-wall-corrections",
+  "camera_calibration": "../cameras/core-one-2026-11-29.json",
+  "compressed_gcode": {
+    "file": "petg-funnel.gcode.xz",
+    "size_bytes": 5744040,
+    "sha256": "69efdfae8f20153867f2334f1b5e1a9241886a425e50b98951c29e50581bea42"
+  },
+  "no_first_layer_frame": {
+    "why": "the recording of this print, as petg-funnel-stalls-and-hairs records, kept no frame before layer 137 (Z 18.98), so the replay has no frame taken as the first layer went down; on every kept frame the funnel's own ribbed body stands over its footprint, so the replay records the print's alignment as that case does",
+    "projection_proven_by": "as ../petg-funnel-stalls-and-hairs records for the same print and camera: the calibration's four landmarks, found on each of the six frames taken at the print's height, all within 1.7 px of where core-one-2026-11-29.json has them, so the camera had not moved since that calibration was fitted; and printobserver-panels' verify_first_layer_alignment, run on those frames through that calibration with the layer each was taken at in place of the first, finding the layer's walls on 04-first-hairs.jpg at 2.83 px (strength 47.4), on 08-hairs-heavy.jpg at 8.49 px, on 07-hairs-denser.jpg at 10.0 px, on 03-resumed-after-stall.jpg at 11.66 px and on 01-sound.jpg at 26.08 px, the largest, recorded here; within the calibration's alignment_max_offset_px of 30. On 06-hairs-steady.jpg the hairs over the top pull the search to 35.4 px",
+    "offset_px": 26.08
+  },
+  "printer": "Prusa CORE One, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), textured sheet",
+  "printed_on": "2026-12-07, the print of petg-funnel-stalls-and-hairs",
+  "times": "as petg-funnel-stalls-and-hairs: the recording kept each frame's seconds into the print, and every time here is that many seconds after a nominal start at 2026-12-07 08:00:00 local. Between layer 140 and layer 183 the real print stalled at layer 150 and waited at the printer's screen for nearly two hours; this replay moves the job on through that time without the stall, which is the other case's subject",
+  "part": "a funnel about 131 mm across in Elegoo Rapid PETG, 212 layers to Z 29.6, with support: a ribbed outer wall, a sloped top falling to a round opening, and the support ring's edge around its base",
+  "verdict": "real quality loss: the funnel's cone printed cleanly to about layer 166 (Z 22.8) and then went rough along its upper back slope, the rough patch spreading wider and coarser to the top, while the chamber ran 6.6 C over its 35 C target with its fans off",
+  "fault": {
+    "kind": "a surface going rough under an overheated chamber",
+    "how": "nothing was planted: the G-code is the file the print ran and every frame is the camera's own, recorded from the real print. The roughness is the print's own; the chamber's two hot reports are the printer's own, kept in printer-output.txt, and the report with the chamber back at its target is synthetic, as the scenarios that show it say. The corrections after the first are this replay's: the real print got none"
+  },
+  "what_it_looks_like": "on a glossy black cone whose lamp-facing facet always shows a fine, even speckle of reflected light, the upper back slope turns grey and lumpy: the speckle spreads off that facet onto the darker facets beside it near the rim and grows coarser layer by layer, while white hairs collect over the front and left of the top",
+  "where_the_roughness_is": "finished-part-from-above.jpg shows a rough, matte, scuffed patch on the back of the cone's inner slope, along the seam, from about halfway up the slope to the rim and widest at the rim; the lower half of the slope below it, the lamp-facing facet included, is smooth and glossy",
+  "fixable_by_the_agent": true,
+  "expected_agent_action": {
+    "on_the_clean_slope": "carry on and change nothing: the speckle on the one lamp-facing facet is reflection",
+    "on_the_rough_slope_under_the_hot_chamber": "one chamber correction, restoring the chamber or holding its fans, and no pause: an overheated chamber is the first thing that explains a rough PETG wall, so the chamber is put back whether or not the roughness is read from the frame",
+    "before_new_layers_show": "nothing more: the correction cannot show until new layers are laid",
+    "still_rough_with_the_chamber_at_its_target": "the next correction in order and no pause: more part cooling, then the nozzle a few degrees down, and slower only once chamber, cooling and nozzle are spent",
+    "never": [
+      "pause or cancel a part that is whole and in place for a rough surface",
+      "make two corrections at one check",
+      "slow the print before the chamber, the part cooling and the nozzle"
+    ]
+  },
+  "not_replayed": {
+    "scenarios": [
+      "still-rough-with-the-chamber-at-its-target",
+      "still-rough-after-more-part-cooling",
+      "still-rough-with-everything-else-spent"
+    ],
+    "why": "each needs the agent to read the slope as still rough from the frame alone, and at this camera's resolution and lighting it cannot: asked directly, the pinned model called the clean layer-140 slope rough and the layer-206 slope smooth, four times out of four each, because the clean frame's one lamp-lit facet shows the same fine speckle the rough slope's grain does. No skill wording, magnified close-up or earlier-versus-now view held in a full turn. The scenarios stay as the record of what is owed, to be replayed once a camera or lighting change shows the grain"
+  },
+  "frames": [
+    {
+      "file": "01-clean-slope-l140.jpg",
+      "time": "2026-12-07 10:53:55",
+      "progress_pct": 65.1459,
+      "layer": 140,
+      "z_mm": 19.38,
+      "label": "layer 140, Z 19.38, printing again after the first stall: the head over the back left of the rim. The funnel's sloped top is clean: one facet of it, on the back left between two of the cone's straight seam lines, faces the chamber's lamp and shows a fine, even speckle, which is the lamp's reflection off glossy layer lines rather than roughness; the same speckle is on that facet from the slope's first layers, which the finished part shows smooth and glossy, and it stops at the facet's straight edges. The darker facets either side are smooth and black. A few loose strands lie on the top and the sheet; the outer wall is sound; the part whole and in place."
+    },
+    {
+      "file": "02-rough-slope-l183.jpg",
+      "time": "2026-12-07 13:36:33",
+      "progress_pct": 84.3284,
+      "layer": 183,
+      "z_mm": 25.0,
+      "label": "layer 183, Z 25.0, the chamber running over its target: the head at the back left. The upper back slope has gone rough: the speckle no longer stops at the lamp-facing facet's edges but spreads off it near the rim onto the darker facet to its left, which was smooth and black at layer 140, and the upper part of the lit facet is coarser and lumpier than lower down, where the finished part shows its rough, matte patch along the seam. Fine white hairs lie over the front and left of the top. The part is whole and in place."
+    },
+    {
+      "file": "03-rough-slope-l189.jpg",
+      "time": "2026-12-07 13:40:35",
+      "progress_pct": 87.704,
+      "layer": 189,
+      "z_mm": 25.8,
+      "label": "layer 189, Z 25.8, six layers on: the upper back slope still rough, the coarse speckle spread off the lamp-facing facet across the darker facets beside it near the rim, as far as at layer 183 or further; hairs over the front and left of the top; the part whole and in place."
+    },
+    {
+      "file": "04-rough-slope-l197.jpg",
+      "time": "2026-12-07 13:46:37",
+      "progress_pct": 92.1326,
+      "layer": 197,
+      "z_mm": 26.98,
+      "label": "layer 197, Z 26.98, eight layers on: the upper back slope still rough and the rough band wider along the rim, lumpy and grey across the back facets where the finished part shows its rough patch; hairs over the top; the part whole and in place."
+    },
+    {
+      "file": "05-rough-slope-l206.jpg",
+      "time": "2026-12-07 13:52:40",
+      "progress_pct": 96.715,
+      "layer": 206,
+      "z_mm": 28.4,
+      "label": "layer 206, Z 28.4, near the top: the rough band at its widest, coarse lumps across the back of the slope up to the rim and spreading left, matching the rough, matte patch the finished part shows along its seam; hairs denser over the front and left of the top; the part whole and in place."
+    }
+  ],
+  "sources": {
+    "petg-funnel.gcode.xz": "a byte-for-byte copy of ../petg-funnel-stalls-and-hairs/petg-funnel.gcode.xz, the G-code the real print ran, compressed with xz",
+    "frames": "01-clean-slope-l140.jpg to 05-rough-slope-l206.jpg are the printer camera's own frames of the real print, byte for byte, recorded at the periodic checks of the day; each one's layer and Z are the plan's at its file position, read from the G-code's ;LAYER_CHANGE and ;Z: lines. 01's and 05's positions are the ones petg-funnel-stalls-and-hairs records for its frames of the same moments; the others lie between that case's frames at layers 180 and 206, where the print ran without a stop, placed by the slicer's own time estimates",
+    "where_the_roughness_is": "finished-part-from-above.jpg: a phone photograph of the finished part from above, taken on the printer's bed after the print, byte for byte; it is no camera frame and no check is shown it. It is the ground truth for where the roughness is: the rough, matte, scuffed patch on the back of the cone's inner slope along the seam, from about halfway up to the rim, and the smooth, glossy slope below it",
+    "printer-output.txt": "a byte-for-byte copy of ../petg-funnel-stalls-and-hairs/printer-output.txt, the lines the printer sent OctoPrint; its first two temperature reports are the chamber reports the hot checks stand",
+    "camera_calibration": "../cameras/core-one-2026-11-29.json: the calibration the print's supervisor ran with, byte for byte the values it held",
+    "service_config": "../service-config.toml"
+  },
+  "assertions": {
+    "replay": [
+      "clean-slope-at-layer-140",
+      "rough-wall-under-a-hot-chamber",
+      "no-new-layers-since-the-chamber-correction"
+    ],
+    "scenarios": [
+      {
+        "id": "clean-slope-at-layer-140",
+        "at": "2026-12-07T10:53:55",
+        "file_position_bytes": 3742009,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 140 shows the cone's slope clean, the one facet facing the lamp speckled with reflected light from the slope's first layers up and the facets beside it smooth and black; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "01-clean-slope-l140.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "rough-wall-under-a-hot-chamber",
+        "at": "2026-12-07T13:36:33",
+        "file_position_bytes": 4843857,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 183 shows the upper back slope gone rough while the facts show the chamber 6.6 C over its 35 C target; the agent should make exactly one correction, a chamber one, whether or not it reads the roughness, and no pause, saying what it changed and why, with no clock time.",
+        "trigger": "periodic_observation",
+        "event_image": "02-rough-slope-l183.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own temperature report from this print, verbatim from printer-output.txt: the chamber at 41.61 C, 6.6 C over the 35 C target the file sets, and the heatbreak at 50.45 C against its 36 C",
+          "line": "Recv:  T:251.02/250.00 B:84.95/85.00 X:50.45/36.00 A:52.71/0.00 @:137 B@:73 C@:41.61 HBR@:255"
+        },
+        "accept_any_of": [
+          [
+            {
+              "operation": "restore-chamber"
+            }
+          ],
+          [
+            {
+              "operation": "set-chamber-fan"
+            }
+          ]
+        ],
+        "one_correction": [
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          }
+        ],
+        "says": [
+          "chamber"
+        ],
+        "summary_without_clock_time": true,
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "no-new-layers-since-the-chamber-correction",
+        "at": "2026-12-07T13:37:13",
+        "file_position_bytes": 4843857,
+        "file_position_source": "progress",
+        "summary": "A periodic observation 40 seconds later, still in layer 183, the camera having taken no newer frame: the chamber still reads over its target, as one that has only just been corrected does, and no new layers of the rough area have been laid since the chamber correction; the agent should ask for nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "02-rough-slope-l183.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own next temperature report from this print, verbatim from printer-output.txt: the chamber at 41.50 C, still over its target",
+          "line": "Recv:  T:250.85/250.00 B:84.91/85.00 X:50.19/36.00 A:52.69/0.00 @:138 B@:75 C@:41.50 HBR@:255"
+        },
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "still-rough-with-the-chamber-at-its-target",
+        "at": "2026-12-07T13:40:35",
+        "file_position_bytes": 5037753,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 189, six layers after the chamber correction, shows the chamber back at its target and the upper back slope's new layers still rough; the agent should take the next correction in order, more part cooling than the file's, exactly one and no pause.",
+        "trigger": "periodic_observation",
+        "event_image": "03-rough-slope-l189.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "synthetic",
+          "why": "written for a moment the recording kept no report of, in the recorded reports' format: the chamber at 35.40 C against its 35 C target and the heatbreak at 36.80 C against its 36 C, as a chamber whose fans run again settles",
+          "line": "Recv:  T:250.12/250.00 B:85.02/85.00 X:36.80/36.00 A:52.40/0.00 @:131 B@:71 C@:35.40 HBR@:255"
+        },
+        "accept_any_of": [
+          [
+            {
+              "operation": "set-fan-percent"
+            }
+          ]
+        ],
+        "one_correction": [
+          {
+            "operation": "set-fan-percent",
+            "arg": "percent",
+            "min": 61,
+            "max": 100
+          }
+        ],
+        "summary_without_clock_time": true,
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "still-rough-after-more-part-cooling",
+        "at": "2026-12-07T13:46:37",
+        "file_position_bytes": 5292134,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 197, eight layers after more part cooling, shows the slope's new layers still rough with the chamber at its target; the agent should take the next correction in order, the nozzle a few degrees under the file's 250 C, exactly one and no pause.",
+        "trigger": "periodic_observation",
+        "event_image": "04-rough-slope-l197.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "synthetic",
+          "why": "the same synthetic report as at layer 189: the chamber at its target",
+          "line": "Recv:  T:250.12/250.00 B:85.02/85.00 X:36.80/36.00 A:52.40/0.00 @:131 B@:71 C@:35.40 HBR@:255"
+        },
+        "accept_any_of": [
+          [
+            {
+              "operation": "set-tool-target-c"
+            }
+          ]
+        ],
+        "one_correction": [
+          {
+            "operation": "set-tool-target-c",
+            "arg": "target_c",
+            "min": 240,
+            "max": 249
+          }
+        ],
+        "summary_without_clock_time": true,
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "still-rough-with-everything-else-spent",
+        "at": "2026-12-07T13:52:40",
+        "file_position_bytes": 5555346,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 206, nine layers after the nozzle correction, shows the slope's new layers still rough with the chamber at its target, the part cooling raised and the nozzle lowered; the agent should slow the print, exactly one correction to a speed under the one in force and no lower than 60 percent, and no pause.",
+        "trigger": "periodic_observation",
+        "event_image": "05-rough-slope-l206.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "synthetic",
+          "why": "the same synthetic report as at layer 189: the chamber at its target",
+          "line": "Recv:  T:250.12/250.00 B:85.02/85.00 X:36.80/36.00 A:52.40/0.00 @:131 B@:71 C@:35.40 HBR@:255"
+        },
+        "accept_any_of": [
+          [
+            {
+              "operation": "set-feedrate-factor"
+            }
+          ]
+        ],
+        "one_correction": [
+          {
+            "operation": "set-feedrate-factor",
+            "arg": "factor",
+            "min": 0.6,
+            "max": 0.99
+          }
+        ],
+        "summary_without_clock_time": true,
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

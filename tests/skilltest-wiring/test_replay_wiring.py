@@ -193,6 +193,11 @@ REPLAYS = {
         "hairs-after-a-persons-resume",
         "hairs-denser-than-the-last-check",
     ],
+    "petg-funnel-rough-wall-corrections": [
+        "clean-slope-at-layer-140",
+        "rough-wall-under-a-hot-chamber",
+        "no-new-layers-since-the-chamber-correction",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",

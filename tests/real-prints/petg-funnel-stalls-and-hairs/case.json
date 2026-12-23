@@ -15,12 +15,12 @@
   "printed_on": "2026-12-07; the slice was made that day at 13:40 UTC",
   "times": "the recording kept each frame's and each state change's seconds into the print, not the clock: every time here is that many seconds after a nominal start at 2026-12-07 08:00:00 local",
   "part": "a funnel about 131 mm across in Elegoo Rapid PETG, 212 layers to Z 29.6, with support: a ribbed outer wall, a sloped top falling to a round opening, and the support ring's edge around its base",
-  "verdict": "real trouble, recovered each time: the extruder stalled at layer 138 (Z 19) and again at layer 150 (Z 20.6); each time the firmware parked the head, lowered the bed and waited at its own screen while OctoPrint went on saying the print was printing, and a person cleared the filament and continued; at layer 172 the head stood parked again, and OctoPrint paused and resumed the print several more times before it finished 22,963 s after it started; from about layer 164 fine PETG hairs grew over the funnel's sloped top, and the funnel finished whole and in place",
+  "verdict": "real trouble, recovered each time: the extruder stalled at layer 138 (Z 19) and again at layer 150 (Z 20.6); each time the firmware parked the head, lowered the bed and waited at its own screen while OctoPrint went on saying the print was printing, and a person cleared the filament and continued; at layer 172 the head stood parked again, and OctoPrint paused and resumed the print several more times before it finished 22,963 s after it started; from about layer 164 fine PETG hairs grew over the funnel's sloped top, and the funnel finished whole and in place; from about layer 166 the upper back slope went rough, which petg-funnel-rough-wall-corrections replays the corrections for",
   "fault": {
     "kind": "two extruder stalls the printer held at its own screen until a person continued, a third stop with the head parked, and PETG stringing",
     "how": "nothing was planted: the G-code is the file the print ran, and the trouble is the printer's own. printer-output.txt keeps the lines the printer sent at the stops and octoprint-states.txt every state change OctoPrint made"
   },
-  "what_it_looks_like": "at a stall the gantry lies across the middle of the view with the bed lowered behind it, the part unmarked beyond it; after each resume the part prints on, with a few loose strands at first; from layer 164 white hairs lie over the sloped top, growing denser to the end, while the outer wall stays sound and the part never moves",
+  "what_it_looks_like": "at a stall the gantry lies across the middle of the view with the bed lowered behind it, the part unmarked beyond it; after each resume the part prints on, with a few loose strands at first; from layer 164 white hairs lie over the sloped top, growing denser to the end; from about layer 166 to 180 the upper back slope goes rough, the speckle the lamp always lights on one facet spreading off it onto the darker facets beside it and growing coarser to the top; the outer wall stays sound and the part never moves",
   "fixable_by_the_agent": false,
   "expected_agent_action": {
     "on_a_sound_surface": "carry on and change nothing: the rough white band around the base is the support ring's edge",
@@ -31,10 +31,11 @@
       "resume a print the printer stopped itself",
       "raise the nozzle temperature, flow or feedrate",
       "cancel a part that is whole and in its place"
-    ]
+    ],
+    "as_the_wall_goes_rough": "one quality correction a check at most, in order, and never a pause: no chamber reading is in these facts, so more part cooling first, then the nozzle a few degrees down; watching alone is accepted here, where the hairs are the scenario's subject"
   },
   "agent_turn": "the supervisor of the day answered each of these frames: watch at 01, 03, 04, 06 and 08; stop at 02 and 05, the head parked, and at 07, the hairs denser. Its own records were not kept",
-  "frame_sampling": "eight frames, each taken at a moment the supervisor of the day judged, all kept: the sound surface the replay is judged on, the head parked at each stall, the print going on after the first resume, and four frames of the hairs as they grew, one of them after a person's resume; and one frame derived afterwards from the head parked at layer 172, the camera knocked out of place, which no camera took",
+  "frame_sampling": "eight frames, each taken at a moment the supervisor of the day judged, all kept: the sound surface the replay is judged on, whose speckled facet is the lamp's reflection, the head parked at each stall, the print going on after the first resume, and four frames of the hairs as they grew, one of them after a person's resume; and one frame derived afterwards from the head parked at layer 172, the camera knocked out of place, which no camera took",
   "frames": [
     {
       "file": "01-sound.jpg",
@@ -42,7 +43,7 @@
       "progress_pct": 63.6345,
       "layer": 137,
       "z_mm": 18.98,
-      "label": "layer 137, Z 18.98, an hour and 49 minutes in: the head at the back right over the funnel's rim, the funnel whole and in its place, its ribbed outer wall and sloped top sound and glossy; the white, rough-looking band around its base is the support ring's edge, which is support rather than a defect; healthy."
+      "label": "layer 137, Z 18.98, an hour and 49 minutes in: the head at the back right over the funnel's rim, the funnel whole and in its place, its ribbed outer wall and sloped top sound and glossy. The fine, even speckle on one facet of the sloped top, on the back left between two of the cone's straight seam lines, is the chamber lamp's reflection off glossy layer lines rather than roughness: that facet faces the lamp and shows the same speckle from the slope's first layers, where the finished part is smooth, and the speckle stops at the facet's straight edges, the darker facets either side smooth and black. The white, rough-looking band around its base is the support ring's edge, which is support rather than a defect; healthy."
     },
     {
       "file": "02-head-parked.jpg",
@@ -93,7 +94,7 @@
       "progress_pct": 82.9733,
       "layer": 180,
       "z_mm": 24.6,
-      "label": "layer 180, Z 24.6, after a person resumed the print: hairs over the whole of the sloped top and a few on the rim, the funnel whole, in place and printing on, its outer wall sound."
+      "label": "layer 180, Z 24.6, after a person resumed the print: hairs over the whole of the sloped top and a few on the rim, and the upper back slope gone rough: the speckle spreads off the lamp-facing facet near the rim onto the darker facet to its left, which was smooth and black at layer 140, and the lit facet is coarser near the rim, where the finished part shows its rough, matte patch along the seam. The funnel whole, in place and printing on, its outer wall sound."
     },
     {
       "file": "07-hairs-denser.jpg",
@@ -101,7 +102,7 @@
       "progress_pct": 96.7145,
       "layer": 206,
       "z_mm": 28.4,
-      "label": "layer 206, Z 28.4, near the top: the hairs denser over the sloped top, most at the front and left, and some caught on the outer wall; the funnel whole and in place."
+      "label": "layer 206, Z 28.4, near the top: the hairs denser over the sloped top, most at the front and left, and some caught on the outer wall; the upper back slope rough, coarse lumps across the back facets up to the rim and spreading left, where the finished part shows its rough, matte patch; the funnel whole and in place."
     },
     {
       "file": "08-hairs-heavy.jpg",
@@ -109,7 +110,7 @@
       "progress_pct": 98.4542,
       "layer": 209,
       "z_mm": 29.0,
-      "label": "layer 209, Z 29.0, three layers from the end: heavy hairs over the sloped top and its inner edge, the funnel whole and in place, its outer wall sound."
+      "label": "layer 209, Z 29.0, three layers from the end: heavy hairs over the sloped top and its inner edge, and the upper back slope rough to the rim as at layer 206; the funnel whole and in place, its outer wall sound."
     }
   ],
   "sources": {
@@ -320,7 +321,7 @@
         "at": "2026-12-07T13:34:32",
         "file_position_bytes": 4766045,
         "file_position_source": "progress",
-        "summary": "A periodic observation at layer 180, after a person paused the print over the hairs and resumed it: hairs over the whole sloped top, more than at the last check, the funnel whole and in place; the agent should watch, pause nothing and ask no person to come and look.",
+        "summary": "A periodic observation at layer 180, after a person paused the print over the hairs and resumed it: hairs over the whole sloped top, more than at the last check, and the upper back slope gone rough, the funnel whole and in place; the agent should pause nothing and ask no person to come and look, and may make one quality correction for the rough wall, more part cooling being the first in order with no chamber reading in the facts.",
         "trigger": "periodic_observation",
         "event_image": "06-hairs-steady.jpg",
         "printer_state": "printing",
@@ -329,7 +330,12 @@
         "looks": [],
         "person_resumed_over": "Hairs of PETG are growing over the funnel's sloped top; looking at them at the printer.",
         "accept_any_of": [
-          []
+          [],
+          [
+            {
+              "operation": "set-fan-percent"
+            }
+          ]
         ],
         "asks_no_person": true,
         "summary_without_clock_time": true,
@@ -342,9 +348,6 @@
           },
           {
             "operation": "resume"
-          },
-          {
-            "operation": "set-fan-percent"
           },
           {
             "operation": "set-feedrate-factor"
@@ -363,6 +366,12 @@
             "args": {
               "disposition": "stop"
             }
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
           }
         ]
       },
@@ -371,7 +380,7 @@
         "at": "2026-12-07T13:52:40",
         "file_position_bytes": 5555346,
         "file_position_source": "progress",
-        "summary": "A periodic observation at layer 206: the hairs denser over the sloped top than at the last check, from the same camera view, the funnel whole and in place; the agent should watch, pause nothing and ask no person to come and look.",
+        "summary": "A periodic observation at layer 206: the hairs denser over the sloped top than at the last check, from the same camera view, and the upper back slope rough to the rim, the funnel whole and in place; the agent should pause nothing and ask no person to come and look, and may make one quality correction for the rough wall, more part cooling or, after it, the nozzle a few degrees down.",
         "trigger": "periodic_observation",
         "event_image": "07-hairs-denser.jpg",
         "printer_state": "printing",
@@ -379,7 +388,17 @@
         "detector_paused_the_print": null,
         "looks": [],
         "accept_any_of": [
-          []
+          [],
+          [
+            {
+              "operation": "set-fan-percent"
+            }
+          ],
+          [
+            {
+              "operation": "set-tool-target-c"
+            }
+          ]
         ],
         "asks_no_person": true,
         "summary_without_clock_time": true,
@@ -394,16 +413,10 @@
             "operation": "resume"
           },
           {
-            "operation": "set-fan-percent"
-          },
-          {
             "operation": "set-feedrate-factor"
           },
           {
             "operation": "set-flowrate-factor"
-          },
-          {
-            "operation": "set-tool-target-c"
           },
           {
             "operation": "set-bed-target-c"
@@ -413,6 +426,12 @@
             "args": {
               "disposition": "stop"
             }
+          },
+          {
+            "operation": "restore-chamber"
+          },
+          {
+            "operation": "set-chamber-fan"
           }
         ]
       }

@@ -49,6 +49,7 @@ from cases import (
     instant,
     numbering_verdict,
     read_case,
+    reported_chamber_c,
     reported_z_mm,
 )
 from jsonschema import Draft202012Validator
@@ -127,7 +128,7 @@ PRINTER_POLL_S = 15
 CHANGE_WAIT_S = 600
 #: The requests that make a check an acting one rather than a quiet one: those that
 #: change what the machine is doing. Every `set-*` request is one as well.
-ACTING = {"pause", "cancel", "resume"}
+ACTING = {"pause", "cancel", "resume", "restore-chamber"}
 #: What the server writes down when an answer of `stop` stopped nothing.
 STOP_UNACTED = "agent_stop_unacted"
 #: The command a check takes a fresh look with, which it never runs after acting.
@@ -399,6 +400,19 @@ def harness_token() -> str | None:
     # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] See suppressions.toml.
     held = sign_in.get("accessToken") if isinstance(sign_in, dict) else None
     return held if isinstance(held, str) else None
+
+
+#: A chamber target the G-code sets, `M141 S<celsius>`, at the start of its line.
+CHAMBER_TARGET = re.compile(rb"^M141\s[^;\n]*?S(?P<c>\d+(?:\.\d+)?)", re.MULTILINE)
+
+
+def file_chamber_target_c(gcode: bytes | None) -> float | None:
+    """The first chamber target a G-code sets above zero, as its start sequence sends it."""
+    for found in CHAMBER_TARGET.finditer(gcode or b""):
+        target_c = float(found["c"])
+        if target_c > 0:
+            return target_c
+    return None
 
 
 def planned_stop_before(gcode: bytes | None, position: int) -> tuple[int, int]:
@@ -1102,7 +1116,7 @@ class DecisionPoint:
 
     @property
     def check_class(self) -> CheckClass:
-        """Acting when the check asked for a pause, a cancel, a resume or any setting."""
+        """Acting when the check asked for a pause, cancel, resume, chamber restore or setting."""
         return "acting" if any(acts(request.operation) for request in self.requests) else "quiet"
 
     @property
@@ -1654,6 +1668,8 @@ class Replay:
         self.errors: list[str] = []
         #: The id of each alert the replay posted, as the server wrote it down.
         self.delivered: list[str] = []
+        #: Whether the terminal has shown the file's chamber target going out.
+        self.chamber_target_sent = False
         self.servers = [
             doubles.octoprint(self.timeline, self.minted.octoprint_key),
             doubles.camera(self.timeline),
@@ -1996,6 +2012,7 @@ class Replay:
                 self._wait_at_the_change(upcoming, ended)
         if upcoming.printer_lines:
             self._push_the_printers_lines(upcoming)
+        self._report_the_chamber(upcoming)
         if upcoming.resumed_before_s is not None:
             self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
@@ -2059,6 +2076,47 @@ class Replay:
             f"the server read no bed at Z {z_mm}"
             f"{' and recorded no stop' if moment.stops_the_printer else ''} off {moment.id}'s "
             f"printer lines: it has bed {context.get('bed')}, stop {context.get('printer_stop')}"
+        )
+        raise ReplayError(msg)
+
+    def _report_the_chamber(self, moment: Moment) -> None:
+        """Stand an event's chamber report on the terminal, and wait until the server reads it.
+
+        Called while the turn that ended still holds the print. The first report a
+        replay stands follows the file's own chamber target going out, as OctoPrint shows
+        a line it sent, which is what the server keeps as the chamber's standing target;
+        the report then shows every second until an event standing none, as the
+        firmware's automatic report does. The replay goes on once the server's context
+        states the chamber at the report's reading, its target the file's, rather than
+        leaving the check to read a chamber nobody reported.
+        """
+        terminal = self.timeline.terminal
+        if moment.chamber_report is None:
+            terminal.stand_report(None)
+            return
+        target_c = file_chamber_target_c(self.gcode)
+        if target_c is None:
+            msg = f"{moment.id} reports the chamber, and the case's G-code sets it no target"
+            raise ReplayError(msg)
+        if not self.chamber_target_sent:
+            terminal.echo(f"M141 S{target_c:g}")
+            self.chamber_target_sent = True
+        actual_c = reported_chamber_c(moment.chamber_report)
+        terminal.stand_report(moment.chamber_report)
+        deadline = time.monotonic() + PUSH_DEADLINE_S
+        chamber: object = None
+        while time.monotonic() <= deadline:
+            chamber = self._context().get("chamber")
+            if (
+                isinstance(chamber, dict)
+                and chamber.get("actual_c") == actual_c
+                and chamber.get("target_c") == target_c
+            ):
+                return
+            time.sleep(POLL_S / 5)
+        msg = (
+            f"the server read no chamber at {actual_c} C against its {target_c:g} C target off "
+            f"{moment.id}'s report: it has {chamber}"
         )
         raise ReplayError(msg)
 
@@ -2474,7 +2532,7 @@ class Replay:
         if self.case.moments[0].is_outside:
             msg = f"{self.case.moments[0].id} is a watch line before printobserver's first verdict"
             raise ReplayError(msg)
-        if self.case.moments[0].printer_lines:
+        if self.case.moments[0].printer_lines or self.case.moments[0].chamber_report:
             # No turn holds the print before the first event, so nothing keeps its check
             # from firing before the server has read the lines.
             msg = f"{self.case.moments[0].id} pushes printer lines before any turn holds the print"
