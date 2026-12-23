@@ -775,21 +775,52 @@ impl GcodeIndex {
             .count()
     }
 
-    /// The input shaping the file's own lines had set by a position: for each
-    /// axis, the last command naming it or naming none, in the order the file
-    /// set them. Empty when the file sets none by there.
+    /// The input shaping the file's own lines had set by a position. Each
+    /// command sets only the values it gives, as the firmware takes it: one
+    /// naming an axis sets them on that axis, and one naming none on both,
+    /// keeping whatever an earlier command gave the rest. Answered as one
+    /// command with no axis when both axes hold the same, and otherwise one
+    /// per axis set, X first. Empty when the file sets none by there.
     #[must_use]
     pub fn input_shaping_at(&self, position: i64) -> Vec<InputShaping> {
-        let mut standing: Vec<InputShaping> = Vec::new();
+        let mut x: Option<InputShaping> = None;
+        let mut y: Option<InputShaping> = None;
         for mark in &self.shaping {
             if i64::try_from(mark.at).unwrap_or(i64::MAX) > position {
                 break;
             }
-            let shaping = mark.value;
-            standing.retain(|held| shaping.axis.is_some() && held.axis != shaping.axis);
-            standing.push(shaping);
+            let given = mark.value;
+            let set = |held: Option<InputShaping>, axis: ShapedAxis| {
+                let held = held.unwrap_or(InputShaping {
+                    axis: Some(axis),
+                    shaper: None,
+                    frequency_hz: None,
+                    damping: None,
+                });
+                Some(InputShaping {
+                    axis: Some(axis),
+                    shaper: given.shaper.or(held.shaper),
+                    frequency_hz: given.frequency_hz.or(held.frequency_hz),
+                    damping: given.damping.or(held.damping),
+                })
+            };
+            match given.axis {
+                Some(ShapedAxis::X) => x = set(x, ShapedAxis::X),
+                Some(ShapedAxis::Y) => y = set(y, ShapedAxis::Y),
+                None => {
+                    x = set(x, ShapedAxis::X);
+                    y = set(y, ShapedAxis::Y);
+                }
+            }
         }
-        standing
+        match (x, y) {
+            (Some(x), Some(y))
+                if InputShaping { axis: None, ..x } == InputShaping { axis: None, ..y } =>
+            {
+                vec![InputShaping { axis: None, ..x }]
+            }
+            (x, y) => x.into_iter().chain(y).collect(),
+        }
     }
 
     /// Whether the file's own lines set the speed to `percent` anywhere: how a

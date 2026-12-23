@@ -416,6 +416,45 @@ async fn a_files_shaping_no_shaper_can_hold_is_not_put_back() {
     );
 }
 
+/// A file's input shaping command sets only the values it gives: a later one
+/// giving X a frequency alone keeps X's type and damping, and one naming no
+/// axis gives both a damping and keeps the rest of each. What is put back is
+/// each axis as the file left it, whole.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_files_partial_shaping_commands_put_back_each_axis_whole() {
+    const PARTIAL: [&str; 4] = [FILE_SHAPING_X, FILE_SHAPING_Y, "M593 X F45.5", "M593 D0.06"];
+    let bench = Bench::printing(petg(&PARTIAL)).await;
+    file_starts(&bench, &PARTIAL).await;
+    let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
+    assert_eq!(
+        items(&restored["items"]),
+        vec![
+            expected(
+                "input_shaping",
+                json!({ "input_shaping": {
+                    "axis": "x", "shaper": 2, "frequency_hz": 45.5, "damping": 0.06
+                } }),
+                "file"
+            ),
+            expected(
+                "input_shaping",
+                json!({ "input_shaping": {
+                    "axis": "y", "shaper": 2, "frequency_hz": 40.1, "damping": 0.06
+                } }),
+                "file"
+            ),
+        ],
+        "{restored}"
+    );
+    assert!(
+        outcomes(&restored).iter().all(|outcome| outcome == "sent"),
+        "{restored}"
+    );
+    let after = received_since(&bench, received);
+    assert_eq!(count(&after, "M593 X T2 F45.5 D0.06"), 1, "{after:?}");
+    assert_eq!(count(&after, "M593 Y T2 F40.1 D0.06"), 1, "{after:?}");
+}
+
 /// A person's chamber target of 30 C, chamber fans at 100% and speed of 80%,
 /// sent through `OctoPrint` on a PETG print sliced at 250 C, are what is put
 /// back — the nozzle going to 245 C — after a resume in `OctoPrint`, one
