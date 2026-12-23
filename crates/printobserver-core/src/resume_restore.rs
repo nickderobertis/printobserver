@@ -836,13 +836,29 @@ pub(crate) enum PutBack {
     InputShaping(InputShaping),
 }
 
-/// One step of a plan: what it sends and the item it is.
+/// One step of a plan: what it sends, the item it is and what it waits for.
 #[derive(Debug, Clone, PartialEq)]
 struct Step {
     /// What it sends.
     send: PutBack,
     /// The item it is.
     item: PlannedRestore,
+    /// What it waits for before it is sent.
+    before: Before,
+}
+
+/// What one step of a putting back waits for before it is sent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Before {
+    /// Nothing: it is sent in its turn.
+    Nothing,
+    /// The nozzle target `to_c`, sent by the step before it, reaching the
+    /// printer and the nozzle reading within [`NOZZLE_WITHIN_C`] of it: a
+    /// speed raised only once the nozzle it needs is hot.
+    Heated {
+        /// The nozzle target it waits for.
+        to_c: f64,
+    },
 }
 
 /// What a resume puts back, in the order it is sent.
@@ -850,8 +866,6 @@ struct Step {
 struct Plan {
     /// The steps, in order.
     steps: Vec<Step>,
-    /// Whether the nozzle is heated before the speed, which then waits for it.
-    heat_first: bool,
 }
 
 impl Plan {
@@ -1073,6 +1087,7 @@ impl Supervisor {
         if let Some((percent, origin)) = flow {
             plan.steps.push(Step {
                 send: PutBack::Flow(percent),
+                before: Before::Nothing,
                 item: PlannedRestore {
                     restored: Restored::Flow(RestoredPercent { percent }),
                     source: source_of(origin),
@@ -1091,6 +1106,7 @@ impl Supervisor {
         if let Some((percent, origin)) = speed {
             let speed_step = Step {
                 send: PutBack::Speed(percent),
+                before: Before::Nothing,
                 item: PlannedRestore {
                     restored: Restored::Speed(RestoredPercent { percent }),
                     source: source_of(origin),
@@ -1106,10 +1122,12 @@ impl Supervisor {
                         PutBack::Nozzle(to_c) => printer_target.is_none_or(|from| to_c > from),
                         _ => false,
                     };
-                    plan.heat_first = heats;
-                    if heats {
+                    if let (true, PutBack::Nozzle(to_c)) = (heats, nozzle_step.send) {
                         plan.steps.push(nozzle_step);
-                        plan.steps.push(speed_step);
+                        plan.steps.push(Step {
+                            before: Before::Heated { to_c },
+                            ..speed_step
+                        });
                     } else {
                         plan.steps.push(speed_step);
                         plan.steps.push(nozzle_step);
@@ -1122,6 +1140,7 @@ impl Supervisor {
         {
             plan.steps.push(Step {
                 send: PutBack::Nozzle(entry.value),
+                before: Before::Nothing,
                 item: PlannedRestore {
                     restored: Restored::Nozzle(RestoredCelsius {
                         celsius: entry.value,
@@ -1138,6 +1157,7 @@ impl Supervisor {
             for shaping in index.input_shaping_at(position) {
                 plan.steps.push(Step {
                     send: PutBack::InputShaping(shaping),
+                    before: Before::Nothing,
                     item: PlannedRestore {
                         restored: Restored::InputShaping(RestoredShaping {
                             input_shaping: shaping,
@@ -1210,6 +1230,7 @@ impl Supervisor {
         let percent = format!("{:.0}%", factor * 100.0);
         let step = |value: f64, source: RestoredSource, note: Option<String>| Step {
             send: PutBack::Nozzle(value),
+            before: Before::Nothing,
             item: PlannedRestore {
                 restored: Restored::Nozzle(RestoredCelsius { celsius: value }),
                 source,
@@ -1294,6 +1315,7 @@ impl Supervisor {
         };
         let target = put_back.target.map(|(target_c, origin)| Step {
             send: PutBack::ChamberTarget(target_c),
+            before: Before::Nothing,
             item: PlannedRestore {
                 restored: Restored::ChamberTarget(RestoredCelsius { celsius: target_c }),
                 source: source_of(origin),
@@ -1303,6 +1325,7 @@ impl Supervisor {
         let (mode, origin) = put_back.fans;
         let fans = Step {
             send: PutBack::ChamberFans(mode),
+            before: Before::Nothing,
             item: PlannedRestore {
                 restored: Restored::ChamberFans(match mode {
                     ChamberFanMode::Automatic => RestoredFans::Automatic,
@@ -1706,16 +1729,12 @@ impl Supervisor {
         let mut nozzle_failed: Option<String> = None;
         for step in &plan.steps {
             let outcome = match step.send {
-                PutBack::Speed(_) if plan.heat_first && nozzle_failed.is_some() => {
+                _ if let (Before::Heated { .. }, Some(failed)) = (step.before, &nozzle_failed) => {
                     RestoreOutcome::Failed {
-                        reason: format!(
-                            "{}, so the speed was not raised",
-                            nozzle_failed.clone().unwrap_or_default()
-                        ),
+                        reason: format!("{failed}, so the speed was not raised"),
                     }
                 }
-                PutBack::Speed(_) if plan.heat_first => {
-                    let to_c = plan.nozzle_c().unwrap_or_default();
+                _ if let Before::Heated { to_c } = step.before => {
                     let (heated, read_c) = self.nozzle_heated(to_c).await;
                     if heated {
                         self.send_put_back(print_id, step.send).await
