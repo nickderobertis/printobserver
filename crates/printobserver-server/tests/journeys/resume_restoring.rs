@@ -496,6 +496,45 @@ async fn a_flow_set_before_the_stop_is_put_back_once_after_every_resume() {
     }
 }
 
+/// With `OctoPrint`'s push channel down there is no terminal to show a
+/// command going out, so a putting back the host accepted is never recorded
+/// as `sent`: the file's chamber target and fans and a person's flow are each
+/// `dropped`, naming the channel, and the message names them as not reaching
+/// the printer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
+    let bench = Bench::printing(petg(&[FILE_CHAMBER])).await;
+    bench.octoprint.has_heated_chamber(true);
+    file_starts(&bench, &[FILE_CHAMBER]).await;
+    person_sends(&bench, &["M221 S95"]).await;
+    bench.octoprint.refuses_sockets(true);
+    bench.octoprint.drops_sockets();
+    bench.polled(3).await;
+
+    let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
+    assert_eq!(
+        items(&restored["items"]),
+        vec![
+            expected("chamber_target", celsius(35.0), "file"),
+            expected("chamber_fans", json!("automatic"), "file"),
+            expected("flow", percent(95.0), "operator"),
+        ],
+        "{restored}"
+    );
+    for outcome in outcomes(&restored) {
+        let reason = outcome["dropped"]["reason"].as_str().unwrap_or_default();
+        assert!(reason.contains("push channel being down"), "{restored}");
+    }
+    let message = restored["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("chamber target") && message.contains("flow"),
+        "{message}"
+    );
+    // The host was asked, and accepted: what it did with them is unknown.
+    let after = received_since(&bench, received);
+    assert_eq!(count(&after, "M221 S95"), 1, "{after:?}");
+}
+
 /// The setting sent last is the one put back, at each pause. The file sets
 /// the chamber target, its fans, the flow and the nozzle; a person sets each
 /// again through `OctoPrint`; the first resume puts the person's back. Later

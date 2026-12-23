@@ -54,6 +54,7 @@ use printobserver_supervisor_api::SupervisorPort;
 use printobserver_types::{EventPayload as _, EventRecord, FileName, PrintId, Timestamp};
 use printobserver_vision_api::VisionPort;
 
+use crate::chamber::Unread;
 use crate::resume_restore::PutBack;
 use crate::standing::Setting;
 use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT, Stores};
@@ -894,8 +895,14 @@ impl Supervisor {
                 let ticket = self.await_chamber_command(command, ActorClass::System);
                 let answered = self.printer.set_chamber_fan(mode).await;
                 return Ok(IssuedAs::ChamberFansBack(
-                    self.chamber_command_sent(ticket, &command, answered, print_id)
-                        .await,
+                    self.chamber_command_sent(
+                        ticket,
+                        &command,
+                        answered,
+                        print_id,
+                        Unread::HostDecides,
+                    )
+                    .await,
                 ));
             }
             // Done once the host's terminal shows it going out
@@ -906,15 +913,27 @@ impl Supervisor {
                         let command = ChamberCommand::Target { target_c };
                         let ticket = self.await_chamber_command(command, ActorClass::System);
                         let answered = self.printer.set_chamber_target_c(target_c).await;
-                        self.chamber_command_sent(ticket, &command, answered, print_id)
-                            .await
+                        self.chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            print_id,
+                            Unread::TerminalOnly,
+                        )
+                        .await
                     }
                     PutBack::ChamberFans(mode) => {
                         let command = ChamberCommand::Fans { mode };
                         let ticket = self.await_chamber_command(command, ActorClass::System);
                         let answered = self.printer.set_chamber_fan(mode).await;
-                        self.chamber_command_sent(ticket, &command, answered, print_id)
-                            .await
+                        self.chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            print_id,
+                            Unread::TerminalOnly,
+                        )
+                        .await
                     }
                     PutBack::Speed(percent) => {
                         let command = SettingCommand::Speed { percent };
@@ -1106,7 +1125,13 @@ impl Supervisor {
                         ChamberCommand::Fans { mode } => self.printer.set_chamber_fan(mode).await,
                     };
                     executed = self
-                        .chamber_command_sent(ticket, &command, answered, record.print_id)
+                        .chamber_command_sent(
+                            ticket,
+                            &command,
+                            answered,
+                            record.print_id,
+                            Unread::HostDecides,
+                        )
                         .await;
                     if executed.is_err() {
                         break;

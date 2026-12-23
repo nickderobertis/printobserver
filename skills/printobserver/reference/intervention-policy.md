@@ -612,7 +612,8 @@ settled: `resumed_event_id`, and `items`, each with `setting`, `value`,
 rule gave), `outcome` and any `note`. An item is `sent` only once `OctoPrint`'s
 terminal showed it going out; `dropped`, with the reason, when `OctoPrint` did
 not pass it on — a chamber target with no heated chamber in its profile, or a
-command it shows held back or does not show going out within 5 seconds; and
+command it shows held back or does not show going out within 5 seconds, as
+while its push channel is down, when no terminal can show it; and
 `failed`, with the reason, when it refused it otherwise or did not answer. The
 record's `nozzle` and `chamber` say whether each was at its target as the print
 moved on, and its `message`, one line, names what was put back, what did not

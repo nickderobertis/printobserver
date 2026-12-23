@@ -489,21 +489,25 @@ impl Supervisor {
     /// What became of one setting command a resume sent: the host's own
     /// refusal when its endpoint refused it, and otherwise what its terminal
     /// showed within the wait — going out, dropped with its reason, or
-    /// nothing at all, which is no command sent. While the push channel is
-    /// down there is no terminal to read, and the host's own answer decides.
+    /// nothing at all, which is no command sent. The host accepting it is
+    /// never enough: while the push channel is down there is no terminal to
+    /// show it going out, so it is not sent unless the channel comes back
+    /// within the wait and shows it.
     pub(crate) async fn setting_sent(
         &self,
         ticket: u64,
         command: &SettingCommand,
         answered: Result<(), PrinterError>,
     ) -> Result<(), PrinterError> {
-        if answered.is_err() || self.watch_state().channel_is_down() {
+        if answered.is_err() {
             self.standing().awaited.retain(|held| held.ticket != ticket);
             return answered;
         }
         let started = std::time::Instant::now();
         let wait = self.config().chamber_sent_wait;
         loop {
+            // Read before the standing lock is taken, never under it.
+            let channel_down = self.watch_state().channel_is_down();
             let answer = {
                 let mut held = self.standing();
                 let at = held.awaited.iter().position(|held| held.ticket == ticket);
@@ -514,9 +518,14 @@ impl Supervisor {
                     }
                     None if started.elapsed() >= wait => {
                         held.awaited.retain(|held| held.ticket != ticket);
+                        let unread = if channel_down {
+                            ", its push channel being down"
+                        } else {
+                            ""
+                        };
                         return Err(PrinterError::NotSent {
                             detail: format!(
-                                "OctoPrint's terminal did not show {} going out within {:?}",
+                                "OctoPrint's terminal did not show {} going out within {:?}{unread}",
                                 command_words(command),
                                 wait
                             ),
