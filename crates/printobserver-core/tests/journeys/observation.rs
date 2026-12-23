@@ -426,6 +426,50 @@ fn a_camera_recovering_within_the_configured_retries_gives_the_frame() {
     assert_eq!(failures_against(&world, print.id, &turn.event), []);
 }
 
+/// The backoff runs while the retry is written down rather than after it: a
+/// write held longer than the backoff is followed at once by the next
+/// attempt, which is still at least the backoff after the refused one, rather
+/// than by a second whole backoff on top of the write.
+#[test]
+fn a_slow_retry_record_is_written_inside_the_backoff_and_not_before_it() {
+    let backoff = Duration::from_secs(1);
+    let held = Duration::from_millis(1500);
+    let world = World::with_camera_retry(CameraRetry {
+        retries: 1,
+        backoff,
+    });
+    let print = world.open_print(7);
+    world.vision.fails(server_error());
+    world
+        .store
+        .holds_appends_of(EventKind::new(CameraRetryPayload::KIND).expect("a kind"));
+
+    let released = std::thread::scope(|scope| {
+        let observing = scope.spawn(|| observe_and_supervise(&world));
+        world.store.await_a_held_append();
+        std::thread::sleep(held);
+        let released = std::time::Instant::now();
+        world.store.lets_appends_through();
+        assert_eq!(observing.join().expect("the round ends"), 1);
+        released
+    });
+
+    let asked = world.vision.asked_at();
+    assert_eq!(asked.len(), 2, "one attempt and one retry");
+    assert!(
+        asked[1] - asked[0] >= backoff,
+        "the retry came {:?} after the first attempt",
+        asked[1] - asked[0]
+    );
+    let after_the_write = asked[1].saturating_duration_since(released);
+    assert!(
+        after_the_write < backoff,
+        "the retry waited {after_the_write:?} after its record was written, a whole \
+         {backoff:?} backoff on top of the write"
+    );
+    assert_eq!(retries_of(&world, print.id).len(), 1);
+}
+
 /// An observation the store will not write down claims no turn and is
 /// answered with the store's own error; the print is released, so the next
 /// round observes it once the store has recovered.
