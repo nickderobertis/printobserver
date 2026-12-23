@@ -30,6 +30,7 @@ Name no configuration. Give an actor only where a command's usage asks who.
 Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
 Flow or fan the facts call at odds, seen or not: flow one, fan full, now.
+Chamber the facts read over its target, seen or not: restore it, once, as item 2.
 
 1. Part or nozzle at risk, first, strands or not: plastic grown on the nozzle
 since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous,
@@ -37,10 +38,9 @@ beaded or failing, solid below or not, flow, fan normal, a nest, tangle, or part
 in spaghetti or not risen as planned: pause.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy,
 not ribs: one setting a check, first that fits: flow or fan explaining it:
-the same;
-chamber over target: restore it, then its fans; more fan for curl or sag;
-nozzle a few degrees down for seam blobs; slower last. After a change, wait for new
-layers; still bad, next.
+the same; chamber over target: restore it; still over once new layers show, its fans;
+more part fan, first for curl or sag; nozzle a few degrees down, first for seam blobs; slower last. After a
+change, wait for new layers; still bad, next.
 3. Strings, wisps off walls solid to the top: watch, more or not. Unsure: watch, unless worse than panel 3.
 4. Nothing there: carry on.
 
