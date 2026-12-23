@@ -403,20 +403,19 @@ def test_a_windows_report_is_read_over_the_client_as_any_other_is() -> None:
     os.environ.get("PRINTOBSERVER_PLATFORM") == "windows-aarch64",
     reason="that toolchain cannot read its own profiles; repo-policy.toml records the exemption",
 )
-def test_the_affected_rust_report_is_over_the_crates_the_change_reaches(
+def test_the_affected_rust_report_is_over_every_crate_when_the_change_reaches_one(
     gate_copy: Callable[..., GateCopy], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A one-crate change's Rust floor rules on that crate, and not on one it never reached.
+    """A one-crate change's Rust floor rules on the workspace's figure, as the sweep's does.
 
-    Both crates' `test` targets are run, so the profiles of the crate the change
-    does not reach are there for the report to read — and `just coverage` has
-    to leave them out by the real graph's own answer: Nx's affected projects and
-    every project's language tag and root. The crates depending on the changed
-    one are reached too, and are left unrun here because the program's own
-    journeys are the costliest suite in the tree and prove nothing more about
-    which crates the report keeps. So are the Python suites the change reaches,
-    which is why the recipe's verdict is not what is asserted: with none of
-    them run, the Python floor has nothing to rule on.
+    Two crates' `test` targets are run — the changed one's and one it does not
+    reach — so the report has both to read, and `just coverage` has to keep the
+    second by the real graph's own answer that the change reaches some crate.
+    Every other project measuring a crate is left unrun here because the
+    program's own journeys are the costliest suite in the tree, and that the
+    test tier runs them is the selection journey's below. So are the Python
+    suites the change reaches, which is why the recipe's verdict is not what is
+    asserted: with most suites unrun, neither floor is met.
     """
     copy = as_a_clone(gate_copy())
     branch_with_a_change(copy, "crates/printobserver-vision-api/src/lib.rs")
@@ -446,10 +445,75 @@ def test_the_affected_rust_report_is_over_the_crates_the_change_reaches(
     contains(output, "coverage: over the projects the change since")
     contains(output, "printobserver-vision-api/src/lib.rs", describing="the Rust report")
     truth("rust lines not measured" not in output, describing=f"a Rust total in:\n{output}")
+    contains(output, "printobserver-octoprint/src/", describing="a crate the change did not reach")
+
+
+#: Every project whose `test` target measures a crate, written out rather than
+#: read off the targets, so one the selection stops recognising is a failure.
+MEASURES_A_CRATE = frozenset(
+    {
+        "printobserver",
+        "printobserver-core",
+        "printobserver-obico",
+        "printobserver-octoprint",
+        "printobserver-oneharness",
+        "printobserver-panels",
+        "printobserver-panels-fixtures",
+        "printobserver-printer-api",
+        "printobserver-sdk",
+        "printobserver-server",
+        "printobserver-store-sqlite",
+        "printobserver-supervisor-api",
+        "printobserver-types",
+        "printobserver-vision-api",
+    }
+)
+TESTED = re.compile(r"> nx run (?P<project>[^:\s]+):test(?=\s|$)", re.MULTILINE)
+
+
+def test_a_change_to_one_crate_tests_every_project_measuring_one(
+    gate_copy: Callable[..., GateCopy],
+) -> None:
+    """`just test` over a change to the server alone measures the whole workspace.
+
+    A change to the Python client reaches no crate and measures none, and the
+    timing budgets a crate's directory holds stay with the changes reaching
+    them, as `just ci-test` runs them apart. Each `test` and `budgets` target is
+    stood in for, naming what it stands in for, so what is proven is the
+    selection the real recipe hands the real Nx.
+    """
+    copy = as_a_clone(gate_copy())
+    for project in copy.root.glob("**/project.json"):
+        if "node_modules" in project.parts:
+            continue
+        declared = json.loads(project.read_text(encoding="utf-8"))
+        for target in ("test", "budgets"):
+            if target in declared.get("targets", {}):
+                stood_in = declared["targets"][target]
+                measures = "cargo llvm-cov" in stood_in["command"]
+                stood_in["command"] = f"echo {'cargo llvm-cov' if measures else target}"
+                stood_in.pop("dependsOn", None)
+        project.write_text(json.dumps(declared, indent=2) + "\n", encoding="utf-8")
+    copy.git("commit", "-q", "-am", "test: stand in for the measured suites")
+    on_the_test_jobs_side = {**QUIET, PROJECTS_VARIABLE: "!platform:independent,!type:budget"}
+
+    afresh_from_main(copy, "crates/printobserver-server/src/lib.rs")
+    crate = copy.just("test", environment=on_the_test_jobs_side)
+    afresh_from_main(copy, "python/printobserver-sdk/src/printobserver_sdk/__init__.py")
+    client = copy.just("test", environment=on_the_test_jobs_side)
+
+    passing(crate, describing="`just test` over a change to the server")
+    contains(plain(crate.stderr), "the Rust coverage floor is over every crate")
+    tested = {match["project"] for match in TESTED.finditer(plain(crate.stdout))}
+    equal(MEASURES_A_CRATE - tested, set(), describing="measuring projects the run left out")
     truth(
-        "printobserver-octoprint" not in output,
-        describing=f"the report leaving out the crate the change did not reach:\n{output}",
+        not any(name.endswith("-budget") for name in tested),
+        describing=f"no timing budget among {sorted(tested)}",
     )
+    passing(client, describing="`just test` over a change to the Python client")
+    unmeasured = {match["project"] for match in TESTED.finditer(plain(client.stdout))}
+    truth(unmeasured, describing="the projects a client change tests")
+    equal(unmeasured & MEASURES_A_CRATE, set(), describing="crates a client change measures")
 
 
 def test_a_named_head_leaves_out_what_landed_after_it(gate_copy: Callable[..., GateCopy]) -> None:

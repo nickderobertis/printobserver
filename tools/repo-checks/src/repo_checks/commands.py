@@ -412,9 +412,9 @@ class Measured:
     """Whose code one coverage report is over.
 
     `None` is every project's — the full sweep, and what a report made by hand
-    is over. A tuple is the projects one affected run's tests reached: the crate
-    roots for Rust and the `[tool.coverage.run]` source directories for Python,
-    empty where that run reached none of either.
+    is over. A tuple is what one affected run's tests measured: for Rust every
+    crate root, or none where that run reached no crate, and for Python the
+    `[tool.coverage.run]` source directories of the projects it reached.
     """
 
     rust: tuple[str, ...] | None = None
@@ -438,12 +438,17 @@ class Measured:
 
 
 def measured_for(repo: Repo, tier: str) -> Measured:
-    """Whose code `tier`'s tests measured: every project's, or the affected ones'.
+    """Whose code `tier`'s tests measured, for each ecosystem's floor to rule on.
 
-    Each file's figure is the same as the full sweep's. A project's code is
-    covered by its own tests and by those of the projects depending on it, and
-    every one of those is affected whenever it is, so restricting the report to
-    the affected projects drops whole files and never a test that reached one.
+    The Rust floor is one figure over every crate, so an affected run reaching
+    any crate measures them all (`gate_tier`) and is reported over them all: the
+    sweep's own figure, rather than a subset's that a crate under the floor
+    fails whatever the change did. A run reaching no crate reports none.
+
+    The Python report is over the sources of the projects reached. A project's
+    code is covered by its own tests and by those of the projects depending on
+    it, and every one of those is affected whenever it is, so each file's figure
+    is the sweep's.
 
     Narrowed to one side of a tag by `PRINTOBSERVER_GATE_PROJECTS`, as the test
     tier beside it was, the report is over that side's projects alone, each
@@ -457,20 +462,18 @@ def measured_for(repo: Repo, tier: str) -> Measured:
     """
     scope = gate_tier.resolve(repo, tier)
     narrowed = gate_tier.project_filter()
-    reached = gate_tier.affected_projects(repo, scope, "test")
+    reached = gate_tier.affected_projects(repo, scope, gate_tier.MEASURED_TARGET)
     if reached is None and narrowed is None:
         return Measured(reason=scope.reason)
     try:
         declared = checks_graph.projects(repo)
     except checks_graph.ProjectFileError as malformed:
         raise gate_tier.TierError(str(malformed)) from malformed
-    graph = [
-        project
-        for project in declared
-        if (reached is None or project.name in reached)
-        and (narrowed is None or narrowed.admits(project.tags))
-    ]
-    rust = tuple(project.root for project in graph if checks_graph.RUST in project.tags)
+    side = [p for p in declared if narrowed is None or narrowed.admits(p.tags)]
+    graph = [project for project in side if reached is None or project.name in reached]
+    rust: tuple[str, ...] = ()
+    if reached is None or gate_tier.reaches_a_crate(declared, reached, narrowed):
+        rust = tuple(project.root for project in side if checks_graph.RUST in project.tags)
     reason = scope.reason if narrowed is None else f"{scope.reason}, only {narrowed}'s side"
     return Measured(rust=rust, python=measured_sources(repo, graph), reason=reason)
 
@@ -503,8 +506,8 @@ def coverage(repo: Repo, measured: Measured | None = None, keep: Path | None = N
     read the profiles its own instrumentation writes states that as a distinct
     outcome, under an exemption `_exempt` holds to policy.
 
-    `measured` scopes the report to the projects an affected run's tests
-    reached, at the same floors; absent, it is over every project.
+    `measured` scopes the report to what an affected run's tests measured, at
+    the same floors; absent, it is over every project.
 
     `keep` is where a CI job keeps its combined Python data instead of ruling
     on it: the source a project owns and the tests measuring it can sit on two
