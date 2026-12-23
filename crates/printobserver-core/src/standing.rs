@@ -169,6 +169,9 @@ pub(crate) struct StandingWatch {
     lapsed: BTreeMap<PrintId, Vec<Intervention>>,
     /// The putting back each print is owed.
     owed: BTreeMap<PrintId, Owed>,
+    /// The record of a putting back that ran and could not be written down,
+    /// by print, until a later round writes it.
+    unwritten: BTreeMap<PrintId, crate::resume_restore::ResumeRestoredPayload>,
     /// What is known of the firmware's own pause, by print.
     firmware: BTreeMap<PrintId, FirmwarePause>,
     /// The nozzle target each print held as its current stop began.
@@ -684,6 +687,25 @@ impl Supervisor {
     /// runs it again.
     pub(crate) fn owe_again(&self, print_id: PrintId, owed: Owed) {
         self.standing().owed.entry(print_id).or_insert(owed);
+    }
+
+    /// Keep the record of a putting back that ran and could not be written
+    /// down, so the next round writes it rather than sending it all again.
+    pub(crate) fn keep_unwritten(
+        &self,
+        print_id: PrintId,
+        payload: crate::resume_restore::ResumeRestoredPayload,
+    ) {
+        self.standing().unwritten.insert(print_id, payload);
+    }
+
+    /// Take every record of a putting back still to be written down.
+    pub(crate) fn take_unwritten(
+        &self,
+    ) -> Vec<(PrintId, crate::resume_restore::ResumeRestoredPayload)> {
+        core::mem::take(&mut self.standing().unwritten)
+            .into_iter()
+            .collect()
     }
 
     /// Forget the stop a print stood still for, once it has moved on.

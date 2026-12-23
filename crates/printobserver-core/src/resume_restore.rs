@@ -1549,9 +1549,14 @@ impl Supervisor {
         }
     }
 
-    /// Run every putting back that may run now. One that could not be written
-    /// down is run again on the next round.
+    /// Run every putting back that may run now. One that could not read its
+    /// print is run again on the next round; one that ran and could not be
+    /// written down has only its record written on the next round, so no
+    /// setting is sent twice.
     pub async fn run_put_backs(&self) {
+        for (print_id, payload) in self.take_unwritten() {
+            self.write_restored(print_id, payload).await;
+        }
         for (print_id, owed) in self.take_ready_put_backs() {
             if self.put_back(print_id, owed).await.is_err() {
                 self.owe_again(print_id, owed);
@@ -1692,9 +1697,19 @@ impl Supervisor {
             message,
         };
         self.forget_stopped_target(print_id);
-        self.append_system_event(print_id, EventBody::of(&payload)?)
-            .await
-            .map(drop)
+        self.write_restored(print_id, payload).await;
+        Ok(())
+    }
+
+    /// Write down what one putting back did, or keep it for the next round.
+    async fn write_restored(&self, print_id: PrintId, payload: ResumeRestoredPayload) {
+        let written = match EventBody::of(&payload) {
+            Ok(body) => self.append_system_event(print_id, body).await.map(drop),
+            Err(error) => Err(error.into()),
+        };
+        if written.is_err() {
+            self.keep_unwritten(print_id, payload);
+        }
     }
 
     /// Send one item a putting back makes, through the one chokepoint, and

@@ -291,6 +291,8 @@ pub struct Bench {
     pub gcode: Gcode,
     /// The agent's turn, once one has been opened: its client and session.
     turn: tokio::sync::Mutex<Option<(reqwest::Client, String)>>,
+    /// The one write the store fails, once, without carrying it out.
+    refused: Option<&'static str>,
 }
 
 impl Bench {
@@ -361,7 +363,7 @@ impl Bench {
         config.observation_interval = UNREACHED;
         let clock = Arc::new(SteppedClock::default());
         let agent = StandInAgent::new();
-        let server = started_over(&config, &clock, &agent).await;
+        let server = started_over(&config, &clock, &agent, None).await;
         let mut bench = Self {
             _root: root,
             config,
@@ -373,6 +375,7 @@ impl Bench {
             print_id: String::new(),
             gcode,
             turn: tokio::sync::Mutex::new(None),
+            refused: None,
         };
         bench.connected().await;
         bench.polled(2).await;
@@ -386,13 +389,21 @@ impl Bench {
         self.server.as_ref().expect("the server is running")
     }
 
+    /// [`Bench::restart`], over a store that fails its next `write` once
+    /// without carrying it out.
+    pub async fn restart_refusing_once(&mut self, write: &'static str) {
+        self.refused = Some(write);
+        self.restart().await;
+    }
+
     /// Stop the server and start another over the same state, the same
     /// printer and the same clock, as a host that restarts printobserver does.
     pub async fn restart(&mut self) {
         if let Some(server) = self.server.take() {
             server.stop().await;
         }
-        self.server = Some(started_over(&self.config, &self.clock, &self.agent).await);
+        self.server =
+            Some(started_over(&self.config, &self.clock, &self.agent, self.refused.take()).await);
         *self.turn.lock().await = None;
         self.connected().await;
         self.polled(2).await;
@@ -738,10 +749,13 @@ async fn started_over(
     config: &ServerConfig,
     clock: &Arc<SteppedClock>,
     agent: &Arc<StandInAgent>,
+    refused: Option<&'static str>,
 ) -> Running {
-    let stores = Stores::of(Arc::new(
-        SqliteStore::open(&config.state_dir).expect("the store opens"),
-    ));
+    let store = SqliteStore::open(&config.state_dir).expect("the store opens");
+    let stores = match refused {
+        Some(write) => crate::committing_store::CommitThenFail::refusing_once(store, write),
+        None => Stores::of(Arc::new(store)),
+    };
     // Boxed so every journey's own future stays small: the server's start is
     // the one large state this bench awaits.
     Box::pin(Server::start_with_clock(

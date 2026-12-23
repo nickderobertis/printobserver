@@ -535,6 +535,27 @@ async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
     assert_eq!(count(&after, "M221 S95"), 1, "{after:?}");
 }
 
+/// A putting back whose record the store fails to write is written on a
+/// later round, and is not run again: the person's flow reaches the printer
+/// once, and one `resume_restored` holds it as `sent`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_putting_back_the_store_failed_to_write_down_is_written_and_not_sent_again() {
+    let mut bench = Bench::printing(petg(&[])).await;
+    bench.restart_refusing_once("append_resume_restored").await;
+    person_sends(&bench, &["M221 S95"]).await;
+    let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
+    assert_eq!(
+        items(&restored["items"]),
+        vec![expected("flow", percent(95.0), "operator")],
+        "{restored}"
+    );
+    assert_eq!(outcomes(&restored), vec![json!("sent")], "{restored}");
+    bench.polled(4).await;
+    assert_eq!(bench.events("resume_restored").await.len(), 1);
+    let after = received_since(&bench, received);
+    assert_eq!(count(&after, "M221 S95"), 1, "{after:?}");
+}
+
 /// The setting sent last is the one put back, at each pause. The file sets
 /// the chamber target, its fans, the flow and the nozzle; a person sets each
 /// again through `OctoPrint`; the first resume puts the person's back. Later
