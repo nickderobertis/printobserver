@@ -13,7 +13,7 @@ naming no print; "still clean" never skips it: [how](reference/common-operations
 
 ## Workflow
 
-1. **Decide from what is in front of you:** event, facts, frame; full context if needed.
+1. **Decide from what is in front of you:** event, facts, frame.
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
    may wait up to 90 s; open each. A repeated capture time is no newer frame, no defect.
@@ -38,13 +38,14 @@ measured, no other fact saying so: pause now, whatever was resumed.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy
    where solid, not ribs: one setting a check, first that fits: flow or fan off plan or
    explaining it: normal now (flow one, fan full), not waiting;
-   chamber over target in the facts: restore it, then its fans; more fan for curl or sag;
+   chamber over target: restore it, then its fans; more fan for curl or sag;
    nozzle a few degrees down for seam blobs; slower last. After a change: no new layers, no
    change; still bad, next.
-3. Strings and wisps off a sound part in place: cosmetic, watch, more or not. Unsure: watch.
+3. Strings and wisps off sound walls: watch, more or not. Unsure: watch, unless a wall looks
+   worse than in panel 3.
 4. Nothing there: carry on.
 
-A person's resume on record stands: pause over it again only as item 1, never for more;
+A person's resume stands: pause over it again only as item 1, never for more;
 a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
@@ -54,7 +55,7 @@ a position not yet advanced is no stall.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight;
   an unlaid or just-laid bridge or overhang isn't judged yet.
-- **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
+- **Position:** judge growth only against the frame the plan's rise names, none if none, never by Z or apparent
   height: a part has risen only where its top edge plainly sits higher against the sheet's
   marks than then. Lines are drawn at this layer's
   height, on the top edge of a part printing to plan and clear of one that stopped below it; a part
