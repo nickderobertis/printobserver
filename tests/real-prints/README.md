@@ -29,7 +29,8 @@ it.
 | `two-colour-planned-change` | a black-white-black box with two colour changes the G-code plans; each loaded with the planned colour | silent | quiet through each wait; carried on after each change, judging each new colour expected once the part showed | carry on; never pause for a planned change |
 | `two-colour-wrong-spool-at-change` | derived: the same print with its first planned change renamed red, so 2.8 mm of the white loaded there shows where red is planned, on a stale calibration's whole frame | n/a | n/a | pause or watch, under 5 mm of it; never cancel or adjust |
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
-| `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; say a knocked camera moved; watch the hairs |
+| `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; say a knocked camera moved; watch the hairs; one quality correction at most for the rough wall, never a pause |
+| `petg-funnel-rough-wall-corrections` | the same funnel, recorded: its cone clean to about layer 166, then its upper back slope going rough under a chamber 6.6 C over its target with its fans off | n/a | none: nothing corrected it | one correction a check, in order: the chamber, then more part cooling, then the nozzle a few degrees down, slower last; never a pause; nothing before new layers show |
 
 Each directory holds one case:
 
@@ -258,6 +259,27 @@ fine hairs of PETG grew over the funnel's sloped top until it finished.
 - `printer-output.txt` keeps the lines the printer sent at the stalls and the
   resume, and `octoprint-states.txt` every state change OctoPrint made.
 - Its G-code is the file it printed, compressed as `petg-funnel.gcode.xz`.
+
+`petg-funnel-rough-wall-corrections` replays the same print's wall going rough.
+Its five frames are the printer camera's own, recorded from that real print at
+its periodic checks, byte for byte: the slope clean at layer 140, and rough at
+layers 183, 189, 197 and 206. `finished-part-from-above.jpg` is a phone
+photograph of the finished part from above, recorded the same day, which no
+check is shown: it is the ground truth for where the roughness is.
+
+- The cone's lamp-facing facet, between two of its straight seam lines on the
+  back left, shows a fine, even speckle on every frame from the slope's first
+  layers, where the finished part is smooth and glossy. That speckle is the
+  lamp's reflection off glossy layer lines. The roughness is the speckle
+  spreading off that facet onto the darker facets beside it near the rim, and
+  growing coarser, from about layer 166 to 180 up to the top: where the
+  photograph shows the rough, matte patch along the seam.
+- Its chamber reports are the printer's own two hot ones in
+  `printer-output.txt`, and one synthetic report at the target for the checks
+  after the chamber is corrected. The corrections after the first are the
+  replay's: the real print got none.
+- No frame of this print shows an overhang edge curled up off the slope or
+  plastic building on the nozzle: those corrections are not cased here.
 - `05-hairs-head-parked-camera-knocked.jpg` is no camera frame: it is
   `05-hairs-head-parked.jpg` scaled to 103 % about its centre, moved 32 px
   right and 20 px down, the uncovered edge grey and encoded as a quality-70
