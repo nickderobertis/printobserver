@@ -52,7 +52,7 @@ a position not yet advanced is no stall.
 moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
 A whole frame is no defect, nor a bed lowered at a stop or pause; only the facts say the camera moved; if they do, say so.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a brim, skirt, support,
-bridge or overhang listed is designed, and supports, bridges and infill look open and straight;
+bridge or overhang listed is designed, and supports, bridges and infill are open plastic grids;
 an unlaid or just-laid bridge or overhang isn't judged yet.
 - **Position:** judge growth only against the frame the plan's rise names, none if none, never by Z or apparent
 height: a part has risen only where its top edge plainly sits higher against the sheet's
