@@ -1375,15 +1375,15 @@ impl Supervisor {
                 format!("The nozzle reads {}. ", degrees(actual))
             });
             let warms = format!(
-                "the printer warms its nozzle back to {target} by itself once the resume is \
-                 sent, before it moves."
+                "printer warms its nozzle back to {target} by itself once the resume is sent, \
+                 before it moves."
             );
             (
                 ResumeNextStep::Resume,
                 if heater_off {
-                    format!("{CLEAR_HEATER}; {reads}{warms}")
+                    format!("{CLEAR_HEATER}; {reads}the {warms}")
                 } else {
-                    format!("{reads}The {}", &warms[4..])
+                    format!("{reads}The {warms}")
                 },
             )
         } else if !nozzle.ready {

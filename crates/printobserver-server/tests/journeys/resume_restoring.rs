@@ -1201,6 +1201,26 @@ async fn check_resume_answers_at_the_screen_and_while_pausing() {
         assert_eq!(checked["next_step"], "wait", "{state}: {checked}");
         assert_eq!(checked["ready"], false);
     }
+
+    // A print that is not there, and one that has ended, have nothing to
+    // resume and are refused.
+    let unknown = printobserver_types::PrintId::new();
+    assert_eq!(
+        bench
+            .status_of(&format!("/prints/{unknown}/check_resume"))
+            .await,
+        reqwest::StatusCode::NOT_FOUND
+    );
+    bench.at(at).await;
+    let cancelled = bench.operator("cancel", json!({})).await;
+    assert_eq!(decided(&cancelled), "accepted", "{cancelled}");
+    bench.until("print_ended", 1).await;
+    assert_eq!(
+        bench
+            .status_of(&format!("/prints/{}/check_resume", bench.print_id))
+            .await,
+        reqwest::StatusCode::CONFLICT
+    );
 }
 
 /// `check-resume` under a pause the firmware holds, with the heater off,

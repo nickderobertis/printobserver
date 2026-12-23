@@ -527,6 +527,16 @@ impl Bench {
         response.json().await.expect("a JSON answer")
     }
 
+    /// The status one read of the versioned surface is answered with.
+    pub async fn status_of(&self, path: &str) -> reqwest::StatusCode {
+        self.client
+            .get(format!("{}{path}", self.server().base_url()))
+            .send()
+            .await
+            .expect("the server answers")
+            .status()
+    }
+
     /// One JSON post of the versioned surface, as the operator.
     async fn post_to(&self, path: &str, body: &Value) -> Value {
         self.client

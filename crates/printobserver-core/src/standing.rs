@@ -131,12 +131,13 @@ struct Awaited {
 }
 
 /// What is known of the firmware's own pause in one print's current pause.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct FirmwarePause {
-    /// The host was seen sending it.
-    sent: bool,
-    /// The firmware answered that it paused, after that.
-    answered: bool,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FirmwarePause {
+    /// The host was seen sending it, and the firmware has not answered.
+    Sent,
+    /// The host was seen sending it, and the firmware then answered that it
+    /// paused.
+    Answered,
 }
 
 /// A putting back one print is owed by a resume.
@@ -583,23 +584,19 @@ impl Supervisor {
     /// Note that the host was seen sending the running print's firmware its
     /// own pause.
     pub(crate) fn note_firmware_pause_sent(&self, print_id: PrintId) {
-        self.standing().firmware.insert(
-            print_id,
-            FirmwarePause {
-                sent: true,
-                answered: false,
-            },
-        );
+        self.standing()
+            .firmware
+            .insert(print_id, FirmwarePause::Sent);
     }
 
     /// Note that the firmware said it paused the print: an answer to its own
     /// pause when the host was seen sending it, which this answers.
     pub(crate) fn note_firmware_answered(&self, print_id: PrintId) -> bool {
         let mut held = self.standing();
-        let Some(pause) = held.firmware.get_mut(&print_id).filter(|pause| pause.sent) else {
+        let Some(pause) = held.firmware.get_mut(&print_id) else {
             return false;
         };
-        pause.answered = true;
+        *pause = FirmwarePause::Answered;
         true
     }
 
@@ -609,7 +606,7 @@ impl Supervisor {
         self.standing()
             .firmware
             .get(&print_id)
-            .is_some_and(|pause| pause.sent && pause.answered)
+            .is_some_and(|pause| *pause == FirmwarePause::Answered)
     }
 
     /// Note the nozzle target one print held as its stop began, once.
