@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { Client } from "../src/client.ts";
 import type { JobManifest } from "../src/contract.ts";
 import { Refused, Rejected } from "../src/surface.ts";
-import { Recording, ready, same } from "./live.ts";
+import { Recording, ready, same, warmed } from "./live.ts";
 import { SETUP_TIMEOUT_MS, Standing, type Supervisor } from "./world.ts";
 
 /** The reason every mutating call of this walk carries. */
@@ -642,6 +642,7 @@ async function stepPause(client: Client, proxy: Recording) {
 /** `resume`, answered by a real supervisor. */
 async function stepResume(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "paused");
+  await warmed(client, world.print_id);
 
   const answered = await client.resume(world.print_id, REASON, false);
 

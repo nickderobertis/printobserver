@@ -80,6 +80,36 @@ fn ready(client: &Client, print_id: &str, wanted: &str) {
     panic!("the machine reported {last} and the next step needs `{wanted}`");
 }
 
+/// Wait until tool 0 reads no more than 5 C below its target, as a person
+/// warms a nozzle before asking for a resume: a printer that holds no pause
+/// of its own does not warm it on resume, and a colder one is refused.
+///
+/// # Panics
+///
+/// Panics saying what it read instead.
+fn warmed(client: &Client, print_id: &str) {
+    let deadline = std::time::Instant::now() + PATIENCE;
+    let mut last = String::from("nothing was reported");
+    while std::time::Instant::now() < deadline {
+        let status = client.status(print_id).expect("a status read is answered");
+        let tool = status
+            .printer
+            .and_then(|printer| printer.tools.into_iter().next());
+        if let Some(tool) = tool {
+            let actual = tool.actual_c.map(|reported| reported.value);
+            let target = tool.target_c.map(|reported| reported.value);
+            if let (Some(actual), Some(target)) = (actual, target)
+                && actual >= target - 5.0
+            {
+                return;
+            }
+            last = format!("{actual:?} C against a target of {target:?} C");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    panic!("the nozzle read {last}, and a resume needs it warm");
+}
+
 /// `status`, answered by a real supervisor.
 fn step_status(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "");
@@ -1213,6 +1243,7 @@ fn step_pause(client: &Client, world: &supervisor::Supervisor, proxy: &live::Pro
 /// `resume`, answered by a real supervisor.
 fn step_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "paused");
+    warmed(client, &world.print_id);
 
     let answered = client
         .resume(&world.print_id, REASON, Some(false))
