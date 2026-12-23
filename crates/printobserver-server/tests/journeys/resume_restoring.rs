@@ -1187,6 +1187,12 @@ async fn check_resume_answers_at_the_screen_and_while_pausing() {
             .is_some_and(|waited| waited >= 600)
     );
     assert!(!checked["look_for"].as_array().expect("a list").is_empty());
+    assert!(
+        checked["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with(clear)),
+        "{checked}"
+    );
     in_order(
         &checked["message"],
         &[clear, "let the nozzle warm up", "purge", "Continue"],
@@ -1200,6 +1206,16 @@ async fn check_resume_answers_at_the_screen_and_while_pausing() {
         let checked = check(&bench).await;
         assert_eq!(checked["next_step"], "wait", "{state}: {checked}");
         assert_eq!(checked["ready"], false);
+        assert_eq!(checked["held_by"], "octoprint", "{state}: {checked}");
+        // Still pausing, the print stands still under a pause made outside
+        // printobserver; once `OctoPrint` is resuming it is carrying on, and
+        // stands still no longer.
+        if state == "Pausing" {
+            assert!(checked["paused_s"].is_i64(), "{state}: {checked}");
+            assert_eq!(checked["stopped_by"], "outside", "{state}: {checked}");
+        } else {
+            assert_eq!(checked["paused_s"], Value::Null, "{state}: {checked}");
+        }
     }
 
     // A print that is not there, and one that has ended, have nothing to
@@ -1257,6 +1273,7 @@ async fn check_resume_says_who_warms_a_cold_nozzle() {
     assert_eq!(checked["ready"], true);
     assert_eq!(checked["held_by"], "firmware");
     assert_eq!(checked["stopped_by"], "operator");
+    assert!(checked["paused_s"].is_i64(), "{checked}");
     assert_eq!(checked["nozzle"]["reheats_itself"], true);
     assert_eq!(checked["nozzle"]["heater_off"], true);
     let message = checked["message"].as_str().unwrap_or_default();
@@ -1288,6 +1305,13 @@ async fn check_resume_says_who_warms_a_cold_nozzle() {
     bench.octoprint.targets(0.0, 85.0);
     bench.polled(2).await;
     let checked = check(&bench).await;
+    assert_eq!(checked["next_step"], "warm_nozzle_first", "{checked}");
+    assert!(
+        checked["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with(clear)),
+        "{checked}"
+    );
     in_order(
         &checked["message"],
         &[
