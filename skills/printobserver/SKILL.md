@@ -31,30 +31,29 @@ Name no configuration. Give an actor only where a command's usage asks who.
 Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
 
-1. Part or nozzle at risk: a blob building on the nozzle, an edge high enough to catch it,
-   a wall porous, beaded or failing with flow and fan normal, a nest or tangle, or a part gone,
-   off the bed, unstuck, in spaghetti or not risen as planned: pause.
+1. Part or nozzle at risk, before any item below, strands or not: plastic grown on the nozzle
+   since panel 3, an edge high enough to catch it, a wall porous, beaded or failing with flow
+   and fan normal, a nest or tangle, or a part gone, off the bed, unstuck,
+   in spaghetti or not risen as planned: pause.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy
-   where solid, not ribs: one setting a check, first that fits: flow or fan its stated value
-   explains, or the plan calls at odds, back to normal (flow one, fan full);
-   chamber over target in the facts: restore it, then its fans; more
-   fan for curl or sag; nozzle a few degrees down for ooze, seam blobs; slower last.
-   Later layers: none yet, no change; still bad, next.
-3. Wisps and strings threatening neither: watch, even more. Unsure: watch, unless worsening.
+   where solid, not ribs: one setting a check, first that fits: flow or fan off plan or
+   explaining it: normal now (flow one, fan full), not waiting;
+   chamber over target in the facts: restore it, then its fans; more fan for curl or sag;
+   nozzle a few degrees down for seam blobs; slower last. After a change: no new layers, no
+   change; still bad, next.
+3. Strings and wisps off a sound part in place: cosmetic, watch, more or not. Unsure: watch.
 4. Nothing there: carry on.
 
 A person's resume on record stands: pause over it again only as item 1, never for more;
 a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
-  2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
+  2 a close-up: any colour in it, red too, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
   moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
   A whole frame is no defect.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a support,
   bridge or overhang listed is designed, and supports, bridges and infill look open and straight;
   an unlaid or just-laid bridge or overhang isn't judged yet.
-- **Strands** over a whole part in place are cosmetic, growing or not; a tangle round part or
-  nozzle, or a nest, is not.
 - **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
   height: a part has risen only where its top edge plainly sits higher against the sheet's
   marks than then. Lines are drawn at this layer's
