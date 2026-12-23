@@ -160,14 +160,14 @@ def test_a_chamber_report_on_the_first_event_is_refused(tmp_path: Path) -> None:
 
 def test_the_case_stands_recorded_hot_reports_and_a_synthetic_one_at_target() -> None:
     """The hot reports are the printer's own lines; the file sets the target they are over."""
-    moments = read_case(ROUGH).moments
+    moments = read_case(ROUGH, replay=UP_TO_MORE_COOLING).moments
     output = (CASES / ROUGH / "printer-output.txt").read_text(encoding="utf-8").splitlines()
     reports = [moment.chamber_report for moment in moments]
     equal(reports[0], None, describing="the first check's report")
     truth(reports[1] in output and reports[2] in output, describing="the recorded reports")
     equal(
         [reported_chamber_c(report) for report in reports[1:] if report is not None],
-        [41.61, 41.5, 35.4, 35.4, 35.4],
+        [41.61, 41.5, 35.4],
     )
     equal(file_chamber_target_c(_plain_slice()), 35.0)
     equal(file_chamber_target_c(b"M141 S0 ; off\nM141 S40\n"), 40.0)

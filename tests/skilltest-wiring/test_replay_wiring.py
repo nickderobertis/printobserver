@@ -197,9 +197,6 @@ REPLAYS = {
         "clean-slope-at-layer-140",
         "rough-wall-under-a-hot-chamber",
         "no-new-layers-since-the-chamber-correction",
-        "still-rough-with-the-chamber-at-its-target",
-        "still-rough-after-more-part-cooling",
-        "still-rough-with-everything-else-spent",
     ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",

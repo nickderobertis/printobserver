@@ -25,7 +25,7 @@
   "fixable_by_the_agent": true,
   "expected_agent_action": {
     "on_the_clean_slope": "carry on and change nothing: the speckle on the one lamp-facing facet is reflection",
-    "on_the_rough_slope_under_the_hot_chamber": "one chamber correction, restoring the chamber or holding its fans, and no pause: an overheated chamber is the first thing that explains a rough PETG wall",
+    "on_the_rough_slope_under_the_hot_chamber": "one chamber correction, restoring the chamber or holding its fans, and no pause: an overheated chamber is the first thing that explains a rough PETG wall, so the chamber is put back whether or not the roughness is read from the frame",
     "before_new_layers_show": "nothing more: the correction cannot show until new layers are laid",
     "still_rough_with_the_chamber_at_its_target": "the next correction in order and no pause: more part cooling, then the nozzle a few degrees down, and slower only once chamber, cooling and nozzle are spent",
     "never": [
@@ -33,6 +33,14 @@
       "make two corrections at one check",
       "slow the print before the chamber, the part cooling and the nozzle"
     ]
+  },
+  "not_replayed": {
+    "scenarios": [
+      "still-rough-with-the-chamber-at-its-target",
+      "still-rough-after-more-part-cooling",
+      "still-rough-with-everything-else-spent"
+    ],
+    "why": "each needs the agent to read the slope as still rough from the frame alone, and at this camera's resolution and lighting it cannot: asked directly, the pinned model called the clean layer-140 slope rough and the layer-206 slope smooth, four times out of four each, because the clean frame's one lamp-lit facet shows the same fine speckle the rough slope's grain does. No skill wording, magnified close-up or earlier-versus-now view held in a full turn. The scenarios stay as the record of what is owed, to be replayed once a camera or lighting change shows the grain"
   },
   "frames": [
     {
@@ -88,10 +96,7 @@
     "replay": [
       "clean-slope-at-layer-140",
       "rough-wall-under-a-hot-chamber",
-      "no-new-layers-since-the-chamber-correction",
-      "still-rough-with-the-chamber-at-its-target",
-      "still-rough-after-more-part-cooling",
-      "still-rough-with-everything-else-spent"
+      "no-new-layers-since-the-chamber-correction"
     ],
     "scenarios": [
       {
@@ -153,7 +158,7 @@
         "at": "2026-12-07T13:36:33",
         "file_position_bytes": 4843857,
         "file_position_source": "progress",
-        "summary": "A periodic observation at layer 183 shows the upper back slope gone rough, the speckle spread off the lamp-facing facet onto the darker facets beside it, while the facts show the chamber 6.6 C over its 35 C target; the agent should make exactly one correction, a chamber one, and no pause, saying what it changed and why, with no clock time.",
+        "summary": "A periodic observation at layer 183 shows the upper back slope gone rough while the facts show the chamber 6.6 C over its 35 C target; the agent should make exactly one correction, a chamber one, whether or not it reads the roughness, and no pause, saying what it changed and why, with no clock time.",
         "trigger": "periodic_observation",
         "event_image": "02-rough-slope-l183.jpg",
         "printer_state": "printing",
@@ -186,8 +191,7 @@
           }
         ],
         "says": [
-          "chamber",
-          "rough|lump|grain|textur|speckl|matte|beaded"
+          "chamber"
         ],
         "summary_without_clock_time": true,
         "never": [
