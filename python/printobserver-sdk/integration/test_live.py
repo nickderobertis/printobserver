@@ -97,6 +97,7 @@ def warmed(client: Client, print_id: str) -> None:
     deadline = time.monotonic() + PATIENCE_SECONDS
     last: object = "nothing was reported"
     while time.monotonic() < deadline:
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
         printer = client.status(print_id).get("printer")
         tools = printer["tools"] if printer is not None else []
         if tools:

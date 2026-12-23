@@ -1065,6 +1065,7 @@ def emit_live(contract: Contract) -> str:
         "    deadline = time.monotonic() + PATIENCE_SECONDS",
         '    last: object = "nothing was reported"',
         "    while time.monotonic() < deadline:",
+        f"        {ASYNC_DIRECTIVE}",
         '        printer = client.status(print_id).get("printer")',
         '        tools = printer["tools"] if printer is not None else []',
         "        if tools:",
