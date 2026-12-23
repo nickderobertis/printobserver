@@ -26,6 +26,12 @@
 //! * `M221 S<percent>` sets the flow factor and `M106 S<0–255>` the part
 //!   cooling fan, which `M107` turns off; a fan named by a `P` other than `0`
 //!   is not the part-cooling fan.
+//! * `M104 S<c>` and `M109 S<c>` or `R<c>` set the nozzle's target, for
+//!   tool 0 when they name no `T` or name `T0`: the target the file holds the
+//!   nozzle at from that line on, which the agent's corrections and the speed
+//!   rule are measured from ([`crate::nozzle_follow`]). `M220 S<percent>` is a
+//!   speed the file sets, which is how one the host sends is told to be the
+//!   file's own rather than somebody else's.
 //! * `M486 S<n>` starts laying down object `n` and `M486 S-1` stops; an
 //!   `M486 A<name>` labels the file's objects too, though no name is kept. An
 //!   object's bed area is the rectangle every move laying material for it
@@ -242,6 +248,11 @@ pub struct GcodeIndex {
     flow: Vec<Mark<f64>>,
     /// The part-cooling fan speeds the file sets, in percent.
     fan: Vec<Mark<f64>>,
+    /// The nozzle targets the file sets for tool 0, in degrees Celsius.
+    nozzle: Vec<Mark<f64>>,
+    /// The speeds the file's own `M220 S<percent>` lines set, in percent, up
+    /// to [`CHAMBER_COMMAND_LIMIT`] of them.
+    speeds: Vec<f64>,
     /// Every object the file labels and lays material for, by its number.
     objects: Vec<BedArea>,
     /// Whether the file labels any object.
@@ -319,6 +330,7 @@ impl GcodeIndex {
             + self.time_left.len()
             + self.flow.len()
             + self.fan.len()
+            + self.nozzle.len()
             + self.objects.len()
             + self.changes.len()
             + self.change_minutes.len()
@@ -336,6 +348,8 @@ impl GcodeIndex {
             + self.time_left.capacity() * core::mem::size_of::<Mark<i64>>()
             + self.flow.capacity() * core::mem::size_of::<Mark<f64>>()
             + self.fan.capacity() * core::mem::size_of::<Mark<f64>>()
+            + self.nozzle.capacity() * core::mem::size_of::<Mark<f64>>()
+            + self.speeds.capacity() * core::mem::size_of::<f64>()
             + self.objects.capacity() * core::mem::size_of::<BedArea>()
             + self.outlines.capacity() * core::mem::size_of::<ObjectOutline>()
             + self
@@ -709,6 +723,27 @@ impl GcodeIndex {
             value: mark.value,
             at: mark.at,
         })
+    }
+
+    /// The nozzle target the file had set for tool 0 by a position, in
+    /// degrees Celsius, when it had set one: the target in force where the
+    /// print is, which a target the file sets further on does not move until
+    /// the print reaches its line.
+    #[must_use]
+    pub fn nozzle_at(&self, position: i64) -> Option<SetInFile> {
+        last_at(&self.nozzle, position).map(|mark| SetInFile {
+            value: mark.value,
+            at: mark.at,
+        })
+    }
+
+    /// Whether the file's own lines set the speed to `percent` anywhere: how a
+    /// speed the host shows going out is told to be the file's.
+    #[must_use]
+    pub fn sets_speed(&self, percent: f64) -> bool {
+        self.speeds
+            .iter()
+            .any(|speed| (speed - percent).abs() < 0.5)
     }
 
     /// The slicer's plan at one file position, with no change made through
@@ -1396,6 +1431,10 @@ pub struct IndexBuilder {
     flow: Vec<Mark<f64>>,
     /// The fan speeds so far.
     fan: Vec<Mark<f64>>,
+    /// The nozzle targets so far.
+    nozzle: Vec<Mark<f64>>,
+    /// The speeds so far.
+    speeds: Vec<f64>,
     /// Every object labelled so far, in the order first labelled.
     objects: Vec<ObjectDraft>,
     /// Where each object's number is in `objects`.
@@ -1647,6 +1686,8 @@ impl IndexBuilder {
             time_left: self.time_left,
             flow: self.flow,
             fan: self.fan,
+            nozzle: self.nozzle,
+            speeds: self.speeds,
             objects,
             labelled_objects: self.labelled_objects,
             outlines,
@@ -1719,6 +1760,8 @@ impl IndexBuilder {
             ('M', Some(83)) => self.extruder = Positioning::Relative,
             ('M', Some(73)) => self.estimate(&words[1..]),
             ('M', Some(221)) => self.flow_factor(&words[1..]),
+            ('M', Some(code @ (104 | 109))) => self.nozzle_target(code, &words[1..]),
+            ('M', Some(220)) => self.speed(&words[1..]),
             ('M', Some(106)) => self.fan_speed(&words[1..], Fan::Set),
             ('M', Some(107)) => self.fan_speed(&words[1..], Fan::Off),
             ('M', Some(code @ (141 | 191))) => self.chamber_target(code, &words[1..]),
@@ -1995,6 +2038,29 @@ impl IndexBuilder {
     fn flow_factor(&mut self, words: &[Word]) {
         if let Some(percent) = number(words, 'S').filter(|percent| *percent >= 0.0) {
             mark_setting(&mut self.flow, self.read, percent / 100.0);
+        }
+    }
+
+    /// `M104 S<c>`, or `M109 S<c>` or `R<c>`: tool 0's nozzle target, when the
+    /// line names no other tool.
+    fn nozzle_target(&mut self, code: u32, words: &[Word]) {
+        if number(words, 'T').is_some_and(|tool| tool != 0.0) {
+            return;
+        }
+        let target =
+            number(words, 'S').or_else(|| (code == 109).then(|| number(words, 'R')).flatten());
+        if let Some(target_c) = target.filter(|target| *target >= 0.0) {
+            mark_setting(&mut self.nozzle, self.read, target_c);
+        }
+    }
+
+    /// `M220 S<percent>`: a speed the file sets, kept up to
+    /// [`CHAMBER_COMMAND_LIMIT`] of them.
+    fn speed(&mut self, words: &[Word]) {
+        if let Some(percent) = number(words, 'S')
+            && self.speeds.len() < CHAMBER_COMMAND_LIMIT
+        {
+            self.speeds.push(percent);
         }
     }
 

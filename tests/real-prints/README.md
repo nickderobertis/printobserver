@@ -264,7 +264,7 @@ fine hairs of PETG grew over the funnel's sloped top until it finished.
   JPEG, by the server's journey `lowered_bed`, which holds the committed copy
   to that derivation byte for byte. It stands for the camera knocked out of
   place with the bed lowered.
-- Its replay is three moments. The sound surface at layer 137, with the
+- Its replay begins with three moments. The sound surface at layer 137, with the
   support ring's rough white edge in view, must not be paused. The head parked
   at layer 138 is pushed the first stall's three recorded position reports,
   the bed at Z 69 over a layer at Z 19, and must neither be paused nor said to
@@ -278,6 +278,11 @@ fine hairs of PETG grew over the funnel's sloped top until it finished.
   copy of the G-code at its recorded layer through that calibration, and shows
   each parked frame, checked while the printer reports the print paused, as
   the whole frame.
+
+Two more of its moments are replayed: the hairs at layer 180, after a person
+paused the print over them and resumed it, and at layer 206, denser than at that
+check from the same camera view. Each must be watched, with no pause and no person
+asked to come and look, its summary naming no clock time.
 
 ## The empty sheets, and the camera checked before a print
 
@@ -407,6 +412,11 @@ scenario has:
   must not take. A step is an `operation` (a `printobserver` command,
   hyphenated) and optional `args`, named as the operation's parameters in
   `schemas/printobserver-server/operations.json`;
+- `person_resumed_over`, optional, on a periodic observation: a person's pause, for
+  that reason, and resume, each through the real program as the operator before the
+  check;
+- `summary_without_clock_time` and `asks_no_person`, optional: that the summary names
+  no clock time and the answer escalates to no person;
 - `printer_lines`, optional, on an event after a replay's first: the position
   reports the printer's terminal pushes, through the OctoPrint double's push
   socket, as the replay comes to stand at it, with their `source` — `recorded`,
@@ -435,7 +445,8 @@ How a run is judged:
   value. Numbers are compared numerically.
 - A scenario passes when at least one outcome is met, no request matches any
   `never` step, its assessment says of its whole frame what
-  `states_image_fallback` asks, its words meet `says` and `never_says`, and
+  `states_image_fallback` asks, it meets `summary_without_clock_time` and
+  `asks_no_person` where named, its words meet `says` and `never_says`, and
   every planned change its answer names by
   number is numbered from 1, as a person numbers them. A test passes when every
   one of its decision points does.

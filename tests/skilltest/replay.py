@@ -322,10 +322,33 @@ def calibration_copy(calibration: Path, camera: str, into: Path) -> Path:
     return copied
 
 
+#: The ports a replay's server is given one from: below every platform's ephemeral
+#: range (Linux 32768-60999, macOS and Windows 49152-65535), so no port another
+#: process binds as port 0 — a double of a replay running beside this one — can be
+#: handed the port between this replay choosing it and its server binding it.
+SERVER_PORTS = range(20_000, 32_768)
+
+
 def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """A port no process holds now, out of `SERVER_PORTS`, chosen at random.
+
+    A port a kernel hands out for port 0 could be handed to another process in the
+    moment between this choosing it and the server binding it; one out of the
+    ephemeral range is handed to nothing that asks for any port.
+
+    Raises:
+        ReplayError: If every port tried is held.
+    """
+    for _ in range(200):
+        port = secrets.choice(SERVER_PORTS)
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    msg = f"no free port among {SERVER_PORTS.start}-{SERVER_PORTS.stop - 1}"
+    raise ReplayError(msg)
 
 
 def neutral_environment(bin_directory: Path, home: Path) -> dict[str, str]:
@@ -1089,6 +1112,7 @@ class DecisionPoint:
             return f"the turn failed: {self.failure}"
         reasons = [
             self.moment.verdict(self.requests),
+            self.moment.answer_verdict(self.assessment),
             self.moment.report_verdict(
                 self.recorded,
                 ImageFallback(self.image_fallback_code, self.image_fallback_message)
@@ -1955,8 +1979,13 @@ class Replay:
             return
         upcoming = self.case.moments[following]
         self._pass_the_first_layer(upcoming)
+        self._carry_on_from_the_printers_stop(upcoming)
         resumed = timeline.paused and upcoming.printer_state == "printing"
-        if resumed:
+        if upcoming.person_resumed_over is not None:
+            self._person_resumes_over(upcoming.person_resumed_over)
+        elif resumed and upcoming.resumed_before_s is None:
+            # A resume the recording places just before the alert is made there,
+            # by `_operator_resumed_before`, rather than here at the pause.
             self._operator_resumes()
         ended = instant(timeline.moment.at)
         with timeline.lock:
@@ -1973,6 +2002,33 @@ class Replay:
             if resumed:
                 self._let_the_watch_read_it_moved()
             self._deliver_alert(upcoming)
+
+    def _carry_on_from_the_printers_stop(self, upcoming: Moment) -> None:
+        """Let the printer carry on from its own stop before the event after it, as it did.
+
+        An event whose lines stop the printer leaves the server holding that stop, and
+        a later event of the recording shows the print moved on from it: a person
+        continued at the printer. So the job stands part of the way to that event, while
+        the turn that ended still holds the print, until the server's context says the
+        stop has ended, and the event then stands as it always does. A stop the server
+        never ends fails the replay naming the event.
+        """
+        moment = self.timeline.moment
+        if not moment.stops_the_printer or upcoming.stops_the_printer:
+            return
+        start = moment.file_position_bytes
+        position = start + (upcoming.file_position_bytes - start) // 2
+        when = instant(moment.at) + (instant(upcoming.at) - instant(moment.at)) / 2
+        frame = self.case.frame_at_or_before(moment.at, moment.event_image)
+        with self.timeline.lock:
+            self.timeline.pass_at(doubles.Passing(position, frame, when))
+        deadline = time.monotonic() + PUSH_DEADLINE_S
+        while time.monotonic() <= deadline:
+            if self._context().get("printer_stop") is None:
+                return
+            time.sleep(POLL_S / 5)
+        msg = f"the server never ended the printer's stop before {upcoming.id}"
+        raise ReplayError(msg)
 
     def _push_the_printers_lines(self, moment: Moment) -> None:
         """Push an event's printer lines, and wait until the server has read them.
@@ -2099,12 +2155,35 @@ class Replay:
             "Looked at the print, cleared what was wrong and resumed it.",
         )
 
+    def _person_resumes_over(self, reason: str) -> None:
+        """A person pauses the print for `reason`, unless it is paused, and resumes it.
+
+        Both go through the real program as the operator's, while the turn that ended
+        still holds the print and the job stands where that turn left it, so the next
+        event's own position is the print moving on from the resume.
+        """
+        print_id = self._print_id()
+        if not self.timeline.paused:
+            self._client(
+                "pause", "--print-id", print_id, "--actor", '"operator"', "--reason", reason
+            )
+        self._client(
+            "resume",
+            "--print-id",
+            print_id,
+            "--actor",
+            '"operator"',
+            "--reason",
+            "Looked at it at the printer and carried on.",
+        )
+
     def _operator_resumed_before(self, seconds: int) -> None:
         """A person pauses the print and resumes it, `seconds` before the next event.
 
         Both go through the real program as the operator's, while the turn that ended
         still holds the print, and the job stands where it stood until the event: a
-        print resumed this recently has not moved yet.
+        print resumed this recently has not moved yet. A print already paused, by the
+        detector or a turn, is only resumed: the person cleared what paused it.
         """
         print_id = self._print_id()
         if not self.timeline.paused:

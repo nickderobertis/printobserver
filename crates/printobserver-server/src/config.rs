@@ -1713,6 +1713,26 @@ fn check_envelope(envelope: &SafetyEnvelope) -> Result<(), ConfigError> {
              operator's judgement that the print is over",
         ));
     }
+    let limits = envelope.agent_correction();
+    if !limits.nozzle_below_file_c.is_finite() || limits.nozzle_below_file_c < 0.0 {
+        return Err(ConfigError::about(
+            ConfigField::SafetyEnvelope,
+            format!(
+                "`agent_correction.nozzle_below_file_c` is {}, and it is a number of degrees \
+                 below the file's own nozzle target, zero or more",
+                limits.nozzle_below_file_c
+            ),
+        ));
+    }
+    if !limits.feedrate_min.is_finite() || limits.feedrate_min <= 0.0 {
+        return Err(ConfigError::about(
+            ConfigField::SafetyEnvelope,
+            format!(
+                "`agent_correction.feedrate_min` is {}, and it is a feedrate factor above zero",
+                limits.feedrate_min
+            ),
+        ));
+    }
     if envelope.agent_min_interval_s < 0 {
         return Err(ConfigError::about(
             ConfigField::SafetyEnvelope,

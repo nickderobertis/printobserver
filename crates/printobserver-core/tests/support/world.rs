@@ -70,6 +70,7 @@ pub fn permissive_envelope() -> SafetyEnvelope {
         allowed,
         actions,
         agent_min_interval_s: 0,
+        agent_correction: None,
     }
 }
 

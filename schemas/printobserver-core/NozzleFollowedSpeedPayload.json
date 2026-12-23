@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "NozzleFollowOutcome": {
+      "description": "What became of the nozzle when the speed changed.",
+      "oneOf": [
+        {
+          "const": "lowered",
+          "description": "The nozzle went down with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "returned",
+          "description": "The nozzle came back up with the speed.",
+          "type": "string"
+        },
+        {
+          "const": "no_entry",
+          "description": "The print's material has no entry in the table, or is not known, so\nthe nozzle was not changed.",
+          "type": "string"
+        },
+        {
+          "const": "left_to_person",
+          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "type": "string"
+        },
+        {
+          "const": "not_followed",
+          "description": "The speed was set outside printobserver, so the rule never saw it and\nthe nozzle stayed at its old target.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The nozzle followed a speed change, or did not, and why.\n\nWritten once for each speed change that moved the nozzle and each the rule\ndeclined to follow; a change that left the nozzle where the rule already had\nit writes none.",
+  "properties": {
+    "feedrate_factor": {
+      "description": "The speed set, one meaning one hundred percent.",
+      "format": "double",
+      "type": "number"
+    },
+    "from_c": {
+      "description": "The nozzle's target before, in degrees Celsius, when it was known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "material": {
+      "description": "The print's material, as its start's material check read it; absent\nwhen the print has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "message": {
+      "description": "What happened, in one plain sentence for a person.",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/NozzleFollowOutcome",
+      "description": "What became of the nozzle."
+    },
+    "to_c": {
+      "description": "The nozzle's target after, in degrees Celsius, when it was known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "feedrate_factor",
+    "outcome",
+    "message"
+  ],
+  "title": "NozzleFollowedSpeedPayload",
+  "type": "object",
+  "x-event-kind": "nozzle_followed_speed"
+}

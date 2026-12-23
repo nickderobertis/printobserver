@@ -55,6 +55,13 @@ type StatedType = (&'static str, &'static [StatedField]);
 /// The fields this domain's records carry, type by type.
 const DECLARED_FIELDS: &[StatedType] = &[
     ("AcknowledgementDisposition", &[]),
+    (
+        "AgentCorrection",
+        &[
+            ("feedrate_min", "number", true),
+            ("nozzle_below_file_c", "number", true),
+        ],
+    ),
     ("ActionId", &[]),
     ("ActionKind", &[]),
     (
@@ -383,6 +390,7 @@ const DECLARED_FIELDS: &[StatedType] = &[
         "SafetyEnvelope",
         &[
             ("actions", "map:array:ActionKind", true),
+            ("agent_correction", "AgentCorrection", false),
             ("agent_min_interval_s", "integer", true),
             ("allowed", "map:Range", true),
         ],
@@ -843,6 +851,7 @@ fn envelope(member: Adjustable, range: Range) -> SafetyEnvelope {
         allowed,
         actions: BTreeMap::from([(ActorClass::Agent, vec![ActionKind::Pause])]),
         agent_min_interval_s: 60,
+        agent_correction: None,
     }
 }
 

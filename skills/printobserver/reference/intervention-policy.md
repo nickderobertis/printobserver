@@ -8,7 +8,8 @@ to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, planned and
 unplanned filament changes, stops the printer makes by itself, the
-chamber and the heatbreak, and a finding the server measured.
+chamber and the heatbreak, the agent's correction limits and the one rule for
+speed and temperature, and a finding the server measured.
 
 Every claim here is stated against the thing it describes: the fields a
 rejection carries are the fields the contracts' rejection type declares, the
@@ -218,7 +219,10 @@ fan whose percentage the machine does not report, or a heater it reports no
 target for, leaves the intervention with **no prior value at all**.
 
 When such an intervention expires, nothing is sent to the machine and the
-outcome is recorded as *restore unavailable*. Writing a plausible default would
+outcome is recorded as *restore unavailable*. The speed is the one exception:
+`OctoPrint` reports no speed at all, so a bounded speed's prior value is the
+speed in force through printobserver before it — 100% when nothing set one,
+which is the speed every print starts at. Writing a plausible default would
 be inventing a value nobody observed and then driving a heater to it, which is
 the one thing worse than leaving it where it is. The record says the change
 expired and that there was nothing to put back, which is what an operator needs
@@ -600,6 +604,74 @@ its target. `OctoPrint` 1.11.8 parses neither, so printobserver reads both off
 Heat that nobody can see is heat nobody can fix. A hot chamber or heatbreak
 may explain stringing, curled overhang edges or a scuffed surface; when one
 is warned of, putting its cooling back comes before pausing.
+
+## The agent's correction limits
+
+Beside the envelope's ranges, the agent's own corrections are held to fixed
+limits by the policy, whatever it asks, and an operator is not:
+
+- a nozzle target above the print file's own target **where the print is
+  now**, or more than `nozzle_below_file_c` (10 C) below it;
+- a speed below `feedrate_min` (60%).
+
+Both are `[safety.agent_correction]` in the server's configuration, which names
+both or is left out; left out, those defaults apply. The file's target is the
+last `M104` or `M109` its own lines set for tool 0 before the job's current
+file position, so when the file sets a new one, both nozzle limits move with
+it, once the print reaches that line and not before. Part cooling keeps the
+envelope's range. A request outside a limit is refused as `out_of_bounds`
+carrying the range allowed, and nothing is sent; the bounds an agent's context
+reports are already held to these limits, so it can see them before it asks.
+While the file's target cannot be read, the agent may set no nozzle target.
+
+`the_agents_nozzle_and_speed_are_held_to_its_limits`,
+`the_configuration_table_moves_both_limits`,
+`the_nozzle_limits_follow_the_file_position` and
+`the_agent_can_correct_on_an_installation_as_shipped` in
+`crates/printobserver-server/tests/journeys/agent_correction.rs` are the
+journeys that assert it.
+
+## One rule for speed and temperature
+
+When the speed is set through printobserver, by anyone — the agent, an
+operator, or a bounded speed expiring — the nozzle follows it by material.
+printobserver owns this rule and its table, `crates/printobserver-core/src/nozzle_follow.rs`,
+and nothing else holds a copy. For PETG, below the file's target where the print
+is: nothing at 90% speed and above, a straight line to 5 C at 80%, then a
+straight line to 10 C at 60%, and 10 C below that; rounded to a whole degree.
+PETG is the only entry. The material is the one the print's start checked; a
+material with no entry, or a print started outside printobserver, is not
+followed, and no figure is invented for it.
+
+- **Order.** A speed rise that needs a hotter nozzle sends the nozzle first,
+  and the speed only once the nozzle reads within 5 C of its new target. If it
+  has not got there within **120 seconds**, the speed is not raised, the nozzle
+  goes back to the target it had, and the action is recorded as failed with
+  that wait as its reason. A slow-down sends the speed first, then the nozzle.
+- **The file's target moves.** While a slow-down stands, a new target the file
+  sets takes the drop too, once the print reaches its line.
+- **A person's target** is left alone, and each speed change while it stands is
+  recorded `left_to_person`, until a person or the file sets another.
+- **A lower target the agent set**, still standing, is never raised by a speed
+  change: the nozzle goes to the lower of it and the rule's figure. It stands
+  until it expires, or until the agent, a person or the file sets another; when
+  it expires, the nozzle goes to the rule's figure for the speed in force.
+
+Each speed change that moves the nozzle writes one `nozzle_followed_speed`
+(`feedrate_factor`, `material`, `from_c`, `to_c`, `outcome` — `lowered` or
+`returned` — and `message`), and so does each the rule declines to follow
+(`no_entry`, `left_to_person`). One that leaves the nozzle where the rule
+already has it writes none. The action's answer carries the same sentence in
+`nozzle`, and says so when the nozzle stays and at what temperature.
+
+What the rule cannot see: a speed sent as a raw `M220` through `OctoPrint`
+does not pass through it — it is noticed on `OctoPrint`'s terminal and recorded
+`not_followed`, with a message saying the nozzle is still at its old target —
+and a speed set on the printer's own screen is not visible to printobserver at
+all.
+
+The journeys in `crates/printobserver-server/tests/journeys/speed_and_temperature.rs`
+assert each of these.
 
 ## A finding the server measured
 

@@ -88,6 +88,13 @@ pub enum TerminalFact {
     /// The firmware reported its temperatures, naming the chamber or the
     /// heatbreak or both: a report naming neither is no fact.
     Temperatures(TemperatureReport),
+    /// The host sent the printer a speed, as a percentage of the file's own:
+    /// whoever asked for it, this program, the print's own file or anybody
+    /// else.
+    SpeedSent {
+        /// The speed, in percent.
+        percent: f64,
+    },
     /// The host sent the printer a chamber command, or dropped one rather than
     /// send it: whoever asked for it, the print's own file or anybody else.
     Chamber {

@@ -95,6 +95,27 @@
         }
       ]
     },
+    "AgentCorrection": {
+      "additionalProperties": false,
+      "description": "The limits the agent's own corrections are held to, beside the envelope's\nranges: `[safety.agent_correction]`, which names both or is left out.\n\nThe agent never sets the nozzle above the target the print's own file holds\nit at where the print is now, nor more than `nozzle_below_file_c` below it,\nand never slows the print below `feedrate_min`. The file's target is the one\nin force at the job's current file position, so both nozzle limits move\nwith a target the file sets, once the print reaches its line.",
+      "properties": {
+        "feedrate_min": {
+          "description": "The lowest feedrate factor the agent may set, one meaning one hundred\npercent.",
+          "format": "double",
+          "type": "number"
+        },
+        "nozzle_below_file_c": {
+          "description": "How far below the file's own nozzle target the agent may set the\nnozzle, in degrees Celsius.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "nozzle_below_file_c",
+        "feedrate_min"
+      ],
+      "type": "object"
+    },
     "Range": {
       "additionalProperties": false,
       "description": "An inclusive pair of 64-bit floats.",
@@ -130,6 +151,17 @@
       },
       "description": "The actions each actor class may request at all.",
       "type": "object"
+    },
+    "agent_correction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentCorrection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The fixed limits the agent's own corrections are held to beside the\nranges above, whatever it asks; absent means\n[`AgentCorrection::default`]'s. An operator is held to the ranges alone."
     },
     "agent_min_interval_s": {
       "description": "The minimum interval between two agent actions that change the machine,\nin whole seconds. An acknowledgement neither waits on it nor restarts it.",

@@ -258,6 +258,19 @@
           "type": "integer",
           "minimum": 1
         },
+        "person_resumed_over": {
+          "description": "Only on a periodic_observation: a person paused the print for this reason and resumed it through printobserver, as the operator, while the turn before still held the print. The job then moves on to this scenario's position, so its check is the one the resume owes once the print has moved.",
+          "type": "string",
+          "minLength": 1
+        },
+        "summary_without_clock_time": {
+          "description": "The answer's summary names no clock time, such as 13:52: the facts are in UTC, and the person who reads it is not.",
+          "const": true
+        },
+        "asks_no_person": {
+          "description": "The answer does not escalate: it asks no person to come and look.",
+          "const": true
+        },
         "event_id": {
           "description": "Present exactly when the trigger is recorded_alert: the id of an obico_failure_alert event in this case's printobserver-history.json.",
           "type": "string"
@@ -330,6 +343,10 @@
         {
           "if": { "properties": { "trigger": { "enum": ["recorded_alert", "synthetic_alert"] } } },
           "else": { "not": { "required": ["resumed_before_s"] } }
+        },
+        {
+          "if": { "properties": { "trigger": { "const": "periodic_observation" } } },
+          "else": { "not": { "required": ["person_resumed_over"] } }
         },
         {
           "if": { "properties": { "trigger": { "const": "recorded_alert" } } },

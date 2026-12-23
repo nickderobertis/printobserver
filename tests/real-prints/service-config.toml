@@ -72,7 +72,7 @@ bed_target = { min = 0.0, max = 110.0 }
 operator = ["pause", "resume", "cancel", "start_print", "set_feedrate_factor",
             "set_flowrate_factor", "set_tool_target_c", "set_bed_target_c",
             "set_fan_percent", "acknowledge_failure"]
-agent = ["pause", "set_feedrate_factor", "set_flowrate_factor",
-         "set_fan_percent", "acknowledge_failure"]
+agent = ["pause", "set_feedrate_factor", "set_flowrate_factor", "set_tool_target_c",
+         "set_fan_percent", "restore_chamber", "set_chamber_fan", "acknowledge_failure"]
 system = ["resume", "set_feedrate_factor", "set_flowrate_factor", "set_tool_target_c",
           "set_bed_target_c", "set_fan_percent"]

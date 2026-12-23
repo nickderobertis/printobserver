@@ -17,9 +17,9 @@
 
 use crate::preflight::Overrides;
 use crate::records::{
-    AcknowledgementDisposition, ActionRecord, ActionRequest, Actor, ActorClass, Intervention,
-    InterventionOutcome, JobManifest, PolicyDecision, Preflight, PrintAction, PrintRecord,
-    RejectionReason,
+    AcknowledgementDisposition, ActionRecord, ActionRequest, Actor, ActorClass, EffectiveBounds,
+    Intervention, InterventionOutcome, JobManifest, PolicyDecision, Preflight, PrintAction,
+    PrintRecord, RejectionReason,
 };
 use printobserver_printer_api::{Adjustable, ChamberFanMode};
 use printobserver_printer_api::{PrinterSnapshot, PrinterState};
@@ -46,6 +46,9 @@ pub struct ActionOutcome {
     pub executed: Option<Result<(), printobserver_printer_api::PrinterError>>,
     /// The bounded intervention it opened, when it opened one.
     pub intervention: Option<Intervention>,
+    /// What a speed change did with the nozzle, by the speed rule
+    /// ([`crate::nozzle_follow`]); absent for every other request.
+    pub nozzle: Option<crate::nozzle_follow::NozzleAnswer>,
 }
 
 impl ActionOutcome {
@@ -63,6 +66,9 @@ struct Prior<'a> {
     snapshot: Option<&'a PrinterSnapshot>,
     /// How the chamber's fans ran before the request.
     chamber_fan: ChamberFanMode,
+    /// The speed in force through this program before the request, which a
+    /// printer reporting no speed leaves as the one to put back.
+    speed: f64,
 }
 
 /// Where an event about one actor's action came from.
@@ -164,9 +170,15 @@ impl Supervisor {
         let actor = action.actor().clone();
         let print = self.stores().prints.print(print_id).await?;
         let bounds = self.bounds_for(print.as_ref(), print_id).await?;
+        let held = self
+            .bounds_held_to(print_id, &action, bounds.effective)
+            .await;
         let snapshot = self.read_snapshot().await.ok();
         // The fans' mode before this request, which a bounded speed puts back.
         let chamber_fan_before = self.chamber_fan_standing(print_id);
+        // The speed in force before this request, which a bounded speed puts
+        // back when the printer reports none.
+        let speed_before = self.speed_in_force(print_id);
         let since_last_agent_action = if actor.class() == ActorClass::Agent {
             self.since_last_agent_action(print_id).await?
         } else {
@@ -178,7 +190,7 @@ impl Supervisor {
             requested_at,
             print: print.as_ref(),
             printer_state: snapshot.as_ref().map(|taken| &taken.connection),
-            bounds: &bounds.effective,
+            bounds: &held,
             envelope: &self.config().envelope,
             since_last_agent_action,
         });
@@ -203,6 +215,7 @@ impl Supervisor {
                 record: issued.record,
                 executed: issued.executed,
                 intervention: None,
+                nozzle: issued.nozzle,
             });
         }
         self.note_stop_carried_out(print_id, &action);
@@ -225,6 +238,7 @@ impl Supervisor {
                 Prior {
                     snapshot: snapshot.as_ref(),
                     chamber_fan: chamber_fan_before,
+                    speed: speed_before,
                 },
                 requested_at,
             )
@@ -237,6 +251,7 @@ impl Supervisor {
             record: issued.record,
             executed: issued.executed,
             intervention,
+            nozzle: issued.nozzle,
         })
     }
 
@@ -623,6 +638,22 @@ impl Supervisor {
         }
     }
 
+    /// The bounds one request is decided by: the print's, and for an agent's
+    /// adjustment its own correction limits beside them, at the file's nozzle
+    /// target where the print is now ([`crate::nozzle_follow`]).
+    async fn bounds_held_to(
+        &self,
+        print_id: PrintId,
+        action: &PrintAction,
+        effective: EffectiveBounds,
+    ) -> EffectiveBounds {
+        if action.actor().class() == ActorClass::Agent && adjustment(action).is_some() {
+            self.agent_bounds_for(print_id, &effective).await
+        } else {
+            effective
+        }
+    }
+
     /// The bounds in force for one print: the envelope, narrowed by its manifest.
     pub(crate) async fn bounds_for(
         &self,
@@ -687,6 +718,11 @@ impl Supervisor {
             || match (adjustable, prior.chamber_fan) {
                 (Adjustable::ChamberFan, ChamberFanMode::Percent { percent }) => Some(percent),
                 (Adjustable::ChamberFan, ChamberFanMode::Automatic) => None,
+                // A printer that reports no speed is put back to the one in
+                // force through this program, a print's own being 100%.
+                (Adjustable::Feedrate, _) => snapshot
+                    .and_then(|taken| reported_value(taken, adjustable))
+                    .or(Some(prior.speed)),
                 _ => snapshot.and_then(|taken| reported_value(taken, adjustable)),
             },
             |earliest| earliest.prior_value,

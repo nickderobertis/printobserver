@@ -722,6 +722,7 @@ async fn act(
             record: outcome.record,
             intervention: outcome.intervention,
             printer_refusal,
+            nozzle: outcome.nozzle,
         },
     )
 }
@@ -1642,10 +1643,19 @@ async fn context(
         return refused;
     }
     // Off the request's own thread, for the reason `context_of` gives.
+    // A turn reads its bounds held to the agent's own correction limits; an
+    // operator reads the print's.
     let supervisor = Arc::clone(&state.supervisor);
     let since = params.since;
+    let agents = matches!(caller, Caller::Turn(_));
     let read = tokio::task::spawn_blocking(move || {
-        printobserver_core::block_on(supervisor.agent_context(print_id, since))
+        printobserver_core::block_on(async {
+            if agents {
+                supervisor.agents_own_context(print_id, since).await
+            } else {
+                supervisor.agent_context(print_id, since).await
+            }
+        })
     })
     .await;
     let context = match read {

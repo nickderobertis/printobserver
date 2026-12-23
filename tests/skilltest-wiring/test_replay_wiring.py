@@ -149,7 +149,6 @@ REPLAYS = {
     "fan-cut-bridge": ["carry-on-healthy-before-fault", "bridge-sagging-uncooled"],
     "two-colour-planned-change": [
         "carry-on-with-the-head-over-the-part",
-        "carry-on-before-the-first-change",
         "quiet-through-the-white-wait-and-on-at-its-resume",
         "white-judged-expected-once-visible",
         "quiet-through-the-black-wait-and-on-at-its-resume",
@@ -191,17 +190,17 @@ REPLAYS = {
         "sound-surface-at-layer-137",
         "head-parked-bed-lowered-camera-in-place",
         "camera-knocked-with-the-bed-lowered",
+        "hairs-after-a-persons-resume",
+        "hairs-denser-than-the-last-check",
     ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
-        "outside-first-support",
         "outside-first-overhang",
         "carry-on-013-other",
         "carry-on-024-support",
         "carry-on-028-bridge",
         "carry-on-031-other",
-        "carry-on-042-other",
         "carry-on-049-support",
         "carry-on-059-other",
         "outside-end",
@@ -217,7 +216,6 @@ WATCH_LINES = {
     ],
     "jar-top-petg-healthy": [
         "outside-first-layer",
-        "outside-first-support",
         "outside-first-overhang",
         "outside-end",
     ],
@@ -468,7 +466,7 @@ def test_the_cases_carry_exactly_the_replays_the_suite_was_given() -> None:
     for name, replay in REPLAYS.items():
         equal([moment.id for moment in read_case(name).moments], replay, describing=name)
     bubbler = read_case("bubbler-guard-and-pad-pla-healthy")
-    equal(len(bubbler.moments), 36)
+    equal(len(bubbler.moments), 34)
     for name, lines in WATCH_LINES.items():
         equal(
             [moment.id for moment in read_case(name).moments if moment.is_outside],
@@ -988,6 +986,40 @@ def test_an_alert_just_after_a_persons_resume_is_handed_that_resume(scratch: Pat
     )
     picture = done.images[Path(json.loads(done.turns[1]["ran"][0]["out"])["image_path"]).name]
     equal(picture, alert.event_image)
+
+
+def test_a_paused_print_a_person_resumes_just_before_an_alert_is_resumed_there(
+    scratch: Path,
+) -> None:
+    """A print the detector paused is resumed just before the next alert, not at the pause.
+
+    The recording holds the print paused until moments before its warning, so the facts
+    that warning's turn is handed name a resume that recent, over the detector's own
+    pause, and no pause of the person's.
+    """
+    case = read_case(
+        "petg-clip-detach-and-stringing-web",
+        replay=("detector-paused-for-nest", "warning-after-resume"),
+    )
+    done = mock_replay(case, [{"commands": [CONTEXT]}], scratch)
+    alert = case.moments[1]
+    resumed_before_s = alert.resumed_before_s
+    truth(resumed_before_s is not None, describing="the alert states its resume")
+    prompt = done.turns[1]["prompt"]
+    contains(prompt, '"kind":"obico_failure_alert"')
+    contains(prompt, '"resumed_by":"operator"')
+    contains(prompt, '"reason":"the failure detector paused the print on a failure alert"')
+    truth(
+        replay_module.OPERATOR_PAUSE_REASON not in prompt,
+        describing="no pause of the person's own before the resume",
+    )
+    ago = re.search(r'"last_resume":\{"ago_s":(\d+)', prompt)
+    truth(
+        ago is not None
+        and resumed_before_s is not None
+        and resumed_before_s <= int(ago[1]) < resumed_before_s + 60,
+        describing=f"the resume {resumed_before_s} s before the alert, not at the pause: {ago}",
+    )
 
 
 def test_an_alert_after_a_persons_resume_is_the_next_turns_event_however_slow_its_picture(
@@ -1594,6 +1626,12 @@ def _looked(done: Scripted) -> list[Looked]:
     return seen
 
 
+def _received_apart(looked: list[Looked]) -> timedelta:
+    """How long after the first look the second was received, to the second."""
+    first, second = (datetime.fromisoformat(look.received_at) for look in looked[:2])
+    return second - first
+
+
 def _offsets_at(done: Scripted, looked: list[Looked]) -> list[timedelta]:
     """The clock's offset from real time at the job read each look answered.
 
@@ -1623,8 +1661,13 @@ def test_a_looks_wait_passes_on_the_replays_clock_and_hands_the_agent_the_same(
     It passes at once, and hands the agent exactly what waiting it out in real
     time hands it.
 
-    The frame, its capture time and the wait are compared whole, and the look's
-    received time to the second. The job's position is read off the replay's
+    The frame, its capture time and the wait are compared whole: what the
+    replay decides. The looks' received times are not compared between the two
+    runs, because the real-time run stamps its second look when the host gets
+    to it, which is the wait and however long a loaded host then takes. What is
+    held instead is the wait itself: the jumped run's second look is received
+    exactly the wait after its first, and the real-time run's no sooner than
+    that. The job's position is read off the replay's
     clock some milliseconds after the frame is fetched, and those milliseconds
     are the host's, which no two runs share, so the two runs' positions are not
     compared. What says the job stood where waiting it out puts it is the clock
@@ -1648,8 +1691,17 @@ def test_a_looks_wait_passes_on_the_replays_clock_and_hands_the_agent_the_same(
     jumped_s = time.monotonic() - jumped_at
     looked, expected = _looked(jumped), _looked(real)
     equal(
-        [replace(look, file_position_bytes=0) for look in looked],
-        [replace(look, file_position_bytes=0) for look in expected],
+        [replace(look, file_position_bytes=0, received_at="") for look in looked],
+        [replace(look, file_position_bytes=0, received_at="") for look in expected],
+    )
+    truth(
+        expected[0].received_at >= looked[0].received_at,
+        describing="the real-time replay's first look to come no sooner than the jumped one's",
+    )
+    equal(_received_apart(looked), timedelta(seconds=LOOK_WAIT_S))
+    truth(
+        _received_apart(expected) >= timedelta(seconds=LOOK_WAIT_S),
+        describing="the real-time replay's second look to wait its whole wait",
     )
     equal(expected[0].frame, expected[1].frame)
     for runs in (looked, expected):

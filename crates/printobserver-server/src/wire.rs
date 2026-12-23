@@ -17,7 +17,7 @@ use printobserver_core::{
     PrintRecord, RecoveryAction, RecoveryActionKind, RecoveryDecision, SpoolCommand, SpoolId,
     SpoolRecord, SpoolTrust,
 };
-use printobserver_core::{AgentContext, DetectorHealth, PlannedChanges};
+use printobserver_core::{AgentContext, DetectorHealth, NozzleAnswer, PlannedChanges};
 use printobserver_printer_api::{JobSnapshot, PrinterSnapshot};
 use printobserver_supervisor_api::SupervisionSession;
 use printobserver_types::schemars::JsonSchema;
@@ -340,6 +340,10 @@ pub struct ActionAnswer {
     /// What the printer said, when the request reached it and it refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub printer_refusal: Option<String>,
+    /// What a speed change did with the nozzle, by the speed rule: where it
+    /// went or why it stayed, in one sentence. Absent for every other request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nozzle: Option<NozzleAnswer>,
 }
 
 /// The spool command one request asks for, assembled from its body.

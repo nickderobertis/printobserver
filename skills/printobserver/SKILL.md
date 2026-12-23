@@ -7,7 +7,6 @@ license: MIT
 
 ## The role you are in
 
-Supervise one print: is it right, what bounded change fits?
 Outside, at each milestone take and open your own frame, `printobserver look`
 naming no print; "still clean" never skips it: [how](reference/common-operations.md).
 
@@ -18,8 +17,9 @@ naming no print; "still clean" never skips it: [how](reference/common-operations
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
 may wait up to 90 s; open each. A repeated capture time is no new frame, no defect.
 4. **Decide.** In the order below.
-5. **To act, ask for the change, then answer.** Give a brief reason; a duration if temporary.
-Asking is acting, taken or refused: never look after it.
+5. **To act, ask for the change, then answer.** Brief reason; duration if temporary.
+Asking is acting, taken or refused: never look after it. Summary: each change, from what to
+what, why; when by layer, height or minutes ago, never clock time.
 6. **Your answer's disposition records the check,** stop with any pause, never watch;
 watch after a setting or unsure while printing; else continue, false alarms included.
 
@@ -29,32 +29,32 @@ Name no configuration. Give an actor only where a command's usage asks who.
 
 Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
+Flow or fan the facts call at odds, seen or not: flow one, fan full, now.
 
-1. A clear defect a setting addresses gets it: flow for under-extruded walls, fan for a bridge
-or overhang a later check sees sag or curl, chamber on heat warnings; nothing else has one. Read the stated flow and fan first, settings, never design;
-change one only for a clear defect its stated value explains, or one the plan calls at odds,
-wrong as it stands, seen or not: put it back to normal, flow one, the fan full.
-2. A clear defect with no setting, a colour the plan does not expect here, or a part gone, off
-the bed, unstuck, in spaghetti or not risen as planned: pause.
-3. Unsure, growth aside: watch, never pause, unless clearly worsening; a clear defect is never
-watched to see it grow.
+1. Part or nozzle at risk, first, strands or not: plastic grown on the nozzle
+since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous,
+beaded or failing, solid below or not, flow, fan normal, a nest, tangle, or part gone, off the bed, unstuck,
+in spaghetti or not risen as planned: pause.
+2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy,
+not ribs: one setting a check, first that fits: flow or fan explaining it:
+the same;
+chamber over target: restore it, then its fans; more fan for curl or sag;
+nozzle a few degrees down for seam blobs; slower last. After a change, wait for new
+layers; still bad, next.
+3. Strings, wisps off walls solid to the top: watch, more or not. Unsure: watch, unless worse than panel 3.
 4. Nothing there: carry on.
 
-A resume on record means a person saw why it was over: that again, strands or surface
-included, with nothing new or worse seen, is no pause; a position not yet advanced is no stall.
+A person's resume stands: pause over it again only as item 1;
+a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
-2 a close-up, nothing drawn: every colour in it, red included, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
+2 a close-up: any colour in it, red too, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
 moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
 A whole frame is no defect, nor a bed lowered at a stop or pause; only the facts say the camera moved; if they do, say so.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a brim, skirt, support,
-bridge or overhang listed is designed, and supports, bridges and infill look open and straight.
-Rough, porous or strung plastic is a defect, planned or not, in close-up; an unlaid or
-just-laid bridge or overhang isn't judged yet.
-- **Walls** visibly thin, gappy or see-through where solid are under-extruded; ribs are not.
-- **Strands** are a defect only inside the part, its open middle and top included, and absent
-from panel 3 or growing, or out of place; a line panel 3 shows there already is no new strand.
-- **Position:** judge growth only against the frame the plan's rise names, never by Z or apparent
+bridge or overhang listed is designed, and supports, bridges and infill look open and straight;
+an unlaid or just-laid bridge or overhang isn't judged yet.
+- **Position:** judge growth only against the frame the plan's rise names, none if none, never by Z or apparent
 height: a part has risen only where its top edge plainly sits higher against the sheet's
 marks than then. Lines are drawn at this layer's
 height, on the top edge of a part printing to plan and clear of one that stopped below it; a part
@@ -73,8 +73,8 @@ never watched; pause now, naming spool and file.
 
 ## A detector pause
 
-Uncertain is stop. Ask only for a setting that fixes all you see; the supervisor, never you,
-resumes 20 s after your last one. Else change nothing; answer stop.
+Uncertain is stop. Ask only for an item 2 setting for all you see, strings none; the supervisor, never you,
+resumes 20 s after your last one. Else change nothing; answer stop, false alarm or not.
 
 ## Starting a print
 

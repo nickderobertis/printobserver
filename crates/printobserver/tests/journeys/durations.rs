@@ -41,7 +41,9 @@
 //! endpoint of it that does — the adapter says so in its own words. For those
 //! three the journey makes the positive claim instead of accepting a weaker
 //! one: the machine is asserted to report **no** value for that adjustable, and
-//! the expiry is asserted to say exactly that there was nothing to put back.
+//! the expiry is asserted to say exactly that there was nothing to put back —
+//! but for the speed, whose prior value is the speed in force through
+//! printobserver, 100% where nothing set one, which its expiry puts back.
 
 use core::time::Duration;
 use std::collections::BTreeMap;
@@ -844,6 +846,17 @@ pub fn the_prior_value_is_back_shortly_after_it_expires(world: &World, opened: &
 /// assuming it.
 fn the_machine_reports(status: &Value, bounded: &Bounded, expected: Option<&Value>, which: &str) {
     let Some(at) = bounded.reported_at() else {
+        // The machine reports no speed, so the speed's prior value is the one in
+        // force through printobserver: 100%, since nothing set one before.
+        if bounded.adjustable == "feedrate" {
+            assert_eq!(
+                bounded.prior_value.as_ref().and_then(Value::as_f64),
+                Some(1.0),
+                "`{}` does not carry the speed in force as its prior value: {status}",
+                bounded.command
+            );
+            return;
+        }
         assert!(
             bounded.prior_value.is_none(),
             "`{}` carries a prior value for an adjustable the machine reports nothing \
@@ -876,6 +889,9 @@ fn the_expiry_says_what_became_of_it(history: &Value, bounded: &Bounded) {
     } else if bounded.adjustable == "chamber_fan" {
         // The chamber's fans ran on their own before this speed, which no
         // prior value spells: the expiry hands them back to the firmware.
+        "restored"
+    } else if bounded.adjustable == "feedrate" {
+        // The speed in force through printobserver is put back.
         "restored"
     } else {
         // The machine reports no value for this adjustable, which the read

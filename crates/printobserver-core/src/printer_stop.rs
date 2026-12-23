@@ -564,6 +564,9 @@ impl Supervisor {
                 }
                 return Ok(());
             }
+            TerminalFact::SpeedSent { percent } => {
+                return self.note_speed_on_terminal(percent).await;
+            }
             TerminalFact::Position(position) => {
                 self.note_position(position);
                 return Ok(());

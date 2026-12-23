@@ -168,6 +168,11 @@ pub struct ActionAnswer {
     /// The bounded intervention it opened, when it opened one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intervention: Option<Intervention>,
+    /// What a speed change did with the nozzle, by the speed rule: where it
+    /// went or why it stayed, in one sentence. Absent for every other
+    /// request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle: Option<NozzleAnswer>,
     /// What the printer said, when the request reached it and it refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer_refusal: Option<String>,
@@ -2323,6 +2328,70 @@ pub enum MaterialResult {
         /// What it objected to.
         objection: MaterialObjection,
     },
+}
+
+/// What the answer to a speed change says of the nozzle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NozzleAnswer {
+    /// What happened to the nozzle, in one plain sentence for a person.
+    pub message: String,
+    /// What became of the nozzle, as its `nozzle_followed_speed` records it;
+    /// absent when the nozzle stays where the rule already had it, which
+    /// writes no record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<NozzleFollowOutcome>,
+    /// The nozzle's target the speed change left standing, in degrees
+    /// Celsius, when it is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_c: Option<f64>,
+}
+
+/// What became of the nozzle when the speed changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NozzleFollowOutcome {
+    /// The nozzle went down with the speed.
+    #[serde(rename = "lowered")]
+    Lowered,
+    /// The nozzle came back up with the speed.
+    #[serde(rename = "returned")]
+    Returned,
+    /// The print's material has no entry in the table, or is not known, so
+    /// the nozzle was not changed.
+    #[serde(rename = "no_entry")]
+    NoEntry,
+    /// A person set the nozzle's target themselves, and it was left alone.
+    #[serde(rename = "left_to_person")]
+    LeftToPerson,
+    /// The speed was set outside printobserver, so the rule never saw it and
+    /// the nozzle stayed at its old target.
+    #[serde(rename = "not_followed")]
+    NotFollowed,
+}
+
+/// The nozzle followed a speed change, or did not, and why.
+///
+/// Written once for each speed change that moved the nozzle and each the rule
+/// declined to follow; a change that left the nozzle where the rule already
+/// had
+/// it writes none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NozzleFollowedSpeedPayload {
+    /// The speed set, one meaning one hundred percent.
+    pub feedrate_factor: f64,
+    /// The nozzle's target before, in degrees Celsius, when it was known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_c: Option<f64>,
+    /// The print's material, as its start's material check read it; absent
+    /// when the print has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+    /// What happened, in one plain sentence for a person.
+    pub message: String,
+    /// What became of the nozzle.
+    pub outcome: NozzleFollowOutcome,
+    /// The nozzle's target after, in degrees Celsius, when it was known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_c: Option<f64>,
 }
 
 /// Obico reported a print failure.
@@ -5363,6 +5432,10 @@ impl EventPayloadKind for MalformedExternalEventPayload {
     const KIND: &'static str = "malformed_external_event";
 }
 
+impl EventPayloadKind for NozzleFollowedSpeedPayload {
+    const KIND: &'static str = "nozzle_followed_speed";
+}
+
 impl EventPayloadKind for ObicoFailureAlertPayload {
     const KIND: &'static str = "obico_failure_alert";
 }
@@ -5484,7 +5557,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 56] = [
+pub const EVENT_KINDS: [&str; 57] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -5511,6 +5584,7 @@ pub const EVENT_KINDS: [&str; 56] = [
     "gcode_indexed",
     "intervention_expired",
     "malformed_external_event",
+    "nozzle_followed_speed",
     "obico_failure_alert",
     "obico_printer_notification",
     "operator_acknowledgement",

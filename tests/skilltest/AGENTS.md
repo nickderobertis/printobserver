@@ -83,6 +83,8 @@ The rules the real-print suite is held to, and why.
   layer, that is not the file's change of that number starting that layer, counted
   from 1 in file order: the live agent of 2026-11-29 called the change at layer 40
   `change 1`.
+- **A person's resume before a check goes through the real program,** as the
+  operator, while the turn before holds the print.
 - **A case's position and time are data,** in `case.json`; `checks_real_prints` and
   `tests/skilltest-wiring` hold them. `just skilltest-record` folds a run into
   `results/latest.json`.

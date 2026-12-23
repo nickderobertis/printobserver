@@ -71,6 +71,14 @@ CAMERA_MOVED = (
 )
 
 
+#: The funnel's moments up to its knocked camera: the sound surface and its two parked checks.
+PARKED_REPLAY = (
+    "sound-surface-at-layer-137",
+    "head-parked-bed-lowered-camera-in-place",
+    "camera-knocked-with-the-bed-lowered",
+)
+
+
 def _funnel_moments() -> dict[str, Any]:
     return {moment.id: moment for moment in read_case(FUNNEL).moments}
 
@@ -153,7 +161,7 @@ def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
     not, and the detector's alert gives it the turn the stop withholds from a schedule.
     The same checks with their words swapped fail on those words alone.
     """
-    case = read_case(FUNNEL)
+    case = read_case(FUNNEL, replay=PARKED_REPLAY)
     done = mock_replay(
         case,
         [
@@ -200,6 +208,30 @@ def test_the_printers_lines_reach_the_real_server_before_each_parked_check(
     ]
     contains(swapped[0].why_not or "", "its answer says `The camera moved`")
     contains(swapped[1].why_not or "", "its answer never says")
+
+
+def test_the_printer_carries_on_from_its_stop_before_the_next_event(tmp_path: Path) -> None:
+    """After the knocked camera's stop, the print moves on and a person's pause is taken.
+
+    The recording shows the funnel printing again at layer 180, so the printer carried
+    on from the stop at layer 172: the check after it states no stop, and the person's
+    pause and resume over the hairs before that check reach the server and stand.
+    """
+    case = read_case(FUNNEL)
+    done = mock_replay(
+        case,
+        [{"commands": [CONTEXT], "summary": "Hairs on a sound funnel; watching."}],
+        tmp_path,
+        gcode=_plain_slice(),
+    )
+    equal(len(done.turns), 5)
+    stop = _context_of(done.turns[2]).get("printer_stop") or {}
+    equal(stop.get("cause"), "extruder_stall", describing=f"the knocked check's stop {stop}")
+    equal(_context_of(done.turns[3]).get("printer_stop"), None, describing="the stop ended")
+    resumed = _context_of(done.turns[3]).get("last_resume") or {}
+    over = resumed.get("resumed_over") or {}
+    equal(resumed.get("resumed_by"), "operator", describing=f"the resume {resumed}")
+    contains(str(over.get("reason")), "Hairs of PETG")
 
 
 def test_a_replay_refuses_lines_on_its_first_event(tmp_path: Path) -> None:

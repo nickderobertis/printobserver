@@ -282,6 +282,10 @@ intervention.expires_at: TIMESTAMP
 intervention.id: ID
 intervention.outcome: still_active
 intervention.print_id: PRINT_ID
+intervention.prior_value: 1.0
+nozzle.message: Speed went to 90% on this print, and the nozzle stays at 210 C: this print's material is not known, because its start was not checked through printobserver.
+nozzle.outcome: no_entry
+nozzle.target_c: 210.0
 record.decision: accepted
 record.executed_at: TIMESTAMP
 record.id: ID

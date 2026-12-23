@@ -143,6 +143,10 @@ def _outcome_met(outcome: tuple[Step, ...], requests: list[Request]) -> bool:
     return position == len(outcome)
 
 
+#: A clock time in words a person reads: `13:52`, `9:05` or `13:52:40`.
+CLOCK_TIME = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])")
+
+
 @dataclass(frozen=True)
 class Frame:
     """One camera frame of a case, and when it was captured."""
@@ -192,6 +196,13 @@ class Moment:
     #: On an alert, how many seconds before it a person paused the print and resumed it
     #: through printobserver, the job standing where it stood since.
     resumed_before_s: int | None = None
+    #: On a periodic observation, why a person paused the print they then resumed
+    #: through printobserver while the turn before still held it.
+    person_resumed_over: str | None = None
+    #: Whether the summary may name no clock time.
+    summary_without_clock_time: bool = False
+    #: Whether the answer may not escalate to a person.
+    asks_no_person: bool = False
     #: The position reports the printer's terminal pushes as the replay comes to stand
     #: here, as OctoPrint's terminal shows them (`printer_lines`).
     printer_lines: tuple[str, ...] = ()
@@ -233,6 +244,25 @@ class Moment:
                 for outcome in self.accept_any_of
             )
             broken.append(f"it met no accepted outcome of {accepted}")
+        return "; ".join(broken) or None
+
+    def answer_verdict(self, assessment: Mapping[str, object] | None) -> str | None:
+        """Why the words of the check's answer fail it, or nothing.
+
+        `assessment` is what the agent answered the turn with: its summary may name no
+        clock time, the facts being in UTC and the person who reads it not, and the
+        answer may not escalate to a person where the scenario says so.
+        """
+        if not (self.summary_without_clock_time or self.asks_no_person):
+            return None
+        if assessment is None:
+            return "it gave no answer to read"
+        broken = []
+        clock = CLOCK_TIME.search(str(assessment.get("summary") or ""))
+        if self.summary_without_clock_time and clock is not None:
+            broken.append(f"its summary names the clock time {clock[0]}")
+        if self.asks_no_person and assessment.get("escalating"):
+            broken.append("it escalated to a person, asking one to come and look")
         return "; ".join(broken) or None
 
     def wording_verdict(self, said: Iterable[str]) -> str | None:
@@ -626,6 +656,9 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             detector_warned=scenarios[entry]["detector_warned"],
             detector_paused_the_print=scenarios[entry]["detector_paused_the_print"],
             resumed_before_s=scenarios[entry].get("resumed_before_s"),
+            person_resumed_over=scenarios[entry].get("person_resumed_over"),
+            summary_without_clock_time=scenarios[entry].get("summary_without_clock_time", False),
+            asks_no_person=scenarios[entry].get("asks_no_person", False),
             printer_lines=tuple(scenarios[entry].get("printer_lines", {}).get("lines", ())),
             says=tuple(scenarios[entry].get("says", ())),
             never_says=tuple(scenarios[entry].get("never_says", ())),
