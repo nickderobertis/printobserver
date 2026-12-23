@@ -515,6 +515,34 @@ a resume puts back once the print moves, each item with whose value it is.
 
 ```console
 $ printobserver check-resume --print-id PRINT_ID
+chamber.actual_c: null
+chamber.ready: true
+chamber.target_c: null
+held_by: octoprint
+look_for: []
+message: The print is ready to resume: the nozzle reads 210 C against the 208 C the print starts again with. Once the print moves, printobserver puts back the chamber fans at 60% (a person's), the flow at 105% (a person's), the speed at 90% (a person's), and the nozzle at 208 C (a person's). printobserver restarted during this print, so nothing set before the restart was put back: check the speed, the flow, the nozzle, the chamber and the fans at the printer.
+next_step: resume
+nozzle.actual_c: 209.5
+nozzle.heater_off: false
+nozzle.ready: true
+nozzle.reheats_itself: false
+nozzle.target_c: 208.0
+paused_s: null
+ready: true
+reasons.0: settings_before_restart_unknown
+stopped_by: null
+will_restore.0.setting: chamber_fans
+will_restore.0.source: operator
+will_restore.0.value.percent: 60.0
+will_restore.1.setting: flow
+will_restore.1.source: operator
+will_restore.1.value.percent: 105.0
+will_restore.2.setting: speed
+will_restore.2.source: operator
+will_restore.2.value.percent: 90.0
+will_restore.3.setting: nozzle
+will_restore.3.source: operator
+will_restore.3.value.celsius: 208.0
 ```
 
 ### resume

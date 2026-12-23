@@ -52,7 +52,7 @@ use printobserver_types::serde_json::Value;
 /// Written out here rather than read from the server, and then held against
 /// what the server declares — so a server that grew another read would fail
 /// this rather than quietly grow this program's surface.
-const BESIDE_THE_VOCABULARIES: [&str; 19] = [
+const BESIDE_THE_VOCABULARIES: [&str; 20] = [
     "prints",
     "status",
     "context",
@@ -72,6 +72,7 @@ const BESIDE_THE_VOCABULARIES: [&str; 19] = [
     "check_camera",
     "check_harness",
     "check_detector",
+    "check_resume",
 ];
 
 /// Every option `watch` takes of its own, as its task fixes them: the print
