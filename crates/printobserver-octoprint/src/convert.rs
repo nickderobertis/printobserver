@@ -98,11 +98,15 @@ pub const COMMAND_SET: [&str; 5] = [
 /// The command endpoint's body that sets input shaping as one command of a
 /// print's file gave it: the command from [`COMMAND_SET`] and its numbers.
 /// Nothing when the command left out its type, its frequency or its damping,
-/// which no member of the set can carry.
+/// which no member of the set can carry, or gave one outside its domain
+/// ([`printobserver_printer_api::InputShaping::in_domain`]).
 #[must_use]
 pub fn input_shaping_body(
     shaping: &printobserver_printer_api::InputShaping,
 ) -> Option<serde_json::Value> {
+    if !shaping.in_domain() {
+        return None;
+    }
     let mut parameters = serde_json::Map::new();
     parameters.insert("shaper".to_owned(), serde_json::json!(shaping.shaper?));
     parameters.insert(

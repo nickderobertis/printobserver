@@ -228,8 +228,9 @@ impl OctoPrintPrinter {
                 crate::convert::input_shaping_body(&shaping).ok_or_else(|| {
                     PrinterError::Refused {
                         status: 400,
-                        detail: "input shaping is sent with its type, its frequency and its \
-                                 damping, and one of them was left out"
+                        detail: "input shaping is sent with its type, a frequency above zero \
+                                 and a damping from zero to below one, and one of them was \
+                                 left out or outside that"
                             .to_owned(),
                     }
                 })?,

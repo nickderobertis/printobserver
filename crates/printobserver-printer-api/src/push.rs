@@ -217,6 +217,23 @@ pub struct InputShaping {
     pub damping: Option<f64>,
 }
 
+impl InputShaping {
+    /// Whether every value the command gives is one a shaper can hold: a
+    /// frequency above zero, and a damping ratio from zero up to but not
+    /// including one, since a shaper's timing is drawn from the square root
+    /// of one less its square. A value left out is no value given.
+    #[must_use]
+    pub fn in_domain(&self) -> bool {
+        let frequency = self
+            .frequency_hz
+            .is_none_or(|hz| hz.is_finite() && hz > 0.0);
+        let damping = self
+            .damping
+            .is_none_or(|ratio| ratio.is_finite() && (0.0..1.0).contains(&ratio));
+        frequency && damping
+    }
+}
+
 impl Sample for InputShaping {
     fn sample_full() -> Self {
         Self {

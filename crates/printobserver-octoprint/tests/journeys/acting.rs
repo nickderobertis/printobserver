@@ -437,7 +437,8 @@ fn the_fan_command_carries_its_number_in_a_named_parameter() {
 
 /// Input shaping is one of this crate's own commands, with an axis or
 /// without, its type, frequency and damping each in a parameter of its own;
-/// one that leaves a value out is refused and sends nothing.
+/// one that leaves a value out, or gives a frequency or damping no shaper can
+/// hold, is refused and sends nothing.
 #[test]
 fn input_shaping_is_this_crate_s_own_command_carrying_its_numbers() {
     let (stub, printer) = accepting();
@@ -471,9 +472,30 @@ fn input_shaping_is_this_crate_s_own_command_carrying_its_numbers() {
         matches!(incomplete, PrinterError::Refused { status: 400, .. }),
         "{incomplete:?}"
     );
+    for (frequency_hz, damping) in [
+        (0.0, 0.04),
+        (-40.0, 0.04),
+        (49.4, 1.0),
+        (49.4, -0.1),
+        (f64::NAN, 0.04),
+        (49.4, f64::INFINITY),
+    ] {
+        let outside = block_on(
+            printer.send_command(PrinterCommand::InputShaping(InputShaping {
+                frequency_hz: Some(frequency_hz),
+                damping: Some(damping),
+                ..InputShaping::sample_full()
+            })),
+        )
+        .expect_err("a value outside its domain is refused");
+        assert!(
+            matches!(outside, PrinterError::Refused { status: 400, .. }),
+            "F{frequency_hz} D{damping}: {outside:?}"
+        );
+    }
 
     let requests = stub.requests();
-    assert_eq!(requests.len(), 2, "the refused one reached nothing");
+    assert_eq!(requests.len(), 2, "the refused ones reached nothing");
     for request in &requests {
         assert_eq!(request.path, "/api/printer/command");
         let command = request.json()["command"]

@@ -46,6 +46,10 @@ const FILE_SHAPING_X: &str = "M593 X T2 F49.4 D0.04";
 /// Synthetic: the file's input shaping for Y.
 const FILE_SHAPING_Y: &str = "M593 Y T2 F40.1 D0.05";
 
+/// Synthetic: input shaping for Y whose frequency and damping no shaper can
+/// hold.
+const FILE_SHAPING_OUTSIDE: &str = "M593 Y T2 F-40.1 D1.5";
+
 /// Synthetic: the file's own part-cooling fan, at 60%.
 const FILE_PART_FAN: &str = "M106 S153";
 
@@ -378,6 +382,37 @@ async fn a_printer_that_clears_or_keeps_its_chamber_and_shaping_ends_holding_the
         assert_eq!(resumed.len(), 1);
         assert_eq!(restored["resumed_event_id"], resumed[0]["id"]);
     }
+}
+
+/// A file's input shaping whose frequency or damping no shaper can hold sets
+/// nothing to put back: only the file's other axis is sent again, and no
+/// command for that one reaches the printer after the print moves on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_files_shaping_no_shaper_can_hold_is_not_put_back() {
+    let bench = Bench::printing(petg(&[FILE_SHAPING_X, FILE_SHAPING_OUTSIDE])).await;
+    file_starts(&bench, &[FILE_SHAPING_X, FILE_SHAPING_OUTSIDE]).await;
+    let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
+    assert_eq!(
+        items(&restored["items"]),
+        vec![expected(
+            "input_shaping",
+            json!({ "input_shaping": {
+                "axis": "x", "shaper": 2, "frequency_hz": 49.4, "damping": 0.04
+            } }),
+            "file"
+        )],
+        "{restored}"
+    );
+    assert!(
+        outcomes(&restored).iter().all(|outcome| outcome == "sent"),
+        "{restored}"
+    );
+    let after = received_since(&bench, received);
+    assert_eq!(count(&after, FILE_SHAPING_X), 1, "{after:?}");
+    assert!(
+        after.iter().all(|line| !line.starts_with("M593 Y")),
+        "{after:?}"
+    );
 }
 
 /// A person's chamber target of 30 C, chamber fans at 100% and speed of 80%,

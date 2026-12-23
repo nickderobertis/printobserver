@@ -2124,7 +2124,8 @@ impl IndexBuilder {
         }
     }
 
-    /// `M593`: input shaping, kept up to [`CHAMBER_COMMAND_LIMIT`] of them.
+    /// `M593`: input shaping, kept up to [`CHAMBER_COMMAND_LIMIT`] of them,
+    /// when each value it gives is in its domain ([`InputShaping::in_domain`]).
     fn input_shaping(&mut self, words: &[Word]) {
         if self.shaping.len() >= CHAMBER_COMMAND_LIMIT {
             return;
@@ -2144,15 +2145,19 @@ impl IndexBuilder {
         let shaper = number(words, 'T')
             .filter(|value| (0.0..=f64::from(u8::MAX)).contains(value))
             .and_then(|value| format!("{:.0}", value.trunc()).parse::<u8>().ok());
-        self.shaping.push(Mark {
-            at: self.read,
-            value: InputShaping {
-                axis,
-                shaper,
-                frequency_hz: number(words, 'F'),
-                damping: number(words, 'D'),
-            },
-        });
+        let shaping = InputShaping {
+            axis,
+            shaper,
+            frequency_hz: number(words, 'F'),
+            damping: number(words, 'D'),
+        };
+        // A frequency or damping no shaper can hold sets nothing to put back.
+        if shaping.in_domain() {
+            self.shaping.push(Mark {
+                at: self.read,
+                value: shaping,
+            });
+        }
     }
 
     /// `M141 S<c>`, or `M191 S<c>` or `R<c>`: the chamber's target.
