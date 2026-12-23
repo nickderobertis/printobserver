@@ -81,6 +81,9 @@ pub struct Issued {
     /// What a speed change did with the nozzle, by the speed rule
     /// ([`crate::nozzle_follow`]); absent for every other request.
     pub nozzle: Option<crate::nozzle_follow::NozzleAnswer>,
+    /// The check an operator's resume was decided on
+    /// ([`crate::resume_restore`]); absent for every other request.
+    pub resume_check: Option<Box<crate::resume_restore::ResumeCheck>>,
 }
 
 impl Issued {
@@ -965,11 +968,16 @@ impl Supervisor {
                     .await?
             }
         };
+        let resume_check = matches!(request.action, PrintAction::Resume { .. })
+            .then(|| self.take_resume_check(record.print_id))
+            .flatten()
+            .map(Box::new);
         if decision != PolicyDecision::Accepted {
             return Ok(IssuedAs::Action(Issued {
                 record,
                 executed: None,
                 nozzle: None,
+                resume_check,
             }));
         }
         let mut nozzle = None;
@@ -1126,6 +1134,7 @@ impl Supervisor {
             record,
             executed: Some(executed),
             nozzle,
+            resume_check,
         }))
     }
 

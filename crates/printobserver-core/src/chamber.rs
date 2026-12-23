@@ -412,6 +412,16 @@ struct Awaited {
     answer: Option<CommandSent>,
 }
 
+/// What a resume puts back of one print's chamber: the target, when one
+/// stands, and the fans, each with whose it is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ChamberPutBack {
+    /// The target and whose it is.
+    pub(crate) target: Option<(f64, CommandOrigin)>,
+    /// The fans' mode and whose it is.
+    pub(crate) fans: (ChamberFanMode, CommandOrigin),
+}
+
 /// What this supervisor holds of the chamber and the heatbreak.
 #[derive(Debug, Default)]
 pub(crate) struct ChamberWatch {
@@ -728,10 +738,7 @@ impl Supervisor {
         &self,
         print_id: PrintId,
         fan_ending: bool,
-    ) -> Option<(
-        Option<(f64, CommandOrigin)>,
-        (ChamberFanMode, CommandOrigin),
-    )> {
+    ) -> Option<ChamberPutBack> {
         let held = self.chamber_watch();
         let print = held.prints.get(&print_id)?;
         if print.target.is_none() && print.fan.is_none() {
@@ -755,7 +762,7 @@ impl Supervisor {
             (_, Some(mode)) => (mode, CommandOrigin::Operator),
             _ => (ChamberFanMode::Automatic, CommandOrigin::File),
         };
-        Some((target, fans))
+        Some(ChamberPutBack { target, fans })
     }
 
     /// The chamber commands one chamber action sends, in order: restoring

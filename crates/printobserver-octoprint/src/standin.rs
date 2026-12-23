@@ -1128,40 +1128,8 @@ fn answer(
         }
         ("GET", path) if path.starts_with("/api/printer") => printer_body(&held),
         ("GET", "/api/job") => (200, job_body(&held.job).to_string()),
-        ("POST", "/api/job") => {
-            let command = body["command"].as_str().unwrap_or_default().to_owned();
-            if command == "cancel" {
-                "Operational".clone_into(&mut held.job.state);
-                held.job.completion = None;
-                held.job.filepos = None;
-                "Operational".clone_into(&mut held.connection);
-            }
-            let script = match (command.as_str(), body["action"].as_str()) {
-                ("pause", Some("resume")) => held.before_resumed.clone(),
-                ("pause", _) => held.after_paused.clone(),
-                _ => Vec::new(),
-            };
-            held.job_commands.push(command);
-            held.job_requests.push(body);
-            let shown: Vec<String> = script.iter().map(|line| queued(&mut held, line)).collect();
-            drop(held);
-            for line in &shown {
-                shows(sockets, line);
-            }
-            (204, String::new())
-        }
-        ("GET", "/api/settings") => (
-            200,
-            json!({
-                "scripts": {
-                    "gcode": {
-                        "afterPrintPaused": held.after_paused.join("\n"),
-                        "beforePrintResumed": held.before_resumed.join("\n"),
-                    },
-                },
-            })
-            .to_string(),
-        ),
+        ("POST", "/api/job") => job_commanded(held, sockets, body),
+        ("GET", "/api/settings") => (200, settings_body(&held).to_string()),
         ("POST", path) if held.refusing_paths.iter().any(|refused| refused == path) => {
             (409, r#"{"error":"Printer is not operational"}"#.to_owned())
         }
@@ -1225,6 +1193,49 @@ fn answer(
         }
         _ => (404, r#"{"error":"Not found"}"#.to_owned()),
     }
+}
+
+/// A pause, a resume or a cancel of the job: each recorded, a cancel setting
+/// the job down, and a pause or a resume sending what its script sends, as
+/// `OctoPrint`'s `afterPrintPaused` and `beforePrintResumed` scripts do.
+fn job_commanded(
+    mut held: MutexGuard<'_, Script>,
+    sockets: &Mutex<Vec<TcpStream>>,
+    body: Value,
+) -> (u16, String) {
+    let command = body["command"].as_str().unwrap_or_default().to_owned();
+    if command == "cancel" {
+        "Operational".clone_into(&mut held.job.state);
+        held.job.completion = None;
+        held.job.filepos = None;
+        "Operational".clone_into(&mut held.connection);
+    }
+    let script = match (command.as_str(), body["action"].as_str()) {
+        ("pause", Some("resume")) => held.before_resumed.clone(),
+        ("pause", _) => held.after_paused.clone(),
+        _ => Vec::new(),
+    };
+    held.job_commands.push(command);
+    held.job_requests.push(body);
+    let shown: Vec<String> = script.iter().map(|line| queued(&mut held, line)).collect();
+    drop(held);
+    for line in &shown {
+        shows(sockets, line);
+    }
+    (204, String::new())
+}
+
+/// What `GET /api/settings` answers, as far as a journey scripts it: the
+/// scripts sent around a pause and a resume.
+fn settings_body(held: &Script) -> Value {
+    json!({
+        "scripts": {
+            "gcode": {
+                "afterPrintPaused": held.after_paused.join("\n"),
+                "beforePrintResumed": held.before_resumed.join("\n"),
+            },
+        },
+    })
 }
 
 /// Where a file of the instance's own storage is read and selected.

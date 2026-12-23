@@ -56,6 +56,18 @@ pub struct ActionOutcome {
 }
 
 impl ActionOutcome {
+    /// What became of one request the chokepoint answered, with the bounded
+    /// intervention it opened.
+    fn of(issued: Issued, intervention: Option<Intervention>) -> Self {
+        Self {
+            record: issued.record,
+            executed: issued.executed,
+            intervention,
+            nozzle: issued.nozzle,
+            resume: issued.resume_check.map(|check| *check),
+        }
+    }
+
     /// The decision policy took on the request.
     #[must_use]
     pub const fn decision(&self) -> &PolicyDecision {
@@ -214,17 +226,8 @@ impl Supervisor {
         let requested = self
             .write_decision_down(print_id, &source, &action, &issued, preflight.as_ref())
             .await?;
-        let resume = matches!(action, PrintAction::Resume { .. })
-            .then(|| self.take_resume_check(print_id))
-            .flatten();
         if !issued.succeeded() {
-            return Ok(ActionOutcome {
-                record: issued.record,
-                executed: issued.executed,
-                intervention: None,
-                nozzle: issued.nozzle,
-                resume,
-            });
+            return Ok(ActionOutcome::of(issued, None));
         }
         self.note_stop_carried_out(print_id, &action);
         self.follow_an_accepted_action(print_id, &action, snapshot.as_ref(), requested)
@@ -251,20 +254,11 @@ impl Supervisor {
                 requested_at,
             )
             .await?;
-        if let Some(opened) = &intervention {
-            self.tag_intervention(print_id, opened.adjustable, opened.id);
-        }
         self.write_execution_down(print_id, source, &issued, intervention.as_ref())
             .await?;
         self.follow_the_close(print_id, &action, closing_state.as_ref())
             .await?;
-        Ok(ActionOutcome {
-            record: issued.record,
-            executed: issued.executed,
-            intervention,
-            nozzle: issued.nozzle,
-            resume,
-        })
+        Ok(ActionOutcome::of(issued, intervention))
     }
 
     /// The decision taken, or — for a pause, a resume or an adjustment of a
@@ -780,6 +774,7 @@ impl Supervisor {
             )
             .await?;
         self.count_down(&opened);
+        self.tag_intervention(print_id, adjustable, opened.id);
         for earlier in superseded {
             self.stores()
                 .actions

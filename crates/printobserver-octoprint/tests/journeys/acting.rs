@@ -442,26 +442,30 @@ fn the_fan_command_carries_its_number_in_a_named_parameter() {
 fn input_shaping_is_this_crate_s_own_command_carrying_its_numbers() {
     let (stub, printer) = accepting();
 
-    block_on(printer.send_command(PrinterCommand::InputShaping(InputShaping {
-        axis: Some(ShapedAxis::X),
-        shaper: Some(2),
-        frequency_hz: Some(49.4),
-        damping: Some(0.04),
-    })))
+    block_on(
+        printer.send_command(PrinterCommand::InputShaping(InputShaping {
+            axis: Some(ShapedAxis::X),
+            shaper: Some(2),
+            frequency_hz: Some(49.4),
+            damping: Some(0.04),
+        })),
+    )
     .expect("one axis is accepted");
-    block_on(printer.send_command(PrinterCommand::InputShaping(InputShaping {
-        axis: None,
-        shaper: Some(1),
-        frequency_hz: Some(40.0),
-        damping: Some(0.1),
-    })))
+    block_on(
+        printer.send_command(PrinterCommand::InputShaping(InputShaping {
+            axis: None,
+            shaper: Some(1),
+            frequency_hz: Some(40.0),
+            damping: Some(0.1),
+        })),
+    )
     .expect("both axes are accepted");
-    let incomplete = block_on(printer.send_command(PrinterCommand::InputShaping(
-        InputShaping {
+    let incomplete = block_on(
+        printer.send_command(PrinterCommand::InputShaping(InputShaping {
             frequency_hz: None,
             ..InputShaping::sample_full()
-        },
-    )))
+        })),
+    )
     .expect_err("a value left out is refused");
     assert!(
         matches!(incomplete, PrinterError::Refused { status: 400, .. }),

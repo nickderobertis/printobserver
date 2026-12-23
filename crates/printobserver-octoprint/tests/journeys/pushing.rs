@@ -244,6 +244,23 @@ fn temperature_and_chamber_lines_are_pushed_with_the_facts_they_state() {
                 },
             }),
         ),
+        ("Send: M106 S128", None),
+        ("Send: M140 S60", None),
+        (
+            "Warn: Not sending \"M140 S60\", printer profile has no heated bed",
+            None,
+        ),
+        ("Recv: X:50.00/36.00 Y:1.00 Z:1.00", None),
+    ]);
+}
+
+/// Each speed, flow, nozzle target and input shaping `OctoPrint` shows sent
+/// or dropped, and the firmware's own pause it shows sent, reaches the port as
+/// the line and then the fact it states. The lines are synthetic, written as
+/// `OctoPrint` 1.11.8's terminal shows them.
+#[test]
+fn setting_lines_are_pushed_with_the_facts_they_state() {
+    each_pushed_with_its_fact(vec![
         (
             "Send: N4412 M220 S80*17",
             Some(TerminalFact::Setting {
@@ -315,13 +332,6 @@ fn temperature_and_chamber_lines_are_pushed_with_the_facts_they_state() {
         ),
         ("Send: M220", None),
         ("Send: M602", None),
-        ("Send: M106 S128", None),
-        ("Send: M140 S60", None),
-        (
-            "Warn: Not sending \"M140 S60\", printer profile has no heated bed",
-            None,
-        ),
-        ("Recv: X:50.00/36.00 Y:1.00 Z:1.00", None),
     ]);
 }
 
@@ -450,7 +460,10 @@ fn the_pause_scripts_are_read_and_a_flow_and_a_nozzle_target_go_out_as_lines() {
     standin.holds_back_commands("M104");
     block_on(printer.set_tool_target_c(0, 250.0)).expect("the target is taken");
     assert_eq!(standin.printer_received(), vec!["M221 S95", "M104 S240"]);
-    assert_eq!(standin.reported_targets().0, 240.0, "a held-back target");
+    assert!(
+        (standin.reported_targets().0 - 240.0).abs() < f64::EPSILON,
+        "a held-back target changed what the printer holds"
+    );
 }
 
 /// An upgrade the instance refuses is an error opening the stream, and once it

@@ -971,32 +971,7 @@ impl Supervisor {
         let fan_ending = lapsed
             .iter()
             .any(|held| held.adjustable == Adjustable::ChamberFan && ending.contains(&held.id));
-        if let Some((target, fans)) = self.chamber_put_back(print_id, fan_ending) {
-            if let Some((target_c, origin)) = target {
-                plan.steps.push(Step {
-                    send: PutBack::ChamberTarget(target_c),
-                    item: PlannedRestore {
-                        setting: RestoredSetting::ChamberTarget,
-                        value: RestoredValue::Celsius(target_c),
-                        source: source_of(origin),
-                        note: None,
-                    },
-                });
-            }
-            let (mode, origin) = fans;
-            plan.steps.push(Step {
-                send: PutBack::ChamberFans(mode),
-                item: PlannedRestore {
-                    setting: RestoredSetting::ChamberFans,
-                    value: match mode {
-                        ChamberFanMode::Automatic => RestoredValue::Automatic,
-                        ChamberFanMode::Percent { percent } => RestoredValue::Percent(percent),
-                    },
-                    source: source_of(origin),
-                    note: None,
-                },
-            });
-        }
+        plan.steps.extend(self.chamber_steps(print_id, fan_ending));
         // The flow last sent, or the value a bounded flow that ran out
         // replaced.
         let flow = self
@@ -1219,18 +1194,36 @@ impl Supervisor {
         }
     }
 
-    /// The chamber's put back for one print, when anything stands for it:
-    /// the target as restoring the chamber chooses it, and the fans — the
-    /// agent's speed, still standing and not `fan_ending`, as it was.
-    fn chamber_put_back(
-        &self,
-        print_id: PrintId,
-        fan_ending: bool,
-    ) -> Option<(
-        Option<(f64, CommandOrigin)>,
-        (ChamberFanMode, CommandOrigin),
-    )> {
-        self.chamber_standing_for_put_back(print_id, fan_ending)
+    /// The chamber's steps of a putting back: the target as restoring the
+    /// chamber chooses it, and the fans — the agent's speed, still standing
+    /// and not `fan_ending`, as it was.
+    fn chamber_steps(&self, print_id: PrintId, fan_ending: bool) -> Vec<Step> {
+        let Some(put_back) = self.chamber_standing_for_put_back(print_id, fan_ending) else {
+            return Vec::new();
+        };
+        let target = put_back.target.map(|(target_c, origin)| Step {
+            send: PutBack::ChamberTarget(target_c),
+            item: PlannedRestore {
+                setting: RestoredSetting::ChamberTarget,
+                value: RestoredValue::Celsius(target_c),
+                source: source_of(origin),
+                note: None,
+            },
+        });
+        let (mode, origin) = put_back.fans;
+        let fans = Step {
+            send: PutBack::ChamberFans(mode),
+            item: PlannedRestore {
+                setting: RestoredSetting::ChamberFans,
+                value: match mode {
+                    ChamberFanMode::Automatic => RestoredValue::Automatic,
+                    ChamberFanMode::Percent { percent } => RestoredValue::Percent(percent),
+                },
+                source: source_of(origin),
+                note: None,
+            },
+        };
+        target.into_iter().chain([fans]).collect()
     }
 
     /// What one print's stop and hold say, for a check.
@@ -1275,8 +1268,8 @@ impl Supervisor {
         let (hold, _) = self.hold_and_stop(print_id).await;
         let stop = self.stop_facts(print_id, job);
         let (actual_c, printer_target) = tool_zero(snapshot);
-        let held = hold.is_some() || stop.is_some();
-        let heater_off = held && printer_target.is_some_and(|target| target <= 0.0);
+        let stood_still = hold.is_some() || stop.is_some();
+        let heater_off = stood_still && printer_target.is_some_and(|target| target <= 0.0);
         let stopped_at = stop
             .and_then(|stop| stop.nozzle_target_c)
             .or_else(|| self.stopped_target(print_id))
@@ -1319,7 +1312,7 @@ impl Supervisor {
         let paused = job.is_some_and(|job| job.state == PrinterState::Paused);
         let held_by = if at_screen {
             Some(ResumeHolder::PrinterScreen)
-        } else if firmware_holds && (paused || held) {
+        } else if firmware_holds && (paused || stood_still) {
             Some(ResumeHolder::Firmware)
         } else if paused || transition.is_some() || stop.is_some() {
             Some(ResumeHolder::Octoprint)
@@ -1370,7 +1363,7 @@ impl Supervisor {
                 }
             };
             (ResumeNextStep::Wait, heater_first(heater_off, wait))
-        } else if !held && !paused {
+        } else if !stood_still && !paused {
             reasons.insert(0, ResumeReason::NotPaused);
             (
                 ResumeNextStep::Wait,
@@ -1518,7 +1511,9 @@ impl Supervisor {
         &self,
         print_id: PrintId,
     ) -> Result<(Option<RejectionReason>, ResumeCheck), CoreError> {
-        let check = self.check_resume(print_id).await?;
+        // Boxed: the check reads the printer, the plan and the stop, and every
+        // request that resumes a print awaits it.
+        let check = Box::pin(self.check_resume(print_id)).await?;
         let refusal = (check.next_step == ResumeNextStep::WarmNozzleFirst).then(|| {
             RejectionReason::NozzleNotReady {
                 nozzle_c: check.nozzle.actual_c,

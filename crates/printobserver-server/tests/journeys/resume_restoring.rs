@@ -23,7 +23,7 @@ use std::time::Duration;
 use printobserver_octoprint::standin::HeatOrSpeed;
 use printobserver_types::serde_json::{Value, json};
 
-use crate::correcting::{Bench, FILE_C, Setup, decided};
+use crate::correcting::{Bench, FILE_C, Setup, assert_c, decided};
 use crate::printer_stop_fixture::{
     BUSY_PAUSED_FOR_USER, HOST_PAUSE, HOST_PAUSED, PARKED, RECORDED_CONTINUE, RECORDED_STALL,
     STALL, temperatures,
@@ -407,7 +407,7 @@ async fn a_persons_chamber_fans_and_speed_are_put_back_after_every_resume() {
         for line in ["M141 S30", "M106 P3 S255", "M220 S80", "M104 S245"] {
             assert_eq!(count(&after, line), 1, "{route:?} {line}: {after:?}");
         }
-        assert_eq!(bench.nozzle(), 245.0, "{route:?}");
+        assert_c(bench.nozzle(), 245.0, "{route:?}");
     }
     for route in ROUTES {
         let bench = Bench::printing(Setup::petg()).await;
@@ -631,7 +631,7 @@ async fn speed_and_nozzle_go_back_as_a_pair() {
                 .is_some_and(|message| message.contains(said)),
             "{restored}"
         );
-        assert_eq!(bench.nozzle(), nozzle_c);
+        assert_c(bench.nozzle(), nozzle_c, "the nozzle the printer holds");
     }
 }
 
@@ -696,7 +696,7 @@ async fn a_lower_target_the_agent_set_is_kept() {
                 expected("nozzle", celsius(agents_c), "agent")
             );
             assert_eq!(nozzles[0]["outcome"], "sent");
-            assert_eq!(bench.nozzle(), agents_c, "{route:?}");
+            assert_c(bench.nozzle(), agents_c, "{route:?}");
             let after = &bench.octoprint.heat_and_speed()[resumed_at..];
             assert!(
                 after.iter().all(|sent| match sent {
@@ -890,15 +890,14 @@ async fn a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold()
             (stood.0, stood.1, stood.2 + 1),
             "anything but the resume reached the printer during the stop"
         );
-        assert_eq!(bench.nozzle(), 240.0, "the first move's nozzle");
+        assert_c(bench.nozzle(), 240.0, "the first move's nozzle");
         assert_eq!(
             Holds::of(&bench.octoprint.printer_received(), &[]).speed,
             Some(80.0),
             "the first move's speed"
         );
-        match case {
-            "refused" => bench.octoprint.refuses_posts_to(Some("/api/printer/tool")),
-            _ => {}
+        if case == "refused" {
+            bench.octoprint.refuses_posts_to(Some("/api/printer/tool"));
         }
         let restored_before = bench.events("resume_restored").await.len();
         bench.at(to).await;
@@ -928,34 +927,45 @@ async fn a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold()
             ],
             "{case}: {restored}"
         );
-        let after = &bench.octoprint.heat_and_speed()[stood.1..];
-        match case {
-            "heats" => {
-                assert_eq!(
-                    after,
-                    [
-                        HeatOrSpeed::Nozzle { target_c: 250.0 },
-                        HeatOrSpeed::Speed { percent: 100.0 }
-                    ]
-                );
-                assert_eq!(outcomes(&restored), vec![json!("sent"), json!("sent")]);
+        what_the_slow_down_ended_in(
+            case,
+            &restored,
+            &bench.octoprint.heat_and_speed()[stood.1..],
+        );
+    }
+}
+
+/// What the printer received after a slow-down that ran out during a stop
+/// was ended, and what the record says of it: 250 C then 100% when the nozzle
+/// heats; nothing when the 250 C is refused, both items failed; and the
+/// 250 C alone when the nozzle stays at 240 C, the speed failed saying so.
+fn what_the_slow_down_ended_in(case: &str, restored: &Value, after: &[HeatOrSpeed]) {
+    match case {
+        "heats" => {
+            assert_eq!(
+                after,
+                [
+                    HeatOrSpeed::Nozzle { target_c: 250.0 },
+                    HeatOrSpeed::Speed { percent: 100.0 }
+                ]
+            );
+            assert_eq!(outcomes(restored), vec![json!("sent"), json!("sent")]);
+        }
+        "refused" => {
+            assert!(after.is_empty(), "{after:?}");
+            for outcome in outcomes(restored) {
+                assert!(outcome["failed"]["reason"].is_string(), "{restored}");
             }
-            "refused" => {
-                assert!(after.is_empty(), "{after:?}");
-                for outcome in outcomes(&restored) {
-                    assert!(outcome["failed"]["reason"].is_string(), "{restored}");
-                }
-            }
-            _ => {
-                assert_eq!(after, [HeatOrSpeed::Nozzle { target_c: 250.0 }]);
-                assert_eq!(outcomes(&restored)[0], json!("sent"));
-                assert!(
-                    outcomes(&restored)[1]["failed"]["reason"]
-                        .as_str()
-                        .is_some_and(|reason| reason.contains("240 C")),
-                    "{restored}"
-                );
-            }
+        }
+        _ => {
+            assert_eq!(after, [HeatOrSpeed::Nozzle { target_c: 250.0 }]);
+            assert_eq!(outcomes(restored)[0], json!("sent"));
+            assert!(
+                outcomes(restored)[1]["failed"]["reason"]
+                    .as_str()
+                    .is_some_and(|reason| reason.contains("240 C")),
+                "{restored}"
+            );
         }
     }
 }
@@ -1078,9 +1088,9 @@ async fn a_speed_or_nozzle_that_did_not_reach_the_printer_is_never_sent() {
         let holds = Holds::of(&bench.octoprint.printer_received(), &[]);
         if blocked == "speed" {
             assert_eq!(holds.speed, Some(60.0), "the speed it had");
-            assert_eq!(bench.nozzle(), 240.0);
+            assert_c(bench.nozzle(), 240.0, "the nozzle the printer holds");
         } else {
-            assert_eq!(bench.nozzle(), FILE_C, "the nozzle it had");
+            assert_c(bench.nozzle(), FILE_C, "the nozzle it had");
             assert_eq!(holds.speed, Some(60.0));
         }
     }
@@ -1143,14 +1153,13 @@ async fn a_dropped_chamber_target_says_how_to_send_it_again() {
 }
 
 /// `check-resume` changes nothing at the printer and answers each case with
-/// its own next step: held at the printer's screen, `Pausing` and `Resuming`,
-/// held by the firmware's own pause with the heater off, paused without it
-/// and cold, and paused and warm — each with how long the print has stood
-/// still, what stopped it and who holds it, and after a long stop what to
-/// look for. With the heater off each message starts with clearing the
+/// its own next step — held at the printer's screen, `Pausing` and
+/// `Resuming` here, and the rest below — each with how long the print has
+/// stood still, what stopped it and who holds it, and after a long stop what
+/// to look for. With the heater off each message starts with clearing the
 /// heater message.
 #[tokio::test(flavor = "multi_thread")]
-async fn check_resume_answers_each_case_and_changes_nothing() {
+async fn check_resume_answers_at_the_screen_and_while_pausing() {
     let untouched = |bench: &Bench| {
         (
             bench.octoprint.printer_received(),
@@ -1194,6 +1203,22 @@ async fn check_resume_answers_each_case_and_changes_nothing() {
         assert_eq!(checked["next_step"], "wait", "{state}: {checked}");
         assert_eq!(checked["ready"], false);
     }
+}
+
+/// `check-resume` under a pause the firmware holds, with the heater off,
+/// says the printer warms its nozzle once the resume is sent and asks for no
+/// purge; under one it does not hold, a cold nozzle is `warm_nozzle_first`,
+/// in order, and a warm one `resume`. Asking changes nothing at the printer.
+#[tokio::test(flavor = "multi_thread")]
+async fn check_resume_says_who_warms_a_cold_nozzle() {
+    let untouched = |bench: &Bench| {
+        (
+            bench.octoprint.printer_received(),
+            bench.octoprint.job_requests().len(),
+            bench.octoprint.tool_target_requests(),
+        )
+    };
+    let clear = "Clear the heater message on the printer's screen";
 
     // Held by the firmware's own pause, the heater off: the printer warms
     // its nozzle once the resume is sent.
@@ -1429,7 +1454,7 @@ async fn a_hotter_nozzle_is_never_refused_as_cold() {
             expected("nozzle", celsius(240.0), "speed_rule"),
         ]
     );
-    assert_eq!(bench.nozzle(), 240.0);
+    assert_c(bench.nozzle(), 240.0, "the nozzle the printer holds");
     for (reads, decision) in [(235.0, "accepted"), (234.0, "nozzle_not_ready")] {
         let (at, _) = (bench.gcode.in_layer(14), bench.gcode.in_layer(15));
         stopped(&bench, Route::Octoprint, at).await;
