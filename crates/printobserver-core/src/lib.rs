@@ -49,6 +49,7 @@
 
 pub mod accounting;
 pub mod actions;
+pub mod bed;
 pub mod block_on;
 pub mod bounds;
 pub mod camera_check;
@@ -90,6 +91,7 @@ pub mod watch;
 
 pub use accounting::{ChargeRule, UNTRACKED_REASON, charge_rule};
 pub use actions::{ActionOutcome, reported_value};
+pub use bed::{BedFacts, CameraView, LOWERED_OVER_MM};
 pub use block_on::block_on;
 pub use bounds::{Bounds, effective_bounds};
 pub use chamber::{

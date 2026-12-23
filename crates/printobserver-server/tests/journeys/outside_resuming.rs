@@ -447,16 +447,19 @@ fn looks_reading(bench: &Bench, actual_c: f64) -> Vec<TurnRequest> {
 ///
 /// A check the server started as the agent's pause was sent reads the print
 /// still printing and may be written down, and handed to the agent, after
-/// the pause is taken; the nozzle reads a few degrees cooler from the pause
-/// on, so only the checks and looks that read the printer after it count.
+/// the pause is taken; the nozzle reads a few degrees cooler only once the
+/// printer reports the pause taken and the watch has read it so, so only the
+/// checks and looks that read the printer after it count. Cooled any earlier,
+/// a check reading the job still printing reads the cooled nozzle too, and
+/// on a slow runner its frame and its write land after the count below.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_resumed_print_is_looked_at_once_it_moves() {
     let bench = Bench::printing(INTERVAL).await;
     let paused = bench.as_agent("pause", json!({})).await;
     assert_eq!(decided(&paused), "accepted", "{paused}");
-    bench.octoprint.tools_read(COOLED_C);
     bench.state("Paused");
     bench.polled(3).await;
+    bench.octoprint.tools_read(COOLED_C);
     let pause = the_pause_request(&bench).await;
     resumed_in_octoprint(&bench).await;
     bench.until("print_resumed", 1).await;

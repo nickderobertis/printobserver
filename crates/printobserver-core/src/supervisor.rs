@@ -337,6 +337,8 @@ pub struct Supervisor {
     /// What the printer said of its chamber and heatbreak, and each print's
     /// standing chamber settings and warnings.
     pub(crate) chamber: Mutex<crate::chamber::ChamberWatch>,
+    /// The bed's height the printer last reported, while it stands.
+    pub(crate) bed: Mutex<crate::bed::BedWatch>,
 }
 
 /// One print's G-code read to one file position, and what it laid down.
@@ -431,6 +433,7 @@ impl Supervisor {
             stop_raising: Mutex::new(BTreeSet::new()),
             pauses_asked: Mutex::new(BTreeMap::new()),
             chamber: Mutex::new(crate::chamber::ChamberWatch::default()),
+            bed: Mutex::new(crate::bed::BedWatch::default()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
         std::thread::Builder::new()

@@ -1,5 +1,5 @@
-//! What the printer says and prints in the printer-stop, resume and chamber
-//! journeys.
+//! What the printer says and prints in the printer-stop, resume, chamber and
+//! lowered-bed journeys.
 //!
 //! **Every value here is synthetic but the recorded excerpts** —
 //! [`RECORDED_STALL`], [`RECORDED_CONTINUE`] and [`RECORDED_TEMPERATURES`] —
@@ -37,6 +37,14 @@ pub const BUSY_PAUSED_FOR_USER: &str = "Recv: echo:busy: paused for user";
 
 /// Synthetic: a position report for the head parked at the stall.
 pub const PARKED: &str = "Recv: X:242.00 Y:-9.00 Z:29.00 E:0.00 Count A:0 B:0 Z:0";
+
+/// Synthetic: a position report for the head parked at the front with the bed
+/// at `z_mm`, in the format of [`RECORDED_STALL`]'s parked lines, for a plan
+/// whose layer height is not the recorded print's.
+#[must_use]
+pub fn parked_at(z_mm: f64) -> String {
+    format!("Recv: X:202.00 Y:-13.00 Z:{z_mm:.2} E:91.75 Count A:19200 B:21841 Z:27636")
+}
 
 /// Recorded from a real PETG print on a Prusa CORE One, as `OctoPrint`
 /// showed the lines the printer sent, in the order they arrived: its

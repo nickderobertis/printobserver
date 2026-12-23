@@ -1284,6 +1284,7 @@ async fn image_shown(
                 made_for: printobserver_core::ImageUse::Look,
                 plan: plan.as_ref(),
                 paused,
+                bed_lowered_mm: None,
             },
             Some(&judged),
         )

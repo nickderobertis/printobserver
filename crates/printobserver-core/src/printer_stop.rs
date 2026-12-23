@@ -542,9 +542,9 @@ impl Supervisor {
     /// What one terminal fact the printer pushed means for the print running
     /// now: an extruder stall is a stop, and so is a pause the firmware asks
     /// for that nobody here asked for. A temperature report and a chamber
-    /// command are the chamber's ([`crate::chamber`]). Every other fact — a
-    /// resume it asks for, a busy line, a position — changes nothing a stop
-    /// holds.
+    /// command are the chamber's ([`crate::chamber`]), and a position the
+    /// bed's ([`crate::bed`]). Every other fact — a resume it asks for, a busy
+    /// line — changes nothing a stop holds.
     ///
     /// # Errors
     ///
@@ -564,7 +564,11 @@ impl Supervisor {
                 }
                 return Ok(());
             }
-            TerminalFact::Busy | TerminalFact::Position(_) => return Ok(()),
+            TerminalFact::Position(position) => {
+                self.note_position(position);
+                return Ok(());
+            }
+            TerminalFact::Busy => return Ok(()),
         };
         let Some(print) = self.running_print().await? else {
             return Ok(());

@@ -872,7 +872,9 @@ impl OneharnessSupervisor {
     /// to that refusal, which `OneHarness` holds to the schema as it held the
     /// first, is the turn's.
     /// Whatever it then answers stands; the supervisor writes down a stop that
-    /// still stopped nothing.
+    /// still stopped nothing. A print the printer holds at its own stop is
+    /// stopped already, and `OctoPrint` may go on saying `Printing` there, so
+    /// its `stop` is taken as answered.
     fn held_to_its_stop(
         &self,
         request: &TurnRequest,
@@ -888,7 +890,11 @@ impl OneharnessSupervisor {
             == Some("stop");
         let printing =
             request.situation.printer_state == Some(printobserver_types::PrinterState::Printing);
-        if !says_stop || !printing || access.asked_to_stop() || reported.result.status != Status::Ok
+        if !says_stop
+            || !printing
+            || access.asked_to_stop()
+            || access.printer_holds_the_print()
+            || reported.result.status != Status::Ok
         {
             return;
         }

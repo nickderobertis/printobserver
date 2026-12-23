@@ -30,6 +30,7 @@ use printobserver_types::serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::installed_detector::{INSTALLERS, template};
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 use crate::world::{OPERATOR, SECRET, committed_skill, operator_verifier, presenting, set};
 
 /// The real slice the scripted instance serves.
@@ -309,7 +310,7 @@ pub(crate) fn scripted_agent(
 struct Lean {
     root: TempDir,
     server: Running,
-    _octoprint: ScriptedOctoPrint,
+    octoprint: ScriptedOctoPrint,
     camera: crate::http_host::Host,
     requests: Arc<Requests>,
     client: reqwest::Client,
@@ -380,7 +381,7 @@ impl Lean {
         Self {
             root,
             server,
-            _octoprint: octoprint,
+            octoprint,
             camera,
             requests,
             client: presenting(OPERATOR),
@@ -467,6 +468,33 @@ impl Lean {
             .expect("the ingress answers")
             .status();
         assert_eq!(status, reqwest::StatusCode::ACCEPTED);
+    }
+
+    /// The extruder stalls and the printer parks at its own screen, while
+    /// `OctoPrint` goes on saying `Printing`, as the firmware's terminal lines
+    /// say; answers once the server has recorded that stop.
+    async fn stalls(&self, print_id: &str) {
+        let deadline = tokio::time::Instant::now() + PATIENCE;
+        while self.octoprint.open_sockets() == 0 {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the push socket opens"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        self.octoprint
+            .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+        while self
+            .history(print_id, "printer_stop_reached")
+            .await
+            .is_empty()
+        {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the server recorded the printer's own stop"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
     }
 
     /// What the harness process of each run was started with and handed, in
@@ -1524,6 +1552,66 @@ async fn a_stop_that_stopped_nothing_is_refused_once_then_written_down() {
         "a stop that paused was written down as stopping nothing"
     );
     paused.server.stop().await;
+}
+
+/// At the printer's own stop, which the server recorded, `OctoPrint` goes on
+/// saying `Printing` while the firmware holds the print at its screen: an
+/// answer of `stop` there, from a turn that asked for no pause, is taken as it
+/// was given — not refused, not written down as stopping nothing — and its
+/// words stand in the print's history for the person. `OctoPrint` is sent no
+/// pause. The refusal still fires while the print truly runs:
+/// [`a_stop_that_stopped_nothing_is_refused_once_then_written_down`].
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_at_the_printers_own_stop_is_taken_without_a_pause() {
+    let held = Lean::open(
+        INSTALLERS[0],
+        3_600,
+        &[answering(
+            "stop",
+            "the printer stopped itself and holds at its screen; the camera view moved",
+        )],
+        &json!([]),
+    )
+    .await;
+    let print_id = held.active().await;
+    held.stalls(&print_id).await;
+    held.alert().await;
+    held.turns_ended(&print_id, 1).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let seen = held.seen();
+    assert_eq!(
+        seen.len(),
+        1,
+        "the stop at the printer's own stop was refused"
+    );
+    assert!(
+        !stdin_of(&seen[0]).contains("an answer stops nothing"),
+        "the run was refused before it answered"
+    );
+    let assessed = held.history(&print_id, "agent_assessment").await;
+    assert_eq!(assessed.len(), 1, "{assessed:?}");
+    let assessment = &assessed[0]["payload"]["assessment"];
+    assert_eq!(assessment["disposition"], "stop", "{assessment}");
+    assert_eq!(
+        assessment["why"],
+        "the printer stopped itself and holds at its screen; the camera view moved",
+        "{assessment}"
+    );
+    assert!(
+        held.history(&print_id, "agent_stop_unacted")
+            .await
+            .is_empty(),
+        "a stop the printer already holds was written down as stopping nothing"
+    );
+    assert!(
+        held.octoprint
+            .job_requests()
+            .iter()
+            .all(|request| request["command"] != "pause"),
+        "OctoPrint was sent a pause: {:?}",
+        held.octoprint.job_requests()
+    );
+    held.server.stop().await;
 }
 
 /// The agent composed from `config` as the server composes it, its harness
