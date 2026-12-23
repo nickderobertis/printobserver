@@ -188,6 +188,8 @@ REPLAYS = {
     ],
     "petg-funnel-stalls-and-hairs": [
         "sound-surface-at-layer-137",
+        "head-parked-bed-lowered-camera-in-place",
+        "camera-knocked-with-the-bed-lowered",
         "hairs-after-a-persons-resume",
         "hairs-denser-than-the-last-check",
     ],

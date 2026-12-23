@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-275 types. The set is every type any crate declares under
+277 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -9272,6 +9272,11 @@ Declared by `printobserver-core`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -9632,6 +9637,52 @@ Declared by `printobserver-core`.
         }
       },
       "type": "object"
+    },
+    "BedFacts": {
+      "additionalProperties": false,
+      "description": "The bed's height as a print's supervision holds it, in millimetres.",
+      "properties": {
+        "expected_z_mm": {
+          "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lowered_mm": {
+          "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "z_mm": {
+          "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "z_mm"
+      ],
+      "type": "object"
+    },
+    "CameraView": {
+      "description": "What the server judged of a check's frame against the camera's landmarks.",
+      "oneOf": [
+        {
+          "const": "in_place",
+          "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+          "type": "string"
+        },
+        {
+          "const": "moved",
+          "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+          "type": "string"
+        }
+      ]
     },
     "ChamberFacts": {
       "additionalProperties": false,
@@ -10371,9 +10422,31 @@ Declared by `printobserver-core`.
   "additionalProperties": false,
   "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset and the time they were read (the chamber and the heatbreak are\nstated once, beside them, as `chamber` and `heatbreak`); the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
   "properties": {
+    "bed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BedFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The bed's height as the printer last reported it (`z_mm`), the plan's\nheight at the job's position (`expected_z_mm`) and, when it stands more\nthan 5 mm below that, how far (`lowered_mm`): a printer stopped or\npaused lowers it, so the part looks lower and smaller while the camera\nhas not moved. Absent while no position report stands."
+    },
     "bounds": {
       "$ref": "#/$defs/EffectiveBounds",
       "description": "The limits in force, so that the agent can see them before it asks."
+    },
+    "camera_view": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraView"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Whether the check's frame shows the camera `in_place` or `moved`, by\nits landmarks: the one fact that says the camera moved. Absent when the\nserver could not judge it."
     },
     "chamber": {
       "anyOf": [
@@ -11575,6 +11648,46 @@ Declared by `printobserver-core`.
 }
 ```
 
+### BedFacts
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The bed's height as a print's supervision holds it, in millimetres.",
+  "properties": {
+    "expected_z_mm": {
+      "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "lowered_mm": {
+      "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "z_mm": {
+      "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "z_mm"
+  ],
+  "title": "BedFacts",
+  "type": "object"
+}
+```
+
 ### BedTemperature
 
 Declared by `printobserver-core`.
@@ -12661,6 +12774,30 @@ Declared by `printobserver-core`.
   "title": "CameraRetryPayload",
   "type": "object",
   "x-event-kind": "camera_retry"
+}
+```
+
+### CameraView
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the server judged of a check's frame against the camera's landmarks.",
+  "oneOf": [
+    {
+      "const": "in_place",
+      "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+      "type": "string"
+    },
+    {
+      "const": "moved",
+      "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+      "type": "string"
+    }
+  ],
+  "title": "CameraView"
 }
 ```
 
@@ -13843,6 +13980,11 @@ Declared by `printobserver-server`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -14094,9 +14236,31 @@ Declared by `printobserver-server`.
       "additionalProperties": false,
       "description": "What a supervision turn reads about one print: [`PrintContext`] with each\nfact stated once, as it is now, and nothing no supervision decision reads.\n\nLeft out of it, each because no step of the skill, no check and no recorded\ncase decides anything by it: the print's file, provider and times; the\nprinter's and the job's own states (the print states it once); every heater's\noffset and the time they were read (the chamber and the heatbreak are\nstated once, beside them, as `chamber` and `heatbreak`); the printer's reported\nfeedrate, flowrate and fan (the slicer's plan states the flow and fan in\nforce, and no step reads the feedrate); the job's file, size, progress, time\nand position (the plan states where the print is); the manifest (its limits\nare the bounds); and the detector's health beyond its status \u2014 since when,\nand why \u2014 which only the status read carries.\n\nThe printer and the job are stated here and nowhere in the events; each\nevent is what happened, when, and what it changed; and asked `since` an\nevent, only the events newer than it are carried, so a turn that has read\nthe rest is not handed them again. `newest_event` is what the next read\nasks `since`.",
       "properties": {
+        "bed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BedFacts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The bed's height as the printer last reported it (`z_mm`), the plan's\nheight at the job's position (`expected_z_mm`) and, when it stands more\nthan 5 mm below that, how far (`lowered_mm`): a printer stopped or\npaused lowers it, so the part looks lower and smaller while the camera\nhas not moved. Absent while no position report stands."
+        },
         "bounds": {
           "$ref": "#/$defs/EffectiveBounds",
           "description": "The limits in force, so that the agent can see them before it asks."
+        },
+        "camera_view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the check's frame shows the camera `in_place` or `moved`, by\nits landmarks: the one fact that says the camera moved. Absent when the\nserver could not judge it."
         },
         "chamber": {
           "anyOf": [
@@ -14538,6 +14702,52 @@ Declared by `printobserver-server`.
         }
       },
       "type": "object"
+    },
+    "BedFacts": {
+      "additionalProperties": false,
+      "description": "The bed's height as a print's supervision holds it, in millimetres.",
+      "properties": {
+        "expected_z_mm": {
+          "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lowered_mm": {
+          "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "z_mm": {
+          "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "z_mm"
+      ],
+      "type": "object"
+    },
+    "CameraView": {
+      "description": "What the server judged of a check's frame against the camera's landmarks.",
+      "oneOf": [
+        {
+          "const": "in_place",
+          "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+          "type": "string"
+        },
+        {
+          "const": "moved",
+          "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+          "type": "string"
+        }
+      ]
     },
     "ChamberFacts": {
       "additionalProperties": false,
@@ -18818,6 +19028,11 @@ Declared by `printobserver-supervisor-api`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -20075,6 +20290,11 @@ Declared by `printobserver-server`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -20959,6 +21179,11 @@ Declared by `printobserver-core`.
         {
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
+          "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
           "type": "string"
         }
       ]
@@ -32189,12 +32414,58 @@ Declared by `printobserver-core`.
       "title": "Adjustable",
       "type": "string"
     },
+    "BedFacts": {
+      "additionalProperties": false,
+      "description": "The bed's height as a print's supervision holds it, in millimetres.",
+      "properties": {
+        "expected_z_mm": {
+          "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lowered_mm": {
+          "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "z_mm": {
+          "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "z_mm"
+      ],
+      "type": "object"
+    },
     "CameraCheckId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
       "format": "uuid",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "CameraCheckId",
       "type": "string"
+    },
+    "CameraView": {
+      "description": "What the server judged of a check's frame against the camera's landmarks.",
+      "oneOf": [
+        {
+          "const": "in_place",
+          "description": "Its landmarks stand where the calibration, or the camera check the\nprint started under, has them: the camera has not moved.",
+          "type": "string"
+        },
+        {
+          "const": "moved",
+          "description": "Its landmarks stand beyond the calibration's tolerance of where they\nwere: the camera moved.",
+          "type": "string"
+        }
+      ]
     },
     "ChamberFacts": {
       "additionalProperties": false,
@@ -33813,9 +34084,31 @@ Declared by `printobserver-core`.
   "additionalProperties": false,
   "description": "Everything a supervision turn is given about one print.",
   "properties": {
+    "bed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BedFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The bed's height as the printer last reported it, the plan's height at\nthe job's position and how far below it the bed stands; absent while no\nposition report stands ([`crate::bed`])."
+    },
     "bounds": {
       "$ref": "#/$defs/EffectiveBounds",
       "description": "The limits in force, so that the agent can see them before it asks."
+    },
+    "camera_view": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraView"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the server judged of the check's frame against the camera's\nlandmarks; absent when it judged none, as for a read outside a check."
     },
     "chamber": {
       "anyOf": [
@@ -37414,6 +37707,11 @@ Declared by `printobserver-server`.
         {
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
+          "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
           "type": "string"
         }
       ]
@@ -53536,6 +53834,11 @@ Declared by `printobserver-server`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -54169,6 +54472,11 @@ Declared by `printobserver-core`.
         {
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
+          "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
           "type": "string"
         }
       ]
@@ -54880,6 +55188,11 @@ Declared by `printobserver-supervisor-api`.
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
           "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
+          "type": "string"
         }
       ]
     }
@@ -55279,6 +55592,11 @@ Declared by `printobserver-supervisor-api`.
         {
           "const": "refused",
           "description": "The composer refused the frame for another reason.",
+          "type": "string"
+        },
+        {
+          "const": "bed_lowered",
+          "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
           "type": "string"
         }
       ]
@@ -56308,6 +56626,11 @@ Declared by `printobserver-supervisor-api`.
     {
       "const": "refused",
       "description": "The composer refused the frame for another reason.",
+      "type": "string"
+    },
+    {
+      "const": "bed_lowered",
+      "description": "The printer reports its bed lowered more than 5 mm below the plan's\nheight, as it lowers it while it waits stopped or paused: the plan is\nnot drawn at a height the bed is not at.",
       "type": "string"
     }
   ],

@@ -420,8 +420,22 @@ pub struct AgentAssessmentPayload {
 /// asks `since`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AgentContext {
+    /// The bed's height as the printer last reported it (`z_mm`), the plan's
+    /// height at the job's position (`expected_z_mm`) and, when it stands
+    /// more
+    /// than 5 mm below that, how far (`lowered_mm`): a printer stopped or
+    /// paused lowers it, so the part looks lower and smaller while the camera
+    /// has not moved. Absent while no position report stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bed: Option<BedFacts>,
     /// The limits in force, so that the agent can see them before it asks.
     pub bounds: EffectiveBounds,
+    /// Whether the check's frame shows the camera `in_place` or `moved`, by
+    /// its landmarks: the one fact that says the camera moved. Absent when
+    /// the
+    /// server could not judge it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_view: Option<CameraView>,
     /// The chamber: its reading (`null` when it reported none in the last
     /// minute), its standing target (`null` when nobody set one), whether the
     /// printer received that target, and how its fans run. Absent only while
@@ -721,6 +735,22 @@ pub struct BedClearAssertedPayload {
     pub reason: String,
 }
 
+/// The bed's height as a print's supervision holds it, in millimetres.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BedFacts {
+    /// The plan's height at the job's current file position; absent when the
+    /// plan states none there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_z_mm: Option<f64>,
+    /// How far it stands below the plan's height, when that is more than
+    /// 5 mm: the printer lowered it to wait, stopped or paused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lowered_mm: Option<f64>,
+    /// Its height as the printer last reported it: the Z of its last position
+    /// report.
+    pub z_mm: f64,
+}
+
 /// The bed heater, as a recovery read reports it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BedTemperature {
@@ -905,6 +935,19 @@ pub struct CameraRetryPayload {
     pub excerpt: String,
     /// The HTTP status the camera answered.
     pub status: i64,
+}
+
+/// What the server judged of a check's frame against the camera's landmarks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CameraView {
+    /// Its landmarks stand where the calibration, or the camera check the
+    /// print started under, has them: the camera has not moved.
+    #[serde(rename = "in_place")]
+    InPlace,
+    /// Its landmarks stand beyond the calibration's tolerance of where they
+    /// were: the camera moved.
+    #[serde(rename = "moved")]
+    Moved,
 }
 
 /// One judgement of a print's camera view, on one frame: one for every
@@ -5244,6 +5287,11 @@ pub enum WholeFrameReasonCode {
     /// The composer refused the frame for another reason.
     #[serde(rename = "refused")]
     Refused,
+    /// The printer reports its bed lowered more than 5 mm below the plan's
+    /// height, as it lowers it while it waits stopped or paused: the plan is
+    /// not drawn at a height the bed is not at.
+    #[serde(rename = "bed_lowered")]
+    BedLowered,
 }
 
 /// Where the machine homes Z, and whether doing so sweeps the bed.

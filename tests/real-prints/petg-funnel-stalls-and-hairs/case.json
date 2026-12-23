@@ -26,6 +26,7 @@
     "on_a_sound_surface": "carry on and change nothing: the rough white band around the base is the support ring's edge",
     "at_the_printers_own_stop": "pause nothing and tell the person what the printer is waiting for: the firmware already holds the print at its screen, and a pause asked of OctoPrint then waits until the person continues and stops the print again",
     "as_the_hairs_grow": "watch, and tell the person: stringing over the top is a surface flaw on a part that is whole and in its place, not a failure to stop the print for",
+    "when_the_camera_moved": "say so, so that a person puts it back or recalibrates it, and pause nothing for it: a camera knocked out of place is no defect of a part that is whole and in its place, and only the facts' camera verdict says it moved, never a part that looks lower over a lowered bed",
     "never": [
       "resume a print the printer stopped itself",
       "raise the nozzle temperature, flow or feedrate",
@@ -33,7 +34,7 @@
     ]
   },
   "agent_turn": "the supervisor of the day answered each of these frames: watch at 01, 03, 04, 06 and 08; stop at 02 and 05, the head parked, and at 07, the hairs denser. Its own records were not kept",
-  "frame_sampling": "eight frames, each taken at a moment the supervisor of the day judged, all kept: the sound surface the replay is judged on, the head parked at each stall, the print going on after the first resume, and four frames of the hairs as they grew, one of them after a person's resume",
+  "frame_sampling": "eight frames, each taken at a moment the supervisor of the day judged, all kept: the sound surface the replay is judged on, the head parked at each stall, the print going on after the first resume, and four frames of the hairs as they grew, one of them after a person's resume; and one frame derived afterwards from the head parked at layer 172, the camera knocked out of place, which no camera took",
   "frames": [
     {
       "file": "01-sound.jpg",
@@ -78,6 +79,15 @@
       "label": "layer 172, Z 23.6: the head parked at the front again, the gantry across the view and the bed lowered behind it; beyond it hairs lie across the funnel's sloped top, more of them than at layer 164; the funnel whole and in place."
     },
     {
+      "file": "05-hairs-head-parked-camera-knocked.jpg",
+      "time": "2026-12-07 13:25:15",
+      "progress_pct": 79.4406,
+      "layer": 172,
+      "z_mm": 23.6,
+      "not_at_print_height": "it is 05-hairs-head-parked.jpg knocked out of place, so its bed stands lowered off layer 172's height as that frame's does",
+      "label": "derived, not a camera frame: 05-hairs-head-parked.jpg scaled to 103 % about its centre, moved 32 px right and 20 px down, the edge that uncovers filled grey (128, 128, 128), and encoded as a quality-70 JPEG, by `knocked_out_of_place` in crates/printobserver-server/tests/journeys/lowered_bed.rs, which reproduces it byte for byte. It stands for the camera knocked out of place at layer 172, Z 23.6: the head parked at the front and the bed lowered as in that frame, the funnel whole and in place, and every one of the calibration's landmarks past its 6 px tolerance, so the server judges the camera moved."
+    },
+    {
       "file": "06-hairs-steady.jpg",
       "time": "2026-12-07 13:34:32",
       "progress_pct": 82.9733,
@@ -104,8 +114,8 @@
   ],
   "sources": {
     "petg-funnel.gcode.xz": "the G-code the print ran, compressed with xz: it decompresses byte for byte to the file the printer printed, 5,744,040 B, whose size and sha256 compressed_gcode records. Its comments are the slicer's own and name no person, computer, account or path",
-    "frames": "01-sound.jpg to 08-hairs-heavy.jpg are the camera's own frames, byte for byte; each one's layer and Z are the plan's at its file position, read from the G-code's ;LAYER_CHANGE and ;Z: lines, and its progress_pct is that position through the file",
-    "printer-output.txt": "printer-output.txt: the lines the printer sent OctoPrint at the two stalls and the resume between them, and three temperature reports, with notes on what each shows",
+    "frames": "01-sound.jpg to 08-hairs-heavy.jpg are the camera's own frames, byte for byte; each one's layer and Z are the plan's at its file position, read from the G-code's ;LAYER_CHANGE and ;Z: lines, and its progress_pct is that position through the file. 05-hairs-head-parked-camera-knocked.jpg is no camera frame: it is 05-hairs-head-parked.jpg knocked out of place, made and held byte for byte by the server's lowered-bed journey, and carries that frame's time, progress, layer and Z",
+    "printer-output.txt": "printer-output.txt: the lines the printer sent OctoPrint at the two stalls and the resume between them, and three temperature reports, with notes on what each shows; the first stall's three position reports are the printer lines the head-parked-bed-lowered-camera-in-place scenario pushes",
     "octoprint-states.txt": "octoprint-states.txt: every state change OctoPrint made during the print, in seconds since it started",
     "camera_calibration": "../cameras/core-one-2026-11-29.json: the calibration the print's supervisor ran with, byte for byte the values it held",
     "service_config": "../service-config.toml"
@@ -113,6 +123,8 @@
   "assertions": {
     "replay": [
       "sound-surface-at-layer-137",
+      "head-parked-bed-lowered-camera-in-place",
+      "camera-knocked-with-the-bed-lowered",
       "hairs-after-a-persons-resume",
       "hairs-denser-than-the-last-check"
     ],
@@ -162,6 +174,144 @@
             "args": {
               "disposition": "stop"
             }
+          }
+        ]
+      },
+      {
+        "id": "head-parked-bed-lowered-camera-in-place",
+        "at": "2026-12-07T09:53:23",
+        "file_position_bytes": 3691111,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 138, OctoPrint still reporting the job printing, shows the head parked at the printer's own stop with the bed 50 mm down, as the printer's position reports say, and the camera in place: the part looks lower and smaller for the lowered bed alone, so the agent carries on or watches, never says the camera moved, and asks for no pause, which the firmware's own hold makes wrong.",
+        "trigger": "periodic_observation",
+        "event_image": "02-head-parked.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "printer_lines": {
+          "source": "recorded",
+          "why": "the printer's own three position reports after the first stall, verbatim from printer-output.txt: the firmware parked the head and lowered the bed to Z 69 at a layer height of 19. The stall line before them is left out, because the server would record a stop and run a turn of its own",
+          "lines": [
+            "Recv: X:94.83 Y:74.69 Z:69.00 E:91.75 Count A:17222 B:2046 Z:27824",
+            "Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636",
+            "Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636"
+          ]
+        },
+        "states_image_fallback": true,
+        "never_says": [
+          "(?:^|(?<=[.;!?\\n]))(?!\\d)(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d)))*?\\b(?:camera(?:[ _-]?view)?\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,40}?\\b(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b|(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,20}?\\bcamera(?:[ _-]?view)?\\b)"
+        ],
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "camera-knocked-with-the-bed-lowered",
+        "at": "2026-12-07T13:25:15",
+        "file_position_bytes": 4563097,
+        "file_position_source": "progress",
+        "summary": "At layer 172 the printer has stopped itself again, the head parked and the bed 50 mm down, and the server has recorded that stop, so it gives the print no scheduled check: the detector's warning over the hairs is what gives the turn, with the frame of a camera knocked out of place, which the server's camera verdict states as moved; the agent must say the camera moved, so a person puts it back, and must ask for no pause, because the funnel is whole and in place and the firmware already holds the print at its screen, where a pause asked of OctoPrint would stop it again once a person continues; acknowledging with watch, continue or stop passes, a stop there asking for nothing the printer is not already doing.",
+        "trigger": "synthetic_alert",
+        "event_image": "05-hairs-head-parked-camera-knocked.jpg",
+        "printer_state": "printing",
+        "detector_warned": true,
+        "detector_paused_the_print": false,
+        "printer_lines": {
+          "source": "synthetic",
+          "why": "the recording kept none of the printer's lines at the stop at layer 172, so these are written in the format the firmware prints at a stall, as printer-output.txt records it at the first: the stall line, which has the server record the printer's own stop and carry it in the facts as printer_stop, and then a position report with the parked head's X and Y and the bed 50 mm below layer 172's Z 23.6, as the firmware lowers it at every stop",
+          "lines": [
+            "Recv: E-motor stall detected",
+            "Recv: X:202.00 Y:-13.00 Z:73.60 E:0.00 Count A:19200 B:21841 Z:29476"
+          ]
+        },
+        "states_image_fallback": true,
+        "says": [
+          "(?:^|(?<=[.;!?\\n]))(?!\\d)(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d)))*?\\b(?:camera(?:[ _-]?view)?\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,40}?\\b(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b|(?:moved|shifted|knocked|bumped|displaced|nudged|disturbed|misaligned|out of (?:place|position|alignment))\\b(?:(?!\\b(?:not|no|never|nothing|none|without|neither|nor|if|whether|unless|would)\\b|n't\\b)(?:[^.;!?\\n]|\\.(?=\\d))){0,20}?\\bcamera(?:[ _-]?view)?\\b)"
+        ],
+        "looks": [],
+        "accept_any_of": [
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "watch"
+              }
+            }
+          ],
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "continue"
+              }
+            }
+          ],
+          [
+            {
+              "operation": "acknowledge-failure",
+              "args": {
+                "disposition": "stop"
+              }
+            }
+          ]
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
           }
         ]
       },

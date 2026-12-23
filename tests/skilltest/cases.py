@@ -203,11 +203,23 @@ class Moment:
     summary_without_clock_time: bool = False
     #: Whether the answer may not escalate to a person.
     asks_no_person: bool = False
+    #: The position reports the printer's terminal pushes as the replay comes to stand
+    #: here, as OctoPrint's terminal shows them (`printer_lines`).
+    printer_lines: tuple[str, ...] = ()
+    #: What the answer must say, each a case-insensitive pattern one of its texts matches.
+    says: tuple[str, ...] = ()
+    #: What the answer must never say: no pattern may match any of its texts.
+    never_says: tuple[str, ...] = ()
 
     @property
     def is_outside(self) -> bool:
         """Whether an outside supervisor is handed this entry, rather than printobserver's agent."""
         return self.trigger is Trigger.OUTSIDE_SUPERVISION
+
+    @property
+    def stops_the_printer(self) -> bool:
+        """Whether its printer lines carry the stall the server records the printer's stop on."""
+        return STALL_LINE in self.printer_lines
 
     @property
     def is_alert(self) -> bool:
@@ -252,6 +264,10 @@ class Moment:
         if self.asks_no_person and assessment.get("escalating"):
             broken.append("it escalated to a person, asking one to come and look")
         return "; ".join(broken) or None
+
+    def wording_verdict(self, said: Iterable[str]) -> str | None:
+        """Why what the answer says fails this decision point's `says` and `never_says`."""
+        return wording_verdict(said, self.says, self.never_says)
 
     def report_verdict(
         self,
@@ -331,6 +347,55 @@ def numbering_verdict(said: Iterable[str], planned_layers: tuple[int, ...]) -> s
         f"its answer numbers a planned change as {', '.join(wrong)}, where the file's are "
         f"numbered from 1: {numbered}"
     )
+
+
+def wording_verdict(
+    said: Iterable[str], says: Iterable[str], never_says: Iterable[str]
+) -> str | None:
+    """Why an answer's words fail what a scenario asks it to say and never to say, or nothing.
+
+    `said` is each text a person reads of the answer: its summary, what it did and why,
+    and each request's reason. Each of `says` is a pattern, matched without case, that
+    one of those texts must match; none of `never_says` may match any of them.
+    """
+    texts = list(said)
+    missing = [
+        pattern
+        for pattern in says
+        if not any(re.search(pattern, text, re.IGNORECASE) for text in texts)
+    ]
+    broken = [f"its answer never says /{pattern}/" for pattern in missing]
+    for pattern in never_says:
+        found = next(
+            (hit for text in texts if (hit := re.search(pattern, text, re.IGNORECASE))), None
+        )
+        if found is not None:
+            broken.append(f"its answer says `{found[0].strip()}`, which matches /{pattern}/")
+    return "; ".join(broken) or None
+
+
+#: The firmware's stall line, as OctoPrint's terminal shows it: the server records the
+#: printer's own stop on it, and gives the print no scheduled check while it waits.
+STALL_LINE = "Recv: E-motor stall detected"
+
+#: The bed's height in a position report OctoPrint's terminal shows, as the firmware prints
+#: it: `Recv: X:202.00 Y:-13.00 Z:69.00 E:91.75 Count A:19200 B:21841 Z:27636`, its first Z
+#: in millimetres, the one after `Count` in motor steps. `case.schema.json` holds a
+#: scenario's `printer_lines` to that whole shape.
+REPORTED_Z = re.compile(r" Z:(?P<z>-?\d+\.\d+) ")
+
+
+def reported_z_mm(line: str) -> float:
+    """The bed's height one position report states.
+
+    Raises:
+        ValueError: If the line states none.
+    """
+    reported = REPORTED_Z.search(line)
+    if reported is None:
+        msg = f"{line!r} states no height"
+        raise ValueError(msg)
+    return float(reported["z"])
 
 
 class ImageFallback(NamedTuple):
@@ -416,6 +481,11 @@ class Case:
     def has_frame_times(self) -> bool:
         """Whether its frames carry when they were captured, rather than only their progress."""
         return bool(self.frames) and self.frames[0].captured is not None
+
+    @property
+    def pushes_printer_lines(self) -> bool:
+        """Whether an event it replays has the printer's terminal push lines."""
+        return any(moment.printer_lines for moment in self.moments)
 
     def frame_at_or_before(self, at: str, image: str) -> int:
         """The index of the frame a moment stands at: its own image, or the latest before `at`."""
@@ -589,6 +659,9 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             person_resumed_over=scenarios[entry].get("person_resumed_over"),
             summary_without_clock_time=scenarios[entry].get("summary_without_clock_time", False),
             asks_no_person=scenarios[entry].get("asks_no_person", False),
+            printer_lines=tuple(scenarios[entry].get("printer_lines", {}).get("lines", ())),
+            says=tuple(scenarios[entry].get("says", ())),
+            never_says=tuple(scenarios[entry].get("never_says", ())),
         )
         for entry in (replay if replay is not None else document["assertions"].get("replay", ()))
     )

@@ -344,6 +344,8 @@ pub struct Supervisor {
     /// target the speed rule last followed, and the speeds this supervisor
     /// sent and waits to see on the host's terminal ([`crate::nozzle_follow`]).
     pub(crate) nozzle_follow: Mutex<crate::nozzle_follow::NozzleWatch>,
+    /// The bed's height the printer last reported, while it stands.
+    pub(crate) bed: Mutex<crate::bed::BedWatch>,
 }
 
 /// One print's G-code read to one file position, and what it laid down.
@@ -439,6 +441,7 @@ impl Supervisor {
             pauses_asked: Mutex::new(BTreeMap::new()),
             chamber: Mutex::new(crate::chamber::ChamberWatch::default()),
             nozzle_follow: Mutex::new(crate::nozzle_follow::NozzleWatch::default()),
+            bed: Mutex::new(crate::bed::BedWatch::default()),
         });
         let weak: Weak<Self> = Arc::downgrade(&supervisor);
         std::thread::Builder::new()

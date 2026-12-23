@@ -44,7 +44,8 @@
 //!
 //! A fetch the camera answered `500` to `599` is made again after
 //! [`CameraRetry::backoff`], up to [`CameraRetry::retries`] more times, each
-//! refusal written down as a [`CameraRetryPayload`] as it happens. Only a
+//! refusal written down as a [`CameraRetryPayload`] as it happens, while the
+//! backoff runs. Only a
 //! fetch whose attempts all ran out is the port failure it always was. Any
 //! other refusal — a `404`, a timeout, a host refusing the connection — is one
 //! a second attempt would not change, and fails the fetch at once.
@@ -61,6 +62,9 @@
 //! camera that will not answer at all is a port failure recorded against the
 //! look, as it always was.
 
+use core::future::{Future as _, poll_fn};
+use core::pin::pin;
+use core::task::Poll;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -286,8 +290,17 @@ impl Supervisor {
         } else {
             None
         };
+        let bed_lowered_mm = self.bed_lowered_at(plan.as_ref());
         Ok(self
-            .answered(event, arrived, printer, job, detector_paused, plan, paused)
+            .answered(
+                event,
+                arrived,
+                printer,
+                job,
+                detector_paused,
+                plan,
+                (paused, bed_lowered_mm),
+            )
             .await)
     }
 
@@ -317,7 +330,7 @@ impl Supervisor {
             .as_ref()
             .is_some_and(|taken| taken.connection == PrinterState::Paused);
         Ok(self
-            .answered(event, Vec::new(), printer, job, false, None, paused)
+            .answered(event, Vec::new(), printer, job, false, None, (paused, None))
             .await)
     }
 
@@ -430,7 +443,7 @@ impl Supervisor {
         job: Option<JobSnapshot>,
         detector_paused: bool,
         plan: Option<crate::check_image::PlanPosition>,
-        paused: bool,
+        (paused, bed_lowered_mm): (bool, Option<f64>),
     ) -> Look {
         let frame = event.image.clone();
         let colour_plan = plan.clone();
@@ -445,6 +458,7 @@ impl Supervisor {
                     plan,
                     true,
                     paused,
+                    bed_lowered_mm,
                 )
                 .await
             }
@@ -669,10 +683,11 @@ impl Supervisor {
         })
     }
 
-    /// Fetch one frame, asking again after [`CameraRetry::backoff`] each time
+    /// Fetch one frame, asking again [`CameraRetry::backoff`] after each time
     /// the camera answers a server error, up to [`CameraRetry::retries`] more
-    /// times — and writing each such answer down, as it happens, before the
-    /// wait.
+    /// times — and writing each such answer down, as it happens, during the
+    /// wait rather than before it, so a slow write does not push the next
+    /// attempt later than the backoff.
     async fn fetch_retrying(
         &self,
         url: &str,
@@ -702,6 +717,11 @@ impl Supervisor {
                 excerpt: excerpt.clone(),
                 backoff_ms: u64::try_from(retry.backoff.as_millis()).unwrap_or(u64::MAX),
             };
+            // The wait starts at the answer, before the record is written: a
+            // first poll starts its timer, so the write runs inside the
+            // backoff rather than ahead of it.
+            let mut wait = pin!(crate::delay::Delay::new(retry.backoff));
+            let started = poll_fn(|context| Poll::Ready(wait.as_mut().poll(context))).await;
             // A record that will not render, or that the store refuses, costs
             // the fetch nothing: the retry is made whether or not it was
             // written down.
@@ -710,7 +730,9 @@ impl Supervisor {
             }
             // A wait the system could not start is no reason to give up the
             // frame: the next attempt is made at once instead.
-            let _ = crate::delay::Delay::new(retry.backoff).await;
+            if started.is_pending() {
+                let _ = wait.await;
+            }
             attempt += 1;
         }
     }

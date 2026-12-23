@@ -506,7 +506,7 @@ impl Supervisor {
         if ended && !concerns_its_end(event.kind()) {
             return Ok(Supervised::Ended);
         }
-        let context = self.gather_context(print, Some(event.id)).await?;
+        let mut context = self.gather_context(print, Some(event.id)).await?;
         let printer_state = context
             .printer
             .as_ref()
@@ -514,10 +514,8 @@ impl Supervisor {
         let terminal = printer_state
             .clone()
             .filter(|state| TERMINAL_STATES.contains(state));
-        let paused = printer_state == Some(PrinterState::Paused);
-        let shown = self
-            .check_image_for(print, arrival, context.job.as_ref(), paused)
-            .await;
+        let shown = self.check_image_for(print, arrival, &context).await;
+        context.camera_view = shown.camera_view;
         let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
         let mut agent = context.for_agent(None);
         agent.bounds = self.agent_bounds_of(&context);
@@ -550,8 +548,12 @@ impl Supervisor {
         // abandoned, because dropping what was opened revokes too.
         let opened = self.open_turn(print.id, image_path.is_some());
         self.forget_acknowledged_by_turn(print.id);
-        let running = situation.printer_state == Some(PrinterState::Printing);
-        let access = self.stop_aware(print.id, opened.access());
+        // A print the printer holds at its own stop is stopped already, though
+        // `OctoPrint` may go on saying `Printing`: a `stop` there asks for no
+        // pause, which would stop it again once a person continues it.
+        let held_by_printer = self.printer_stop_open(print.id);
+        let running = situation.printer_state == Some(PrinterState::Printing) && !held_by_printer;
+        let access = self.stop_aware(print.id, opened.access(), held_by_printer);
         let turn = self
             .agent()
             .run_turn(
@@ -701,8 +703,8 @@ impl Supervisor {
 
     /// The image a check of one arrival is shown, the line saying what it is,
     /// which image it is and why, and when the frame it shows was captured,
-    /// made where the job stood in the print's own file: none when the arrival
-    /// carries no frame.
+    /// made where the job stood in the print's own file, as `context` read the
+    /// printer, its job and its bed: none when the arrival carries no frame.
     ///
     /// A detector's alert whose camera frame was had is shown that frame's
     /// three-panel image; where it was not had or not composed, the detector's
@@ -719,12 +721,17 @@ impl Supervisor {
         &self,
         print: &PrintRecord,
         arrival: &Arrival,
-        job: Option<&JobSnapshot>,
-        paused: bool,
+        context: &PrintContext,
     ) -> CheckShown {
+        let job = context.job.as_ref();
+        let paused = context
+            .printer
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.connection == PrinterState::Paused);
+        let bed = (paused, context.bed.as_ref().and_then(|bed| bed.lowered_mm));
         let plan = self.plan_position(print, job).await;
         let mut shown = self
-            .check_image_at(print, arrival, job, plan.clone(), paused)
+            .check_image_at(print, arrival, job, plan.clone(), bed)
             .await;
         let at_change = arrival
             .event
@@ -788,10 +795,19 @@ impl Supervisor {
     /// reason was told already ([`TOLD_FALLBACK`](crate::check_image::TOLD_FALLBACK)).
     /// The server keeps that account rather than leaving a turn to remember
     /// what an earlier one told the person.
+    ///
+    /// A lowered bed is told at every check it is given to: it is a passing
+    /// state, its depth may differ from one stop to the next, and the frame
+    /// is read under it. Told once, a later stop's check was left without
+    /// it, and the agent, replayed, read hairs on a frame taken 50 mm below
+    /// the plan as grown since frames taken at it and paused the print.
     fn tell_fallback_once(&self, print_id: PrintId, shown: &mut CheckShown) {
         let Some(fallback) = shown.fallback.as_ref() else {
             return;
         };
+        if fallback.code == printobserver_supervisor_api::WholeFrameReasonCode::BedLowered {
+            return;
+        }
         let mut told = self
             .told_fallbacks
             .lock()
@@ -818,7 +834,7 @@ impl Supervisor {
         arrival: &Arrival,
         job: Option<&JobSnapshot>,
         plan: Option<crate::check_image::PlanPosition>,
-        paused: bool,
+        (paused, bed_lowered_mm): (bool, Option<f64>),
     ) -> CheckShown {
         let event = &arrival.event;
         let imageless = CheckShown {
@@ -828,6 +844,10 @@ impl Supervisor {
         let Some(reference) = &event.image else {
             return imageless;
         };
+        // What the camera's own frame says of the camera stands for the check
+        // when the detector's picture is shown instead, which no landmark of
+        // the camera's calibration is judged on.
+        let mut camera_frame_view = None;
         if let AlertCameraFrame::Had { image, captured_at } = &arrival.camera_frame {
             let shown = self
                 .shown_image_of(
@@ -838,8 +858,10 @@ impl Supervisor {
                     plan.clone(),
                     true,
                     paused,
+                    bed_lowered_mm,
                 )
                 .await;
+            camera_frame_view = shown.as_ref().and_then(|shown| shown.camera_view);
             if let Some(shown) = shown.filter(|shown| shown.composite) {
                 self.note_check_frame(print, job, *captured_at);
                 let kind = Some(shown.kind());
@@ -854,6 +876,7 @@ impl Supervisor {
                     earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
                     finding: shown.finding,
+                    camera_view: shown.camera_view,
                 };
             }
         }
@@ -871,6 +894,7 @@ impl Supervisor {
             plan,
             arrival.detection.is_none(),
             paused,
+            bed_lowered_mm,
         )
         .await
         .map_or(imageless, |shown| {
@@ -889,6 +913,7 @@ impl Supervisor {
                 earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
                 finding: shown.finding,
+                camera_view: shown.camera_view.or(camera_frame_view),
             }
         })
     }
@@ -937,11 +962,13 @@ impl Supervisor {
 
     /// A turn's issuer that also says whether the turn asked to stop its print
     /// and whether a pause or cancel was carried out, each forgotten first so
-    /// the turn starts with neither.
+    /// the turn starts with neither, and whether the printer held the print at
+    /// its own stop when the turn began.
     fn stop_aware(
         &self,
         print_id: PrintId,
         inner: std::sync::Arc<dyn printobserver_supervisor_api::TurnAccess>,
+        held_by_printer: bool,
     ) -> std::sync::Arc<StopAware> {
         self.forget_stop_asked(print_id);
         self.forget_stop_carried_out(print_id);
@@ -950,6 +977,7 @@ impl Supervisor {
             print_id,
             stops: std::sync::Arc::clone(&self.stopped_by_turn),
             carried_out: std::sync::Arc::clone(&self.stop_carried_out_by_turn),
+            held_by_printer,
         })
     }
 
@@ -1211,6 +1239,7 @@ impl Supervisor {
         let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
         let (chamber, heatbreak, heat_warnings) = self.chamber_facts(print.id);
         let last_resume = self.last_resume(print, job.as_ref());
+        let bed = self.bed_facts(slicer.as_ref().and_then(|plan| plan.z_mm));
         Ok(PrintContext {
             print: print.clone(),
             printer,
@@ -1227,6 +1256,8 @@ impl Supervisor {
             heatbreak,
             heat_warnings,
             last_resume,
+            bed,
+            camera_view: None,
         })
     }
 
@@ -1447,6 +1478,8 @@ struct StopAware {
     stops: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
     /// The prints whose running turn has had a pause or cancel carried out.
     carried_out: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<PrintId>>>,
+    /// Whether the printer held the print at its own stop when the turn began.
+    held_by_printer: bool,
 }
 
 impl printobserver_supervisor_api::TurnAccess for StopAware {
@@ -1471,6 +1504,10 @@ impl printobserver_supervisor_api::TurnAccess for StopAware {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(&self.print_id)
     }
+
+    fn printer_holds_the_print(&self) -> bool {
+        self.held_by_printer
+    }
 }
 
 /// What a check of one arrival was shown: the image, the line saying what it
@@ -1491,6 +1528,8 @@ struct CheckShown {
     captured_at: Option<Timestamp>,
     /// What the server measured on that frame that the turn is handed first.
     finding: Option<printobserver_supervisor_api::MeasuredFinding>,
+    /// What the frame's landmarks say of the camera, when they were judged.
+    camera_view: Option<crate::bed::CameraView>,
 }
 
 impl CheckShown {

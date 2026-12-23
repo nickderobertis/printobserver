@@ -19,6 +19,7 @@ use printobserver_printer_api::JobSnapshot;
 use printobserver_supervisor_api::{ImageFallback, ImageKind};
 use printobserver_types::{EventBody, EventRecord, ImageRef, PrintId, Timestamp};
 
+use crate::bed::CameraView;
 use crate::gcode_index::GcodeIndex;
 use crate::records::PrintRecord;
 use crate::supervisor::Supervisor;
@@ -60,6 +61,11 @@ pub struct CheckImageRequest<'a> {
     /// Whether the printer reported the print paused as the check began, its
     /// bed moved off the plan's height.
     pub paused: bool,
+    /// How far below the plan's height the printer last reported its bed as
+    /// the check began, when that is more than
+    /// [`LOWERED_OVER_MM`](crate::bed::LOWERED_OVER_MM): the plan is then not
+    /// drawn at a height the bed is not at.
+    pub bed_lowered_mm: Option<f64>,
     /// When the frame was captured.
     pub captured_at: Timestamp,
     /// What the image is for.
@@ -97,6 +103,9 @@ pub struct ShownImage {
     /// the request's print's history in this order. Each names the stored
     /// frame it was made on.
     pub records: Vec<EventBody>,
+    /// What its landmarks say of the camera, when the frame was judged for
+    /// them.
+    pub camera_view: Option<CameraView>,
 }
 
 impl ShownImage {
@@ -111,6 +120,7 @@ impl ShownImage {
             earlier_captured_at: None,
             finding: None,
             records: Vec::new(),
+            camera_view: None,
         }
     }
 
@@ -316,6 +326,7 @@ impl Supervisor {
         plan: Option<PlanPosition>,
         own_camera: bool,
         paused: bool,
+        bed_lowered_mm: Option<f64>,
     ) -> Option<ShownImage> {
         let stored = self.image_path(image).await?;
         let Some(images) = self.check_images.get() else {
@@ -335,6 +346,7 @@ impl Supervisor {
             plan,
             own_camera,
             paused,
+            bed_lowered_mm,
         };
         let mut shown = images.shown_image(&request).unwrap_or_else(|error| {
             let message = format!("its check image could not be made: {error}");

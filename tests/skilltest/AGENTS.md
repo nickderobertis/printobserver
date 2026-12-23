@@ -22,6 +22,13 @@ The rules the real-print suite is held to, and why.
   the change's reach it stands at the change's line for two of the server's polls,
   because the server reads a print carrying on as a job that stood still moving on;
   a check past the reach carries on at once.
+- **A scenario's printer lines are pushed while the turn before holds the print,**
+  over the OctoPrint double's push socket, and the replay goes on only once the
+  server's context states the bed at the last line's Z. Only a case pushing lines
+  accepts the socket, so every other case's server reads its push channel down,
+  as before. A stall line makes the server record the printer's own stop, which
+  gives no scheduled check while it waits: so it goes only on an alert, before a
+  position report, and the replay waits for the stop too and holds the job there.
 - **What a turn did is read from where Claude Code keeps it,** its one result
   document and the session transcript under its configuration directory. A live
   test fails a turn reporting no usage, models or commands, so a move of either

@@ -378,8 +378,20 @@ class AgentContext(TypedDict):
     asks `since`.
     """
 
+    # The bed's height as the printer last reported it (`z_mm`), the plan's
+    # height at the job's position (`expected_z_mm`) and, when it stands
+    # more
+    # than 5 mm below that, how far (`lowered_mm`): a printer stopped or
+    # paused lowers it, so the part looks lower and smaller while the camera
+    # has not moved. Absent while no position report stands.
+    bed: NotRequired[BedFacts | None]
     # The limits in force, so that the agent can see them before it asks.
     bounds: EffectiveBounds
+    # Whether the check's frame shows the camera `in_place` or `moved`, by
+    # its landmarks: the one fact that says the camera moved. Absent when
+    # the
+    # server could not judge it.
+    camera_view: NotRequired[CameraView | None]
     # The chamber: its reading (`null` when it reported none in the last
     # minute), its standing target (`null` when nobody set one), whether the
     # printer received that target, and how its fans run. Absent only while
@@ -678,6 +690,23 @@ class BedClearAssertedPayload(TypedDict):
     reason: str
 
 
+class BedFacts(TypedDict):
+    """`BedFacts`, as the contracts declare it.
+
+    The bed's height as a print's supervision holds it, in millimetres.
+    """
+
+    # The plan's height at the job's current file position; absent when the
+    # plan states none there.
+    expected_z_mm: NotRequired[float | None]
+    # How far it stands below the plan's height, when that is more than
+    # 5 mm: the printer lowered it to wait, stopped or paused.
+    lowered_mm: NotRequired[float | None]
+    # Its height as the printer last reported it: the Z of its last position
+    # report.
+    z_mm: float
+
+
 class BedTemperature(TypedDict):
     """`BedTemperature`, as the contracts declare it.
 
@@ -875,6 +904,10 @@ class CameraRetryPayload(TypedDict):
     excerpt: str
     # The HTTP status the camera answered.
     status: int
+
+
+# What the server judged of a check's frame against the camera's landmarks.
+CameraView: TypeAlias = Literal["in_place", "moved"]
 
 
 class CameraViewJudgedPayload(TypedDict):
@@ -5769,6 +5802,7 @@ WholeFrameReasonCode: TypeAlias = Literal[
     "frame_mismatch",
     "paused",
     "refused",
+    "bed_lowered",
 ]
 
 
@@ -6632,11 +6666,29 @@ SHAPES: dict[str, object] = json.loads(
  "AgentContext": {
   "struct": {
    "fields": {
+    "bed": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "BedFacts"
+      }
+     }
+    },
     "bounds": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "EffectiveBounds"
+     }
+    },
+    "camera_view": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraView"
+      }
      }
     },
     "chamber": {
@@ -7236,6 +7288,39 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "BedFacts": {
+  "struct": {
+   "fields": {
+    "expected_z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "lowered_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "BedTemperature": {
   "struct": {
    "fields": {
@@ -7575,6 +7660,12 @@ SHAPES: dict[str, object] = json.loads(
    "tag_field": "",
    "variants": {}
   }
+ },
+ "CameraView": {
+  "enum": [
+   "in_place",
+   "moved"
+  ]
  },
  "CameraViewJudgedPayload": {
   "struct": {
@@ -15633,7 +15724,8 @@ SHAPES: dict[str, object] = json.loads(
    "calibration_stale",
    "frame_mismatch",
    "paused",
-   "refused"
+   "refused",
+   "bed_lowered"
   ]
  },
  "ZHome": {

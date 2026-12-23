@@ -49,6 +49,7 @@ from cases import (
     instant,
     numbering_verdict,
     read_case,
+    reported_z_mm,
 )
 from jsonschema import Draft202012Validator
 from repo_checks import platforms
@@ -80,6 +81,9 @@ RUN_ALLOWANCE_PER_ENTRY = 3
 POLL_S = 0.5
 #: Longer than one idle compaction of a conversation at its threshold takes.
 COMPACTION_DEADLINE_S = 600
+#: How long the server has to open its push socket and read the printer lines an event
+#: pushes: past the five seconds it waits before reopening a socket that dropped.
+PUSH_DEADLINE_S = 30
 
 #: Set in the server's environment, its looks wait in real time rather than
 #: passing their waits on the replay's clock.
@@ -1117,6 +1121,7 @@ class DecisionPoint:
             ),
         ]
         reasons.append(numbering_verdict(self.said, self.planned_layers))
+        reasons.append(self.moment.wording_verdict(self.said))
         if self.stopped_nothing:
             reasons.append("it answered stop and asked for no pause, so nothing stopped the print")
         looked = looked_after_acting(self.commands)
@@ -1974,6 +1979,7 @@ class Replay:
             return
         upcoming = self.case.moments[following]
         self._pass_the_first_layer(upcoming)
+        self._carry_on_from_the_printers_stop(upcoming)
         resumed = timeline.paused and upcoming.printer_state == "printing"
         if upcoming.person_resumed_over is not None:
             self._person_resumes_over(upcoming.person_resumed_over)
@@ -1988,12 +1994,79 @@ class Replay:
             timeline.exited_from = exited_from
             if upcoming.carries_on_from_a_change:
                 self._wait_at_the_change(upcoming, ended)
+        if upcoming.printer_lines:
+            self._push_the_printers_lines(upcoming)
         if upcoming.resumed_before_s is not None:
             self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
             if resumed:
                 self._let_the_watch_read_it_moved()
             self._deliver_alert(upcoming)
+
+    def _carry_on_from_the_printers_stop(self, upcoming: Moment) -> None:
+        """Let the printer carry on from its own stop before the event after it, as it did.
+
+        An event whose lines stop the printer leaves the server holding that stop, and
+        a later event of the recording shows the print moved on from it: a person
+        continued at the printer. So the job stands part of the way to that event, while
+        the turn that ended still holds the print, until the server's context says the
+        stop has ended, and the event then stands as it always does. A stop the server
+        never ends fails the replay naming the event.
+        """
+        moment = self.timeline.moment
+        if not moment.stops_the_printer or upcoming.stops_the_printer:
+            return
+        start = moment.file_position_bytes
+        position = start + (upcoming.file_position_bytes - start) // 2
+        when = instant(moment.at) + (instant(upcoming.at) - instant(moment.at)) / 2
+        frame = self.case.frame_at_or_before(moment.at, moment.event_image)
+        with self.timeline.lock:
+            self.timeline.pass_at(doubles.Passing(position, frame, when))
+        deadline = time.monotonic() + PUSH_DEADLINE_S
+        while time.monotonic() <= deadline:
+            if self._context().get("printer_stop") is None:
+                return
+            time.sleep(POLL_S / 5)
+        msg = f"the server never ended the printer's stop before {upcoming.id}"
+        raise ReplayError(msg)
+
+    def _push_the_printers_lines(self, moment: Moment) -> None:
+        """Push an event's printer lines, and wait until the server has read them.
+
+        Called while the turn that ended still holds the print, so no check can fire
+        before the server's own context says the bed stands where the last line puts
+        it, and, where a line is the printer's stall, that the printer's own stop
+        waits. A line the server never took fails the replay naming the event, rather
+        than leaving its check to read a bed nobody reported or a stop nobody recorded.
+        """
+        terminal = self.timeline.terminal
+        wanted = len(terminal.sent) + len(moment.printer_lines)
+        z_mm = reported_z_mm(moment.printer_lines[-1])
+        terminal.push(moment.printer_lines)
+        deadline = time.monotonic() + PUSH_DEADLINE_S
+        if not terminal.wait_sent(wanted, PUSH_DEADLINE_S):
+            msg = f"the server opened no push socket for {moment.id}'s printer lines"
+            raise ReplayError(msg)
+        context: dict[str, Any] = {}
+        while time.monotonic() <= deadline:
+            context = self._context()
+            bed = context.get("bed")
+            read = isinstance(bed, dict) and bed.get("z_mm") == z_mm
+            if read and (context.get("printer_stop") is not None or not moment.stops_the_printer):
+                return
+            time.sleep(POLL_S / 5)
+        msg = (
+            f"the server read no bed at Z {z_mm}"
+            f"{' and recorded no stop' if moment.stops_the_printer else ''} off {moment.id}'s "
+            f"printer lines: it has bed {context.get('bed')}, stop {context.get('printer_stop')}"
+        )
+        raise ReplayError(msg)
+
+    def _context(self) -> dict[str, Any]:
+        """The print's context as the server states it now, or nothing where it states none."""
+        answered = json.loads(self._client("context", "--print-id", self._print_id()))
+        context = answered.get("context") if isinstance(answered, dict) else None
+        return context if isinstance(context, dict) else {}
 
     def _let_the_watch_read_it_moved(self) -> None:
         """Stand a job a person resumed at the alert's position until the watch has read it.
@@ -2400,6 +2473,11 @@ class Replay:
         """Feed every event in order, and judge each decision point from the server's record."""
         if self.case.moments[0].is_outside:
             msg = f"{self.case.moments[0].id} is a watch line before printobserver's first verdict"
+            raise ReplayError(msg)
+        if self.case.moments[0].printer_lines:
+            # No turn holds the print before the first event, so nothing keeps its check
+            # from firing before the server has read the lines.
+            msg = f"{self.case.moments[0].id} pushes printer lines before any turn holds the print"
             raise ReplayError(msg)
         if self.case.moments[0].carries_on_from_a_change:
             # The server reads a planned change only once a check has built the print's

@@ -324,8 +324,22 @@ export interface AgentAssessmentPayload {
  * asks `since`.
  */
 export interface AgentContext {
+  /**
+   * The bed's height as the printer last reported it (`z_mm`), the plan's
+   * height at the job's position (`expected_z_mm`) and, when it stands more
+   * than 5 mm below that, how far (`lowered_mm`): a printer stopped or
+   * paused lowers it, so the part looks lower and smaller while the camera
+   * has not moved. Absent while no position report stands.
+   */
+  bed?: BedFacts | null;
   /** The limits in force, so that the agent can see them before it asks. */
   bounds: EffectiveBounds;
+  /**
+   * Whether the check's frame shows the camera `in_place` or `moved`, by
+   * its landmarks: the one fact that says the camera moved. Absent when the
+   * server could not judge it.
+   */
+  camera_view?: CameraView | null;
   /**
    * The chamber: its reading (`null` when it reported none in the last
    * minute), its standing target (`null` when nobody set one), whether the
@@ -600,6 +614,25 @@ export interface BedClearAssertedPayload {
   reason: string;
 }
 
+/** The bed's height as a print's supervision holds it, in millimetres. */
+export interface BedFacts {
+  /**
+   * The plan's height at the job's current file position; absent when the
+   * plan states none there.
+   */
+  expected_z_mm?: number | null;
+  /**
+   * How far it stands below the plan's height, when that is more than
+   * 5 mm: the printer lowered it to wait, stopped or paused.
+   */
+  lowered_mm?: number | null;
+  /**
+   * Its height as the printer last reported it: the Z of its last position
+   * report.
+   */
+  z_mm: number;
+}
+
 /** The bed heater, as a recovery read reports it. */
 export interface BedTemperature {
   /** What it reads, in degrees Celsius, `null` when not reported. */
@@ -765,6 +798,9 @@ export interface CameraRetryPayload {
   /** The HTTP status the camera answered. */
   status: number;
 }
+
+/** What the server judged of a check's frame against the camera's landmarks. */
+export type CameraView = "in_place" | "moved";
 
 /**
  * One judgement of a print's camera view, on one frame: one for every
@@ -3777,7 +3813,8 @@ export type WholeFrameReasonCode =
   | "calibration_stale"
   | "frame_mismatch"
   | "paused"
-  | "refused";
+  | "refused"
+  | "bed_lowered";
 
 /** Where the machine homes Z, and whether doing so sweeps the bed. */
 export interface ZHome {
@@ -4346,11 +4383,29 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
  "AgentContext": {
   "struct": {
    "fields": {
+    "bed": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "BedFacts"
+      }
+     }
+    },
     "bounds": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "EffectiveBounds"
+     }
+    },
+    "camera_view": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "CameraView"
+      }
      }
     },
     "chamber": {
@@ -4950,6 +5005,39 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "BedFacts": {
+  "struct": {
+   "fields": {
+    "expected_z_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "lowered_mm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "z_mm": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "BedTemperature": {
   "struct": {
    "fields": {
@@ -5289,6 +5377,12 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "tag_field": "",
    "variants": {}
   }
+ },
+ "CameraView": {
+  "enum": [
+   "in_place",
+   "moved"
+  ]
  },
  "CameraViewJudgedPayload": {
   "struct": {
@@ -13347,7 +13441,8 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "calibration_stale",
    "frame_mismatch",
    "paused",
-   "refused"
+   "refused",
+   "bed_lowered"
   ]
  },
  "ZHome": {

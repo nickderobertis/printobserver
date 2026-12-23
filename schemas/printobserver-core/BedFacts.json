@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The bed's height as a print's supervision holds it, in millimetres.",
+  "properties": {
+    "expected_z_mm": {
+      "description": "The plan's height at the job's current file position; absent when the\nplan states none there.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "lowered_mm": {
+      "description": "How far it stands below the plan's height, when that is more than\n5 mm: the printer lowered it to wait, stopped or paused.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "z_mm": {
+      "description": "Its height as the printer last reported it: the Z of its last position\nreport.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "z_mm"
+  ],
+  "title": "BedFacts",
+  "type": "object"
+}

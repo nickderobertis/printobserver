@@ -110,6 +110,11 @@ mod lean_checks;
 mod ledger_restarts;
 #[path = "journeys/looking.rs"]
 mod looking;
+// The responder binary this journey runs is built only under the feature this
+// crate's own test target is run with.
+#[cfg(feature = "test-responder")]
+#[path = "journeys/lowered_bed.rs"]
+mod lowered_bed;
 #[path = "journeys/observing.rs"]
 mod observing;
 #[path = "journeys/operating.rs"]

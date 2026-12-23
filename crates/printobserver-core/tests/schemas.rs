@@ -24,10 +24,10 @@ mod schema_files;
 use printobserver_core::store::{EventDraft, HistoryQuery};
 use printobserver_core::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,
-    AgentStopUnactedPayload, BedClearActor, BedClearAssertedPayload, CameraDegradedPayload,
-    CameraLookPayload, CameraRetryPayload, ChamberFacts, ChamberHeatCause,
-    ChamberHeatClearedPayload, ChamberHeatWarningPayload, ChargePendedPayload, DetectorHealth,
-    DetectorHealthChangedPayload, DetectorHealthStatus, DetectorStatus,
+    AgentStopUnactedPayload, BedClearActor, BedClearAssertedPayload, BedFacts,
+    CameraDegradedPayload, CameraLookPayload, CameraRetryPayload, CameraView, ChamberFacts,
+    ChamberHeatCause, ChamberHeatClearedPayload, ChamberHeatWarningPayload, ChargePendedPayload,
+    DetectorHealth, DetectorHealthChangedPayload, DetectorHealthStatus, DetectorStatus,
     FilamentChangePlannedReachedPayload, FilamentChangePlannedResumedPayload,
     FilamentChangeSignalledPayload, FilamentConsumedPayload, FileTallyRebaselinedPayload,
     FrameCause, GcodeIndexedPayload, HeatbreakFacts, HeatedTool, InterventionExpiredPayload,
@@ -185,14 +185,17 @@ fn printer_stop_schemas() -> [(String, Value); 7] {
 }
 
 /// The schemas of what the chamber and the heatbreak read as, beside their two
-/// event kinds, and of what the speed rule answers beside its own.
-fn chamber_schemas() -> [(String, Value); 5] {
+/// event kinds, of what the speed rule answers beside its own, and of what
+/// the bed's height and the camera's verdict read as.
+fn chamber_schemas() -> [(String, Value); 7] {
     [
         (
             "NozzleFollowOutcome.json".to_owned(),
             schema_of::<NozzleFollowOutcome>(),
         ),
         ("NozzleAnswer.json".to_owned(), schema_of::<NozzleAnswer>()),
+        ("BedFacts.json".to_owned(), schema_of::<BedFacts>()),
+        ("CameraView.json".to_owned(), schema_of::<CameraView>()),
         ("ChamberFacts.json".to_owned(), schema_of::<ChamberFacts>()),
         (
             "HeatbreakFacts.json".to_owned(),
@@ -513,7 +516,9 @@ fn the_print_context_carries_exactly_the_stated_fields() {
     assert_eq!(
         wire_fields(&context.schema()),
         vec![
+            field("bed", "BedFacts", false),
             field("bounds", "EffectiveBounds", true),
+            field("camera_view", "CameraView", false),
             field("chamber", "ChamberFacts", false),
             field("detector", "DetectorHealth", false),
             field("heat_warnings", "array:ChamberHeatCause", false),

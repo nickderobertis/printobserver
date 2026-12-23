@@ -991,6 +991,7 @@ impl Supervisor {
                 self.follow_printer_stop(&print, &observed.job).await?;
                 self.follow_file_nozzle(print.id, &observed.job.state)
                     .await?;
+                self.follow_bed(&print, &observed.job);
             }
         }
         Ok(Watched {

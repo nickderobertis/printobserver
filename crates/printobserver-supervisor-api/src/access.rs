@@ -154,6 +154,16 @@ pub trait TurnAccess: Send + Sync {
     fn stop_carried_out(&self) -> bool {
         false
     }
+
+    /// Whether, when this turn began, the printer held its print at its own
+    /// stop, which the server recorded: the firmware has stopped the print
+    /// and waits at its screen, so an answer of
+    /// [`Disposition::Stop`](crate::Disposition::Stop) asks for nothing more,
+    /// and a pause asked of the printer's server would stop the print again
+    /// once a person continues it. `false` when nothing says.
+    fn printer_holds_the_print(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]
