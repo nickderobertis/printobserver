@@ -952,7 +952,7 @@ impl Supervisor {
                 return Ok(IssuedAs::PutBack(sent));
             }
         };
-        // A close is asked of the record it names, which may have ended or may of the record it names, which may have ended or may
+        // A close is asked of the record it names, which may have ended or may
         // not be the newest open one, so it is recorded against that record;
         // every other request binds where the store binds it.
         let actions = &self.stores.actions;
