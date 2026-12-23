@@ -158,6 +158,46 @@ async fn an_expiring_slow_down_puts_both_back() {
     }
 }
 
+/// A slow-down whose `M220` the host's terminal shows only after a minute of
+/// supervision has passed is still printobserver's own: no `not_followed` is
+/// recorded of it, while a speed somebody else sends after it is — whoever
+/// asked for the slow-down.
+///
+/// The wait for that line is one on a real socket, so the minute the clock
+/// steps meanwhile does not end it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_down_shown_late_on_the_terminal_is_still_printobservers_own() {
+    for asker in ASKERS {
+        let bench = Bench::printing(Setup::petg()).await;
+        bench.octoprint.holds_back_commands("M220");
+        speed(&bench, asker, 0.8).await;
+        bench.clock.step(61);
+        bench.octoprint.pushes_logs(&["Send: M220 S80"]);
+        // Pushed lines are read in order, so once the client's speed after it
+        // is recorded, the slow-down's own line has been read.
+        bench.octoprint.sends_every_command();
+        bench.sent_by_a_client("M220 S70");
+        let records = bench.until("nozzle_followed_speed", 2).await;
+        let outcomes: Vec<(&Value, &Value)> = records
+            .iter()
+            .map(|record| {
+                (
+                    &record["payload"]["outcome"],
+                    &record["payload"]["feedrate_factor"],
+                )
+            })
+            .collect();
+        assert_eq!(
+            outcomes,
+            [
+                (&json!("lowered"), &json!(0.8)),
+                (&json!("not_followed"), &json!(0.7)),
+            ],
+            "{asker:?}: {records:?}"
+        );
+    }
+}
+
 /// Going from 60% to 100% sends 250 C first and 100% only once the nozzle
 /// reads 245 C or more, whether asked for or by an expiring slow-down; going
 /// from 100% to 60% sends 60% first, then 240 C.

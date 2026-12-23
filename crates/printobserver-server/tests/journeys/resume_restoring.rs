@@ -536,6 +536,43 @@ async fn a_flow_set_before_the_stop_is_put_back_once_after_every_resume() {
     }
 }
 
+/// A flow the agent set whose `M221` the host's terminal shows only after a
+/// minute of supervision has passed is still printobserver's own: it is put
+/// back as the agent's, while a speed a client sends after it is put back as
+/// the operator's.
+///
+/// The wait for that line is one on a real socket, so the minute the clock
+/// steps meanwhile does not end it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_flow_shown_late_on_the_terminal_is_still_the_agents() {
+    let bench = Bench::printing(Setup {
+        edit: grant_the_agent_more,
+        ..Setup::petg()
+    })
+    .await;
+    bench.octoprint.holds_back_commands("M221");
+    let set = bench
+        .agent("set_flowrate_factor", json!({ "factor": 0.95 }))
+        .await;
+    assert_eq!(decided(&set), "accepted", "{set}");
+    bench.clock.step(61);
+    bench.octoprint.pushes_logs(&["Send: M221 S95"]);
+    // Pushed lines are read in order, so once the client's speed after it is
+    // recorded, the flow's own line has been read.
+    bench.octoprint.sends_every_command();
+    bench.sent_by_a_client("M220 S70");
+    bench.until("nozzle_followed_speed", 1).await;
+
+    let (restored, _, _) = round_trip(&bench, Route::Octoprint).await;
+    let put_back = items(&restored["items"]);
+    for wanted in [
+        expected("flow", percent(95.0), "agent"),
+        expected("speed", percent(70.0), "operator"),
+    ] {
+        assert!(put_back.contains(&wanted), "{wanted:?}: {restored}");
+    }
+}
+
 /// With `OctoPrint`'s push channel down there is no terminal to show a
 /// command going out, so a putting back the host accepted is never recorded
 /// as `sent`: the file's chamber target and fans and a person's flow are each

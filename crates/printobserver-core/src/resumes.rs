@@ -290,6 +290,18 @@ pub(crate) struct PauseMemo {
     resumed: Option<Resumed>,
 }
 
+/// A resume its print's memo already holds as the latest, and that is still
+/// to be written down.
+struct NotedResume {
+    /// The record to write.
+    payload: PrintResumedPayload,
+    /// When it was resumed, on the clock's wall time.
+    at: Timestamp,
+    /// The resume the memo held before it, which it holds again when this one
+    /// cannot be written.
+    earlier: Option<Resumed>,
+}
+
 /// Who resumed a print through this program, by the actor that asked.
 const fn resumed_by(class: ActorClass) -> ResumedBy {
     match class {
@@ -536,24 +548,22 @@ impl Supervisor {
     ) -> Result<(), CoreError> {
         let job = self.read_job().await.ok();
         let now = self.clock().now();
-        let hold = {
+        let by = resumed_by(class);
+        let route = ResumeRoute::Printobserver;
+        let (hold, noted) = {
             let mut memos = self.pause_memos();
             let memo = memos.entry(print.id).or_default();
-            memo.holding
+            let hold = memo
+                .holding
                 .take(Holding::ResumedHere)
-                .unwrap_or_else(|| Hold::new(now))
+                .unwrap_or_else(|| Hold::new(now));
+            let from = hold
+                .stood_at
+                .or_else(|| job.as_ref().and_then(|job| position_of(print, job)));
+            let noted = self.note_resume(memo, by, route, &hold, from, false);
+            (hold, noted)
         };
-        let from = hold
-            .stood_at
-            .or_else(|| job.as_ref().and_then(|job| position_of(print, job)));
-        self.record_resume(
-            print.id,
-            resumed_by(class),
-            ResumeRoute::Printobserver,
-            hold,
-            from,
-        )
-        .await
+        self.record_resume(print.id, by, route, hold, noted).await
     }
 
     /// Record a printer stop's end as the resume of the stop, when nothing
@@ -563,7 +573,7 @@ impl Supervisor {
     ///
     /// The store's own error when the resume could not be recorded.
     pub(crate) async fn note_stop_carried_on(&self, print_id: PrintId) -> Result<(), CoreError> {
-        let hold = {
+        let (hold, noted) = {
             let mut memos = self.pause_memos();
             let Some(memo) = memos.get_mut(&print_id) else {
                 return Ok(());
@@ -574,19 +584,20 @@ impl Supervisor {
             let Some(hold) = memo.holding.take(Holding::Free) else {
                 return Ok(());
             };
-            hold
+            // The job has moved on already.
+            let noted = self.note_resume(
+                memo,
+                ResumedBy::Operator,
+                hold.outside_route(),
+                &hold,
+                None,
+                true,
+            );
+            (hold, noted)
         };
         let route = hold.outside_route();
-        self.record_resume(print_id, ResumedBy::Operator, route, hold, None)
-            .await?;
-        if let Some(resumed) = self
-            .pause_memos()
-            .get_mut(&print_id)
-            .and_then(|memo| memo.resumed.as_mut())
-        {
-            resumed.moved = true;
-        }
-        Ok(())
+        self.record_resume(print_id, ResumedBy::Operator, route, hold, noted)
+            .await
     }
 
     /// A printer stop's end with the print, which no resume follows.
@@ -598,17 +609,22 @@ impl Supervisor {
         }
     }
 
-    /// Write one resume down, and remember it as the print's latest. A hold
-    /// whose resume could not be written is put back, so the next read writes
-    /// it.
-    async fn record_resume(
+    /// Remember one resume as the print's latest, under the same lock that
+    /// ended its hold, and answer the record it is written down as.
+    ///
+    /// Noted any later — once its record is written — the memo would say for
+    /// as long as the write takes that nothing holds the print and nothing
+    /// resumed it, and a scheduled check reading it then would look at a print
+    /// a person resumed a moment ago, before it has had time to move.
+    fn note_resume(
         &self,
-        print_id: PrintId,
+        memo: &mut PauseMemo,
         by: ResumedBy,
         route: ResumeRoute,
-        hold: Hold,
+        hold: &Hold,
         from: Option<u64>,
-    ) -> Result<(), CoreError> {
+        moved: bool,
+    ) -> NotedResume {
         let now = self.clock().now();
         let paused_s = seconds_between(hold.since, now).max(0);
         let payload = PrintResumedPayload {
@@ -616,39 +632,65 @@ impl Supervisor {
             route,
             paused_s,
             resumed_over: hold.over.as_ref().map(|over| over.record.clone()),
-            message: resumed_message(by, route, paused_s, &hold),
+            message: resumed_message(by, route, paused_s, hold),
         };
-        let written = self
-            .stores()
-            .events
-            .append_event(EventDraft {
-                print_id: Some(print_id),
-                source: source_of(by, route),
-                received_at: now,
-                body: EventBody::of(&payload)?,
-                raw: None,
-            })
-            .await;
-        if let Ok(event) = &written {
-            self.owe_put_back(print_id, event.id, route);
-        }
-        let mut memos = self.pause_memos();
-        let memo = memos.entry(print_id).or_default();
-        if let Err(error) = written {
-            if route != ResumeRoute::Printobserver && !matches!(memo.holding, Holding::Held(_)) {
-                memo.holding = Holding::Held(hold);
-            }
-            return Err(error.into());
-        }
-        memo.resumed = Some(Resumed {
+        let earlier = memo.resumed.replace(Resumed {
             by,
-            over: payload.resumed_over,
+            over: payload.resumed_over.clone(),
             at: now,
             since: self.clock().elapsed(),
             from,
-            moved: false,
+            moved,
         });
-        Ok(())
+        NotedResume {
+            payload,
+            at: now,
+            earlier,
+        }
+    }
+
+    /// Write one resume down that [`Self::note_resume`] noted. A resume that
+    /// could not be written is forgotten again and its hold put back, so the
+    /// next read writes it.
+    async fn record_resume(
+        &self,
+        print_id: PrintId,
+        by: ResumedBy,
+        route: ResumeRoute,
+        hold: Hold,
+        noted: NotedResume,
+    ) -> Result<(), CoreError> {
+        let written = match EventBody::of(&noted.payload) {
+            Ok(body) => self
+                .stores()
+                .events
+                .append_event(EventDraft {
+                    print_id: Some(print_id),
+                    source: source_of(by, route),
+                    received_at: noted.at,
+                    body,
+                    raw: None,
+                })
+                .await
+                .map_err(CoreError::from),
+            Err(error) => Err(CoreError::from(error)),
+        };
+        match written {
+            Ok(event) => {
+                self.owe_put_back(print_id, event.id, route);
+                Ok(())
+            }
+            Err(error) => {
+                let mut memos = self.pause_memos();
+                let memo = memos.entry(print_id).or_default();
+                memo.resumed = noted.earlier;
+                if route != ResumeRoute::Printobserver && !matches!(memo.holding, Holding::Held(_))
+                {
+                    memo.holding = Holding::Held(hold);
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Follow one read of the running print's job: note a pause, find it
@@ -697,8 +739,12 @@ impl Supervisor {
                     .holding
                     .hold_mut()
                     .is_some_and(|hold| hold.taken != Taken::Unread && !hold.stop);
-                if ended {
-                    carried_on = memo.holding.take(Holding::Free);
+                if ended && let Some(hold) = memo.holding.take(Holding::Free) {
+                    let route = hold.outside_route();
+                    let from = hold.stood_at;
+                    let noted =
+                        self.note_resume(memo, ResumedBy::Operator, route, &hold, from, false);
+                    carried_on = Some((hold, route, noted));
                     // A pause that never finished ends here, with no read
                     // having found it paused: the agent's no longer holds.
                     memo.by_agent = false;
@@ -717,10 +763,8 @@ impl Supervisor {
             }
             (memo.look_owed, carried_on)
         };
-        if let Some(hold) = carried_on {
-            let route = hold.outside_route();
-            let from = hold.stood_at;
-            self.record_resume(print.id, ResumedBy::Operator, route, hold, from)
+        if let Some((hold, route, noted)) = carried_on {
+            self.record_resume(print.id, ResumedBy::Operator, route, hold, noted)
                 .await?;
         }
         if !owed || self.resume_settling(print, job) {

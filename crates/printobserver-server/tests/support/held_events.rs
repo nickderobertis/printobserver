@@ -5,8 +5,9 @@
 //! Everything else is the durable store's own answer: this stands between the
 //! server and that store, passing every call through, so that a journey can
 //! refuse one print's observation, hold one in flight while an alert arrives
-//! for the same print, or refuse the frame an observation takes — and watch
-//! the running server carry on once the store answers again.
+//! for the same print, hold the next event of one kind in flight and then
+//! write it, or refuse the frame an observation takes — and watch the running
+//! server carry on once the store answers again.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,6 +52,12 @@ pub struct HeldEvents {
     refused_kinds: Mutex<HashSet<String>>,
     /// The event kinds a history read asking for is refused.
     refused_reads: Mutex<HashSet<String>>,
+    /// The kind whose next append is held in flight until let through.
+    holding_kind: Mutex<Option<String>>,
+    /// Signalled when an append of that kind is being held.
+    kind_held: Notify,
+    /// Signalled to let the held append of that kind through.
+    kind_let_through: Notify,
 }
 
 impl HeldEvents {
@@ -68,6 +75,9 @@ impl HeldEvents {
             refusing_images: AtomicBool::new(false),
             refused_kinds: Mutex::new(HashSet::new()),
             refused_reads: Mutex::new(HashSet::new()),
+            holding_kind: Mutex::new(None),
+            kind_held: Notify::new(),
+            kind_let_through: Notify::new(),
         });
         stores.events = Arc::clone(&held) as Arc<dyn EventStore>;
         stores.images = Arc::clone(&held) as Arc<dyn ImageStore>;
@@ -95,6 +105,23 @@ impl HeldEvents {
     pub fn release(&self) {
         self.holding.store(false, Ordering::SeqCst);
         self.released.notify_one();
+    }
+
+    /// Hold the next append of one kind in flight, until
+    /// [`Self::let_through`] writes it.
+    pub fn hold_the_next(&self, kind: &str) {
+        *self.holding_kind.lock().expect("the kind is not poisoned") = Some(kind.to_owned());
+    }
+
+    /// Answer once the append [`Self::hold_the_next`] named is being held.
+    pub async fn holding(&self) {
+        self.kind_held.notified().await;
+    }
+
+    /// Write the append being held, as the durable store writes it — or refuse
+    /// it, when [`Self::refusing_kind`] refuses its kind by now.
+    pub fn let_through(&self) {
+        self.kind_let_through.notify_one();
     }
 
     /// Refuse every append of one kind from now on, or stop refusing them.
@@ -141,6 +168,14 @@ fn event_refusal<T>() -> Result<T, StoreError> {
 }
 
 impl HeldEvents {
+    /// Whether a journey has told this store to refuse this draft's kind.
+    fn refuses(&self, draft: &EventDraft) -> bool {
+        self.refused_kinds
+            .lock()
+            .expect("the set is not poisoned")
+            .contains(draft.kind().as_str())
+    }
+
     /// Pass one append through `write`, unless a journey has told this store
     /// to refuse or hold it.
     fn gated<'a>(
@@ -148,13 +183,26 @@ impl HeldEvents {
         draft: EventDraft,
         write: impl FnOnce(EventDraft) -> BoxFuture<'a, Result<EventRecord, StoreError>> + Send + 'a,
     ) -> BoxFuture<'a, Result<EventRecord, StoreError>> {
-        if self
-            .refused_kinds
-            .lock()
-            .expect("the set is not poisoned")
-            .contains(draft.kind().as_str())
-        {
+        if self.refuses(&draft) {
             return Box::pin(async { event_refusal() });
+        }
+        let held_kind = {
+            let mut holding = self.holding_kind.lock().expect("the kind is not poisoned");
+            let held = holding.as_deref() == Some(draft.kind().as_str());
+            if held {
+                *holding = None;
+            }
+            held
+        };
+        if held_kind {
+            return Box::pin(async move {
+                self.kind_held.notify_one();
+                self.kind_let_through.notified().await;
+                if self.refuses(&draft) {
+                    return event_refusal();
+                }
+                write(draft).await
+            });
         }
         if draft.kind().as_str() != OBSERVATION {
             return write(draft);
