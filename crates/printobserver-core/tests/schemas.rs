@@ -50,9 +50,9 @@ use printobserver_core::{
     PlannedSegment, Rise, SetValue, SlicerPlan,
 };
 use printobserver_core::{
-    HeaterReadiness, NozzleReadiness, PlannedRestore, RestoreOutcome, RestoredItem,
-    RestoredSetting, RestoredSource, RestoredValue, ResumeCheck, ResumeHolder, ResumeNextStep,
-    ResumeReason, ResumeRestoredPayload, StoppedBy,
+    HeaterReadiness, NozzleReadiness, PlannedRestore, RestoreOutcome, Restored, RestoredCelsius,
+    RestoredFans, RestoredItem, RestoredPercent, RestoredShaping, RestoredSource, ResumeCheck,
+    ResumeHolder, ResumeNextStep, ResumeReason, ResumeRestoredPayload, StoppedBy,
 };
 use printobserver_types::contract::{Sample, TypeContract, schema_of};
 use printobserver_types::serde_json::Value;
@@ -216,11 +216,21 @@ fn chamber_schemas() -> [(String, Value); 7] {
 
 /// The schemas of what a resume puts back and of the check before one, beside
 /// the event kind a putting back is recorded as.
-fn resume_restore_schemas() -> [(String, Value); 13] {
+fn resume_restore_schemas() -> [(String, Value); 16] {
     [
+        ("Restored.json".to_owned(), schema_of::<Restored>()),
         (
-            "RestoredValue.json".to_owned(),
-            schema_of::<RestoredValue>(),
+            "RestoredCelsius.json".to_owned(),
+            schema_of::<RestoredCelsius>(),
+        ),
+        (
+            "RestoredPercent.json".to_owned(),
+            schema_of::<RestoredPercent>(),
+        ),
+        ("RestoredFans.json".to_owned(), schema_of::<RestoredFans>()),
+        (
+            "RestoredShaping.json".to_owned(),
+            schema_of::<RestoredShaping>(),
         ),
         ("ResumeCheck.json".to_owned(), schema_of::<ResumeCheck>()),
         (
@@ -243,10 +253,6 @@ fn resume_restore_schemas() -> [(String, Value); 13] {
             schema_of::<PlannedRestore>(),
         ),
         ("RestoredItem.json".to_owned(), schema_of::<RestoredItem>()),
-        (
-            "RestoredSetting.json".to_owned(),
-            schema_of::<RestoredSetting>(),
-        ),
         (
             "RestoredSource.json".to_owned(),
             schema_of::<RestoredSource>(),

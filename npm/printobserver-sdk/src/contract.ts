@@ -2266,20 +2266,29 @@ export interface PlannedChanges {
   waiting: number | null;
 }
 
-/** One item a resume will put back, before it is sent. */
-export interface PlannedRestore {
+/**
+ * What every arm of `PlannedRestore` carries beside its own payload.
+ *
+ * One item a resume will put back, before it is sent.
+ */
+export interface PlannedRestoreCommon {
   /**
    * Why it has that value, in one sentence; absent when its source says
    * it all.
    */
   note?: string | null;
-  /** What it puts back. */
-  setting: RestoredSetting;
   /** Whose value it is. */
   source: RestoredSource;
-  /** The value. */
-  value: RestoredValue;
 }
+
+/** One item a resume will put back, before it is sent. */
+export type PlannedRestore =
+  | (PlannedRestoreCommon & { setting: "chamber_target"; value: RestoredCelsius })
+  | (PlannedRestoreCommon & { setting: "chamber_fans"; value: RestoredFans })
+  | (PlannedRestoreCommon & { setting: "flow"; value: RestoredPercent })
+  | (PlannedRestoreCommon & { setting: "speed"; value: RestoredPercent })
+  | (PlannedRestoreCommon & { setting: "nozzle"; value: RestoredCelsius })
+  | (PlannedRestoreCommon & { setting: "input_shaping"; value: RestoredShaping });
 
 /** One stretch of the print between its planned changes. */
 export interface PlannedSegment {
@@ -3237,8 +3246,21 @@ export type RestoreOutcome =
   | { dropped: { reason: string } }
   | { failed: { reason: string } };
 
-/** One item a resume put back, and what became of it. */
-export interface RestoredItem {
+/** A temperature put back, in degrees Celsius. */
+export interface RestoredCelsius {
+  /** The temperature. */
+  celsius: number;
+}
+
+/** How the chamber's fans are put back to run. */
+export type RestoredFans = "automatic" | { percent: number };
+
+/**
+ * What every arm of `RestoredItem` carries beside its own payload.
+ *
+ * One item a resume put back, and what became of it.
+ */
+export interface RestoredItemCommon {
   /**
    * Why it has that value, in one sentence; absent when its source says
    * it all.
@@ -3246,32 +3268,33 @@ export interface RestoredItem {
   note?: string | null;
   /** What became of it. */
   outcome: RestoreOutcome;
-  /** What it put back. */
-  setting: RestoredSetting;
   /** Whose value it is. */
   source: RestoredSource;
-  /** The value. */
-  value: RestoredValue;
 }
 
-/** What a resume puts back. */
-export type RestoredSetting =
-  | "chamber_target"
-  | "chamber_fans"
-  | "flow"
-  | "speed"
-  | "nozzle"
-  | "input_shaping";
+/** One item a resume put back, and what became of it. */
+export type RestoredItem =
+  | (RestoredItemCommon & { setting: "chamber_target"; value: RestoredCelsius })
+  | (RestoredItemCommon & { setting: "chamber_fans"; value: RestoredFans })
+  | (RestoredItemCommon & { setting: "flow"; value: RestoredPercent })
+  | (RestoredItemCommon & { setting: "speed"; value: RestoredPercent })
+  | (RestoredItemCommon & { setting: "nozzle"; value: RestoredCelsius })
+  | (RestoredItemCommon & { setting: "input_shaping"; value: RestoredShaping });
+
+/** A percentage put back: of the file's own speed or flow. */
+export interface RestoredPercent {
+  /** The percentage. */
+  percent: number;
+}
+
+/** Input shaping put back, as the file set it. */
+export interface RestoredShaping {
+  /** The file's own command. */
+  input_shaping: InputShaping;
+}
 
 /** Whose value is put back. */
 export type RestoredSource = "file" | "operator" | "agent" | "speed_rule";
-
-/** The value put back. */
-export type RestoredValue =
-  | { celsius: number }
-  | { percent: number }
-  | "automatic"
-  | { input_shaping: InputShaping };
 
 /** Whether the active print is ready to resume, and what a resume puts back. */
 export interface ResumeCheck {
@@ -8843,30 +8866,95 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       }
      }
     },
-    "setting": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredSetting"
-     }
-    },
     "source": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "RestoredSource"
      }
-    },
-    "value": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredValue"
-     }
     }
    },
-   "tag_field": "",
-   "variants": {}
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
   }
  },
  "PlannedSegment": {
@@ -11903,6 +11991,40 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    }
   }
  },
+ "RestoredCelsius": {
+  "struct": {
+   "fields": {
+    "celsius": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredFans": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
  "RestoredItem": {
   "struct": {
    "fields": {
@@ -11922,25 +12044,105 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "ref": "RestoreOutcome"
      }
     },
-    "setting": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredSetting"
-     }
-    },
     "source": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "RestoredSource"
      }
+    }
+   },
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
     },
-    "value": {
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
+  }
+ },
+ "RestoredPercent": {
+  "struct": {
+   "fields": {
+    "percent": {
      "paired_with": "",
      "required": true,
      "shape": {
-      "ref": "RestoredValue"
+      "scalar": "number"
      }
     }
    },
@@ -11948,15 +12150,20 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
- "RestoredSetting": {
-  "enum": [
-   "chamber_target",
-   "chamber_fans",
-   "flow",
-   "speed",
-   "nozzle",
-   "input_shaping"
-  ]
+ "RestoredShaping": {
+  "struct": {
+   "fields": {
+    "input_shaping": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "InputShaping"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
  },
  "RestoredSource": {
   "enum": [
@@ -11965,39 +12172,6 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "agent",
    "speed_rule"
   ]
- },
- "RestoredValue": {
-  "union": {
-   "tag_field": "",
-   "variants": {
-    "automatic": {
-     "fields": {},
-     "payload": null,
-     "unit": true
-    },
-    "celsius": {
-     "fields": {},
-     "payload": {
-      "scalar": "number"
-     },
-     "unit": false
-    },
-    "input_shaping": {
-     "fields": {},
-     "payload": {
-      "ref": "InputShaping"
-     },
-     "unit": false
-    },
-    "percent": {
-     "fields": {},
-     "payload": {
-      "scalar": "number"
-     },
-     "unit": false
-    }
-   }
-  }
  },
  "ResumeCheck": {
   "struct": {

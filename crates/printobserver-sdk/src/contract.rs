@@ -2753,12 +2753,54 @@ pub struct PlannedRestore {
     /// it all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    /// What it puts back.
-    pub setting: RestoredSetting,
     /// Whose value it is.
     pub source: RestoredSource,
-    /// The value.
-    pub value: RestoredValue,
+    /// Which arm this is, and what that arm carries. It travels flattened
+    /// into this object, under `setting`.
+    #[serde(flatten)]
+    pub setting: PlannedRestoreSetting,
+}
+
+/// Which arm one `PlannedRestore` is, and what that arm carries.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "setting")]
+pub enum PlannedRestoreSetting {
+    /// The chamber's target.
+    #[serde(rename = "chamber_target")]
+    ChamberTarget {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredCelsius,
+    },
+    /// How the chamber's fans run.
+    #[serde(rename = "chamber_fans")]
+    ChamberFans {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredFans,
+    },
+    /// The flow, as a percentage of the file's own.
+    #[serde(rename = "flow")]
+    Flow {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredPercent,
+    },
+    /// The speed, as a percentage of the file's own.
+    #[serde(rename = "speed")]
+    Speed {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredPercent,
+    },
+    /// Tool 0's nozzle target.
+    #[serde(rename = "nozzle")]
+    Nozzle {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredCelsius,
+    },
+    /// Input shaping.
+    #[serde(rename = "input_shaping")]
+    InputShaping {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredShaping,
+    },
 }
 
 /// One stretch of the print between its planned changes.
@@ -4335,6 +4377,24 @@ pub enum RestoreOutcome {
     },
 }
 
+/// A temperature put back, in degrees Celsius.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RestoredCelsius {
+    /// The temperature.
+    pub celsius: f64,
+}
+
+/// How the chamber's fans are put back to run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RestoredFans {
+    /// Handed back to the firmware.
+    #[serde(rename = "automatic")]
+    Automatic,
+    /// At a percentage of their full speed.
+    #[serde(rename = "percent")]
+    Percent(f64),
+}
+
 /// One item a resume put back, and what became of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoredItem {
@@ -4344,35 +4404,68 @@ pub struct RestoredItem {
     pub note: Option<String>,
     /// What became of it.
     pub outcome: RestoreOutcome,
-    /// What it put back.
-    pub setting: RestoredSetting,
     /// Whose value it is.
     pub source: RestoredSource,
-    /// The value.
-    pub value: RestoredValue,
+    /// Which arm this is, and what that arm carries. It travels flattened
+    /// into this object, under `setting`.
+    #[serde(flatten)]
+    pub setting: RestoredItemSetting,
 }
 
-/// What a resume puts back.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RestoredSetting {
+/// Which arm one `RestoredItem` is, and what that arm carries.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "setting")]
+pub enum RestoredItemSetting {
     /// The chamber's target.
     #[serde(rename = "chamber_target")]
-    ChamberTarget,
+    ChamberTarget {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredCelsius,
+    },
     /// How the chamber's fans run.
     #[serde(rename = "chamber_fans")]
-    ChamberFans,
+    ChamberFans {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredFans,
+    },
     /// The flow, as a percentage of the file's own.
     #[serde(rename = "flow")]
-    Flow,
+    Flow {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredPercent,
+    },
     /// The speed, as a percentage of the file's own.
     #[serde(rename = "speed")]
-    Speed,
+    Speed {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredPercent,
+    },
     /// Tool 0's nozzle target.
     #[serde(rename = "nozzle")]
-    Nozzle,
+    Nozzle {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredCelsius,
+    },
     /// Input shaping.
     #[serde(rename = "input_shaping")]
-    InputShaping,
+    InputShaping {
+        /// One shape of the contracts, which say nothing more about it.
+        value: RestoredShaping,
+    },
+}
+
+/// A percentage put back: of the file's own speed or flow.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RestoredPercent {
+    /// The percentage.
+    pub percent: f64,
+}
+
+/// Input shaping put back, as the file set it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RestoredShaping {
+    /// The file's own command.
+    pub input_shaping: InputShaping,
 }
 
 /// Whose value is put back.
@@ -4391,24 +4484,6 @@ pub enum RestoredSource {
     /// The speed rule, for a nozzle target it gave the speed put back.
     #[serde(rename = "speed_rule")]
     SpeedRule,
-}
-
-/// The value put back.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum RestoredValue {
-    /// A temperature, in degrees Celsius.
-    #[serde(rename = "celsius")]
-    Celsius(f64),
-    /// A percentage: of the file's own speed or flow, or of the fans' full
-    /// speed.
-    #[serde(rename = "percent")]
-    Percent(f64),
-    /// The chamber's fans handed back to the firmware.
-    #[serde(rename = "automatic")]
-    Automatic,
-    /// Input shaping, as the file set it.
-    #[serde(rename = "input_shaping")]
-    InputShaping(InputShaping),
 }
 
 /// Whether the active print is ready to resume, and what a resume puts back.

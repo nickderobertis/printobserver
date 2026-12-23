@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-293 types. The set is every type any crate declares under
+296 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -1384,8 +1384,111 @@ Declared by `printobserver-server`.
       ]
     },
     "PlannedRestore": {
-      "additionalProperties": false,
       "description": "One item a resume will put back, before it is sent.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
       "properties": {
         "note": {
           "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
@@ -1394,22 +1497,12 @@ Declared by `printobserver-server`.
             "null"
           ]
         },
-        "setting": {
-          "$ref": "#/$defs/RestoredSetting",
-          "description": "What it puts back."
-        },
         "source": {
           "$ref": "#/$defs/RestoredSource",
           "description": "Whose value it is."
-        },
-        "value": {
-          "$ref": "#/$defs/RestoredValue",
-          "description": "The value."
         }
       },
       "required": [
-        "setting",
-        "value",
         "source"
       ],
       "type": "object"
@@ -2711,40 +2804,73 @@ Declared by `printobserver-server`.
         }
       ]
     },
-    "RestoredSetting": {
-      "description": "What a resume puts back.",
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
       "oneOf": [
         {
-          "const": "chamber_target",
-          "description": "The chamber's target.",
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
           "type": "string"
         },
         {
-          "const": "chamber_fans",
-          "description": "How the chamber's fans run.",
-          "type": "string"
-        },
-        {
-          "const": "flow",
-          "description": "The flow, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "speed",
-          "description": "The speed, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "nozzle",
-          "description": "Tool 0's nozzle target.",
-          "type": "string"
-        },
-        {
-          "const": "input_shaping",
-          "description": "Input shaping.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
     },
     "RestoredSource": {
       "description": "Whose value is put back.",
@@ -2768,57 +2894,6 @@ Declared by `printobserver-server`.
           "const": "speed_rule",
           "description": "The speed rule, for a nozzle target it gave the speed put back.",
           "type": "string"
-        }
-      ]
-    },
-    "RestoredValue": {
-      "description": "The value put back.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "A temperature, in degrees Celsius.",
-          "properties": {
-            "celsius": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "celsius"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-          "properties": {
-            "percent": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "percent"
-          ],
-          "type": "object"
-        },
-        {
-          "const": "automatic",
-          "description": "The chamber's fans handed back to the firmware.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Input shaping, as the file set it.",
-          "properties": {
-            "input_shaping": {
-              "$ref": "#/$defs/InputShaping"
-            }
-          },
-          "required": [
-            "input_shaping"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -25573,40 +25648,73 @@ Declared by `printobserver-core`.
       },
       "type": "object"
     },
-    "RestoredSetting": {
-      "description": "What a resume puts back.",
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
       "oneOf": [
         {
-          "const": "chamber_target",
-          "description": "The chamber's target.",
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
           "type": "string"
         },
         {
-          "const": "chamber_fans",
-          "description": "How the chamber's fans run.",
-          "type": "string"
-        },
-        {
-          "const": "flow",
-          "description": "The flow, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "speed",
-          "description": "The speed, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "nozzle",
-          "description": "Tool 0's nozzle target.",
-          "type": "string"
-        },
-        {
-          "const": "input_shaping",
-          "description": "Input shaping.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
     },
     "RestoredSource": {
       "description": "Whose value is put back.",
@@ -25633,57 +25741,6 @@ Declared by `printobserver-core`.
         }
       ]
     },
-    "RestoredValue": {
-      "description": "The value put back.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "A temperature, in degrees Celsius.",
-          "properties": {
-            "celsius": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "celsius"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-          "properties": {
-            "percent": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "percent"
-          ],
-          "type": "object"
-        },
-        {
-          "const": "automatic",
-          "description": "The chamber's fans handed back to the firmware.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Input shaping, as the file set it.",
-          "properties": {
-            "input_shaping": {
-              "$ref": "#/$defs/InputShaping"
-            }
-          },
-          "required": [
-            "input_shaping"
-          ],
-          "type": "object"
-        }
-      ]
-    },
     "ShapedAxis": {
       "description": "The axis an input shaping command shapes.",
       "oneOf": [
@@ -25701,8 +25758,111 @@ Declared by `printobserver-core`.
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
   "description": "One item a resume will put back, before it is sent.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
   "properties": {
     "note": {
       "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
@@ -25711,22 +25871,12 @@ Declared by `printobserver-core`.
         "null"
       ]
     },
-    "setting": {
-      "$ref": "#/$defs/RestoredSetting",
-      "description": "What it puts back."
-    },
     "source": {
       "$ref": "#/$defs/RestoredSource",
       "description": "Whose value it is."
-    },
-    "value": {
-      "$ref": "#/$defs/RestoredValue",
-      "description": "The value."
     }
   },
   "required": [
-    "setting",
-    "value",
     "source"
   ],
   "title": "PlannedRestore",
@@ -44351,6 +44501,308 @@ Declared by `printobserver-core`.
 }
 ```
 
+### Restored
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One setting a resume puts back, and its value, whose form is that\nsetting's own: `setting` names it and `value` carries the value.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Restored"
+}
+```
+
+### RestoredCelsius
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A temperature put back, in degrees Celsius.",
+  "properties": {
+    "celsius": {
+      "description": "The temperature.",
+      "format": "double",
+      "type": "number"
+    }
+  },
+  "required": [
+    "celsius"
+  ],
+  "title": "RestoredCelsius",
+  "type": "object"
+}
+```
+
+### RestoredFans
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How the chamber's fans are put back to run.",
+  "oneOf": [
+    {
+      "const": "automatic",
+      "description": "Handed back to the firmware.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "At a percentage of their full speed.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoredFans"
+}
+```
+
 ### RestoredItem
 
 Declared by `printobserver-core`.
@@ -44456,40 +44908,73 @@ Declared by `printobserver-core`.
         }
       ]
     },
-    "RestoredSetting": {
-      "description": "What a resume puts back.",
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
       "oneOf": [
         {
-          "const": "chamber_target",
-          "description": "The chamber's target.",
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
           "type": "string"
         },
         {
-          "const": "chamber_fans",
-          "description": "How the chamber's fans run.",
-          "type": "string"
-        },
-        {
-          "const": "flow",
-          "description": "The flow, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "speed",
-          "description": "The speed, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "nozzle",
-          "description": "Tool 0's nozzle target.",
-          "type": "string"
-        },
-        {
-          "const": "input_shaping",
-          "description": "Input shaping.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
     },
     "RestoredSource": {
       "description": "Whose value is put back.",
@@ -44516,57 +45001,6 @@ Declared by `printobserver-core`.
         }
       ]
     },
-    "RestoredValue": {
-      "description": "The value put back.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "A temperature, in degrees Celsius.",
-          "properties": {
-            "celsius": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "celsius"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-          "properties": {
-            "percent": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "percent"
-          ],
-          "type": "object"
-        },
-        {
-          "const": "automatic",
-          "description": "The chamber's fans handed back to the firmware.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Input shaping, as the file set it.",
-          "properties": {
-            "input_shaping": {
-              "$ref": "#/$defs/InputShaping"
-            }
-          },
-          "required": [
-            "input_shaping"
-          ],
-          "type": "object"
-        }
-      ]
-    },
     "ShapedAxis": {
       "description": "The axis an input shaping command shapes.",
       "oneOf": [
@@ -44584,8 +45018,111 @@ Declared by `printobserver-core`.
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
   "description": "One item a resume put back, and what became of it.",
+  "oneOf": [
+    {
+      "description": "The chamber's target.",
+      "properties": {
+        "setting": {
+          "const": "chamber_target",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "How the chamber's fans run.",
+      "properties": {
+        "setting": {
+          "const": "chamber_fans",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredFans"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The flow, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "flow",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The speed, as a percentage of the file's own.",
+      "properties": {
+        "setting": {
+          "const": "speed",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredPercent"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Tool 0's nozzle target.",
+      "properties": {
+        "setting": {
+          "const": "nozzle",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredCelsius"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Input shaping.",
+      "properties": {
+        "setting": {
+          "const": "input_shaping",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RestoredShaping"
+        }
+      },
+      "required": [
+        "setting",
+        "value"
+      ],
+      "type": "object"
+    }
+  ],
   "properties": {
     "note": {
       "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
@@ -44598,22 +45135,12 @@ Declared by `printobserver-core`.
       "$ref": "#/$defs/RestoreOutcome",
       "description": "What became of it."
     },
-    "setting": {
-      "$ref": "#/$defs/RestoredSetting",
-      "description": "What it put back."
-    },
     "source": {
       "$ref": "#/$defs/RestoredSource",
       "description": "Whose value it is."
-    },
-    "value": {
-      "$ref": "#/$defs/RestoredValue",
-      "description": "The value."
     }
   },
   "required": [
-    "setting",
-    "value",
     "source",
     "outcome"
   ],
@@ -44622,85 +45149,31 @@ Declared by `printobserver-core`.
 }
 ```
 
-### RestoredSetting
+### RestoredPercent
 
 Declared by `printobserver-core`.
 
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "What a resume puts back.",
-  "oneOf": [
-    {
-      "const": "chamber_target",
-      "description": "The chamber's target.",
-      "type": "string"
-    },
-    {
-      "const": "chamber_fans",
-      "description": "How the chamber's fans run.",
-      "type": "string"
-    },
-    {
-      "const": "flow",
-      "description": "The flow, as a percentage of the file's own.",
-      "type": "string"
-    },
-    {
-      "const": "speed",
-      "description": "The speed, as a percentage of the file's own.",
-      "type": "string"
-    },
-    {
-      "const": "nozzle",
-      "description": "Tool 0's nozzle target.",
-      "type": "string"
-    },
-    {
-      "const": "input_shaping",
-      "description": "Input shaping.",
-      "type": "string"
+  "additionalProperties": false,
+  "description": "A percentage put back: of the file's own speed or flow.",
+  "properties": {
+    "percent": {
+      "description": "The percentage.",
+      "format": "double",
+      "type": "number"
     }
+  },
+  "required": [
+    "percent"
   ],
-  "title": "RestoredSetting"
+  "title": "RestoredPercent",
+  "type": "object"
 }
 ```
 
-### RestoredSource
-
-Declared by `printobserver-core`.
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Whose value is put back.",
-  "oneOf": [
-    {
-      "const": "file",
-      "description": "The print's own file.",
-      "type": "string"
-    },
-    {
-      "const": "operator",
-      "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
-      "type": "string"
-    },
-    {
-      "const": "agent",
-      "description": "The supervising agent.",
-      "type": "string"
-    },
-    {
-      "const": "speed_rule",
-      "description": "The speed rule, for a nozzle target it gave the speed put back.",
-      "type": "string"
-    }
-  ],
-  "title": "RestoredSource"
-}
-```
-
-### RestoredValue
+### RestoredShaping
 
 Declared by `printobserver-core`.
 
@@ -44768,56 +45241,53 @@ Declared by `printobserver-core`.
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "The value put back.",
+  "additionalProperties": false,
+  "description": "Input shaping put back, as the file set it.",
+  "properties": {
+    "input_shaping": {
+      "$ref": "#/$defs/InputShaping",
+      "description": "The file's own command."
+    }
+  },
+  "required": [
+    "input_shaping"
+  ],
+  "title": "RestoredShaping",
+  "type": "object"
+}
+```
+
+### RestoredSource
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whose value is put back.",
   "oneOf": [
     {
-      "additionalProperties": false,
-      "description": "A temperature, in degrees Celsius.",
-      "properties": {
-        "celsius": {
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "celsius"
-      ],
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-      "properties": {
-        "percent": {
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "percent"
-      ],
-      "type": "object"
-    },
-    {
-      "const": "automatic",
-      "description": "The chamber's fans handed back to the firmware.",
+      "const": "file",
+      "description": "The print's own file.",
       "type": "string"
     },
     {
-      "additionalProperties": false,
-      "description": "Input shaping, as the file set it.",
-      "properties": {
-        "input_shaping": {
-          "$ref": "#/$defs/InputShaping"
-        }
-      },
-      "required": [
-        "input_shaping"
-      ],
-      "type": "object"
+      "const": "operator",
+      "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+      "type": "string"
+    },
+    {
+      "const": "agent",
+      "description": "The supervising agent.",
+      "type": "string"
+    },
+    {
+      "const": "speed_rule",
+      "description": "The speed rule, for a nozzle target it gave the speed put back.",
+      "type": "string"
     }
   ],
-  "title": "RestoredValue"
+  "title": "RestoredSource"
 }
 ```
 
@@ -44966,8 +45436,111 @@ Declared by `printobserver-core`.
       ]
     },
     "PlannedRestore": {
-      "additionalProperties": false,
       "description": "One item a resume will put back, before it is sent.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
       "properties": {
         "note": {
           "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
@@ -44976,60 +45549,83 @@ Declared by `printobserver-core`.
             "null"
           ]
         },
-        "setting": {
-          "$ref": "#/$defs/RestoredSetting",
-          "description": "What it puts back."
-        },
         "source": {
           "$ref": "#/$defs/RestoredSource",
           "description": "Whose value it is."
-        },
-        "value": {
-          "$ref": "#/$defs/RestoredValue",
-          "description": "The value."
         }
       },
       "required": [
-        "setting",
-        "value",
         "source"
       ],
       "type": "object"
     },
-    "RestoredSetting": {
-      "description": "What a resume puts back.",
+    "RestoredCelsius": {
+      "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
       "oneOf": [
         {
-          "const": "chamber_target",
-          "description": "The chamber's target.",
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
           "type": "string"
         },
         {
-          "const": "chamber_fans",
-          "description": "How the chamber's fans run.",
-          "type": "string"
-        },
-        {
-          "const": "flow",
-          "description": "The flow, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "speed",
-          "description": "The speed, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "nozzle",
-          "description": "Tool 0's nozzle target.",
-          "type": "string"
-        },
-        {
-          "const": "input_shaping",
-          "description": "Input shaping.",
-          "type": "string"
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
     },
     "RestoredSource": {
       "description": "Whose value is put back.",
@@ -45053,57 +45649,6 @@ Declared by `printobserver-core`.
           "const": "speed_rule",
           "description": "The speed rule, for a nozzle target it gave the speed put back.",
           "type": "string"
-        }
-      ]
-    },
-    "RestoredValue": {
-      "description": "The value put back.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "A temperature, in degrees Celsius.",
-          "properties": {
-            "celsius": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "celsius"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-          "properties": {
-            "percent": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "percent"
-          ],
-          "type": "object"
-        },
-        {
-          "const": "automatic",
-          "description": "The chamber's fans handed back to the firmware.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Input shaping, as the file set it.",
-          "properties": {
-            "input_shaping": {
-              "$ref": "#/$defs/InputShaping"
-            }
-          },
-          "required": [
-            "input_shaping"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -45746,9 +46291,151 @@ Declared by `printobserver-core`.
         }
       ]
     },
-    "RestoredItem": {
+    "RestoredCelsius": {
       "additionalProperties": false,
+      "description": "A temperature put back, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "description": "The temperature.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    "RestoredFans": {
+      "description": "How the chamber's fans are put back to run.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "Handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "At a percentage of their full speed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredItem": {
       "description": "One item a resume put back, and what became of it.",
+      "oneOf": [
+        {
+          "description": "The chamber's target.",
+          "properties": {
+            "setting": {
+              "const": "chamber_target",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "How the chamber's fans run.",
+          "properties": {
+            "setting": {
+              "const": "chamber_fans",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredFans"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The flow, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "flow",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The speed, as a percentage of the file's own.",
+          "properties": {
+            "setting": {
+              "const": "speed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredPercent"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tool 0's nozzle target.",
+          "properties": {
+            "setting": {
+              "const": "nozzle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredCelsius"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Input shaping.",
+          "properties": {
+            "setting": {
+              "const": "input_shaping",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/RestoredShaping"
+            }
+          },
+          "required": [
+            "setting",
+            "value"
+          ],
+          "type": "object"
+        }
+      ],
       "properties": {
         "note": {
           "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
@@ -45761,61 +46448,45 @@ Declared by `printobserver-core`.
           "$ref": "#/$defs/RestoreOutcome",
           "description": "What became of it."
         },
-        "setting": {
-          "$ref": "#/$defs/RestoredSetting",
-          "description": "What it put back."
-        },
         "source": {
           "$ref": "#/$defs/RestoredSource",
           "description": "Whose value it is."
-        },
-        "value": {
-          "$ref": "#/$defs/RestoredValue",
-          "description": "The value."
         }
       },
       "required": [
-        "setting",
-        "value",
         "source",
         "outcome"
       ],
       "type": "object"
     },
-    "RestoredSetting": {
-      "description": "What a resume puts back.",
-      "oneOf": [
-        {
-          "const": "chamber_target",
-          "description": "The chamber's target.",
-          "type": "string"
-        },
-        {
-          "const": "chamber_fans",
-          "description": "How the chamber's fans run.",
-          "type": "string"
-        },
-        {
-          "const": "flow",
-          "description": "The flow, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "speed",
-          "description": "The speed, as a percentage of the file's own.",
-          "type": "string"
-        },
-        {
-          "const": "nozzle",
-          "description": "Tool 0's nozzle target.",
-          "type": "string"
-        },
-        {
-          "const": "input_shaping",
-          "description": "Input shaping.",
-          "type": "string"
+    "RestoredPercent": {
+      "additionalProperties": false,
+      "description": "A percentage put back: of the file's own speed or flow.",
+      "properties": {
+        "percent": {
+          "description": "The percentage.",
+          "format": "double",
+          "type": "number"
         }
-      ]
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    "RestoredShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping put back, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping",
+          "description": "The file's own command."
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
     },
     "RestoredSource": {
       "description": "Whose value is put back.",
@@ -45839,57 +46510,6 @@ Declared by `printobserver-core`.
           "const": "speed_rule",
           "description": "The speed rule, for a nozzle target it gave the speed put back.",
           "type": "string"
-        }
-      ]
-    },
-    "RestoredValue": {
-      "description": "The value put back.",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "description": "A temperature, in degrees Celsius.",
-          "properties": {
-            "celsius": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "celsius"
-          ],
-          "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-          "properties": {
-            "percent": {
-              "format": "double",
-              "type": "number"
-            }
-          },
-          "required": [
-            "percent"
-          ],
-          "type": "object"
-        },
-        {
-          "const": "automatic",
-          "description": "The chamber's fans handed back to the firmware.",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "description": "Input shaping, as the file set it.",
-          "properties": {
-            "input_shaping": {
-              "$ref": "#/$defs/InputShaping"
-            }
-          },
-          "required": [
-            "input_shaping"
-          ],
-          "type": "object"
         }
       ]
     },

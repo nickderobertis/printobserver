@@ -61,54 +61,17 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "The value put back.",
-  "oneOf": [
-    {
-      "additionalProperties": false,
-      "description": "A temperature, in degrees Celsius.",
-      "properties": {
-        "celsius": {
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "celsius"
-      ],
-      "type": "object"
-    },
-    {
-      "additionalProperties": false,
-      "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
-      "properties": {
-        "percent": {
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "percent"
-      ],
-      "type": "object"
-    },
-    {
-      "const": "automatic",
-      "description": "The chamber's fans handed back to the firmware.",
-      "type": "string"
-    },
-    {
-      "additionalProperties": false,
-      "description": "Input shaping, as the file set it.",
-      "properties": {
-        "input_shaping": {
-          "$ref": "#/$defs/InputShaping"
-        }
-      },
-      "required": [
-        "input_shaping"
-      ],
-      "type": "object"
+  "additionalProperties": false,
+  "description": "Input shaping put back, as the file set it.",
+  "properties": {
+    "input_shaping": {
+      "$ref": "#/$defs/InputShaping",
+      "description": "The file's own command."
     }
+  },
+  "required": [
+    "input_shaping"
   ],
-  "title": "RestoredValue"
+  "title": "RestoredShaping",
+  "type": "object"
 }

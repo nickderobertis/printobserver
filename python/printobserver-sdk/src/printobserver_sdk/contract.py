@@ -2715,8 +2715,8 @@ class PlannedChanges(TypedDict):
     waiting: int | None
 
 
-class PlannedRestore(TypedDict):
-    """`PlannedRestore`, as the contracts declare it.
+class PlannedRestoreCommon(TypedDict):
+    """What every arm of `PlannedRestore` carries beside its own payload.
 
     One item a resume will put back, before it is sent.
     """
@@ -2724,12 +2724,85 @@ class PlannedRestore(TypedDict):
     # Why it has that value, in one sentence; absent when its source says
     # it all.
     note: NotRequired[str | None]
-    # What it puts back.
-    setting: RestoredSetting
     # Whose value it is.
     source: RestoredSource
-    # The value.
-    value: RestoredValue
+
+
+class PlannedRestoreChamberTarget(PlannedRestoreCommon):
+    """The `chamber_target` arm of `PlannedRestore`.
+
+    The chamber's target.
+    """
+
+    setting: Literal["chamber_target"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class PlannedRestoreChamberFans(PlannedRestoreCommon):
+    """The `chamber_fans` arm of `PlannedRestore`.
+
+    How the chamber's fans run.
+    """
+
+    setting: Literal["chamber_fans"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredFans
+
+
+class PlannedRestoreFlow(PlannedRestoreCommon):
+    """The `flow` arm of `PlannedRestore`.
+
+    The flow, as a percentage of the file's own.
+    """
+
+    setting: Literal["flow"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class PlannedRestoreSpeed(PlannedRestoreCommon):
+    """The `speed` arm of `PlannedRestore`.
+
+    The speed, as a percentage of the file's own.
+    """
+
+    setting: Literal["speed"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class PlannedRestoreNozzle(PlannedRestoreCommon):
+    """The `nozzle` arm of `PlannedRestore`.
+
+    Tool 0's nozzle target.
+    """
+
+    setting: Literal["nozzle"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class PlannedRestoreInputShaping(PlannedRestoreCommon):
+    """The `input_shaping` arm of `PlannedRestore`.
+
+    Input shaping.
+    """
+
+    setting: Literal["input_shaping"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredShaping
+
+
+# PlannedRestore, as the contracts declare it.
+PlannedRestore: TypeAlias = (
+    PlannedRestoreChamberTarget
+    | PlannedRestoreChamberFans
+    | PlannedRestoreFlow
+    | PlannedRestoreSpeed
+    | PlannedRestoreNozzle
+    | PlannedRestoreInputShaping
+)
 
 
 class PlannedSegment(TypedDict):
@@ -4802,8 +4875,31 @@ class RestoreOutcomeFailed(TypedDict):
 RestoreOutcome: TypeAlias = RestoreOutcomeDropped | RestoreOutcomeFailed | Literal["sent"]
 
 
-class RestoredItem(TypedDict):
-    """`RestoredItem`, as the contracts declare it.
+class RestoredCelsius(TypedDict):
+    """`RestoredCelsius`, as the contracts declare it.
+
+    A temperature put back, in degrees Celsius.
+    """
+
+    # The temperature.
+    celsius: float
+
+
+class RestoredFansPercent(TypedDict):
+    """The `percent` arm of `RestoredFans`.
+
+    At a percentage of their full speed.
+    """
+
+    percent: float
+
+
+# How the chamber's fans are put back to run.
+RestoredFans: TypeAlias = RestoredFansPercent | Literal["automatic"]
+
+
+class RestoredItemCommon(TypedDict):
+    """What every arm of `RestoredItem` carries beside its own payload.
 
     One item a resume put back, and what became of it.
     """
@@ -4813,56 +4909,109 @@ class RestoredItem(TypedDict):
     note: NotRequired[str | None]
     # What became of it.
     outcome: RestoreOutcome
-    # What it put back.
-    setting: RestoredSetting
     # Whose value it is.
     source: RestoredSource
-    # The value.
-    value: RestoredValue
 
 
-# What a resume puts back.
-RestoredSetting: TypeAlias = Literal[
-    "chamber_target", "chamber_fans", "flow", "speed", "nozzle", "input_shaping"
-]
+class RestoredItemChamberTarget(RestoredItemCommon):
+    """The `chamber_target` arm of `RestoredItem`.
+
+    The chamber's target.
+    """
+
+    setting: Literal["chamber_target"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class RestoredItemChamberFans(RestoredItemCommon):
+    """The `chamber_fans` arm of `RestoredItem`.
+
+    How the chamber's fans run.
+    """
+
+    setting: Literal["chamber_fans"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredFans
+
+
+class RestoredItemFlow(RestoredItemCommon):
+    """The `flow` arm of `RestoredItem`.
+
+    The flow, as a percentage of the file's own.
+    """
+
+    setting: Literal["flow"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class RestoredItemSpeed(RestoredItemCommon):
+    """The `speed` arm of `RestoredItem`.
+
+    The speed, as a percentage of the file's own.
+    """
+
+    setting: Literal["speed"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredPercent
+
+
+class RestoredItemNozzle(RestoredItemCommon):
+    """The `nozzle` arm of `RestoredItem`.
+
+    Tool 0's nozzle target.
+    """
+
+    setting: Literal["nozzle"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredCelsius
+
+
+class RestoredItemInputShaping(RestoredItemCommon):
+    """The `input_shaping` arm of `RestoredItem`.
+
+    Input shaping.
+    """
+
+    setting: Literal["input_shaping"]
+    # One shape of the contracts, which say nothing more about it.
+    value: RestoredShaping
+
+
+# RestoredItem, as the contracts declare it.
+RestoredItem: TypeAlias = (
+    RestoredItemChamberTarget
+    | RestoredItemChamberFans
+    | RestoredItemFlow
+    | RestoredItemSpeed
+    | RestoredItemNozzle
+    | RestoredItemInputShaping
+)
+
+
+class RestoredPercent(TypedDict):
+    """`RestoredPercent`, as the contracts declare it.
+
+    A percentage put back: of the file's own speed or flow.
+    """
+
+    # The percentage.
+    percent: float
+
+
+class RestoredShaping(TypedDict):
+    """`RestoredShaping`, as the contracts declare it.
+
+    Input shaping put back, as the file set it.
+    """
+
+    # The file's own command.
+    input_shaping: InputShaping
 
 
 # Whose value is put back.
 RestoredSource: TypeAlias = Literal["file", "operator", "agent", "speed_rule"]
-
-
-class RestoredValueCelsius(TypedDict):
-    """The `celsius` arm of `RestoredValue`.
-
-    A temperature, in degrees Celsius.
-    """
-
-    celsius: float
-
-
-class RestoredValuePercent(TypedDict):
-    """The `percent` arm of `RestoredValue`.
-
-    A percentage: of the file's own speed or flow, or of the fans' full
-    speed.
-    """
-
-    percent: float
-
-
-class RestoredValueInputShaping(TypedDict):
-    """The `input_shaping` arm of `RestoredValue`.
-
-    Input shaping, as the file set it.
-    """
-
-    input_shaping: InputShaping
-
-
-# The value put back.
-RestoredValue: TypeAlias = (
-    RestoredValueCelsius | RestoredValuePercent | RestoredValueInputShaping | Literal["automatic"]
-)
 
 
 class ResumeCheck(TypedDict):
@@ -11297,30 +11446,95 @@ SHAPES: dict[str, object] = json.loads(
       }
      }
     },
-    "setting": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredSetting"
-     }
-    },
     "source": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "RestoredSource"
      }
-    },
-    "value": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredValue"
-     }
     }
    },
-   "tag_field": "",
-   "variants": {}
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
   }
  },
  "PlannedSegment": {
@@ -14357,6 +14571,40 @@ SHAPES: dict[str, object] = json.loads(
    }
   }
  },
+ "RestoredCelsius": {
+  "struct": {
+   "fields": {
+    "celsius": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "number"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredFans": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
  "RestoredItem": {
   "struct": {
    "fields": {
@@ -14376,25 +14624,105 @@ SHAPES: dict[str, object] = json.loads(
       "ref": "RestoreOutcome"
      }
     },
-    "setting": {
-     "paired_with": "",
-     "required": true,
-     "shape": {
-      "ref": "RestoredSetting"
-     }
-    },
     "source": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "RestoredSource"
      }
+    }
+   },
+   "tag_field": "setting",
+   "variants": {
+    "chamber_fans": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredFans"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
     },
-    "value": {
+    "chamber_target": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "flow": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredShaping"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredCelsius"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "speed": {
+     "fields": {
+      "value": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "RestoredPercent"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    }
+   }
+  }
+ },
+ "RestoredPercent": {
+  "struct": {
+   "fields": {
+    "percent": {
      "paired_with": "",
      "required": true,
      "shape": {
-      "ref": "RestoredValue"
+      "scalar": "number"
      }
     }
    },
@@ -14402,15 +14730,20 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
- "RestoredSetting": {
-  "enum": [
-   "chamber_target",
-   "chamber_fans",
-   "flow",
-   "speed",
-   "nozzle",
-   "input_shaping"
-  ]
+ "RestoredShaping": {
+  "struct": {
+   "fields": {
+    "input_shaping": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "InputShaping"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
  },
  "RestoredSource": {
   "enum": [
@@ -14419,39 +14752,6 @@ SHAPES: dict[str, object] = json.loads(
    "agent",
    "speed_rule"
   ]
- },
- "RestoredValue": {
-  "union": {
-   "tag_field": "",
-   "variants": {
-    "automatic": {
-     "fields": {},
-     "payload": null,
-     "unit": true
-    },
-    "celsius": {
-     "fields": {},
-     "payload": {
-      "scalar": "number"
-     },
-     "unit": false
-    },
-    "input_shaping": {
-     "fields": {},
-     "payload": {
-      "ref": "InputShaping"
-     },
-     "unit": false
-    },
-    "percent": {
-     "fields": {},
-     "payload": {
-      "scalar": "number"
-     },
-     "unit": false
-    }
-   }
-  }
  },
  "ResumeCheck": {
   "struct": {

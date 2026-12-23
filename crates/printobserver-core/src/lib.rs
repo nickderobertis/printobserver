@@ -182,8 +182,9 @@ pub use records::{
 };
 pub use resume_restore::{
     CHAMBER_READY_OVER_C, HeaterReadiness, LONG_STOP, NozzleReadiness, PlannedRestore,
-    RestoreOutcome, RestoredItem, RestoredSetting, RestoredSource, RestoredValue, ResumeCheck,
-    ResumeHolder, ResumeNextStep, ResumeReason, ResumeRestoredPayload, StoppedBy,
+    RestoreOutcome, Restored, RestoredCelsius, RestoredFans, RestoredItem, RestoredPercent,
+    RestoredSetting, RestoredShaping, RestoredSource, ResumeCheck, ResumeHolder, ResumeNextStep,
+    ResumeReason, ResumeRestoredPayload, StoppedBy,
 };
 pub use scoring::{EVIDENCE_INTERVALS, ScoringProbe, ScoringRead, ScoringReading};
 pub use spools::SpoolCommandOutcome;

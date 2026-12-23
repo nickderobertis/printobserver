@@ -169,32 +169,127 @@ impl Sample for RestoredSource {
     }
 }
 
-/// The value put back.
+/// A temperature put back, in degrees Celsius.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct RestoredCelsius {
+    /// The temperature.
+    pub celsius: f64,
+}
+
+impl Sample for RestoredCelsius {
+    fn sample_full() -> Self {
+        Self { celsius: 245.0 }
+    }
+}
+
+/// A percentage put back: of the file's own speed or flow.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct RestoredPercent {
+    /// The percentage.
+    pub percent: f64,
+}
+
+impl Sample for RestoredPercent {
+    fn sample_full() -> Self {
+        Self { percent: 80.0 }
+    }
+}
+
+/// How the chamber's fans are put back to run.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
 #[schemars(crate = "printobserver_types::schemars")]
-pub enum RestoredValue {
-    /// A temperature, in degrees Celsius.
-    Celsius(f64),
-    /// A percentage: of the file's own speed or flow, or of the fans' full
-    /// speed.
-    Percent(f64),
-    /// The chamber's fans handed back to the firmware.
+pub enum RestoredFans {
+    /// Handed back to the firmware.
     Automatic,
-    /// Input shaping, as the file set it.
-    InputShaping(InputShaping),
+    /// At a percentage of their full speed.
+    Percent(f64),
 }
 
-impl Sample for RestoredValue {
+impl Sample for RestoredFans {
     fn sample_full() -> Self {
         Self::Percent(80.0)
     }
 
     fn sample_alternates() -> Vec<Self> {
+        vec![Self::Automatic]
+    }
+}
+
+/// Input shaping put back, as the file set it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct RestoredShaping {
+    /// The file's own command.
+    pub input_shaping: InputShaping,
+}
+
+impl Sample for RestoredShaping {
+    fn sample_full() -> Self {
+        Self {
+            input_shaping: InputShaping::sample_full(),
+        }
+    }
+}
+
+/// One setting a resume puts back, and its value, whose form is that
+/// setting's own: `setting` names it and `value` carries the value.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(
+    crate = "printobserver_types::serde",
+    tag = "setting",
+    content = "value",
+    rename_all = "snake_case"
+)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum Restored {
+    /// The chamber's target.
+    ChamberTarget(RestoredCelsius),
+    /// How the chamber's fans run.
+    ChamberFans(RestoredFans),
+    /// The flow, as a percentage of the file's own.
+    Flow(RestoredPercent),
+    /// The speed, as a percentage of the file's own.
+    Speed(RestoredPercent),
+    /// Tool 0's nozzle target.
+    Nozzle(RestoredCelsius),
+    /// Input shaping.
+    InputShaping(RestoredShaping),
+}
+
+impl Restored {
+    /// Which setting it puts back.
+    #[must_use]
+    pub const fn setting(&self) -> RestoredSetting {
+        match self {
+            Self::ChamberTarget(_) => RestoredSetting::ChamberTarget,
+            Self::ChamberFans(_) => RestoredSetting::ChamberFans,
+            Self::Flow(_) => RestoredSetting::Flow,
+            Self::Speed(_) => RestoredSetting::Speed,
+            Self::Nozzle(_) => RestoredSetting::Nozzle,
+            Self::InputShaping(_) => RestoredSetting::InputShaping,
+        }
+    }
+}
+
+impl Sample for Restored {
+    fn sample_full() -> Self {
+        Self::Speed(RestoredPercent::sample_full())
+    }
+
+    fn sample_alternates() -> Vec<Self> {
         vec![
-            Self::Celsius(245.0),
-            Self::Automatic,
-            Self::InputShaping(InputShaping::sample_full()),
+            Self::ChamberTarget(RestoredCelsius { celsius: 35.0 }),
+            Self::ChamberFans(RestoredFans::Automatic),
+            Self::ChamberFans(RestoredFans::Percent(80.0)),
+            Self::Flow(RestoredPercent { percent: 95.0 }),
+            Self::Nozzle(RestoredCelsius::sample_full()),
+            Self::InputShaping(RestoredShaping::sample_full()),
         ]
     }
 }
@@ -251,13 +346,13 @@ impl Sample for RestoreOutcome {
 
 /// One item a resume will put back, before it is sent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[serde(crate = "printobserver_types::serde")]
 #[schemars(crate = "printobserver_types::schemars")]
 pub struct PlannedRestore {
-    /// What it puts back.
-    pub setting: RestoredSetting,
-    /// The value.
-    pub value: RestoredValue,
+    /// What it puts back, and the value, flattened into this item's own
+    /// `setting` and `value`.
+    #[serde(flatten)]
+    pub restored: Restored,
     /// Whose value it is.
     pub source: RestoredSource,
     /// Why it has that value, in one sentence; absent when its source says
@@ -269,8 +364,7 @@ pub struct PlannedRestore {
 impl Sample for PlannedRestore {
     fn sample_full() -> Self {
         Self {
-            setting: RestoredSetting::Nozzle,
-            value: RestoredValue::Celsius(240.0),
+            restored: Restored::Nozzle(RestoredCelsius { celsius: 240.0 }),
             source: RestoredSource::SpeedRule,
             note: Some("PETG at 60% speed prints 10 C cooler than the file's 250 C.".to_owned()),
         }
@@ -278,8 +372,7 @@ impl Sample for PlannedRestore {
 
     fn sample_minimal() -> Self {
         Self {
-            setting: RestoredSetting::Flow,
-            value: RestoredValue::Percent(95.0),
+            restored: Restored::Flow(RestoredPercent { percent: 95.0 }),
             source: RestoredSource::Operator,
             note: None,
         }
@@ -288,13 +381,13 @@ impl Sample for PlannedRestore {
 
 /// One item a resume put back, and what became of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[serde(crate = "printobserver_types::serde")]
 #[schemars(crate = "printobserver_types::schemars")]
 pub struct RestoredItem {
-    /// What it put back.
-    pub setting: RestoredSetting,
-    /// The value.
-    pub value: RestoredValue,
+    /// What it put back, and the value, flattened into this item's own
+    /// `setting` and `value`.
+    #[serde(flatten)]
+    pub restored: Restored,
     /// Whose value it is.
     pub source: RestoredSource,
     /// What became of it.
@@ -309,8 +402,7 @@ impl Sample for RestoredItem {
     fn sample_full() -> Self {
         let planned = PlannedRestore::sample_full();
         Self {
-            setting: planned.setting,
-            value: planned.value,
+            restored: planned.restored,
             source: planned.source,
             outcome: RestoreOutcome::Sent,
             note: planned.note,
@@ -320,8 +412,7 @@ impl Sample for RestoredItem {
     fn sample_minimal() -> Self {
         let planned = PlannedRestore::sample_minimal();
         Self {
-            setting: planned.setting,
-            value: planned.value,
+            restored: planned.restored,
             source: planned.source,
             outcome: RestoreOutcome::Sent,
             note: None,
@@ -794,13 +885,14 @@ fn degrees(celsius: f64) -> String {
 
 /// One item, as a message lists it.
 fn item_words(item: &PlannedRestore) -> String {
-    let value = match &item.value {
-        RestoredValue::Celsius(celsius) => degrees(*celsius),
-        RestoredValue::Percent(percent) => format!("{percent:.0}%"),
-        RestoredValue::Automatic => "automatic".to_owned(),
-        RestoredValue::InputShaping(shaping) => shaping_words(shaping),
+    let value = match &item.restored {
+        Restored::ChamberTarget(value) | Restored::Nozzle(value) => degrees(value.celsius),
+        Restored::Flow(value) | Restored::Speed(value) => format!("{:.0}%", value.percent),
+        Restored::ChamberFans(RestoredFans::Percent(percent)) => format!("{percent:.0}%"),
+        Restored::ChamberFans(RestoredFans::Automatic) => "automatic".to_owned(),
+        Restored::InputShaping(value) => shaping_words(&value.input_shaping),
     };
-    let what = match item.setting {
+    let what = match item.restored.setting() {
         RestoredSetting::ChamberTarget => "the chamber target at",
         RestoredSetting::ChamberFans => "the chamber fans at",
         RestoredSetting::Flow => "the flow at",
@@ -982,8 +1074,7 @@ impl Supervisor {
             plan.steps.push(Step {
                 send: PutBack::Flow(percent),
                 item: PlannedRestore {
-                    setting: RestoredSetting::Flow,
-                    value: RestoredValue::Percent(percent),
+                    restored: Restored::Flow(RestoredPercent { percent }),
                     source: source_of(origin),
                     note: None,
                 },
@@ -1001,8 +1092,7 @@ impl Supervisor {
             let speed_step = Step {
                 send: PutBack::Speed(percent),
                 item: PlannedRestore {
-                    setting: RestoredSetting::Speed,
-                    value: RestoredValue::Percent(percent),
+                    restored: Restored::Speed(RestoredPercent { percent }),
                     source: source_of(origin),
                     note: None,
                 },
@@ -1033,8 +1123,9 @@ impl Supervisor {
             plan.steps.push(Step {
                 send: PutBack::Nozzle(entry.value),
                 item: PlannedRestore {
-                    setting: RestoredSetting::Nozzle,
-                    value: RestoredValue::Celsius(entry.value),
+                    restored: Restored::Nozzle(RestoredCelsius {
+                        celsius: entry.value,
+                    }),
                     source: source_of(entry.origin),
                     note: None,
                 },
@@ -1048,8 +1139,9 @@ impl Supervisor {
                 plan.steps.push(Step {
                     send: PutBack::InputShaping(shaping),
                     item: PlannedRestore {
-                        setting: RestoredSetting::InputShaping,
-                        value: RestoredValue::InputShaping(shaping),
+                        restored: Restored::InputShaping(RestoredShaping {
+                            input_shaping: shaping,
+                        }),
                         source: RestoredSource::File,
                         note: None,
                     },
@@ -1119,8 +1211,7 @@ impl Supervisor {
         let step = |value: f64, source: RestoredSource, note: Option<String>| Step {
             send: PutBack::Nozzle(value),
             item: PlannedRestore {
-                setting: RestoredSetting::Nozzle,
-                value: RestoredValue::Celsius(value),
+                restored: Restored::Nozzle(RestoredCelsius { celsius: value }),
                 source,
                 note,
             },
@@ -1204,8 +1295,7 @@ impl Supervisor {
         let target = put_back.target.map(|(target_c, origin)| Step {
             send: PutBack::ChamberTarget(target_c),
             item: PlannedRestore {
-                setting: RestoredSetting::ChamberTarget,
-                value: RestoredValue::Celsius(target_c),
+                restored: Restored::ChamberTarget(RestoredCelsius { celsius: target_c }),
                 source: source_of(origin),
                 note: None,
             },
@@ -1214,11 +1304,10 @@ impl Supervisor {
         let fans = Step {
             send: PutBack::ChamberFans(mode),
             item: PlannedRestore {
-                setting: RestoredSetting::ChamberFans,
-                value: match mode {
-                    ChamberFanMode::Automatic => RestoredValue::Automatic,
-                    ChamberFanMode::Percent { percent } => RestoredValue::Percent(percent),
-                },
+                restored: Restored::ChamberFans(match mode {
+                    ChamberFanMode::Automatic => RestoredFans::Automatic,
+                    ChamberFanMode::Percent { percent } => RestoredFans::Percent(percent),
+                }),
                 source: source_of(origin),
                 note: None,
             },
@@ -1648,8 +1737,7 @@ impl Supervisor {
                 }
             };
             items.push(RestoredItem {
-                setting: step.item.setting,
-                value: step.item.value,
+                restored: step.item.restored,
                 source: step.item.source,
                 outcome,
                 note: step.item.note.clone(),
@@ -1668,7 +1756,10 @@ impl Supervisor {
                     Adjustable::ToolTarget { tool: 0 } => Some(RestoredSetting::Nozzle),
                     _ => None,
                 };
-                let outcome = match items.iter().find(|item| Some(item.setting) == setting) {
+                let outcome = match items
+                    .iter()
+                    .find(|item| Some(item.restored.setting()) == setting)
+                {
                     Some(item) => match item.outcome.reason() {
                         None => InterventionOutcome::Restored,
                         Some(reason) => InterventionOutcome::RestoreFailed {
@@ -1778,8 +1869,7 @@ fn restored_message(
     restarted: bool,
 ) -> String {
     let as_planned = |item: &RestoredItem| PlannedRestore {
-        setting: item.setting,
-        value: item.value,
+        restored: item.restored,
         source: item.source,
         note: item.note.clone(),
     };
@@ -1818,14 +1908,14 @@ fn restored_message(
             capitalised(&item_words(&as_planned(item))),
             reason.trim_end_matches('.')
         );
-        if item.setting == RestoredSetting::ChamberTarget {
+        if item.restored.setting() == RestoredSetting::ChamberTarget {
             let _ = write!(message, " {}", crate::chamber::resend_steps(print_id));
         }
     }
     let reached = |setting: RestoredSetting| {
         items
             .iter()
-            .find(|item| item.setting == setting)
+            .find(|item| item.restored.setting() == setting)
             .map(|item| item.outcome == RestoreOutcome::Sent)
     };
     if let (Some(speed), Some(nozzle_sent)) = (
