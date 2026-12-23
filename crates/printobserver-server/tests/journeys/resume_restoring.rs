@@ -20,6 +20,7 @@
 
 use std::time::Duration;
 
+use printobserver_core::NOZZLE_HEAT_WAIT;
 use printobserver_octoprint::standin::HeatOrSpeed;
 use printobserver_types::serde_json::{Value, json};
 
@@ -1008,7 +1009,7 @@ async fn a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold()
             if case == "heats" {
                 bench.octoprint.tools_read(246.0);
             } else {
-                bench.clock.step(121);
+                clock_runs_until_restored(&bench, restored_before + 1).await;
             }
         }
         let restored =
@@ -1027,6 +1028,23 @@ async fn a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold()
             &restored,
             &bench.octoprint.heat_and_speed()[stood.1..],
         );
+    }
+}
+
+/// Let the clock run a second at a time, as it does at a printer, until
+/// `count` `resume_restored` are recorded. The putting back starts its wait
+/// for the nozzle only once its terminal has shown the nozzle target going
+/// out, which is no moment this journey sees; one jump of the clock taken
+/// before then would leave that wait measuring from after it, so time keeps
+/// passing instead, and the wait runs out two minutes after it began.
+async fn clock_runs_until_restored(bench: &Bench, count: usize) {
+    // The wait's own two minutes, and as long again for it to begin.
+    for _ in 0..2 * NOZZLE_HEAT_WAIT.as_secs() {
+        if bench.events("resume_restored").await.len() >= count {
+            return;
+        }
+        bench.clock.step(1);
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 
