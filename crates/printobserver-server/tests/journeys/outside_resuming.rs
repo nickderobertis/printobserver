@@ -556,6 +556,67 @@ async fn a_resume_being_written_down_holds_every_check() {
     }
 }
 
+/// The pause the print's latest resume was over, as its context states it.
+async fn last_resumed_over(bench: &Bench) -> Value {
+    let context = bench
+        .get(&format!("/prints/{}/context", bench.print_id))
+        .await;
+    context["context"]["last_resume"]["resumed_over"]["event_id"].clone()
+}
+
+/// A resume the store refused to write down is not the print's latest: its
+/// context names the resume before it again, and the pause it would have
+/// ended still holds the print. The next resume is then written once, over
+/// that same pause.
+///
+/// The printer pauses again while the write is still in flight, so nothing
+/// resumes the print between the refusal and what is read after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resume_the_store_refused_leaves_the_one_before_it_and_its_pause() {
+    let bench = Bench::printing(UNREACHED).await;
+    let first = the_agent_pauses(&bench).await;
+    resumed_in_octoprint(&bench).await;
+    bench.until("print_resumed", 1).await;
+    assert_eq!(last_resumed_over(&bench).await, first["id"]);
+
+    let second = the_agent_pauses(&bench).await;
+    assert_ne!(second["id"], first["id"]);
+    bench.held.hold_the_next("print_resumed");
+    bench.state("Printing");
+    tokio::time::timeout(PATIENCE, bench.held.holding())
+        .await
+        .expect("the watch began writing the resume down");
+    bench.state("Paused");
+    bench.held.refusing_kind("print_resumed", true);
+    bench.held.let_through();
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let over = last_resumed_over(&bench).await;
+        if over == first["id"] {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the resume never written down is still the print's latest, over {over}"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(bench.events("print_resumed").await.len(), 1);
+
+    bench.held.refusing_kind("print_resumed", false);
+    bench.state("Printing");
+    bench.until("print_resumed", 2).await;
+    bench.polled(4).await;
+    let resumed = bench.events("print_resumed").await;
+    assert_eq!(resumed.len(), 2, "{resumed:#?}");
+    assert_eq!(
+        resumed[1]["payload"]["resumed_over"],
+        json!({ "reason": AGENT_REASON, "event_id": second["id"] }),
+        "{resumed:#?}"
+    );
+    assert_eq!(last_resumed_over(&bench).await, second["id"]);
+}
+
 /// A printer finishing its move as the agent's pause is sent goes on
 /// printing for a while, and a scheduled check may read it so; once it reports
 /// the pause taken, that check has ended nothing, and the agent's pause holds

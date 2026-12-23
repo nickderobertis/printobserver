@@ -118,7 +118,8 @@ impl HeldEvents {
         self.kind_held.notified().await;
     }
 
-    /// Write the append being held, as the durable store writes it.
+    /// Write the append being held, as the durable store writes it — or refuse
+    /// it, when [`Self::refusing_kind`] refuses its kind by now.
     pub fn let_through(&self) {
         self.kind_let_through.notify_one();
     }
@@ -167,6 +168,14 @@ fn event_refusal<T>() -> Result<T, StoreError> {
 }
 
 impl HeldEvents {
+    /// Whether a journey has told this store to refuse this draft's kind.
+    fn refuses(&self, draft: &EventDraft) -> bool {
+        self.refused_kinds
+            .lock()
+            .expect("the set is not poisoned")
+            .contains(draft.kind().as_str())
+    }
+
     /// Pass one append through `write`, unless a journey has told this store
     /// to refuse or hold it.
     fn gated<'a>(
@@ -174,12 +183,7 @@ impl HeldEvents {
         draft: EventDraft,
         write: impl FnOnce(EventDraft) -> BoxFuture<'a, Result<EventRecord, StoreError>> + Send + 'a,
     ) -> BoxFuture<'a, Result<EventRecord, StoreError>> {
-        if self
-            .refused_kinds
-            .lock()
-            .expect("the set is not poisoned")
-            .contains(draft.kind().as_str())
-        {
+        if self.refuses(&draft) {
             return Box::pin(async { event_refusal() });
         }
         let held_kind = {
@@ -194,6 +198,9 @@ impl HeldEvents {
             return Box::pin(async move {
                 self.kind_held.notify_one();
                 self.kind_let_through.notified().await;
+                if self.refuses(&draft) {
+                    return event_refusal();
+                }
                 write(draft).await
             });
         }
