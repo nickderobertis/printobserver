@@ -120,6 +120,7 @@ fn drive_every_method(printer: &OctoPrintPrinter) {
     )));
     drop(block_on(printer.read_position()));
     drop(block_on(printer.push_events()));
+    drop(block_on(printer.pause_scripts()));
     for command in [
         PrinterCommand::ReportPosition,
         PrinterCommand::MoveZ { mm: 5.0 },
@@ -129,6 +130,12 @@ fn drive_every_method(printer: &OctoPrintPrinter) {
         },
         PrinterCommand::Home { axes: HomeAxes::Xy },
         PrinterCommand::Home { axes: HomeAxes::Z },
+        PrinterCommand::InputShaping(printobserver_printer_api::InputShaping {
+            axis: None,
+            shaper: Some(2),
+            frequency_hz: Some(49.4),
+            damping: Some(0.04),
+        }),
     ] {
         drop(block_on(printer.send_command(command)));
     }

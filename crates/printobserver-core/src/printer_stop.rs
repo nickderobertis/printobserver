@@ -507,6 +507,23 @@ impl Supervisor {
         })
     }
 
+    /// What a check before a resume reads of one print's open stop, with what
+    /// holds it by the job's state.
+    pub(crate) fn stop_facts(
+        &self,
+        print_id: PrintId,
+        job: Option<&JobSnapshot>,
+    ) -> Option<crate::resume_restore::StopFacts> {
+        let stops = self.printer_stops();
+        let stop = stops.get(&print_id)?;
+        Some(crate::resume_restore::StopFacts {
+            cause: stop.reached.cause,
+            since: stop.since,
+            holder: holder_of(job),
+            nozzle_target_c: stop.reached.nozzle_target_c,
+        })
+    }
+
     /// Note a pause asked here that went through: a pause the firmware asks
     /// for after it is that pause, not one of its own.
     pub(crate) fn note_pause_asked(&self, print_id: PrintId) {
@@ -564,8 +581,20 @@ impl Supervisor {
                 }
                 return Ok(());
             }
-            TerminalFact::SpeedSent { percent } => {
-                return self.note_speed_on_terminal(percent).await;
+            TerminalFact::Setting { command, sent } => {
+                if let (printobserver_printer_api::SettingCommand::Speed { percent }, true) = (
+                    &command,
+                    sent == printobserver_printer_api::CommandSent::Sent,
+                ) {
+                    self.note_speed_on_terminal(*percent).await?;
+                }
+                return self.note_setting_command(command, sent).await;
+            }
+            TerminalFact::FirmwarePauseSent => {
+                if let Some(print) = self.running_print().await? {
+                    self.note_firmware_pause_sent(print.id);
+                }
+                return Ok(());
             }
             TerminalFact::Position(position) => {
                 self.note_position(position);
@@ -576,7 +605,11 @@ impl Supervisor {
         let Some(print) = self.running_print().await? else {
             return Ok(());
         };
-        if cause == PrinterStopCause::PrinterRequest && self.pauses_asked().contains_key(&print.id)
+        // A firmware answering the pause its host sent it is that pause, not
+        // one of its own.
+        if cause == PrinterStopCause::PrinterRequest
+            && (self.note_firmware_answered(print.id)
+                || self.pauses_asked().contains_key(&print.id))
         {
             return Ok(());
         }
@@ -827,7 +860,10 @@ impl Supervisor {
         .into_iter()
         .filter_map(|kind| EventKind::new(kind).ok())
         .collect();
-        for print in self.stores().prints.open_prints().await? {
+        let open = self.stores().prints.open_prints().await?;
+        // What was set before this server started is not known here.
+        self.note_restarted_during(open.iter().map(|print| print.id));
+        for print in open {
             let mut history = self
                 .stores()
                 .events

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What became of one item a resume put back.",
+  "oneOf": [
+    {
+      "const": "sent",
+      "description": "`OctoPrint`'s terminal showed the command go out.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` did not pass it on.",
+      "properties": {
+        "dropped": {
+          "properties": {
+            "reason": {
+              "description": "Why, as far as `OctoPrint` said.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "dropped"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` refused it otherwise, or did not answer.",
+      "properties": {
+        "failed": {
+          "properties": {
+            "reason": {
+              "description": "Why.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "failed"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoreOutcome"
+}

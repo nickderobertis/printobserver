@@ -148,7 +148,7 @@ pub(crate) enum CommandOrigin {
 
 impl CommandOrigin {
     /// The origin of a command printobserver sent for one actor class.
-    const fn of(class: ActorClass) -> Self {
+    pub(crate) const fn of(class: ActorClass) -> Self {
         match class {
             ActorClass::Agent => Self::Agent,
             ActorClass::System => Self::System,
@@ -464,7 +464,7 @@ pub fn resend_command(print_id: PrintId) -> String {
 
 /// What to do about a target the host dropped: the setting to turn on, then
 /// the command that sends the target again.
-fn resend_steps(print_id: PrintId) -> String {
+pub(crate) fn resend_steps(print_id: PrintId) -> String {
     format!(
         "In OctoPrint, turn on \"Heated chamber\" in the printer profile, then send the target \
          again with: {}",
@@ -718,6 +718,44 @@ impl Supervisor {
             print.person_target.or(print.file_target),
             print.person_fan.unwrap_or(ChamberFanMode::Automatic),
         )
+    }
+
+    /// What a resume puts back of one print's chamber, when anything stands
+    /// for it: the target restoring the chamber chooses, with whose it is, and
+    /// the fans — a speed the agent set, still standing and not `fan_ending`,
+    /// as it was, and otherwise as restoring the chamber chooses them.
+    pub(crate) fn chamber_standing_for_put_back(
+        &self,
+        print_id: PrintId,
+        fan_ending: bool,
+    ) -> Option<(
+        Option<(f64, CommandOrigin)>,
+        (ChamberFanMode, CommandOrigin),
+    )> {
+        let held = self.chamber_watch();
+        let print = held.prints.get(&print_id)?;
+        if print.target.is_none() && print.fan.is_none() {
+            return None;
+        }
+        let target = print
+            .person_target
+            .map(|target| (target, CommandOrigin::Operator))
+            .or(print
+                .file_target
+                .map(|target| (target, CommandOrigin::File)));
+        let fans = match (print.fan, print.person_fan) {
+            (
+                Some(Standing {
+                    value,
+                    origin: CommandOrigin::Agent,
+                    ..
+                }),
+                _,
+            ) if !fan_ending => (value, CommandOrigin::Agent),
+            (_, Some(mode)) => (mode, CommandOrigin::Operator),
+            _ => (ChamberFanMode::Automatic, CommandOrigin::File),
+        };
+        Some((target, fans))
     }
 
     /// The chamber commands one chamber action sends, in order: restoring

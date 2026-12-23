@@ -7,8 +7,8 @@ command, how a bounded intervention is restored, what expiry does when no prior 
 to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, planned and
-unplanned filament changes, stops the printer makes by itself, the
-chamber and the heatbreak, the agent's correction limits and the one rule for
+unplanned filament changes, stops the printer makes by itself, what a resume
+puts back and the check before one, the chamber and the heatbreak, the agent's correction limits and the one rule for
 speed and temperature, and a finding the server measured.
 
 Every claim here is stated against the thing it describes: the fields a
@@ -206,6 +206,14 @@ value the print started from rather than an intermediate one.
 `crates/printobserver-core/tests/journeys/interventions.rs` is the journey that
 asserts it, by advancing the clock and nothing else.
 
+A bounded intervention that runs out while its print is stopped or paused —
+or resumed and not yet moving — sends **nothing** to the printer, whatever it
+changed: the print starts again as it stopped, such as at 80% and 240 C, which
+belong together. Once the file position moves on, each one that ran out is
+ended, and what is put back is what stands by then
+(`a_slow_down_that_runs_out_during_a_stop_does_not_start_the_print_cold` in
+`crates/printobserver-server/tests/journeys/resume_restoring.rs`).
+
 If the restoration is refused — by the policy or by the machine — the
 intervention is **settled** rather than left active, because the expiry did
 happen. It reads back carrying the applied value the printer was left holding
@@ -219,10 +227,12 @@ fan whose percentage the machine does not report, or a heater it reports no
 target for, leaves the intervention with **no prior value at all**.
 
 When such an intervention expires, nothing is sent to the machine and the
-outcome is recorded as *restore unavailable*. The speed is the one exception:
-`OctoPrint` reports no speed at all, so a bounded speed's prior value is the
-speed in force through printobserver before it — 100% when nothing set one,
-which is the speed every print starts at. Writing a plausible default would
+outcome is recorded as *restore unavailable*. The speed and the part-cooling
+fan are the exceptions: `OctoPrint` reports neither, so a bounded speed's prior
+value is the speed in force through printobserver before it — 100% when nothing
+set one, which is the speed every print starts at — and a bounded part-fan
+speed's is the one the print's file sets where the print is, when it sets
+one. Writing a plausible default would
 be inventing a value nobody observed and then driving a heater to it, which is
 the one thing worse than leaving it where it is. The record says the change
 expired and that there was nothing to put back, which is what an operator needs
@@ -550,6 +560,91 @@ A colour that differs from the frame before is expected exactly at a planned
 change: the check after it is quiet when the expected colour is there from the
 change's layer up. Anywhere else it is a finding, which the check pauses for,
 naming what a person must check.
+
+### What a resume puts back
+
+Read from Prusa's firmware 6.8.1 source and **not tested on a printer**: when
+serial data stops for 5 seconds during a print, the firmware ends the print
+internally, which clears the chamber's target, returns the chamber fans to
+automatic and re-initialises input shaping. Its own pause (`M601`) does not take
+that path, and on resume restores the speed, the part fan and the nozzle
+itself. So an `OctoPrint` whose pause script sends `M601` should lose nothing,
+and one without it should lose all three. Putting back a value that was never
+lost changes nothing, so the putting back works either way.
+
+After every `print_resumed`, however it was made, once the print is printing
+and its file position has moved on — and, with a printer stop open, once that
+stop has ended — printobserver alone sends, as `system`:
+
+- the standing chamber target and fan mode, as `restore-chamber` chooses them,
+  except that a fan percentage the agent set, still standing, goes back as it
+  was;
+- the flow last sent through `OctoPrint` in this print, if any was;
+- the speed last sent, if any was, with the nozzle target that belongs to it by
+  the speed rule below: a person's own target, still standing, wins, and the
+  message says when it does not match the speed; a lower one the agent set,
+  still standing, is kept; a material with no entry keeps the target that
+  stood. A hotter nozzle goes first and the speed only once the nozzle reads
+  within 5 °C of it, and a cooler one after the speed;
+- a nozzle target a person or the agent set, still standing, when no speed was
+  sent, on its own. One only the file set is not sent: read from the same
+  source and not tested on a printer, the printer puts that back itself;
+- input shaping, only where the file sets it (`M593`), with the file's values.
+
+What stands is the setting sent last, whoever sent it: a person's change
+replaces the file's, and a later line of the file replaces the person's. A
+change made on the printer's own screen is not visible here: when nothing was
+sent through `OctoPrint` nothing is sent again, so it survives; when both
+happened, the one sent through `OctoPrint` is put back. Nothing is sent between
+a resume and the file position moving on.
+
+One **`resume_restored`** is written for each resume once its last item is
+settled: `resumed_event_id`, and `items`, each with `setting`, `value`,
+`source` (`file`, `operator`, `agent`, or `speed_rule` for a nozzle target that
+rule gave), `outcome` and any `note`. An item is `sent` only once `OctoPrint`'s
+terminal showed it going out; `dropped`, with the reason, when `OctoPrint` did
+not pass it on — a chamber target with no heated chamber in its profile, or a
+command it shows held back or does not show going out within 5 seconds; and
+`failed`, with the reason, when it refused it otherwise or did not answer. The
+record's `nozzle` and `chamber` say whether each was at its target as the print
+moved on, and its `message`, one line, names what was put back, what did not
+reach the printer — saying when the speed and the nozzle may not match — and,
+for a dropped chamber target, the whole command to send it again.
+
+These standing settings are **not stored**. After printobserver restarts during
+a print, nothing set before the restart is put back, and the check below and
+the record each say so and name what to check: the speed, the flow, the
+nozzle, the chamber and the fans. A bounded change is stored with its end, and
+still ends.
+
+### The check before a resume
+
+`printobserver check-resume` answers for an open print whether it is ready, and
+`next_step`: `continue_at_printer` while the printer's screen holds a stop,
+`wait` while `OctoPrint` is pausing or resuming, `warm_nozzle_first`, or
+`resume`. The nozzle is ready when it reads no more than 5 °C below the target
+the print starts again with: the lower of the one held when the print stopped
+and the one to be put back. A hotter nozzle is never refused as cold. The
+chamber is ready at no more than 4 °C over its standing target, and is only
+ever named, never a reason to hold back.
+
+printobserver sends no heat before a resume. One more refusal belongs to it:
+
+- `nozzle_not_ready` — an operator's resume of a print whose nozzle is cold,
+  under a pause the firmware is not known to hold itself, so nothing would warm
+  the nozzle before the head moves and nobody here knows the head is clear of
+  the part. Nothing is sent and the print stays paused. It carries `nozzle_c`,
+  `target_c` and a `message` saying, in order, to look at the printer, see that
+  the nozzle is clear of the part, warm it, purge, and ask again.
+
+The firmware is known to hold its own pause when, in this pause, `M601` was
+seen going out and the firmware answered `// action:pause`, and `OctoPrint`'s
+`beforePrintResumed` script sends `M602`. Then it reheats the nozzle itself
+before the head moves (read from its 6.8.1 source: `resuming_begin` and
+`resuming_reheating` in `marlin_server.cpp`), so the resume is sent and its
+answer gives the nozzle's temperature and says the printer warms it first.
+With the nozzle heater off, every message saying what to do at the printer
+starts with clearing the heater message on its screen.
 
 ## The chamber and the heatbreak
 

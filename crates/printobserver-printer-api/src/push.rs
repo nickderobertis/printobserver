@@ -18,6 +18,10 @@
 use core::pin::Pin;
 use core::task::{Context, Poll};
 
+use printobserver_types::contract::Sample;
+use printobserver_types::schemars::JsonSchema;
+use printobserver_types::serde::{Deserialize, Serialize};
+
 use crate::chamber::ChamberFanMode;
 
 /// A stream of values that arrive one at a time, asynchronously.
@@ -88,13 +92,19 @@ pub enum TerminalFact {
     /// The firmware reported its temperatures, naming the chamber or the
     /// heatbreak or both: a report naming neither is no fact.
     Temperatures(TemperatureReport),
-    /// The host sent the printer a speed, as a percentage of the file's own:
-    /// whoever asked for it, this program, the print's own file or anybody
-    /// else.
-    SpeedSent {
-        /// The speed, in percent.
-        percent: f64,
+    /// The host sent the printer a speed, a flow, a nozzle target or input
+    /// shaping, or dropped one rather than send it: whoever asked for it, this
+    /// program, the print's own file or anybody else.
+    Setting {
+        /// What the command sets.
+        command: SettingCommand,
+        /// Whether it went out, or why it did not.
+        sent: CommandSent,
     },
+    /// The host sent the printer the firmware's own pause, which a firmware
+    /// that takes it holds itself, keeping its nozzle's target and heating
+    /// back to it before it moves again.
+    FirmwarePauseSent,
     /// The host sent the printer a chamber command, or dropped one rather than
     /// send it: whoever asked for it, the print's own file or anybody else.
     Chamber {
@@ -138,6 +148,93 @@ pub enum ChamberCommand {
         /// The mode.
         mode: ChamberFanMode,
     },
+}
+
+/// What one setting command sets: the speed, the flow, a nozzle's target, or
+/// input shaping.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SettingCommand {
+    /// The speed, as a percentage of the file's own.
+    Speed {
+        /// The speed, in percent.
+        percent: f64,
+    },
+    /// The flow, as a percentage of the file's own.
+    Flow {
+        /// The flow, in percent.
+        percent: f64,
+    },
+    /// One tool's nozzle target.
+    NozzleTarget {
+        /// The tool.
+        tool: i64,
+        /// The target, in degrees Celsius.
+        target_c: f64,
+    },
+    /// Input shaping, as one command sets it.
+    InputShaping(InputShaping),
+}
+
+/// The axis an input shaping command shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", rename_all = "snake_case")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub enum ShapedAxis {
+    /// X.
+    X,
+    /// Y.
+    Y,
+}
+
+impl Sample for ShapedAxis {
+    fn sample_full() -> Self {
+        Self::X
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![Self::Y]
+    }
+}
+
+/// Input shaping as one command sets it: the axis it names, when it names
+/// one, and each value it gives. A value it does not give is left as the
+/// firmware holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct InputShaping {
+    /// The axis; absent when the command names none, which shapes both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<ShapedAxis>,
+    /// The shaper's type, as the firmware numbers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shaper: Option<u8>,
+    /// The frequency, in hertz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_hz: Option<f64>,
+    /// The damping ratio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damping: Option<f64>,
+}
+
+impl Sample for InputShaping {
+    fn sample_full() -> Self {
+        Self {
+            axis: Some(ShapedAxis::X),
+            shaper: Some(2),
+            frequency_hz: Some(49.4),
+            damping: Some(0.04),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            axis: None,
+            shaper: None,
+            frequency_hz: None,
+            damping: None,
+        }
+    }
 }
 
 /// Whether a command the host was given went out to the printer.
@@ -191,6 +288,9 @@ pub enum PrinterCommand {
         /// Which axes.
         axes: HomeAxes,
     },
+    /// Set input shaping to the values one command of the print's own file
+    /// gave it.
+    InputShaping(InputShaping),
 }
 
 /// Which axes a [`PrinterCommand::Home`] homes.

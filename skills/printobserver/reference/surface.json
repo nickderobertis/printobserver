@@ -1829,6 +1829,26 @@
       "path": "/v1/detector/check"
     },
     {
+      "answers": [
+        "success"
+      ],
+      "command": "check-resume",
+      "image_path_field": null,
+      "method": "GET",
+      "mutating": false,
+      "operation": "check_resume",
+      "options": [
+        {
+          "field": "print_id",
+          "located": "path",
+          "option": "--print-id",
+          "required": true,
+          "supply": "value"
+        }
+      ],
+      "path": "/v1/prints/{print_id}/check_resume"
+    },
+    {
       "command": "watch",
       "operation": null,
       "options": [

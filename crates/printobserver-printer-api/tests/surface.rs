@@ -145,6 +145,11 @@ fn printer_port_declares_exactly_the_stated_methods() {
             "BoxFuture<'_,Result<BoxStream<'static,PrinterPush>,PrinterError>>",
         ),
         method(
+            "pause_scripts",
+            &[],
+            "BoxFuture<'_,Result<PauseScripts,PrinterError>>",
+        ),
+        method(
             "send_command",
             &[("command", "PrinterCommand")],
             "BoxFuture<'_,Result<(),PrinterError>>",

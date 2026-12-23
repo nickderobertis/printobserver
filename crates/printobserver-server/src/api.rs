@@ -522,6 +522,7 @@ fn route_for(operation: &Operation) -> MethodRouter<ApiState> {
         (crate::operations::CHECK_CAMERA, Method::Get) => get(check_camera),
         (crate::operations::CHECK_HARNESS, Method::Get) => get(check_harness),
         (crate::operations::CHECK_DETECTOR, Method::Get) => get(check_detector),
+        (crate::operations::CHECK_RESUME, Method::Get) => get(check_resume),
         (name, method) => panic!(
             "the operation `{name}` is declared as {method} and this router serves no such route"
         ),
@@ -561,6 +562,47 @@ async fn check_detector(State(state): State<ApiState>, caller: Extension<Caller>
         return refused;
     }
     answer(StatusCode::OK, &state.detector.run().await)
+}
+
+/// Whether an open print is ready to resume, and what a resume puts back once
+/// it moves. It changes nothing at the printer and records nothing.
+///
+/// Read off the request's own thread, as the context is: its plan reads the
+/// print's index, which the first read builds from the whole file.
+async fn check_resume(
+    State(state): State<ApiState>,
+    Extension(caller): Extension<Caller>,
+    PrintPath(print_id): PrintPath,
+) -> Response {
+    if let Some(refused) = scope_refused(&caller, print_id) {
+        return refused;
+    }
+    match state.prints.print(print_id).await {
+        Ok(Some(print)) if print.ended_at.is_none() => {}
+        Ok(Some(_)) => {
+            return refusal(
+                StatusCode::CONFLICT,
+                format!("print {print_id} has ended, so there is nothing to resume"),
+            );
+        }
+        Ok(None) => {
+            return refusal(
+                StatusCode::NOT_FOUND,
+                format!("there is no print {print_id}"),
+            );
+        }
+        Err(error) => return refusal(store_status(&error), error),
+    }
+    let supervisor = Arc::clone(&state.supervisor);
+    let read = tokio::task::spawn_blocking(move || {
+        printobserver_core::block_on(supervisor.check_resume(print_id))
+    })
+    .await;
+    match read {
+        Ok(Ok(check)) => answer(StatusCode::OK, &check),
+        Ok(Err(error)) => refusal(core_status(&error), error),
+        Err(error) => refusal(StatusCode::INTERNAL_SERVER_ERROR, error),
+    }
 }
 
 /// One answer, rendered as JSON under the media type every operation answers in.
@@ -723,6 +765,7 @@ async fn act(
             intervention: outcome.intervention,
             printer_refusal,
             nozzle: outcome.nozzle,
+            resume: outcome.resume,
         },
     )
 }

@@ -849,5 +849,6 @@ impl Supervisor {
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&print_id);
         self.forget_pauses(print_id);
+        self.forget_standing(print_id);
     }
 }

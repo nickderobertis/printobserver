@@ -54,6 +54,10 @@
 //!   `M106 P3` and `M107 P3` its fans: each is kept, in file order, up to
 //!   [`CHAMBER_COMMAND_LIMIT`] of them, which is how a chamber command the
 //!   printer is sent is told to be the file's own rather than a person's.
+//! * `M593` sets input shaping: a bare `X` or `Y` names its axis, `T` its
+//!   type, `F` its frequency and `D` its damping. Each is kept, with where it
+//!   is, up to [`CHAMBER_COMMAND_LIMIT`] of them, which is what a resume puts
+//!   back of it ([`crate::resume_restore`]).
 //!
 //! Everything else is a move or nothing to this reader: `G0`–`G3` with
 //! `G90`/`G91`, `M82`/`M83`, `G92` and `G28` are followed so that what laid
@@ -93,7 +97,9 @@ use core::task::{Context, Poll, Waker};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use printobserver_printer_api::{ChamberCommand, ChamberFanMode, GcodeSink};
+use printobserver_printer_api::{
+    ChamberCommand, ChamberFanMode, GcodeSink, InputShaping, ShapedAxis,
+};
 use printobserver_types::contract::Sample;
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
@@ -275,6 +281,9 @@ pub struct GcodeIndex {
     extruded_mm: f64,
     /// The chamber commands the file sends, in file order.
     chamber: Vec<ChamberCommand>,
+    /// The file's own input shaping commands, each where it is, up to
+    /// [`CHAMBER_COMMAND_LIMIT`] of them.
+    shaping: Vec<Mark<InputShaping>>,
 }
 
 /// The most chamber commands one file's index keeps: a slice sets its chamber
@@ -368,6 +377,7 @@ impl GcodeIndex {
             + self.change_minutes.capacity() * core::mem::size_of::<Mark<i64>>()
             + self.first_colour.as_ref().map_or(0, String::capacity)
             + self.chamber.capacity() * core::mem::size_of::<ChamberCommand>()
+            + self.shaping.capacity() * core::mem::size_of::<Mark<InputShaping>>()
     }
 
     /// Every chamber command the file sends, in file order: its targets and
@@ -735,6 +745,51 @@ impl GcodeIndex {
             value: mark.value,
             at: mark.at,
         })
+    }
+
+    /// How many of the file's own lines set the speed to `percent`.
+    #[must_use]
+    pub fn speed_lines(&self, percent: f64) -> usize {
+        self.speeds
+            .iter()
+            .filter(|speed| (*speed - percent).abs() < 0.5)
+            .count()
+    }
+
+    /// How many of the file's own lines set the flow to `percent`.
+    #[must_use]
+    pub fn flow_lines(&self, percent: f64) -> usize {
+        self.flow
+            .iter()
+            .filter(|mark| (mark.value * 100.0 - percent).abs() < 0.5)
+            .count()
+    }
+
+    /// How many of the file's own lines set tool 0's nozzle target to
+    /// `target_c`.
+    #[must_use]
+    pub fn nozzle_lines(&self, target_c: f64) -> usize {
+        self.nozzle
+            .iter()
+            .filter(|mark| (mark.value - target_c).abs() < 0.5)
+            .count()
+    }
+
+    /// The input shaping the file's own lines had set by a position: for each
+    /// axis, the last command naming it or naming none, in the order the file
+    /// set them. Empty when the file sets none by there.
+    #[must_use]
+    pub fn input_shaping_at(&self, position: i64) -> Vec<InputShaping> {
+        let mut standing: Vec<InputShaping> = Vec::new();
+        for mark in &self.shaping {
+            if i64::try_from(mark.at).unwrap_or(i64::MAX) > position {
+                break;
+            }
+            let shaping = mark.value;
+            standing.retain(|held| shaping.axis.is_some() && held.axis != shaping.axis);
+            standing.push(shaping);
+        }
+        standing
     }
 
     /// Whether the file's own lines set the speed to `percent` anywhere: how a
@@ -1483,6 +1538,9 @@ pub struct IndexBuilder {
     laid_in_layers: usize,
     /// The chamber commands so far.
     chamber: Vec<ChamberCommand>,
+    /// The file's own input shaping commands, each where it is, up to
+    /// [`CHAMBER_COMMAND_LIMIT`] of them.
+    shaping: Vec<Mark<InputShaping>>,
 }
 
 /// A planned change as the reader has seen it so far: its layer is settled
@@ -1680,6 +1738,7 @@ impl IndexBuilder {
             first_colour: self.first_colour,
             extruded_mm: self.extruded_mm,
             chamber: self.chamber,
+            shaping: self.shaping,
             layers: self.layers,
             type_names: self.type_names,
             labelled_types: self.labelled_types,
@@ -1762,6 +1821,7 @@ impl IndexBuilder {
             ('M', Some(221)) => self.flow_factor(&words[1..]),
             ('M', Some(code @ (104 | 109))) => self.nozzle_target(code, &words[1..]),
             ('M', Some(220)) => self.speed(&words[1..]),
+            ('M', Some(593)) => self.input_shaping(&words[1..]),
             ('M', Some(106)) => self.fan_speed(&words[1..], Fan::Set),
             ('M', Some(107)) => self.fan_speed(&words[1..], Fan::Off),
             ('M', Some(code @ (141 | 191))) => self.chamber_target(code, &words[1..]),
@@ -2062,6 +2122,37 @@ impl IndexBuilder {
         {
             self.speeds.push(percent);
         }
+    }
+
+    /// `M593`: input shaping, kept up to [`CHAMBER_COMMAND_LIMIT`] of them.
+    fn input_shaping(&mut self, words: &[Word]) {
+        if self.shaping.len() >= CHAMBER_COMMAND_LIMIT {
+            return;
+        }
+        let bare = |letter: u8| {
+            words
+                .iter()
+                .any(|word| word.letter == letter && word.value.is_nan())
+        };
+        let axis = if bare(b'X') {
+            Some(ShapedAxis::X)
+        } else if bare(b'Y') {
+            Some(ShapedAxis::Y)
+        } else {
+            None
+        };
+        let shaper = number(words, 'T')
+            .filter(|value| (0.0..=f64::from(u8::MAX)).contains(value))
+            .and_then(|value| format!("{:.0}", value.trunc()).parse::<u8>().ok());
+        self.shaping.push(Mark {
+            at: self.read,
+            value: InputShaping {
+                axis,
+                shaper,
+                frequency_hz: number(words, 'F'),
+                damping: number(words, 'D'),
+            },
+        });
     }
 
     /// `M141 S<c>`, or `M191 S<c>` or `R<c>`: the chamber's target.

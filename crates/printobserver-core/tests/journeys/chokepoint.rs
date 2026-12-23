@@ -61,8 +61,8 @@ fn declared_methods() -> Vec<String> {
 }
 
 /// The port's reads: the printer's state, its job, the six reads of the files
-/// it holds, and where the head is.
-const READS: [&str; 9] = [
+/// it holds, where the head is, and the scripts the host sends around a pause.
+const READS: [&str; 10] = [
     "snapshot",
     "job",
     "file_facts",
@@ -72,6 +72,7 @@ const READS: [&str; 9] = [
     "printed_extent",
     "read_gcode",
     "read_position",
+    "pause_scripts",
 ];
 
 /// Every **action** method: the whole trait but its reads.

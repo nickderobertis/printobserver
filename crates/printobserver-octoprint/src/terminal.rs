@@ -8,10 +8,11 @@
 //!
 //! Each kind of received line is one [`LineKind`] in [`LINE_KINDS`], tried in
 //! order, so a reader needing another kind of line adds one entry there and
-//! touches nothing else. Of the lines `OctoPrint` writes itself, three are
-//! read: a chamber command it sent ([`sent_chamber_command`]), one it dropped
-//! rather than send ([`dropped_chamber_command`]), and a speed it sent
-//! ([`sent_speed`]). A line nothing reads — any
+//! touches nothing else. Of the lines `OctoPrint` writes itself, these are
+//! read: a chamber command it sent ([`sent_chamber_command`]); a speed, a
+//! flow, a nozzle target or input shaping it sent ([`sent_setting`]); the
+//! firmware's own pause it sent; and any of those it dropped rather than send
+//! ([`dropped_command`]). A line nothing reads — any
 //! other sent command, an `ok`, a temperature report naming neither the
 //! chamber nor the heatbreak, or a line of a kind not yet read at all — is no
 //! fact, and is never an error: the firmware's own chatter is not this
@@ -40,15 +41,23 @@
 //!   at a speed, `M106 P3 R` handing them back to the firmware and `M107 P3`
 //!   stopping them;
 //! * a speed is `M220 S<percent>`, which `OctoPrint` sends for its own feedrate
-//!   command and passes on from any client sending the line itself;
+//!   command and passes on from any client sending the line itself; a flow is
+//!   `M221 S<percent>`, which it sends for its own flowrate command; a nozzle
+//!   target is `M104 S<celsius>`, with `T<tool>` before it on a printer of
+//!   more than one tool, and its waiting form `M109 S<c>` or `M109 R<c>`;
+//! * input shaping is `M593`, naming its axis as a bare `X` or `Y` and giving
+//!   its type as `T<number>`, its frequency as `F<hertz>` and its damping as
+//!   `D<ratio>`;
+//! * the firmware's own pause is `M601`, which `OctoPrint` sends when its pause
+//!   script carries it;
 //! * `OctoPrint` shows a line it sent as `Send: `, numbered and checksummed
 //!   while it prints a file — `Send: N1234 M141 S35*91` — and one it would not
 //!   send as `Not sending "M141 S35", printer profile has no heated chamber`,
 //!   under a `Warn: ` of its own.
 
 use printobserver_printer_api::{
-    AxisPosition, ChamberCommand, ChamberFanMode, CommandSent, HeaterReading, TemperatureReport,
-    TerminalFact,
+    AxisPosition, ChamberCommand, ChamberFanMode, CommandSent, HeaterReading, InputShaping,
+    SettingCommand, ShapedAxis, TemperatureReport, TerminalFact,
 };
 
 /// The prefix `OctoPrint` shows a line the printer sent with.
@@ -107,15 +116,17 @@ pub const LINE_KINDS: [LineKind; 5] = [
 ];
 
 /// What one terminal line, as `OctoPrint` shows it, says the printer did or
-/// the host did with a chamber command; nothing for a line it says nothing
+/// the host did with a command it reads; nothing for a line it says nothing
 /// about.
 #[must_use]
 pub fn fact_of(line: &str) -> Option<TerminalFact> {
     if let Some(sent) = line.strip_prefix(SENT) {
-        return sent_chamber_command(sent).or_else(|| sent_speed(sent));
+        return sent_chamber_command(sent)
+            .or_else(|| sent_setting(sent))
+            .or_else(|| sent_firmware_pause(sent));
     }
     let Some(received) = line.strip_prefix(RECEIVED) else {
-        return dropped_chamber_command(line);
+        return dropped_command(line);
     };
     let received = received.trim();
     let text = received.strip_prefix(ECHO).map_or(received, str::trim);
@@ -130,62 +141,27 @@ fn sent_chamber_command(text: &str) -> Option<TerminalFact> {
     })
 }
 
-/// A speed `OctoPrint` shows it sent, `M220 S<percent>`, with the `Send: `
-/// taken off: a line number before it and a checksum after it are no part of
-/// it.
-fn sent_speed(text: &str) -> Option<TerminalFact> {
-    let text = text.trim();
-    let text = text.split_once('*').map_or(text, |(command, _)| command);
-    let mut words = text.split_whitespace().peekable();
-    if words
-        .peek()
-        .is_some_and(|word| word.starts_with('N') && word[1..].parse::<u64>().is_ok())
-    {
-        words.next();
-    }
-    if !words.next()?.eq_ignore_ascii_case("M220") {
-        return None;
-    }
-    let percent = words.find_map(|word| {
-        let mut chars = word.chars();
-        chars
-            .next()?
-            .eq_ignore_ascii_case(&'S')
-            .then(|| chars.as_str().parse::<f64>().ok())
-            .flatten()
-            .filter(|value| value.is_finite() && *value > 0.0)
-    })?;
-    Some(TerminalFact::SpeedSent { percent })
-}
-
-/// A chamber command `OctoPrint` says it would not send, and why:
-/// `Not sending "M141 S35", printer profile has no heated chamber`.
-fn dropped_chamber_command(line: &str) -> Option<TerminalFact> {
-    let line = line.trim();
-    let line = line.strip_prefix(WARNING).map_or(line, str::trim_start);
-    let quoted = line
-        .strip_prefix(NOT_SENDING)?
-        .trim_start()
-        .strip_prefix('"')?;
-    let (command, rest) = quoted.split_once('"')?;
-    let why = rest.trim_start_matches(',').trim();
-    Some(TerminalFact::Chamber {
-        command: chamber_command(command)?,
-        sent: CommandSent::Dropped {
-            why: if why.is_empty() {
-                "OctoPrint gave no reason".to_owned()
-            } else {
-                why.to_owned()
-            },
-        },
+/// A speed, a flow, a nozzle target or input shaping `OctoPrint` shows it
+/// sent, with the `Send: ` taken off.
+fn sent_setting(text: &str) -> Option<TerminalFact> {
+    Some(TerminalFact::Setting {
+        command: setting_command(text)?,
+        sent: CommandSent::Sent,
     })
 }
 
-/// What one command line asks of the chamber, when it is a chamber command:
-/// a line number before it and a checksum after it are no part of it.
-fn chamber_command(line: &str) -> Option<ChamberCommand> {
+/// The firmware's own pause, `M601`, which `OctoPrint` shows it sent.
+fn sent_firmware_pause(text: &str) -> Option<TerminalFact> {
+    let (code, _) = command_words(text)?;
+    (code == "M601").then_some(TerminalFact::FirmwarePauseSent)
+}
+
+/// A command line's code, upper-cased, and its words after it: a line number
+/// before it and a checksum after it are no part of it.
+fn command_words(line: &str) -> Option<(String, Vec<&str>)> {
     let line = line.trim();
     let line = line.split_once('*').map_or(line, |(command, _)| command);
+    let line = line.split_once(';').map_or(line, |(command, _)| command);
     let mut words = line.split_whitespace().peekable();
     if words
         .peek()
@@ -194,21 +170,112 @@ fn chamber_command(line: &str) -> Option<ChamberCommand> {
         words.next();
     }
     let code = words.next()?.to_ascii_uppercase();
-    let words: Vec<&str> = words.collect();
-    let value = |letter: char| {
-        words.iter().find_map(|word| {
-            let mut chars = word.chars();
-            (chars.next()?.eq_ignore_ascii_case(&letter))
-                .then(|| chars.as_str().parse::<f64>().ok())
-                .flatten()
-                .filter(|value| value.is_finite())
-        })
+    Some((code, words.collect()))
+}
+
+/// The finite number one letter of a command's words gives, when it gives one.
+fn letter_value(words: &[&str], letter: char) -> Option<f64> {
+    words.iter().find_map(|word| {
+        let mut chars = word.chars();
+        (chars.next()?.eq_ignore_ascii_case(&letter))
+            .then(|| chars.as_str().parse::<f64>().ok())
+            .flatten()
+            .filter(|value| value.is_finite())
+    })
+}
+
+/// Whether one letter stands alone among a command's words.
+fn letter_flag(words: &[&str], letter: char) -> bool {
+    words
+        .iter()
+        .any(|word| word.len() == 1 && word.starts_with(letter))
+}
+
+/// What one command line sets of the speed, the flow, a nozzle's target or
+/// input shaping, when it sets any of them.
+fn setting_command(line: &str) -> Option<SettingCommand> {
+    let (code, words) = command_words(line)?;
+    match code.as_str() {
+        "M220" => Some(SettingCommand::Speed {
+            percent: letter_value(&words, 'S').filter(|value| *value > 0.0)?,
+        }),
+        "M221" => Some(SettingCommand::Flow {
+            percent: letter_value(&words, 'S').filter(|value| *value > 0.0)?,
+        }),
+        "M104" | "M109" => {
+            let target_c = letter_value(&words, 'S').or_else(|| {
+                (code == "M109")
+                    .then(|| letter_value(&words, 'R'))
+                    .flatten()
+            })?;
+            let tool = letter_value(&words, 'T').map_or(0.0, f64::trunc);
+            Some(SettingCommand::NozzleTarget {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "a tool number is a small whole number, truncated above"
+                )]
+                tool: tool as i64,
+                target_c,
+            })
+        }
+        "M593" => {
+            let axis = if letter_flag(&words, 'X') {
+                Some(ShapedAxis::X)
+            } else if letter_flag(&words, 'Y') {
+                Some(ShapedAxis::Y)
+            } else {
+                None
+            };
+            let shaper = letter_value(&words, 'T')
+                .filter(|value| (0.0..=f64::from(u8::MAX)).contains(value))
+                .and_then(|value| format!("{:.0}", value.trunc()).parse::<u8>().ok());
+            Some(SettingCommand::InputShaping(InputShaping {
+                axis,
+                shaper,
+                frequency_hz: letter_value(&words, 'F'),
+                damping: letter_value(&words, 'D'),
+            }))
+        }
+        _ => None,
+    }
+}
+
+/// A command this reader reads that `OctoPrint` says it would not send, and
+/// why: `Not sending "M141 S35", printer profile has no heated chamber`.
+fn dropped_command(line: &str) -> Option<TerminalFact> {
+    let line = line.trim();
+    let line = line.strip_prefix(WARNING).map_or(line, str::trim_start);
+    let quoted = line
+        .strip_prefix(NOT_SENDING)?
+        .trim_start()
+        .strip_prefix('"')?;
+    let (command, rest) = quoted.split_once('"')?;
+    let why = rest.trim_start_matches(',').trim();
+    let sent = CommandSent::Dropped {
+        why: if why.is_empty() {
+            "OctoPrint gave no reason".to_owned()
+        } else {
+            why.to_owned()
+        },
     };
-    let flag = |letter: char| {
-        words
-            .iter()
-            .any(|word| word.len() == 1 && word.starts_with(letter))
-    };
+    if let Some(chamber) = chamber_command(command) {
+        return Some(TerminalFact::Chamber {
+            command: chamber,
+            sent,
+        });
+    }
+    Some(TerminalFact::Setting {
+        command: setting_command(command)?,
+        sent,
+    })
+}
+
+/// What one command line asks of the chamber, when it is a chamber command:
+/// a line number before it and a checksum after it are no part of it.
+fn chamber_command(line: &str) -> Option<ChamberCommand> {
+    let (code, words) = command_words(line)?;
+    let value = |letter: char| letter_value(&words, letter);
+    let flag = |letter: char| letter_flag(&words, letter);
     match code.as_str() {
         "M141" => Some(ChamberCommand::Target {
             target_c: value('S')?,

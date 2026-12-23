@@ -1,0 +1,264 @@
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RestoreOutcome": {
+      "description": "What became of one item a resume put back.",
+      "oneOf": [
+        {
+          "const": "sent",
+          "description": "`OctoPrint`'s terminal showed the command go out.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` did not pass it on.",
+          "properties": {
+            "dropped": {
+              "properties": {
+                "reason": {
+                  "description": "Why, as far as `OctoPrint` said.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "dropped"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "properties": {
+            "failed": {
+              "properties": {
+                "reason": {
+                  "description": "Why.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "failed"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RestoredSetting": {
+      "description": "What a resume puts back.",
+      "oneOf": [
+        {
+          "const": "chamber_target",
+          "description": "The chamber's target.",
+          "type": "string"
+        },
+        {
+          "const": "chamber_fans",
+          "description": "How the chamber's fans run.",
+          "type": "string"
+        },
+        {
+          "const": "flow",
+          "description": "The flow, as a percentage of the file's own.",
+          "type": "string"
+        },
+        {
+          "const": "speed",
+          "description": "The speed, as a percentage of the file's own.",
+          "type": "string"
+        },
+        {
+          "const": "nozzle",
+          "description": "Tool 0's nozzle target.",
+          "type": "string"
+        },
+        {
+          "const": "input_shaping",
+          "description": "Input shaping.",
+          "type": "string"
+        }
+      ]
+    },
+    "RestoredSource": {
+      "description": "Whose value is put back.",
+      "oneOf": [
+        {
+          "const": "file",
+          "description": "The print's own file.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "speed_rule",
+          "description": "The speed rule, for a nozzle target it gave the speed put back.",
+          "type": "string"
+        }
+      ]
+    },
+    "RestoredValue": {
+      "description": "The value put back.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A temperature, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "automatic",
+          "description": "The chamber's fans handed back to the firmware.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Input shaping, as the file set it.",
+          "properties": {
+            "input_shaping": {
+              "$ref": "#/$defs/InputShaping"
+            }
+          },
+          "required": [
+            "input_shaping"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One item a resume put back, and what became of it.",
+  "properties": {
+    "note": {
+      "description": "Why it has that value, in one sentence; absent when its source says\nit all.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "$ref": "#/$defs/RestoreOutcome",
+      "description": "What became of it."
+    },
+    "setting": {
+      "$ref": "#/$defs/RestoredSetting",
+      "description": "What it put back."
+    },
+    "source": {
+      "$ref": "#/$defs/RestoredSource",
+      "description": "Whose value it is."
+    },
+    "value": {
+      "$ref": "#/$defs/RestoredValue",
+      "description": "The value."
+    }
+  },
+  "required": [
+    "setting",
+    "value",
+    "source",
+    "outcome"
+  ],
+  "title": "RestoredItem",
+  "type": "object"
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The nozzle, as a check before a resume judges it.",
+  "properties": {
+    "actual_c": {
+      "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "heater_off": {
+      "description": "Whether its heater is off: the printer reports its target at 0 °C.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "ready": {
+      "description": "Whether it reads no more than 5 °C below that target.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "reheats_itself": {
+      "description": "Whether the printer heats it back to its own target before it moves:\nat its own screen, and under a pause the firmware is known to hold.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "target_c": {
+      "description": "The target the print starts again with, in degrees Celsius: the lower\nof the one held when the print stopped and the one to be put back;\n`null` when neither is known.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "ready",
+    "heater_off",
+    "reheats_itself",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "NozzleReadiness",
+  "type": "object"
+}

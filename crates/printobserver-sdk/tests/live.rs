@@ -409,6 +409,29 @@ fn step_check_detector(client: &Client, world: &supervisor::Supervisor, proxy: &
     live::same("check_detector", &answered, &seen.answer);
 }
 
+/// `check_resume`, answered by a real supervisor.
+fn step_check_resume(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let answered = client
+        .check_resume(&world.print_id)
+        .expect("`check_resume` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "GET", "`check_resume`");
+    assert_eq!(
+        seen.target,
+        format!(
+            "/v1/prints/{print_id}/check_resume",
+            print_id = world.print_id
+        ),
+        "`check_resume`"
+    );
+    assert_eq!(seen.status, 200, "`check_resume`");
+    assert_eq!(seen.body, "", "`check_resume` sends no body");
+    live::same("check_resume", &answered, &seen.answer);
+}
+
 /// `cancel`, answered by a real supervisor.
 fn step_cancel(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "printing");
@@ -2179,6 +2202,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_check_camera(&client, &world, &proxy);
     step_check_harness(&client, &world, &proxy);
     step_check_detector(&client, &world, &proxy);
+    step_check_resume(&client, &world, &proxy);
     step_cancel(&client, &world, &proxy);
     step_recover_status(&client, &world, &proxy);
     step_bed_clear(&client, &world, &proxy);
@@ -2212,7 +2236,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 45, "every call went through the proxy");
+    assert!(proxy.calls() >= 46, "every call went through the proxy");
     standing.stop();
 }
 

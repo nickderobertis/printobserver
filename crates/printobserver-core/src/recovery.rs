@@ -593,9 +593,11 @@ impl Supervisor {
             }
             // The chokepoint answers each request in its own kind, so this is
             // a chokepoint that has come apart from its callers.
-            IssuedAs::Action(_) | IssuedAs::ChamberFansBack(_) => Err(CoreError::Unrepresentable {
-                detail: "a recovery was answered as a print action".to_owned(),
-            }),
+            IssuedAs::Action(_) | IssuedAs::ChamberFansBack(_) | IssuedAs::PutBack(_) => {
+                Err(CoreError::Unrepresentable {
+                    detail: "a recovery was answered as a print action".to_owned(),
+                })
+            }
         }
     }
 

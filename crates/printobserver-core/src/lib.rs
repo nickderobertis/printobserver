@@ -78,9 +78,11 @@ pub mod preflight;
 pub mod printer_stop;
 pub mod records;
 pub mod recovery;
+pub mod resume_restore;
 mod resumes;
 pub mod scoring;
 pub mod spools;
+mod standing;
 pub mod store;
 pub mod supervisor;
 pub mod toolpath;
@@ -177,6 +179,11 @@ pub use records::{
     LastPrint, PausedPrint, RecoveryAction, RecoveryActionKind, RecoveryConfig, RecoveryDecision,
     RecoveryField, RecoveryGrants, RecoveryPosition, RecoveryRejection, RecoveryStatus,
     RecoveryTemperatures, ToolTemperature, ZHome, ZTrust,
+};
+pub use resume_restore::{
+    CHAMBER_READY_OVER_C, HeaterReadiness, LONG_STOP, NozzleReadiness, PlannedRestore,
+    RestoreOutcome, RestoredItem, RestoredSetting, RestoredSource, RestoredValue, ResumeCheck,
+    ResumeHolder, ResumeNextStep, ResumeReason, ResumeRestoredPayload, StoppedBy,
 };
 pub use scoring::{EVIDENCE_INTERVALS, ScoringProbe, ScoringRead, ScoringReading};
 pub use spools::SpoolCommandOutcome;

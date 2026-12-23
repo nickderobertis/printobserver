@@ -619,6 +619,14 @@ Whether the failure detector's record is being read: the Obico printer found whe
 
 Takes nothing. It answers `DetectorReadiness`: `ready`, true only when a printer is known and its record was read just now; `printer_id`, Obico's id for that printer, `null` when none is known; `printer_source` — `configured` (`[obico] printer_id`), `webhook` (named by Obico's last post), `found` (the one printer Obico lists, archived ones left out) or `none`; `reason` and `next_step`, both `null` when it is ready. With none or several printers in Obico none is guessed: the reason gives the count, each id and name, and the setting to write. Every field is always present, and a detector that is not read is this answer rather than an error. A supervision turn's credential is refused `403`.
 
+### check_resume
+
+Whether an open print is ready to resume, and what a resume puts back once the print moves. Nothing is sent to the printer and nothing is recorded.
+
+`GET /v1/prints/{print_id}/check_resume` — answers success.
+
+Takes `print_id` (path). It answers `ResumeCheck`: `ready`, and `next_step` — `resume`, `continue_at_printer` while the printer's own screen holds a stop, `wait` while `OctoPrint` is pausing or resuming or the print is not paused, or `warm_nozzle_first` — with `message` saying it in plain words; `paused_s`, how long the print has stood still; `stopped_by` — `agent`, `operator`, `printobserver`, `failure_detector`, `printer` or `outside`; `held_by` — `printer_screen`, `octoprint` or `firmware`; `reasons`, each finding; `nozzle` — `actual_c`, `target_c` (the lower of the target held when the print stopped and the one to be put back; the 0 C of a heater that has since gone off is never it), `ready` (no more than 5 °C below that target), `heater_off` and `reheats_itself`; `chamber` — `actual_c`, `target_c` (the standing target, one `OctoPrint` dropped included) and `ready` (no more than 4 °C over it; a chamber with no reading in the last minute does not block); `will_restore`, the items a resume puts back in the order they are sent; and `look_for`, what to check on the part after a stop of 10 minutes or more. `paused_s`, `stopped_by` and `held_by` are `null` when the print is not stopped. A print that has ended is refused `409`, and one that does not exist `404`.
+
 ## The clients
 
 One entry per client this repository declares, and one entry per method that
@@ -898,6 +906,11 @@ turn right now and returns `HarnessReadiness`.
 
 `client.check_detector()` asks whether the failure detector's record is being
 read right now and returns `DetectorReadiness`.
+
+#### check_resume
+
+`client.check_resume(print_id)` asks whether an open print is ready to resume
+and what a resume puts back, and returns `ResumeCheck`.
 
 #### call
 

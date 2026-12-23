@@ -43,6 +43,9 @@
 //!   That is what "absent" in that contract means: the source did not report it.
 //! * **Filtration is not here.** It is not in the action vocabulary this port
 //!   implements, and this crate implements no path to one.
+//! * **Input shaping is two of this crate's own commands.** With an axis and
+//!   without, each carrying the shaper's type, its frequency and its damping,
+//!   from [`convert::COMMAND_SET`].
 //! * **One command, and only one, is sent as a line.** `M114`, which
 //!   `PrinterCommand::ReportPosition` is rendered as; its reply arrives on the
 //!   push socket ([`push`]) as a terminal line, never in an HTTP answer.
@@ -70,6 +73,7 @@ pub use config::{
 };
 pub use convert::{
     CHAMBER_FAN_AUTOMATIC_COMMAND, CHAMBER_FAN_SET_COMMAND, COMMAND_SET, FAN_PWM_PARAMETER,
-    FAN_SET_COMMAND, fan_pwm_of_percent, fraction_of_completion, percent_of_multiplier,
+    FAN_SET_COMMAND, INPUT_SHAPING_AXIS_COMMAND, INPUT_SHAPING_COMMAND, fan_pwm_of_percent,
+    fraction_of_completion, percent_of_multiplier,
 };
 pub use gcode::{ExtrudedTo, Extrusion, extruded_to, printed_extent};

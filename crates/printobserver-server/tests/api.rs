@@ -151,6 +151,8 @@ mod speed_and_temperature;
 mod responding;
 #[path = "journeys/restarting.rs"]
 mod restarting;
+#[path = "journeys/resume_restoring.rs"]
+mod resume_restoring;
 #[path = "journeys/resuming.rs"]
 mod resuming;
 #[path = "journeys/retrying.rs"]

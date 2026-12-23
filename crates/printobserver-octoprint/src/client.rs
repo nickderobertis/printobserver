@@ -21,8 +21,10 @@
 //! reply [`PrinterPort::read_position`] reads off a push socket of its own.
 //! Acting is `POST` to `/api/job`, `/api/printer/printhead` — the feedrate
 //! factor, and every move and home `PrinterCommand` names — `/api/printer/tool`,
-//! `/api/printer/bed`, `/api/printer/chamber` and — for the part-cooling fan and
-//! the chamber's fans alone — `/api/printer/command`. Every
+//! `/api/printer/bed`, `/api/printer/chamber` and — for the part-cooling fan,
+//! the chamber's fans and input shaping alone — `/api/printer/command`. The
+//! scripts the instance sends around a pause and a resume are read from
+//! `GET /api/settings`. Every
 //! acting endpoint answers `204 No Content` on success, so what happened is read
 //! from the status rather than from a body.
 //!
@@ -70,8 +72,8 @@ use printobserver_printer_api::{
     ToolFilament,
 };
 use printobserver_printer_api::{
-    BoxFuture, BoxStream, JobSnapshot, PrinterCommand, PrinterError, PrinterPort, PrinterPush,
-    PrinterSnapshot,
+    BoxFuture, BoxStream, JobSnapshot, PauseScripts, PrinterCommand, PrinterError, PrinterPort,
+    PrinterPush, PrinterSnapshot,
 };
 use printobserver_types::{FileName, Timestamp};
 use serde_json::json;
@@ -114,6 +116,9 @@ const COMMAND_PATH: &str = "/api/printer/command";
 const LOCAL_FILE_PATH: &str = "/api/files/local/";
 /// Listing every file of every origin, folders and all.
 const FILES_PATH: &str = "/api/files?recursive=true";
+/// Reading the instance's settings, which is where the scripts it sends around
+/// a pause and a resume are kept.
+const SETTINGS_PATH: &str = "/api/settings";
 
 /// How much of an instance's own words an error carries.
 ///
@@ -218,6 +223,17 @@ impl OctoPrintPrinter {
                     HomeAxes::Z => &["z"][..],
                 } }),
             ),
+            PrinterCommand::InputShaping(shaping) => (
+                COMMAND_PATH,
+                crate::convert::input_shaping_body(&shaping).ok_or_else(|| {
+                    PrinterError::Refused {
+                        status: 400,
+                        detail: "input shaping is sent with its type, its frequency and its \
+                                 damping, and one of them was left out"
+                            .to_owned(),
+                    }
+                })?,
+            ),
         };
         self.request(Method::Post, path, Some(body)).map(|_| ())
     }
@@ -255,6 +271,19 @@ impl OctoPrintPrinter {
                 "the printer reported no position within {}s of being asked",
                 POSITION_WAIT.as_secs()
             ),
+        })
+    }
+
+    /// Read what the instance sends around a pause and a resume: whether the
+    /// script it runs before resuming a print carries the firmware's own
+    /// resume, `M602`.
+    fn read_pause_scripts(&self) -> Result<PauseScripts, PrinterError> {
+        let body = self.request(Method::Get, SETTINGS_PATH, None)?;
+        let settings: crate::wire::SettingsPayload = decode(&body, SETTINGS_PATH)?;
+        Ok(PauseScripts {
+            resume_sends_firmware_resume: settings
+                .before_print_resumed()
+                .is_some_and(crate::convert::sends_firmware_resume),
         })
     }
 
@@ -817,6 +846,10 @@ impl PrinterPort for OctoPrintPrinter {
             crate::push::open(&self.config)
                 .map(|stream| Box::pin(stream) as BoxStream<'static, PrinterPush>)
         })
+    }
+
+    fn pause_scripts(&self) -> BoxFuture<'_, Result<PauseScripts, PrinterError>> {
+        Box::pin(async move { self.read_pause_scripts() })
     }
 
     fn send_command(&self, command: PrinterCommand) -> BoxFuture<'_, Result<(), PrinterError>> {

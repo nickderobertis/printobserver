@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 45] = [
+pub const OPERATION_NAMES: [&str; 46] = [
     "prints",
     "status",
     "context",
@@ -65,6 +65,7 @@ pub const OPERATION_NAMES: [&str; 45] = [
     "check_camera",
     "check_harness",
     "check_detector",
+    "check_resume",
 ];
 
 /// A field that was sent, null included, as what was sent.
@@ -180,6 +181,11 @@ pub struct ActionAnswer {
     /// request's rejection is here, carrying its reason, the value asked for
     /// and the range allowed, so a caller can ask again inside the range.
     pub record: ActionRecord,
+    /// The check an operator's resume was decided on: the nozzle's
+    /// temperature, whether the printer warms it first, and what is put back
+    /// once the print moves. Absent for every other request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<ResumeCheck>,
 }
 
 /// An accepted action reached the printer.
@@ -1803,6 +1809,19 @@ pub struct HeatedTool {
     pub tool: i64,
 }
 
+/// A heater's reading against the target it is judged by.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeaterReadiness {
+    /// What it reads, in degrees Celsius; `null` when it gave no reading.
+    pub actual_c: Option<f64>,
+    /// Whether it is ready: a reading missing does not hold anything back.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub ready: bool,
+    /// The target it is judged by, in degrees Celsius; `null` when there is
+    /// none.
+    pub target_c: Option<f64>,
+}
+
 /// One heater, as a source reported it.
 ///
 /// Every field is optional, because a source that reports no heater at all
@@ -1905,6 +1924,25 @@ pub struct ImageRef {
     pub id: ImageId,
     /// The SHA-256 of its bytes, lowercase hexadecimal.
     pub sha256: String,
+}
+
+/// Input shaping as one command sets it: the axis it names, when it names
+/// one, and each value it gives. A value it does not give is left as the
+/// firmware holds it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InputShaping {
+    /// The axis; absent when the command names none, which shapes both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<ShapedAxis>,
+    /// The damping ratio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damping: Option<f64>,
+    /// The frequency, in hertz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_hz: Option<f64>,
+    /// The shaper's type, as the firmware numbers it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shaper: Option<i64>,
 }
 
 /// One adjustment made for a bounded time.
@@ -2394,6 +2432,27 @@ pub struct NozzleFollowedSpeedPayload {
     pub to_c: Option<f64>,
 }
 
+/// The nozzle, as a check before a resume judges it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NozzleReadiness {
+    /// What it reads, in degrees Celsius; `null` when it gave no reading.
+    pub actual_c: Option<f64>,
+    /// Whether its heater is off: the printer reports its target at 0 °C.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub heater_off: bool,
+    /// Whether it reads no more than 5 °C below that target.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub ready: bool,
+    /// Whether the printer heats it back to its own target before it moves:
+    /// at its own screen, and under a pause the firmware is known to hold.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub reheats_itself: bool,
+    /// The target the print starts again with, in degrees Celsius: the lower
+    /// of the one held when the print stopped and the one to be put back;
+    /// `null` when neither is known.
+    pub target_c: Option<f64>,
+}
+
 /// Obico reported a print failure.
 ///
 /// The two instants are optional because Obico's own field for each is a Unix
@@ -2685,6 +2744,21 @@ pub struct PlannedChanges {
     /// The index of the change the printer is waiting at now; null when it is
     /// waiting at none.
     pub waiting: Option<i64>,
+}
+
+/// One item a resume will put back, before it is sent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlannedRestore {
+    /// Why it has that value, in one sentence; absent when its source says
+    /// it all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// What it puts back.
+    pub setting: RestoredSetting,
+    /// Whose value it is.
+    pub source: RestoredSource,
+    /// The value.
+    pub value: RestoredValue,
 }
 
 /// One stretch of the print between its planned changes.
@@ -4206,6 +4280,21 @@ pub enum RejectionReason {
         /// The stop's `printer_stop_reached` event.
         stop_event_id: EventId,
     },
+    /// An operator's resume was refused because the nozzle is more than 5 °C
+    /// below the target the print starts again with, under a pause the
+    /// firmware is not known to hold itself: nothing warms it before the head
+    /// moves, and nothing here heats a nozzle that may rest on the part.
+    #[serde(rename = "nozzle_not_ready")]
+    NozzleNotReady {
+        /// Why, and what to do at the printer, in order, for a person.
+        message: String,
+        /// What the nozzle reads, in degrees Celsius; null when it gave no
+        /// reading.
+        nozzle_c: Option<f64>,
+        /// The target the print starts again with, in degrees Celsius; null
+        /// when none is known.
+        target_c: Option<f64>,
+    },
     /// A spool command could not be carried out.
     #[serde(rename = "spool_refused")]
     SpoolRefused {
@@ -4224,6 +4313,223 @@ pub struct Reported {
     pub out_of_range: bool,
     /// One shape of the contracts, which say nothing more about it.
     pub value: f64,
+}
+
+/// What became of one item a resume put back.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RestoreOutcome {
+    /// `OctoPrint`'s terminal showed the command go out.
+    #[serde(rename = "sent")]
+    Sent,
+    /// `OctoPrint` did not pass it on.
+    #[serde(rename = "dropped")]
+    Dropped {
+        /// Why, as far as `OctoPrint` said.
+        reason: String,
+    },
+    /// `OctoPrint` refused it otherwise, or did not answer.
+    #[serde(rename = "failed")]
+    Failed {
+        /// Why.
+        reason: String,
+    },
+}
+
+/// One item a resume put back, and what became of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RestoredItem {
+    /// Why it has that value, in one sentence; absent when its source says
+    /// it all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// What became of it.
+    pub outcome: RestoreOutcome,
+    /// What it put back.
+    pub setting: RestoredSetting,
+    /// Whose value it is.
+    pub source: RestoredSource,
+    /// The value.
+    pub value: RestoredValue,
+}
+
+/// What a resume puts back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RestoredSetting {
+    /// The chamber's target.
+    #[serde(rename = "chamber_target")]
+    ChamberTarget,
+    /// How the chamber's fans run.
+    #[serde(rename = "chamber_fans")]
+    ChamberFans,
+    /// The flow, as a percentage of the file's own.
+    #[serde(rename = "flow")]
+    Flow,
+    /// The speed, as a percentage of the file's own.
+    #[serde(rename = "speed")]
+    Speed,
+    /// Tool 0's nozzle target.
+    #[serde(rename = "nozzle")]
+    Nozzle,
+    /// Input shaping.
+    #[serde(rename = "input_shaping")]
+    InputShaping,
+}
+
+/// Whose value is put back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RestoredSource {
+    /// The print's own file.
+    #[serde(rename = "file")]
+    File,
+    /// A person: through printobserver, or any other command that went
+    /// through `OctoPrint`.
+    #[serde(rename = "operator")]
+    Operator,
+    /// The supervising agent.
+    #[serde(rename = "agent")]
+    Agent,
+    /// The speed rule, for a nozzle target it gave the speed put back.
+    #[serde(rename = "speed_rule")]
+    SpeedRule,
+}
+
+/// The value put back.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RestoredValue {
+    /// A temperature, in degrees Celsius.
+    #[serde(rename = "celsius")]
+    Celsius(f64),
+    /// A percentage: of the file's own speed or flow, or of the fans' full
+    /// speed.
+    #[serde(rename = "percent")]
+    Percent(f64),
+    /// The chamber's fans handed back to the firmware.
+    #[serde(rename = "automatic")]
+    Automatic,
+    /// Input shaping, as the file set it.
+    #[serde(rename = "input_shaping")]
+    InputShaping(InputShaping),
+}
+
+/// Whether the active print is ready to resume, and what a resume puts back.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResumeCheck {
+    /// The chamber, against the target the chamber warning judges it by; a
+    /// chamber with no reading does not hold a resume back.
+    pub chamber: HeaterReadiness,
+    /// What holds it; `null` when nothing does.
+    pub held_by: Option<ResumeHolder>,
+    /// What a person should check on the part after this stop.
+    pub look_for: Vec<String>,
+    /// That, in plain words for a person.
+    pub message: String,
+    /// What a person does next.
+    pub next_step: ResumeNextStep,
+    /// The nozzle.
+    pub nozzle: NozzleReadiness,
+    /// How long the print has stood still, in whole seconds; `null` when it
+    /// is not stopped.
+    pub paused_s: Option<i64>,
+    /// Whether a resume sent now goes through.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub ready: bool,
+    /// What the check found, each a reason the answer is what it is.
+    pub reasons: Vec<ResumeReason>,
+    /// What stopped it; `null` when nothing is known to have.
+    pub stopped_by: Option<StoppedBy>,
+    /// What a resume puts back once the print moves, in the order it is sent.
+    pub will_restore: Vec<PlannedRestore>,
+}
+
+/// What holds a stopped print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResumeHolder {
+    /// The printer's own screen.
+    #[serde(rename = "printer_screen")]
+    PrinterScreen,
+    /// `OctoPrint`'s pause.
+    #[serde(rename = "octoprint")]
+    Octoprint,
+    /// The firmware's own pause, which it is known to hold.
+    #[serde(rename = "firmware")]
+    Firmware,
+}
+
+/// What a person does next about a resume.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResumeNextStep {
+    /// Resume it: an operator's approved resume is sent.
+    #[serde(rename = "resume")]
+    Resume,
+    /// Continue it at the printer's own screen, which holds it.
+    #[serde(rename = "continue_at_printer")]
+    ContinueAtPrinter,
+    /// Wait: `OctoPrint` is part-way into or out of a pause, or the print is
+    /// not paused at all.
+    #[serde(rename = "wait")]
+    Wait,
+    /// Warm the nozzle first, at the printer or in `OctoPrint`.
+    #[serde(rename = "warm_nozzle_first")]
+    WarmNozzleFirst,
+}
+
+/// One thing a check before a resume found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ResumeReason {
+    /// The printer's own screen holds the print.
+    #[serde(rename = "held_at_printer_screen")]
+    HeldAtPrinterScreen,
+    /// `OctoPrint` is part-way into or out of a pause.
+    #[serde(rename = "pause_state_changing")]
+    PauseStateChanging {
+        /// Which way.
+        state: PauseTransition,
+    },
+    /// The print is not paused.
+    #[serde(rename = "not_paused")]
+    NotPaused,
+    /// The nozzle reads more than 5 °C below its target.
+    #[serde(rename = "nozzle_cold")]
+    NozzleCold {
+        /// What it reads, in degrees Celsius, when it gave a reading.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        actual_c: Option<f64>,
+        /// Its target, in degrees Celsius.
+        target_c: f64,
+    },
+    /// The nozzle's heater is off.
+    #[serde(rename = "nozzle_heater_off")]
+    NozzleHeaterOff,
+    /// The chamber reads more than 4 °C over its target. It holds no resume
+    /// back.
+    #[serde(rename = "chamber_hot")]
+    ChamberHot {
+        /// What it reads, in degrees Celsius.
+        actual_c: f64,
+        /// Its target, in degrees Celsius.
+        target_c: f64,
+    },
+    /// printobserver restarted during the print, so nothing set before that
+    /// is put back.
+    #[serde(rename = "settings_before_restart_unknown")]
+    SettingsBeforeRestartUnknown,
+}
+
+/// What a resume put back, written once its last item is settled.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResumeRestoredPayload {
+    /// The chamber as the print moved on, against its standing target.
+    pub chamber: HeaterReadiness,
+    /// Each item put back, in the order it was sent.
+    pub items: Vec<RestoredItem>,
+    /// What was put back, what did not reach the printer and what was not at
+    /// its target, in one line for a person.
+    pub message: String,
+    /// The nozzle as the print moved on, against the target it started again
+    /// with.
+    pub nozzle: HeaterReadiness,
+    /// The resume's `print_resumed`.
+    pub resumed_event_id: EventId,
 }
 
 /// Where a resume was made, claimed only as far as the evidence shows it.
@@ -4311,6 +4617,17 @@ pub struct SetValue {
     /// What the file's own commands set it to, by the current position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<f64>,
+}
+
+/// The axis an input shaping command shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ShapedAxis {
+    /// X.
+    #[serde(rename = "x")]
+    X,
+    /// Y.
+    #[serde(rename = "y")]
+    Y,
 }
 
 /// A build sheet's identifier as the sheet table names it, such as
@@ -4921,6 +5238,29 @@ pub struct StatusAnswer {
     pub session: Option<SupervisionSession>,
 }
 
+/// What stopped a print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StoppedBy {
+    /// The supervising agent's pause.
+    #[serde(rename = "agent")]
+    Agent,
+    /// An operator's pause through printobserver.
+    #[serde(rename = "operator")]
+    Operator,
+    /// printobserver's own pause.
+    #[serde(rename = "printobserver")]
+    Printobserver,
+    /// The failure detector's pause.
+    #[serde(rename = "failure_detector")]
+    FailureDetector,
+    /// The printer stopped itself.
+    #[serde(rename = "printer")]
+    Printer,
+    /// A pause made outside printobserver.
+    #[serde(rename = "outside")]
+    Outside,
+}
+
 /// The supervision session keyed to one print.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SupervisionSession {
@@ -5508,6 +5848,10 @@ impl EventPayloadKind for RecoveryRequestedPayload {
     const KIND: &'static str = "recovery_requested";
 }
 
+impl EventPayloadKind for ResumeRestoredPayload {
+    const KIND: &'static str = "resume_restored";
+}
+
 impl EventPayloadKind for SpoolAdjustedPayload {
     const KIND: &'static str = "spool_adjusted";
 }
@@ -5557,7 +5901,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 57] = [
+pub const EVENT_KINDS: [&str; 58] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -5603,6 +5947,7 @@ pub const EVENT_KINDS: [&str; 57] = [
     "recovery_executed",
     "recovery_rejected",
     "recovery_requested",
+    "resume_restored",
     "spool_adjusted",
     "spool_command_rejected",
     "spool_loaded",
@@ -6743,6 +7088,19 @@ impl Client {
     /// it answered something this client cannot read.
     pub fn check_detector(&self) -> Result<DetectorReadiness, ClientError> {
         let target = String::from("/v1/detector/check");
+        let asked: Vec<(String, String)> = Vec::new();
+        let sending: Option<serde_json::Value> = None;
+        self.call("GET", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `check_resume` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read.
+    pub fn check_resume(&self, print_id: &str) -> Result<ResumeCheck, ClientError> {
+        let target = format!("/v1/prints/{print_id}/check_resume");
         let asked: Vec<(String, String)> = Vec::new();
         let sending: Option<serde_json::Value> = None;
         self.call("GET", &target, &asked, sending.as_ref())

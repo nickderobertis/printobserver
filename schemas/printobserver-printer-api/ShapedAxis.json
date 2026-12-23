@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The axis an input shaping command shapes.",
+  "oneOf": [
+    {
+      "const": "x",
+      "description": "X.",
+      "type": "string"
+    },
+    {
+      "const": "y",
+      "description": "Y.",
+      "type": "string"
+    }
+  ],
+  "title": "ShapedAxis"
+}

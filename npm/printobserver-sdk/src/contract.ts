@@ -113,6 +113,7 @@ export const OPERATION_NAMES = [
   "check_camera",
   "check_harness",
   "check_detector",
+  "check_resume",
 ] as const;
 
 /** What an operator's acknowledgement of a failure event asks for next. */
@@ -148,6 +149,12 @@ export interface ActionAnswer {
    * and the range allowed, so a caller can ask again inside the range.
    */
   record: ActionRecord;
+  /**
+   * The check an operator's resume was decided on: the nozzle's
+   * temperature, whether the printer warms it first, and what is put back
+   * once the print moves. Absent for every other request.
+   */
+  resume?: ResumeCheck | null;
 }
 
 /** An accepted action reached the printer. */
@@ -1473,6 +1480,19 @@ export interface HeatedTool {
   tool: number;
 }
 
+/** A heater's reading against the target it is judged by. */
+export interface HeaterReadiness {
+  /** What it reads, in degrees Celsius; `null` when it gave no reading. */
+  actual_c: number | null;
+  /** Whether it is ready: a reading missing does not hold anything back. */
+  ready: boolean;
+  /**
+   * The target it is judged by, in degrees Celsius; `null` when there is
+   * none.
+   */
+  target_c: number | null;
+}
+
 /**
  * One heater, as a source reported it.
  *
@@ -1561,6 +1581,22 @@ export interface ImageRef {
   id: ImageId;
   /** The SHA-256 of its bytes, lowercase hexadecimal. */
   sha256: string;
+}
+
+/**
+ * Input shaping as one command sets it: the axis it names, when it names
+ * one, and each value it gives. A value it does not give is left as the
+ * firmware holds it.
+ */
+export interface InputShaping {
+  /** The axis; absent when the command names none, which shapes both. */
+  axis?: ShapedAxis | null;
+  /** The damping ratio. */
+  damping?: number | null;
+  /** The frequency, in hertz. */
+  frequency_hz?: number | null;
+  /** The shaper's type, as the firmware numbers it. */
+  shaper?: number | null;
 }
 
 /**
@@ -1977,6 +2013,27 @@ export interface NozzleFollowedSpeedPayload {
   to_c?: number | null;
 }
 
+/** The nozzle, as a check before a resume judges it. */
+export interface NozzleReadiness {
+  /** What it reads, in degrees Celsius; `null` when it gave no reading. */
+  actual_c: number | null;
+  /** Whether its heater is off: the printer reports its target at 0 °C. */
+  heater_off: boolean;
+  /** Whether it reads no more than 5 °C below that target. */
+  ready: boolean;
+  /**
+   * Whether the printer heats it back to its own target before it moves:
+   * at its own screen, and under a pause the firmware is known to hold.
+   */
+  reheats_itself: boolean;
+  /**
+   * The target the print starts again with, in degrees Celsius: the lower
+   * of the one held when the print stopped and the one to be put back;
+   * `null` when neither is known.
+   */
+  target_c: number | null;
+}
+
 /**
  * Obico reported a print failure.
  *
@@ -2207,6 +2264,21 @@ export interface PlannedChanges {
    * waiting at none.
    */
   waiting: number | null;
+}
+
+/** One item a resume will put back, before it is sent. */
+export interface PlannedRestore {
+  /**
+   * Why it has that value, in one sentence; absent when its source says
+   * it all.
+   */
+  note?: string | null;
+  /** What it puts back. */
+  setting: RestoredSetting;
+  /** Whose value it is. */
+  source: RestoredSource;
+  /** The value. */
+  value: RestoredValue;
 }
 
 /** One stretch of the print between its planned changes. */
@@ -3145,6 +3217,7 @@ export type RejectionReason =
   | { continue_at_printer: { message: string; stop_event_id: EventId } }
   | { pause_state_changing: { message: string; state: PauseTransition } }
   | { resume_not_approved: { stop_event_id: EventId } }
+  | { nozzle_not_ready: { message: string; nozzle_c: number | null; target_c: number | null } }
   | { spool_refused: { cause: SpoolRefusalCause; message: string } };
 
 /**
@@ -3156,6 +3229,116 @@ export interface Reported {
   out_of_range: boolean;
   /** One shape of the contracts, which say nothing more about it. */
   value: number;
+}
+
+/** What became of one item a resume put back. */
+export type RestoreOutcome =
+  | "sent"
+  | { dropped: { reason: string } }
+  | { failed: { reason: string } };
+
+/** One item a resume put back, and what became of it. */
+export interface RestoredItem {
+  /**
+   * Why it has that value, in one sentence; absent when its source says
+   * it all.
+   */
+  note?: string | null;
+  /** What became of it. */
+  outcome: RestoreOutcome;
+  /** What it put back. */
+  setting: RestoredSetting;
+  /** Whose value it is. */
+  source: RestoredSource;
+  /** The value. */
+  value: RestoredValue;
+}
+
+/** What a resume puts back. */
+export type RestoredSetting =
+  | "chamber_target"
+  | "chamber_fans"
+  | "flow"
+  | "speed"
+  | "nozzle"
+  | "input_shaping";
+
+/** Whose value is put back. */
+export type RestoredSource = "file" | "operator" | "agent" | "speed_rule";
+
+/** The value put back. */
+export type RestoredValue =
+  | { celsius: number }
+  | { percent: number }
+  | "automatic"
+  | { input_shaping: InputShaping };
+
+/** Whether the active print is ready to resume, and what a resume puts back. */
+export interface ResumeCheck {
+  /**
+   * The chamber, against the target the chamber warning judges it by; a
+   * chamber with no reading does not hold a resume back.
+   */
+  chamber: HeaterReadiness;
+  /** What holds it; `null` when nothing does. */
+  held_by: ResumeHolder | null;
+  /** What a person should check on the part after this stop. */
+  look_for: Array<string>;
+  /** That, in plain words for a person. */
+  message: string;
+  /** What a person does next. */
+  next_step: ResumeNextStep;
+  /** The nozzle. */
+  nozzle: NozzleReadiness;
+  /**
+   * How long the print has stood still, in whole seconds; `null` when it
+   * is not stopped.
+   */
+  paused_s: number | null;
+  /** Whether a resume sent now goes through. */
+  ready: boolean;
+  /** What the check found, each a reason the answer is what it is. */
+  reasons: Array<ResumeReason>;
+  /** What stopped it; `null` when nothing is known to have. */
+  stopped_by: StoppedBy | null;
+  /** What a resume puts back once the print moves, in the order it is sent. */
+  will_restore: Array<PlannedRestore>;
+}
+
+/** What holds a stopped print. */
+export type ResumeHolder = "printer_screen" | "octoprint" | "firmware";
+
+/** What a person does next about a resume. */
+export type ResumeNextStep = "resume" | "continue_at_printer" | "wait" | "warm_nozzle_first";
+
+/** One thing a check before a resume found. */
+export type ResumeReason =
+  | "held_at_printer_screen"
+  | { pause_state_changing: { state: PauseTransition } }
+  | "not_paused"
+  | { nozzle_cold: { actual_c?: number | null; target_c: number } }
+  | "nozzle_heater_off"
+  | { chamber_hot: { actual_c: number; target_c: number } }
+  | "settings_before_restart_unknown";
+
+/** What a resume put back, written once its last item is settled. */
+export interface ResumeRestoredPayload {
+  /** The chamber as the print moved on, against its standing target. */
+  chamber: HeaterReadiness;
+  /** Each item put back, in the order it was sent. */
+  items: Array<RestoredItem>;
+  /**
+   * What was put back, what did not reach the printer and what was not at
+   * its target, in one line for a person.
+   */
+  message: string;
+  /**
+   * The nozzle as the print moved on, against the target it started again
+   * with.
+   */
+  nozzle: HeaterReadiness;
+  /** The resume's `print_resumed`. */
+  resumed_event_id: EventId;
 }
 
 /** Where a resume was made, claimed only as far as the evidence shows it. */
@@ -3224,6 +3407,9 @@ export interface SetValue {
   /** What the file's own commands set it to, by the current position. */
   file?: number | null;
 }
+
+/** The axis an input shaping command shapes. */
+export type ShapedAxis = "x" | "y";
 
 /**
  * A build sheet's identifier as the sheet table names it, such as
@@ -3584,6 +3770,15 @@ export interface StatusAnswer {
   session?: SupervisionSession | null;
 }
 
+/** What stopped a print. */
+export type StoppedBy =
+  | "agent"
+  | "operator"
+  | "printobserver"
+  | "failure_detector"
+  | "printer"
+  | "outside";
+
 /** The supervision session keyed to one print. */
 export interface SupervisionSession {
   /** Why it was closed, if it was. */
@@ -3880,6 +4075,7 @@ export interface EventPayloads {
   recovery_executed: RecoveryExecutedPayload;
   recovery_rejected: RecoveryRejectedPayload;
   recovery_requested: RecoveryRequestedPayload;
+  resume_restored: ResumeRestoredPayload;
   spool_adjusted: SpoolAdjustedPayload;
   spool_command_rejected: SpoolCommandRejectedPayload;
   spool_loaded: SpoolLoadedPayload;
@@ -3941,6 +4137,7 @@ export const EVENT_KINDS = [
   "recovery_executed",
   "recovery_rejected",
   "recovery_requested",
+  "resume_restored",
   "spool_adjusted",
   "spool_command_rejected",
   "spool_loaded",
@@ -4049,6 +4246,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "ref": "ActionRecord"
+     }
+    },
+    "resume": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ResumeCheck"
+      }
      }
     }
    },
@@ -6841,6 +7047,39 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "HeaterReadiness": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "HeaterSnapshot": {
   "struct": {
    "fields": {
@@ -7041,6 +7280,50 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "required": true,
      "shape": {
       "scalar": "string"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "InputShaping": {
+  "struct": {
+   "fields": {
+    "axis": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "ShapedAxis"
+      }
+     }
+    },
+    "damping": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "frequency_hz": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "shaper": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
      }
     }
    },
@@ -8069,6 +8352,53 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "NozzleReadiness": {
+  "struct": {
+   "fields": {
+    "actual_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "heater_off": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reheats_itself": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "target_c": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "ObicoFailureAlertPayload": {
   "struct": {
    "fields": {
@@ -8494,6 +8824,44 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "nullable": {
        "scalar": "integer"
       }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "PlannedRestore": {
+  "struct": {
+   "fields": {
+    "note": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSetting"
+     }
+    },
+    "source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSource"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredValue"
      }
     }
    },
@@ -11188,6 +11556,37 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": true
     },
+    "nozzle_not_ready": {
+     "fields": {
+      "message": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      },
+      "nozzle_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "out_of_bounds": {
      "fields": {
       "adjustable": {
@@ -11466,6 +11865,383 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "RestoreOutcome": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "dropped": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "failed": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "sent": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "RestoredItem": {
+  "struct": {
+   "fields": {
+    "note": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "string"
+      }
+     }
+    },
+    "outcome": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoreOutcome"
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSetting"
+     }
+    },
+    "source": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredSource"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "RestoredValue"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "RestoredSetting": {
+  "enum": [
+   "chamber_target",
+   "chamber_fans",
+   "flow",
+   "speed",
+   "nozzle",
+   "input_shaping"
+  ]
+ },
+ "RestoredSource": {
+  "enum": [
+   "file",
+   "operator",
+   "agent",
+   "speed_rule"
+  ]
+ },
+ "RestoredValue": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "celsius": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    },
+    "input_shaping": {
+     "fields": {},
+     "payload": {
+      "ref": "InputShaping"
+     },
+     "unit": false
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
+ "ResumeCheck": {
+  "struct": {
+   "fields": {
+    "chamber": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "held_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "ResumeHolder"
+      }
+     }
+    },
+    "look_for": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "scalar": "string"
+      },
+      "non_empty": false
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "next_step": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeNextStep"
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "NozzleReadiness"
+     }
+    },
+    "paused_s": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "scalar": "integer"
+      }
+     }
+    },
+    "ready": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reasons": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "ResumeReason"
+      },
+      "non_empty": false
+     }
+    },
+    "stopped_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "nullable": {
+       "ref": "StoppedBy"
+      }
+     }
+    },
+    "will_restore": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "PlannedRestore"
+      },
+      "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "ResumeHolder": {
+  "enum": [
+   "printer_screen",
+   "octoprint",
+   "firmware"
+  ]
+ },
+ "ResumeNextStep": {
+  "enum": [
+   "resume",
+   "continue_at_printer",
+   "wait",
+   "warm_nozzle_first"
+  ]
+ },
+ "ResumeReason": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "chamber_hot": {
+     "fields": {
+      "actual_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "held_at_printer_screen": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "not_paused": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "nozzle_cold": {
+     "fields": {
+      "actual_c": {
+       "paired_with": "",
+       "required": false,
+       "shape": {
+        "nullable": {
+         "scalar": "number"
+        }
+       }
+      },
+      "target_c": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "number"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "nozzle_heater_off": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "pause_state_changing": {
+     "fields": {
+      "state": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "PauseTransition"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
+    "settings_before_restart_unknown": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    }
+   }
+  }
+ },
+ "ResumeRestoredPayload": {
+  "struct": {
+   "fields": {
+    "chamber": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "items": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "list": {
+       "ref": "RestoredItem"
+      },
+      "non_empty": false
+     }
+    },
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "nozzle": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "HeaterReadiness"
+     }
+    },
+    "resumed_event_id": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "EventId"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "ResumeRoute": {
   "enum": [
    "printobserver",
@@ -11575,6 +12351,12 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "tag_field": "",
    "variants": {}
   }
+ },
+ "ShapedAxis": {
+  "enum": [
+   "x",
+   "y"
+  ]
  },
  "SheetId": {
   "alias": {
@@ -12887,6 +13669,16 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "tag_field": "",
    "variants": {}
   }
+ },
+ "StoppedBy": {
+  "enum": [
+   "agent",
+   "operator",
+   "printobserver",
+   "failure_detector",
+   "printer",
+   "outside"
+  ]
  },
  "SupervisionSession": {
   "struct": {
@@ -14545,5 +15337,19 @@ export class GeneratedClient extends GeneratedSurface {
     const asked: Array<[string, string]> = [];
     const sending = undefined;
     return await this.call<DetectorReadiness>("GET", target, asked, sending, "DetectorReadiness");
+  }
+
+  /**
+   * Call `check_resume` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no.
+   */
+  async checkResume(printId: string): Promise<ResumeCheck> {
+    const target = `/v1/prints/${printId}/check_resume`;
+    const asked: Array<[string, string]> = [];
+    const sending = undefined;
+    return await this.call<ResumeCheck>("GET", target, asked, sending, "ResumeCheck");
   }
 }

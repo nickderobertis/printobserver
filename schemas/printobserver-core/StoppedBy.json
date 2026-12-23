@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What stopped a print.",
+  "oneOf": [
+    {
+      "const": "agent",
+      "description": "The supervising agent's pause.",
+      "type": "string"
+    },
+    {
+      "const": "operator",
+      "description": "An operator's pause through printobserver.",
+      "type": "string"
+    },
+    {
+      "const": "printobserver",
+      "description": "printobserver's own pause.",
+      "type": "string"
+    },
+    {
+      "const": "failure_detector",
+      "description": "The failure detector's pause.",
+      "type": "string"
+    },
+    {
+      "const": "printer",
+      "description": "The printer stopped itself.",
+      "type": "string"
+    },
+    {
+      "const": "outside",
+      "description": "A pause made outside printobserver.",
+      "type": "string"
+    }
+  ],
+  "title": "StoppedBy"
+}

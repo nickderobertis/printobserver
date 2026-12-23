@@ -361,6 +361,7 @@ const DECLARED_FIELDS: &[StatedType] = &[
             ("invalid_from_state", "object", true),
             ("material_refused", "object", true),
             ("min_interval_not_elapsed", "object", true),
+            ("nozzle_not_ready", "object", true),
             ("out_of_bounds", "object", true),
             ("pause_state_changing", "object", true),
             ("planned_change_waiting", "object", true),

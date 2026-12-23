@@ -8,12 +8,16 @@
 
 use printobserver_octoprint::{
     CHAMBER_FAN_AUTOMATIC_COMMAND, CHAMBER_FAN_SET_COMMAND, COMMAND_SET, FAN_PWM_PARAMETER,
-    FAN_SET_COMMAND, FanSupport, OctoPrintConfig, OctoPrintPrinter, fan_pwm_of_percent,
-    fraction_of_completion, percent_of_multiplier,
+    FAN_SET_COMMAND, FanSupport, INPUT_SHAPING_AXIS_COMMAND, INPUT_SHAPING_COMMAND,
+    OctoPrintConfig, OctoPrintPrinter, fan_pwm_of_percent, fraction_of_completion,
+    percent_of_multiplier,
 };
-use printobserver_printer_api::{Adjustable, ChamberFanMode};
+use printobserver_printer_api::{
+    Adjustable, ChamberFanMode, InputShaping, PrinterCommand, ShapedAxis,
+};
 use printobserver_printer_api::{PrinterError, PrinterPort as _};
 use printobserver_types::FileName;
+use printobserver_types::contract::Sample as _;
 use serde_json::json;
 
 use crate::block_on::block_on;
@@ -424,8 +428,70 @@ fn the_fan_command_carries_its_number_in_a_named_parameter() {
         [
             FAN_SET_COMMAND,
             CHAMBER_FAN_SET_COMMAND,
-            CHAMBER_FAN_AUTOMATIC_COMMAND
+            CHAMBER_FAN_AUTOMATIC_COMMAND,
+            INPUT_SHAPING_AXIS_COMMAND,
+            INPUT_SHAPING_COMMAND,
         ]
+    );
+}
+
+/// Input shaping is one of this crate's own commands, with an axis or
+/// without, its type, frequency and damping each in a parameter of its own;
+/// one that leaves a value out is refused and sends nothing.
+#[test]
+fn input_shaping_is_this_crate_s_own_command_carrying_its_numbers() {
+    let (stub, printer) = accepting();
+
+    block_on(printer.send_command(PrinterCommand::InputShaping(InputShaping {
+        axis: Some(ShapedAxis::X),
+        shaper: Some(2),
+        frequency_hz: Some(49.4),
+        damping: Some(0.04),
+    })))
+    .expect("one axis is accepted");
+    block_on(printer.send_command(PrinterCommand::InputShaping(InputShaping {
+        axis: None,
+        shaper: Some(1),
+        frequency_hz: Some(40.0),
+        damping: Some(0.1),
+    })))
+    .expect("both axes are accepted");
+    let incomplete = block_on(printer.send_command(PrinterCommand::InputShaping(
+        InputShaping {
+            frequency_hz: None,
+            ..InputShaping::sample_full()
+        },
+    )))
+    .expect_err("a value left out is refused");
+    assert!(
+        matches!(incomplete, PrinterError::Refused { status: 400, .. }),
+        "{incomplete:?}"
+    );
+
+    let requests = stub.requests();
+    assert_eq!(requests.len(), 2, "the refused one reached nothing");
+    for request in &requests {
+        assert_eq!(request.path, "/api/printer/command");
+        let command = request.json()["command"]
+            .as_str()
+            .expect("a command")
+            .to_owned();
+        assert!(
+            COMMAND_SET.contains(&command.as_str()),
+            "{command:?} is not one of {COMMAND_SET:?}"
+        );
+    }
+    assert_eq!(
+        requests[0].json(),
+        json!({"command": INPUT_SHAPING_AXIS_COMMAND, "parameters": {
+            "axis": "X", "shaper": 2, "frequency_hz": 49.4, "damping": 0.04,
+        }})
+    );
+    assert_eq!(
+        requests[1].json(),
+        json!({"command": INPUT_SHAPING_COMMAND, "parameters": {
+            "shaper": 1, "frequency_hz": 40.0, "damping": 0.1,
+        }})
     );
 }
 

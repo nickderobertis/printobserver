@@ -1,0 +1,114 @@
+{
+  "$defs": {
+    "InputShaping": {
+      "additionalProperties": false,
+      "description": "Input shaping as one command sets it: the axis it names, when it names\none, and each value it gives. A value it does not give is left as the\nfirmware holds it.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapedAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis; absent when the command names none, which shapes both."
+        },
+        "damping": {
+          "description": "The damping ratio.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frequency_hz": {
+          "description": "The frequency, in hertz.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "shaper": {
+          "description": "The shaper's type, as the firmware numbers it.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ShapedAxis": {
+      "description": "The axis an input shaping command shapes.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Y.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The value put back.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "description": "A temperature, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A percentage: of the file's own speed or flow, or of the fans' full\nspeed.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    {
+      "const": "automatic",
+      "description": "The chamber's fans handed back to the firmware.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "Input shaping, as the file set it.",
+      "properties": {
+        "input_shaping": {
+          "$ref": "#/$defs/InputShaping"
+        }
+      },
+      "required": [
+        "input_shaping"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "RestoredValue"
+}

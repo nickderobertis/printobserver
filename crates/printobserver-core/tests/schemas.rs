@@ -49,6 +49,11 @@ use printobserver_core::{
     AgentSlicerPlan, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, PlannedChanges,
     PlannedSegment, Rise, SetValue, SlicerPlan,
 };
+use printobserver_core::{
+    HeaterReadiness, NozzleReadiness, PlannedRestore, RestoreOutcome, RestoredItem,
+    RestoredSetting, RestoredSource, RestoredValue, ResumeCheck, ResumeHolder, ResumeNextStep,
+    ResumeReason, ResumeRestoredPayload, StoppedBy,
+};
 use printobserver_types::contract::{Sample, TypeContract, schema_of};
 use printobserver_types::serde_json::Value;
 use printobserver_types::{
@@ -137,6 +142,7 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<ChamberHeatClearedPayload>("ChamberHeatClearedPayload"),
         kind_of::<NozzleFollowedSpeedPayload>("NozzleFollowedSpeedPayload"),
         kind_of::<PrintResumedPayload>("PrintResumedPayload"),
+        kind_of::<ResumeRestoredPayload>("ResumeRestoredPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
         kind_of::<FilamentConsumedPayload>("FilamentConsumedPayload"),
@@ -204,6 +210,50 @@ fn chamber_schemas() -> [(String, Value); 7] {
         (
             "ChamberHeatCause.json".to_owned(),
             schema_of::<ChamberHeatCause>(),
+        ),
+    ]
+}
+
+/// The schemas of what a resume puts back and of the check before one, beside
+/// the event kind a putting back is recorded as.
+fn resume_restore_schemas() -> [(String, Value); 13] {
+    [
+        (
+            "RestoredValue.json".to_owned(),
+            schema_of::<RestoredValue>(),
+        ),
+        ("ResumeCheck.json".to_owned(), schema_of::<ResumeCheck>()),
+        (
+            "ResumeNextStep.json".to_owned(),
+            schema_of::<ResumeNextStep>(),
+        ),
+        ("ResumeReason.json".to_owned(), schema_of::<ResumeReason>()),
+        ("ResumeHolder.json".to_owned(), schema_of::<ResumeHolder>()),
+        ("StoppedBy.json".to_owned(), schema_of::<StoppedBy>()),
+        (
+            "NozzleReadiness.json".to_owned(),
+            schema_of::<NozzleReadiness>(),
+        ),
+        (
+            "HeaterReadiness.json".to_owned(),
+            schema_of::<HeaterReadiness>(),
+        ),
+        (
+            "PlannedRestore.json".to_owned(),
+            schema_of::<PlannedRestore>(),
+        ),
+        ("RestoredItem.json".to_owned(), schema_of::<RestoredItem>()),
+        (
+            "RestoredSetting.json".to_owned(),
+            schema_of::<RestoredSetting>(),
+        ),
+        (
+            "RestoredSource.json".to_owned(),
+            schema_of::<RestoredSource>(),
+        ),
+        (
+            "RestoreOutcome.json".to_owned(),
+            schema_of::<RestoreOutcome>(),
         ),
     ]
 }
@@ -293,6 +343,7 @@ fn generated() -> Vec<(String, Value)> {
     entries.push(("PlanFact.json".to_owned(), schema_of::<PlanFact>()));
     entries.extend(printer_stop_schemas());
     entries.extend(chamber_schemas());
+    entries.extend(resume_restore_schemas());
     let context = print_context();
     entries.push((format!("{}.json", context.name), context.schema()));
     let look = look();
@@ -357,6 +408,7 @@ fn each_kind_is_written_under_its_own_name() {
             ("ChamberHeatClearedPayload", "chamber_heat_cleared"),
             ("NozzleFollowedSpeedPayload", "nozzle_followed_speed"),
             ("PrintResumedPayload", "print_resumed"),
+            ("ResumeRestoredPayload", "resume_restored"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),
             ("FilamentConsumedPayload", "filament_consumed"),

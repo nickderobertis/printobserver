@@ -301,11 +301,14 @@ async fn every_record_survives_a_restart_and_still_acts() {
 /// What survived the restart still acts: the print, the session and the
 /// intervention.
 async fn still_acts(world: &World, print_id: PrintId, status_before: &Value, image_url: &str) {
-    // The print still acts: an action against it is accepted after the restart.
+    // The print still acts: an action against it is accepted after the
+    // restart. One that holds the print still would hold back the expiry
+    // below until the print moved on, as a change that runs out during a
+    // pause is, so this one changes the fan and holds nothing.
     let (status, acted) = world
         .post(
-            &world.operation_url(&path("pause"), print_id),
-            &json!({ "reason": "after the restart", "actor": "operator" }),
+            &world.operation_url(&path("set_fan_percent"), print_id),
+            &json!({ "percent": 50.0, "reason": "after the restart", "actor": "operator" }),
         )
         .await;
     assert_eq!(status, reqwest::StatusCode::OK, "{acted}");

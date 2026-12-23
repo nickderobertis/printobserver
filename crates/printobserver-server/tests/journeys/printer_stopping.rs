@@ -605,6 +605,14 @@ impl Bench {
         steps
     }
 
+    /// Send the printer a line through `OctoPrint`'s own command endpoint, as
+    /// a client other than printobserver does.
+    pub(crate) fn sent_by_a_client(&self, line: &str) {
+        printobserver_octoprint::standin::Terminal::new(self.config.octoprint.clone())
+            .send(line)
+            .expect("the command endpoint takes the line");
+    }
+
     /// Every pause and every resume `OctoPrint` was sent, by its `action`.
     pub(crate) fn pauses_and_resumes(&self) -> Vec<String> {
         self.octoprint
@@ -1518,9 +1526,16 @@ async fn a_stall_is_recovered_at_the_printers_screen() {
 /// sends exactly one resume and no heat, the firmware puts its own target
 /// back and reheats before its first move, and the stop ends once, after the
 /// job moves on.
+///
+/// `OctoPrint`'s pause script sends the firmware's own pause, which the
+/// firmware answers as it runs it, and its resume script the firmware's own
+/// resume: that is what lets a resume of a cold nozzle through printobserver
+/// go out, the printer warming it itself (`resume_restoring.rs` drives the
+/// rest).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
     let bench = Bench::printing(UNREACHED).await;
+    bench.octoprint.pause_scripts(&["M601"], &["M602"]);
     let at = stall_position(&bench);
     bench.at(at);
     let paused = bench.operator("pause", json!({})).await;
@@ -1546,6 +1561,8 @@ async fn a_pause_queued_as_it_stalled_is_resumed_once_a_person_approves() {
         assert_eq!(firmware.position, at, "the job moved");
         assert!(firmware.moves.is_empty(), "the firmware moved");
     }
+    // The firmware says it paused: the pause its host sent it.
+    bench.octoprint.pushes_logs(&[HOST_PAUSE]);
     bench.polled(3).await;
     let status = bench
         .get(&format!("/prints/{}/status", bench.print_id))

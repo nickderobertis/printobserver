@@ -553,7 +553,10 @@ impl Supervisor {
     }
 
     /// The material the print's start checked, when it checked one.
-    async fn print_material(&self, print_id: PrintId) -> Result<Option<String>, CoreError> {
+    pub(crate) async fn print_material(
+        &self,
+        print_id: PrintId,
+    ) -> Result<Option<String>, CoreError> {
         Ok(self
             .print_started_of(print_id)
             .await?
@@ -585,6 +588,21 @@ impl Supervisor {
             self.gcode_indexes().built(print_id)?
         };
         index.nozzle_at(position)
+    }
+
+    /// The part-cooling fan speed the print's file sets where the print is
+    /// now, in percent, read as [`Self::file_nozzle_now`] reads the nozzle's
+    /// target, from an index already built.
+    pub(crate) async fn file_fan_now(&self, print_id: PrintId) -> Option<f64> {
+        let print = self.stores().prints.print(print_id).await.ok()??;
+        let job = self.read_job().await.ok()?;
+        let position = job
+            .file_position_bytes
+            .filter(|_| job.file_name.is_some() && job.file_name == print.file_name)?;
+        self.gcode_indexes()
+            .built(print_id)?
+            .fan_at(position)
+            .map(|set| set.value)
     }
 
     /// The bounds the agent's request is decided by: the print's, held to the
@@ -766,6 +784,12 @@ impl Supervisor {
         }
     }
 
+    /// Note the speed in force on a print through this program, which a
+    /// resume put back.
+    pub(crate) fn note_speed_in_force(&self, print_id: PrintId, factor: f64) {
+        self.nozzle_watch().speeds.insert(print_id, factor);
+    }
+
     /// Note a speed this supervisor is about to send, which its own `M220` on
     /// the host's terminal is then read as.
     pub(crate) fn expect_own_speed(&self, factor: f64) {
@@ -903,7 +927,9 @@ impl Supervisor {
         print_id: PrintId,
         state: &PrinterState,
     ) -> Result<(), CoreError> {
-        if !matches!(state, PrinterState::Printing) {
+        // Nothing is sent between a resume and the print moving on
+        // ([`crate::resume_restore`]).
+        if !matches!(state, PrinterState::Printing) || self.standing_still(print_id) {
             return Ok(());
         }
         // The watch reads every running print, so it builds no index: one

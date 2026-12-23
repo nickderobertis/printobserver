@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A heater's reading against the target it is judged by.",
+  "properties": {
+    "actual_c": {
+      "description": "What it reads, in degrees Celsius; `null` when it gave no reading.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "ready": {
+      "description": "Whether it is ready: a reading missing does not hold anything back.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "target_c": {
+      "description": "The target it is judged by, in degrees Celsius; `null` when there is\nnone.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "ready",
+    "actual_c",
+    "target_c"
+  ],
+  "title": "HeaterReadiness",
+  "type": "object"
+}

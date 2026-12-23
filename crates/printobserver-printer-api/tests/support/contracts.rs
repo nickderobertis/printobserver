@@ -1,5 +1,6 @@
 //! The types this port declares into the schema set — the three snapshots,
-//! the closed set of adjustables, how a chamber's fans run, and the facts
+//! the closed set of adjustables, how a chamber's fans run, input shaping as a
+//! command sets it, and the facts
 //! of a file, the filament it uses and what it printed — each with its
 //! canonical values.
 //!
@@ -9,7 +10,8 @@
 
 use printobserver_printer_api::{
     Adjustable, ChamberFanMode, ErrorSource, FileFacts, FilePrint, Footprint, HeaterSnapshot,
-    JobError, JobSnapshot, PauseTransition, PrintedExtent, PrinterSnapshot, ToolFilament,
+    InputShaping, JobError, JobSnapshot, PauseTransition, PrintedExtent, PrinterSnapshot,
+    ShapedAxis, ToolFilament,
 };
 use printobserver_types::contract::TypeContract;
 
@@ -23,11 +25,13 @@ pub fn declared() -> Vec<TypeContract> {
         TypeContract::of::<FilePrint>("FilePrint"),
         TypeContract::of::<Footprint>("Footprint"),
         TypeContract::of::<HeaterSnapshot>("HeaterSnapshot"),
+        TypeContract::of::<InputShaping>("InputShaping"),
         TypeContract::of::<JobError>("JobError"),
         TypeContract::of::<JobSnapshot>("JobSnapshot"),
         TypeContract::of::<PauseTransition>("PauseTransition"),
         TypeContract::of::<PrintedExtent>("PrintedExtent"),
         TypeContract::of::<PrinterSnapshot>("PrinterSnapshot"),
+        TypeContract::of::<ShapedAxis>("ShapedAxis"),
         TypeContract::of::<ToolFilament>("ToolFilament"),
     ]
 }

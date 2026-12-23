@@ -282,6 +282,10 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # machine is: it asks nothing of the machine. The world configures no
     # Obico API, so the answer is that it is not — an answer, as a check's is.
     Ordered("check_detector", ""),
+    # Whether the print is ready to resume, answered from wherever the machine
+    # is: it asks nothing of the machine. The print is printing here, so the
+    # answer is that there is nothing to resume — an answer, as a check's is.
+    Ordered("check_resume", ""),
     # The bring-up left a print running, so the walk sets it down and starts
     # one — which is also the only order in which both are answered.
     Ordered("cancel", "printing"),

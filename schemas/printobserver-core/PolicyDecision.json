@@ -1100,6 +1100,47 @@
         },
         {
           "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 °C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A spool command could not be carried out.",
           "properties": {
             "spool_refused": {

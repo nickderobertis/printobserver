@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whose value is put back.",
+  "oneOf": [
+    {
+      "const": "file",
+      "description": "The print's own file.",
+      "type": "string"
+    },
+    {
+      "const": "operator",
+      "description": "A person: through printobserver, or any other command that went\nthrough `OctoPrint`.",
+      "type": "string"
+    },
+    {
+      "const": "agent",
+      "description": "The supervising agent.",
+      "type": "string"
+    },
+    {
+      "const": "speed_rule",
+      "description": "The speed rule, for a nozzle target it gave the speed put back.",
+      "type": "string"
+    }
+  ],
+  "title": "RestoredSource"
+}

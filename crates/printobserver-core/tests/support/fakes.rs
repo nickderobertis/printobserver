@@ -136,13 +136,15 @@ pub enum PrinterMethod {
     ReadPosition,
     /// `push_events`.
     PushEvents,
+    /// `pause_scripts`.
+    PauseScripts,
     /// `send_command`.
     SendCommand,
 }
 
 impl PrinterMethod {
     /// Every method the printer port declares.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Snapshot,
         Self::Job,
         Self::Start,
@@ -164,6 +166,7 @@ impl PrinterMethod {
         Self::ReadGcode,
         Self::ReadPosition,
         Self::PushEvents,
+        Self::PauseScripts,
         Self::SendCommand,
     ];
 
@@ -192,6 +195,7 @@ impl PrinterMethod {
             Self::ReadGcode => "read_gcode",
             Self::ReadPosition => "read_position",
             Self::PushEvents => "push_events",
+            Self::PauseScripts => "pause_scripts",
             Self::SendCommand => "send_command",
         }
     }
