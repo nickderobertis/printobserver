@@ -66,13 +66,36 @@ async fn the_pause_request(bench: &Bench) -> Value {
         .expect("a pause was requested")
 }
 
+/// Wait until the watch has found the print's pause taken: the check before
+/// a resume says how long it has stood still only from then.
+///
+/// Counting reads of the job is no wait for that, because a scheduled check
+/// and a turn's context read the job too, and a few of theirs can come and go
+/// before the watch's own next read.
+async fn the_watch_found_it_paused(bench: &Bench) {
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        let check = bench
+            .get(&format!("/prints/{}/check_resume", bench.print_id))
+            .await;
+        if check["paused_s"].is_i64() {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the watch never found the pause taken: {check}"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// The agent pauses the print from inside the turn an alert gave it, and
 /// `OctoPrint` then reports it paused.
 async fn the_agent_pauses(bench: &Bench) -> Value {
     let paused = bench.as_agent("pause", json!({})).await;
     assert_eq!(decided(&paused), "accepted", "{paused}");
     bench.state("Paused");
-    bench.polled(3).await;
+    the_watch_found_it_paused(bench).await;
     the_pause_request(bench).await
 }
 
@@ -455,12 +478,8 @@ fn looks_reading(bench: &Bench, actual_c: f64) -> Vec<TurnRequest> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_resumed_print_is_looked_at_once_it_moves() {
     let bench = Bench::printing(INTERVAL).await;
-    let paused = bench.as_agent("pause", json!({})).await;
-    assert_eq!(decided(&paused), "accepted", "{paused}");
-    bench.state("Paused");
-    bench.polled(3).await;
+    let pause = the_agent_pauses(&bench).await;
     bench.octoprint.tools_read(COOLED_C);
-    let pause = the_pause_request(&bench).await;
     resumed_in_octoprint(&bench).await;
     bench.until("print_resumed", 1).await;
 
@@ -494,6 +513,47 @@ async fn a_resumed_print_is_looked_at_once_it_moves() {
         "{last}"
     );
     assert!(last["ago_s"].as_i64().is_some_and(|ago| ago >= 0), "{last}");
+}
+
+/// While the resume a read found is still being written down, the print is
+/// given no look and no scheduled check: until the record is written, nothing
+/// else says the print was resumed and has not moved since.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resume_being_written_down_holds_every_check() {
+    let bench = Bench::printing(INTERVAL).await;
+    the_agent_pauses(&bench).await;
+    bench.octoprint.tools_read(COOLED_C);
+    bench.held.hold_the_next("print_resumed");
+    bench.state("Printing");
+    tokio::time::timeout(PATIENCE, bench.held.holding())
+        .await
+        .expect("the watch began writing the resume down");
+
+    tokio::time::sleep(INTERVAL * 4).await;
+    bench.polled(3).await;
+    let checked = checks_reading(&bench, COOLED_C).await;
+    let looked_at = looks_reading(&bench, COOLED_C).len();
+    // Written before anything is asserted, so a check found here fails the
+    // journey rather than leaving the watch inside the write.
+    bench.held.let_through();
+    assert_eq!(
+        (checked, looked_at),
+        (0, 0),
+        "a check was taken of the cooled print while its resume was being written down"
+    );
+    bench.until("print_resumed", 1).await;
+    tokio::time::sleep(INTERVAL * 2).await;
+    bench.polled(3).await;
+    assert_eq!(checks_reading(&bench, COOLED_C).await, 0);
+    bench.at(bench.position() + MOVE_BYTES);
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    while looks_reading(&bench, COOLED_C).is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the agent was handed no look once the print moved"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 /// A printer finishing its move as the agent's pause is sent goes on

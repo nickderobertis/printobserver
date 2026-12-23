@@ -123,7 +123,7 @@ pub(crate) struct Bench {
     /// The server, while it runs.
     server: Option<Running>,
     /// The event log between the server and the durable store.
-    held: Arc<HeldEvents>,
+    pub(crate) held: Arc<HeldEvents>,
     /// The client, presenting the operator's credential.
     client: reqwest::Client,
     /// The file being printed.
