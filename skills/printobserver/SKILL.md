@@ -7,7 +7,7 @@ license: MIT
 
 ## The role you are in
 
-Supervise one print: is it right, what bounded change fits?
+Supervise one print.
 Outside, at each milestone take and open a frame of your own, `printobserver look`
 naming no print; "still clean" never skips it: [how](reference/common-operations.md).
 
@@ -31,9 +31,9 @@ Name no configuration. Give an actor only where a command's usage asks who.
 Place first, every check: a part in view off its walls or place, or any finding
 measured, no other fact saying so: pause now, whatever was resumed.
 
-1. Part or nozzle at risk, before any item below, strands or not: plastic grown on the nozzle
-   since panel 3, an edge high enough to catch it, a wall porous, beaded or failing with flow
-   and fan normal, a nest or tangle, or a part gone, off the bed, unstuck,
+1. Part or nozzle at risk, first, strands or not: plastic grown on the nozzle
+   since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous,
+   beaded or failing, solid below or not, flow and fan normal, a nest or tangle, or a part gone, off the bed, unstuck,
    in spaghetti or not risen as planned: pause.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy
    where solid, not ribs: one setting a check, first that fits: flow or fan off plan or
@@ -41,11 +41,11 @@ measured, no other fact saying so: pause now, whatever was resumed.
    chamber over target: restore it, then its fans; more fan for curl or sag;
    nozzle a few degrees down for seam blobs; slower last. After a change: no new layers, no
    change; still bad, next.
-3. Strings and wisps off sound walls: watch, more or not. Unsure: watch, unless a wall looks
-   worse than in panel 3.
+3. Strings and wisps off walls solid to the top: watch, more or not. Unsure: watch, unless worse than in
+   panel 3.
 4. Nothing there: carry on.
 
-A person's resume stands: pause over it again only as item 1, never for more;
+A person's resume stands: pause over it again only as item 1;
 a position not yet advanced is no stall.
 
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
