@@ -147,8 +147,17 @@ pub(crate) struct Owed {
     pub(crate) resumed_event_id: EventId,
     /// Where it was resumed.
     pub(crate) route: ResumeRoute,
-    /// Whether the print has moved on since, so the putting back may run.
-    pub(crate) ready: bool,
+    /// Where the print is since the resume: whether the putting back may run.
+    pub(crate) since: SinceResume,
+}
+
+/// Where a resumed print is, for the putting back it is owed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SinceResume {
+    /// It has not moved on yet, so nothing is put back.
+    Standing,
+    /// It has moved on past where it stood, so the putting back may run.
+    MovedOn,
 }
 
 /// What this supervisor holds of every open print's settings.
@@ -651,7 +660,7 @@ impl Supervisor {
             Owed {
                 resumed_event_id,
                 route,
-                ready: false,
+                since: SinceResume::Standing,
             },
         );
     }
@@ -664,7 +673,7 @@ impl Supervisor {
     /// Note that one print owed a putting back has moved on, so it may run.
     pub(crate) fn put_back_ready(&self, print_id: PrintId) {
         if let Some(owed) = self.standing().owed.get_mut(&print_id) {
-            owed.ready = true;
+            owed.since = SinceResume::MovedOn;
         }
     }
 
@@ -674,7 +683,7 @@ impl Supervisor {
         let ready: Vec<PrintId> = held
             .owed
             .iter()
-            .filter(|(_, owed)| owed.ready)
+            .filter(|(_, owed)| owed.since == SinceResume::MovedOn)
             .map(|(print_id, _)| *print_id)
             .collect();
         ready
