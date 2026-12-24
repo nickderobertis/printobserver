@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.24.0](https://github.com/nickderobertis/printobserver/compare/v0.23.1...v0.24.0) - 2026-12-24
+
+### Added
+
+- *(supervisor)* [**breaking**] check a print before it resumes, and put back what a pause may have reset ([#492](https://github.com/nickderobertis/printobserver/pull/492))
+- *(supervisor)* [**breaking**] correct a quality loss instead of pausing for it, and let a person's decision stand ([#490](https://github.com/nickderobertis/printobserver/pull/490))
+
+### Fixed
+
+- *(test)* stop the release budget build failing on an unused printer-stop fixture ([#496](https://github.com/nickderobertis/printobserver/pull/496))
+- *(supervisor)* stop two resume and slow-down journeys failing on the release ([#495](https://github.com/nickderobertis/printobserver/pull/495))
+- *(supervisor)* tell the agent the bed is lowered, so a parked printer is not taken for a moved camera ([#489](https://github.com/nickderobertis/printobserver/pull/489))
 ## [0.23.1](https://github.com/nickderobertis/printobserver/compare/v0.23.0...v0.23.1) - 2026-12-22
 
 ### Fixed
