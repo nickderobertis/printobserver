@@ -43,7 +43,7 @@ use printobserver_types::{EventPayload, EventRecord, PrintId, PrinterState, Time
 
 pub use access::{CREDENTIAL_ENV, SERVER_ENV, TurnAccess, TurnPass, TurnSession};
 pub use assessment::{AgentAssessment, Confidence, Disposition};
-pub use finding::{MeasuredFinding, MeasuredFindingKind};
+pub use finding::{MeasuredFinding, MeasuredFindingKind, NOT_CONFIRMED};
 pub use image::{ImageFallback, ImageKind, WholeFrameReasonCode};
 pub use session::{SessionPhase, SupervisionSession};
 

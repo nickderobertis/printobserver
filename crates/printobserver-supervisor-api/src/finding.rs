@@ -5,7 +5,9 @@
 //! layer's walls lie on bare sheet where the part was. Either, when it speaks,
 //! is a measurement rather than a judgement by eye, so a turn is handed it
 //! first and apart from the image's note, and an answer that carries on past it
-//! without a pause or cancel carried out, or an escalation, is not taken.
+//! without a pause or cancel carried out, or an escalation, is not taken. The
+//! one exception is a part measured as moved on one frame that no second frame
+//! could confirm ([`NOT_CONFIRMED`]), which the picture decides.
 
 use printobserver_types::Timestamp;
 use printobserver_types::contract::Sample;
@@ -40,6 +42,23 @@ pub struct MeasuredFinding {
     /// What was measured, against which frame, and that the eye does not
     /// overrule it, in one sentence for the agent and a person.
     pub says: String,
+}
+
+/// The words a finding made on one frame alone carries, when no second frame
+/// could be measured to confirm it.
+///
+/// A finding is one record whichever it is: these words are what tell the two
+/// apart, for the turn and for what holds its answer.
+pub const NOT_CONFIRMED: &str = "measured once and not confirmed";
+
+impl MeasuredFinding {
+    /// Whether the finding decides the matter. One [`NOT_CONFIRMED`] asks for
+    /// the picture to be looked at again and judged, so no answer is held to
+    /// it.
+    #[must_use]
+    pub fn confirmed(&self) -> bool {
+        !self.says.contains(NOT_CONFIRMED)
+    }
 }
 
 impl MeasuredFindingKind {

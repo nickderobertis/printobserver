@@ -1,0 +1,300 @@
+//! One measurement does not condemn a print.
+//!
+//! A check whose frame is measured as showing the part moved takes one more
+//! frame, once the head has moved on, before its turn, and that one is measured
+//! against the same earlier check's frame as the first. Each journey runs the
+//! real composition over the scripted `OctoPrint` and a scripted camera
+//! answering a recorded print's own frames: the jar top in its place for one
+//! check, then the frame of it pushed off its walls that raises the doubt, then
+//! whatever the camera gives when it is asked again.
+//!
+//! Which earlier frame the second is measured against is seen two ways. The part
+//! gone from both frames, measured against the first of them, would read as in
+//! its place, having no edge there to lose. And with the earlier frame taken
+//! from the store after the first is measured, a second frame showing the part
+//! in its place clears nothing, because there is nothing to measure it against.
+
+use core::time::Duration;
+use std::path::{Path, PathBuf};
+
+use printobserver_server::check_images::{moved_finding, unconfirmed_finding};
+use printobserver_server::{PrintAlignment, Running};
+use printobserver_types::serde_json::{Value, json};
+use printobserver_types::{PrintId, Timestamp};
+use tempfile::TempDir;
+
+use crate::camera_host::{Scripted, ScriptedHost};
+use crate::composite_checks::{
+    Camera, DETACHED, Journey, adopted, alert, aligned, committed, frame,
+    handed_first_then_refused_until_escalated, index_of, measured_section, position_at,
+    read_handed, shifted, slice, stdin_text,
+};
+use crate::installed_detector::INSTALLERS;
+use crate::recorded_prints::job_at;
+
+/// Where the job stood at the frame of the jar top in its place, and at the
+/// frame of it pushed off its walls
+/// (`crates/printobserver-panels/tests/fixtures/frames.json`).
+const IN_PLACE_AT: u64 = 1_609_341;
+const MOVED_AT: u64 = 1_889_117;
+
+/// The jar top in its place, the frame a check is measured against.
+const IN_PLACE: &str = "agent-020-obs-193110-p34.3.jpg";
+/// The jar top still in its place, 1 mm higher.
+const STILL_IN_PLACE: &str = "agent-024-look-193624.jpg";
+/// The jar top pushed off its walls.
+const MOVED: &str = "agent-026-obs-193913-p40.2.jpg";
+
+/// Stands where an unconfirmed finding says why no second frame confirmed it.
+const WHY: &str = "<why>";
+
+/// A server whose print has one check of the jar top in its place behind it
+/// and a second whose frame shows it pushed off its walls just asked for.
+struct Doubted {
+    journey: Journey,
+    server: Running,
+    camera: ScriptedHost,
+    print_id: PrintId,
+    /// The print's checked frames before the doubted check.
+    checked_before: Option<String>,
+    /// How long the printed file is.
+    size: usize,
+    /// When the frame of the jar top in its place was captured.
+    earlier_at: Timestamp,
+    _detector: ScriptedHost,
+}
+
+impl Doubted {
+    /// Bring that server up, its camera answering `second` to the frame asked
+    /// for after the one that raised the doubt.
+    async fn with(second: Scripted) -> Self {
+        let bytes = slice("jar-top-brim.gcode");
+        let calibration = committed();
+        let spool = TempDir::new().expect("a spool directory");
+        let index = index_of(&bytes, &spool.path().join("index.gcode"));
+        let first_layer = position_at(&index, bytes.len(), 1.8);
+        let journey = Journey::new(INSTALLERS[0], &bytes, first_layer);
+        let (print_id, verdict) = aligned(
+            &journey,
+            &calibration,
+            frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+            first_layer,
+        )
+        .await;
+        assert!(
+            matches!(verdict, PrintAlignment::Passed { .. }),
+            "the jar top's first layers pass: {verdict:?}"
+        );
+        let camera = Camera {
+            host: ScriptedHost::answering(vec![
+                Scripted::frame(frame(DETACHED, IN_PLACE)),
+                Scripted::frame(frame(DETACHED, MOVED)),
+                second,
+            ])
+            .await,
+            calibration: Some(calibration),
+            snapshot: true,
+        };
+        let detector =
+            ScriptedHost::answering(vec![Scripted::frame(frame(DETACHED, IN_PLACE))]).await;
+        journey.at(IN_PLACE_AT);
+        let started = journey.start(&camera, 3600, &json!([])).await;
+        assert_eq!(adopted(&started.server).await, print_id);
+        alert(&started.server, &detector.url()).await;
+        let runs = journey.runs(1).await;
+        assert_eq!(measured_section(&runs[0]), None, "the part in its place");
+        let earlier_at = read_handed(&runs[0])
+            .frame_captured_at
+            .expect("the check says when its frame was captured");
+        let checked_before = Self::checked(&journey, print_id);
+        assert!(checked_before.is_some(), "the first check is written down");
+        journey.at(MOVED_AT);
+        alert(&started.server, &detector.url()).await;
+        Self {
+            journey,
+            server: started.server,
+            camera: camera.host,
+            print_id,
+            checked_before,
+            size: bytes.len(),
+            earlier_at,
+            _detector: detector,
+        }
+    }
+
+    /// The record of the print's checked frames.
+    fn checked(journey: &Journey, print_id: PrintId) -> Option<String> {
+        std::fs::read_to_string(
+            journey
+                .root
+                .path()
+                .join("state/checked-frames")
+                .join(format!("{print_id}.json")),
+        )
+        .ok()
+    }
+
+    /// Wait until the frame that raises the doubt has been measured, which is
+    /// when it is written down as the print's newest checked frame.
+    async fn is_raised(&self) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
+        while Self::checked(&self.journey, self.print_id) == self.checked_before {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the doubted check's frame was never measured"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    /// The doubted check's one run: its answer carrying on is taken, so no
+    /// other run follows it.
+    async fn its_one_run(&self) -> Value {
+        let runs = self.journey.runs(2).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(
+            self.journey.seen().len(),
+            2,
+            "the agent carrying on is refused: {}",
+            self.journey
+                .seen()
+                .last()
+                .map(stdin_text)
+                .unwrap_or_default()
+        );
+        runs[1].clone()
+    }
+
+    /// That the doubted check is handed the finding as unconfirmed for `why`,
+    /// told to judge the picture, and taken at its answer carrying on.
+    async fn is_unconfirmed(&self, why: &str) {
+        let run = self.its_one_run().await;
+        let section = measured_section(&run).expect("the check is handed a finding");
+        let found = unconfirmed_finding(self.earlier_at, WHY);
+        let expected = format!("{}: {}.", found.kind.name(), found.says);
+        let (before, after) = expected.split_once(WHY).expect("the finding says why");
+        let said = section
+            .strip_prefix(before)
+            .and_then(|rest| rest.strip_suffix(after))
+            .unwrap_or_else(|| panic!("not the unconfirmed finding: {section}"));
+        assert!(said.contains(why), "it says why: {said}");
+        assert!(
+            section.contains("measured once and not confirmed")
+                && section.contains("look at the picture again and judge it")
+                && !section.contains("overrule"),
+            "{section}"
+        );
+        assert!(
+            stdin_text(&run).contains("unconfirmed: judge the picture")
+                && !stdin_text(&run).contains("not for the eye to overrule"),
+            "the finding's heading leaves it to the picture"
+        );
+    }
+}
+
+/// Two frames both showing the part gone from where the earlier check had it
+/// give the finding in that same check, in the words it always had.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_gone_from_two_frames_is_found_in_the_same_check() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    handed_first_then_refused_until_escalated(
+        &doubted.journey,
+        &doubted.server,
+        doubted.print_id,
+        &moved_finding(doubted.earlier_at),
+    )
+    .await;
+    assert_eq!(doubted.camera.exchanges().len(), 3, "one more frame, once");
+    doubted.server.stop().await;
+}
+
+/// A second frame showing the part in its place leaves the check no finding.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_kept_in_the_second_frame_is_no_finding() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, STILL_IN_PLACE))).await;
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    let run = doubted.its_one_run().await;
+    assert_eq!(measured_section(&run), None, "the second frame clears it");
+    doubted.server.stop().await;
+}
+
+/// A camera that refuses the second frame leaves the finding unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_with_no_second_frame_is_unconfirmed() {
+    let doubted = Doubted::with(Scripted::exit_status_69()).await;
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.is_unconfirmed("refused the request").await;
+    doubted.server.stop().await;
+}
+
+/// A second frame that cannot be measured, the camera knocked out of place as
+/// it was taken, leaves the finding unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_with_a_second_frame_not_measured_is_unconfirmed() {
+    let knocked = shifted(&frame(DETACHED, STILL_IN_PLACE), 60);
+    let doubted = Doubted::with(Scripted::frame(knocked)).await;
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.is_unconfirmed("the camera has moved again").await;
+    doubted.server.stop().await;
+}
+
+/// The frame a second one is measured against is the one its first was: taken
+/// from the store in between, a second frame showing the part in its place has
+/// nothing to be measured against, and the finding is unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_is_measured_again_against_the_same_earlier_frame() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, STILL_IN_PLACE))).await;
+    doubted.is_raised().await;
+    let earlier = frame(DETACHED, IN_PLACE);
+    let stored: Vec<PathBuf> = files_under(&doubted.journey.root.path().join("state"))
+        .into_iter()
+        .filter(|path| std::fs::read(path).is_ok_and(|bytes| bytes == earlier))
+        .collect();
+    assert!(!stored.is_empty(), "the earlier frame is in the store");
+    for path in stored {
+        std::fs::remove_file(path).expect("the earlier frame is taken away");
+    }
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted
+        .is_unconfirmed("the earlier check's frame is gone")
+        .await;
+    doubted.server.stop().await;
+}
+
+/// Every file under a directory.
+fn files_under(directory: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(directory)
+        .expect("a directory")
+        .map(|entry| entry.expect("an entry").path())
+        .flat_map(|path| {
+            if path.is_dir() {
+                files_under(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
+/// A head that does not move on is asked for no second frame, whose hidden
+/// places would be the first's, and leaves the finding unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_under_a_head_that_stays_is_unconfirmed() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted
+        .is_unconfirmed("the head had not moved on after 30 s")
+        .await;
+    assert_eq!(doubted.camera.exchanges().len(), 2, "no frame is asked for");
+    doubted.server.stop().await;
+}
+
+/// A print stopped while the head is waited on is not measured again.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_of_a_print_stopped_meanwhile_is_unconfirmed() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted.is_raised().await;
+    job_at(&doubted.journey, doubted.size, MOVED_AT, true);
+    doubted.is_unconfirmed("the print stopped printing").await;
+    doubted.server.stop().await;
+}

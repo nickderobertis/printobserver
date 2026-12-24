@@ -23,12 +23,12 @@ what, why; when by layer, height or minutes ago, never clock time.
 6. **Your answer's disposition records the check,** stop with any pause, never watch;
 watch after a setting or unsure while printing; else continue, false alarms included.
 
-Name no configuration. Give an actor only where a command's usage asks who.
+Name no configuration. Give an actor only where a command's usage asks.
 
 ## Deciding
 
 Place first, every check: a part in view off its walls or place, or any finding
-measured, no other fact saying so: pause now, whatever was resumed.
+measured, bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
 Flow or fan the facts call at odds, seen or not: flow one, fan full, now.
 Chamber the facts read over its target, seen or not: restore it, once, as item 2.
 

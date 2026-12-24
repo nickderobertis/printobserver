@@ -26,6 +26,14 @@
 //! print. Nothing is said when the measurement finds no such thing or cannot
 //! tell: it never says a part is in place.
 //!
+//! One frame alone does not say a part has moved: a black part in shadow was
+//! once measured so and its healthy print paused. The core takes a second
+//! frame once the head has moved on, and [`CheckImages::settle_moved`]
+//! measures it against the same earlier frame. Both saying moved is
+//! the finding; a second that finds enough of the part and does not is none;
+//! and where no second can be had or measured the turn is told the first is
+//! unconfirmed ([`unconfirmed_finding`]) and judges the picture itself.
+//!
 //! A finding is handed apart from the image's line, ahead of it, rather than
 //! at that line's end: said there, the agent read it, judged the frame by eye
 //! instead and carried on with a print that had stopped growing.
@@ -37,19 +45,21 @@ use std::sync::Arc;
 
 use printobserver_core::check_image::PlanPosition;
 use printobserver_core::{
-    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, ShownImage,
+    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, MovedAgainst, SecondFrame,
+    Settled, ShownImage,
 };
 use printobserver_panels::growth::MIN_RISE_MM;
+use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::{
-    CameraCalibration, CheckImage, CheckImageInputs, ComposeError, GrowthInputs, SheetEdgesInputs,
-    WHOLE_FRAME_HEIGHT, WHOLE_FRAME_WIDTH, compose_check_image, measure_growth, sheet_edges,
-    whole_frame,
+    CameraCalibration, CheckImage, CheckImageInputs, ComposeError, GrowthInputs, Place,
+    SheetEdgesInputs, WHOLE_FRAME_HEIGHT, WHOLE_FRAME_WIDTH, compose_check_image, measure_growth,
+    sheet_edges, whole_frame,
 };
-use printobserver_types::{PrintId, Timestamp};
+use printobserver_types::{EventBody, PrintId, Timestamp};
 
 use printobserver_panels::{InconclusiveReason, ViewCorrection, ViewOutcome};
 use printobserver_supervisor_api::{
-    ImageFallback, MeasuredFinding, MeasuredFindingKind, WholeFrameReasonCode,
+    ImageFallback, MeasuredFinding, MeasuredFindingKind, NOT_CONFIRMED, WholeFrameReasonCode,
 };
 
 use crate::alignment::{
@@ -517,6 +527,13 @@ pub fn moved_finding(since: Timestamp) -> MeasuredFinding {
     }
 }
 
+/// An earlier check's stored frame, when it is still there and decodes.
+fn earlier_frame(frame: &Path) -> Option<Vec<u8>> {
+    std::fs::read(frame)
+        .ok()
+        .filter(|bytes| whole_frame(bytes).is_ok())
+}
+
 /// The print's height in its plan at a check's position.
 fn plan_z(plan: &PlanPosition) -> Option<f64> {
     plan.index
@@ -524,24 +541,53 @@ fn plan_z(plan: &PlanPosition) -> Option<f64> {
         .and_then(|layer| plan.index.layer_z_mm(layer))
 }
 
-/// Whether the part left its place since the previous check's frame, captured
-/// at `since`: the [`moved_finding`] when the measurement finds it did, and
-/// nothing otherwise. Each measurement made is said on the log.
-fn moved_measured(
-    print_id: PrintId,
-    composed: &CheckImage,
-    since: Option<Timestamp>,
-) -> Option<MeasuredFinding> {
-    let (place, since) = (composed.place?, since?);
-    let moved = place.moved();
-    eprintln!(
-        "printobserver: print {print_id}: place against the check frame captured {since}: {} of {} samples that had the part show bare sheet, of {} read: {}",
+/// What a check is handed when its frame was measured as showing the part
+/// moved, against the check frame captured at `since`, and no second frame
+/// could confirm it, for `why`: that it is unconfirmed, and that the picture
+/// decides.
+#[must_use]
+pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
+    MeasuredFinding {
+        kind: MeasuredFindingKind::PartMoved,
+        measured_against: since,
+        says: format!(
+            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame could be measured, because {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it: pause if it shows the part off its walls or place, and otherwise carry on by what it shows"
+        ),
+    }
+}
+
+/// One place measurement, as the log says it.
+fn place_said(place: &Place) -> String {
+    format!(
+        "{} of {} samples that had the part show bare sheet, of {} read: {}",
         place.emptied,
         place.had_part,
         place.samples,
-        if moved { "moved" } else { "no verdict" }
+        if place.moved() { "moved" } else { "no verdict" }
+    )
+}
+
+/// What a second frame is held to when this one shows the part left its place
+/// since the previous check's frame, `earlier`; nothing otherwise. Each
+/// measurement made is said on the log.
+fn moved_measured(
+    print_id: PrintId,
+    composed: &CheckImage,
+    earlier: Option<&PreviousCheck>,
+) -> Option<MovedAgainst> {
+    let (place, earlier) = (composed.place?, earlier?);
+    let first = place_said(&place);
+    let since = earlier.captured_at;
+    eprintln!(
+        "printobserver: print {print_id}: place against the check frame captured {since}: {first}"
     );
-    moved.then(|| moved_finding(since))
+    place.moved().then(|| MovedAgainst {
+        earlier: earlier.frame.clone(),
+        earlier_at: since,
+        first,
+        moves_on: QUEUED_MOVES,
+        otherwise: None,
+    })
 }
 
 /// What a check image is composed from, beyond the frames: the print's plan at
@@ -598,7 +644,7 @@ pub fn compose_at(
     // hold: a spool that cannot be read for it leaves the head unplaced, which
     // the text says, rather than the check without its image.
     let head_trail_mm = index
-        .planned_heads_before(position, printobserver_panels::occlusion::QUEUED_MOVES)
+        .planned_heads_before(position, QUEUED_MOVES)
         .ok()
         .flatten()
         .map(|heads| heads.trail)
@@ -999,12 +1045,8 @@ impl PanelImages {
         // A previous frame gone from the store, or one that no longer decodes,
         // is one the panel cannot show, which leaves panel 3 empty rather than
         // the check without an image.
-        let earlier = previous.and_then(|check| {
-            std::fs::read(&check.frame)
-                .ok()
-                .filter(|bytes| whole_frame(bytes).is_ok())
-                .map(|bytes| (bytes, check.captured_at))
-        });
+        let earlier = previous
+            .and_then(|check| earlier_frame(&check.frame).map(|bytes| (bytes, check.captured_at)));
         let composed = match compose_at(
             at,
             (&current, shown.captured_at),
@@ -1037,19 +1079,98 @@ impl PanelImages {
         // off its place is what is handed when both speak, being the more
         // urgent and the one a growth measurement over an emptied place
         // follows from.
-        let finding = if shown.made_for == ImageUse::Check {
-            let moved = moved_measured(print_id, &composed, earlier.as_ref().map(|(_, at)| *at));
+        let (finding, moved_against) = if shown.made_for == ImageUse::Check {
+            let moved = moved_measured(print_id, &composed, previous);
             let grown = self.growth_measured(print_id, plan, &current, url, calibration);
-            moved.or(grown)
+            match moved {
+                Some(against) => (
+                    Some(moved_finding(against.earlier_at)),
+                    Some(MovedAgainst {
+                        otherwise: grown,
+                        ..against
+                    }),
+                ),
+                None => (grown, None),
+            }
         } else {
-            None
+            (None, None)
         };
         Ok(Ok(ShownImage {
             composite: true,
             earlier_captured_at: earlier.as_ref().map(|(_, at)| *at),
             finding,
+            moved_against,
             ..ShownImage::plain(destination, Some(note))
         }))
+    }
+
+    /// Measure a second frame of a print against the same earlier frame its
+    /// first was: the measurement, or why it could not be made, and what was
+    /// judged of the frame.
+    ///
+    /// The frame is judged and drawn as a look's is, through the print's
+    /// correction, so what refuses a check its three-panel image refuses it a
+    /// measurement.
+    fn place_of_second(
+        &self,
+        print_id: PrintId,
+        against: &MovedAgainst,
+        second: &SecondFrame,
+    ) -> (Result<Place, String>, Vec<EventBody>) {
+        let (Some(calibration), Some(url)) = (
+            self.alignments.calibration(),
+            self.camera_snapshot_url.as_deref(),
+        ) else {
+            return (
+                Err("no camera calibration is configured".to_owned()),
+                Vec::new(),
+            );
+        };
+        let Ok(current) = std::fs::read(&second.frame) else {
+            return (
+                Err("the second frame could not be read".to_owned()),
+                Vec::new(),
+            );
+        };
+        let Some(judged) = self.judge_frame(
+            print_id,
+            &current,
+            &second.frame_sha256,
+            Some(&second.plan),
+            AlignmentJudging::Never,
+        ) else {
+            return (
+                Err("the second frame could not be judged".to_owned()),
+                Vec::new(),
+            );
+        };
+        let measured = refusal_of(&judged)
+            .map_err(|reason| reason.to_string())
+            .and_then(|()| {
+                earlier_frame(&against.earlier)
+                    .ok_or_else(|| "the earlier check's frame is gone".to_owned())
+            })
+            .and_then(|earlier| {
+                compose_at(
+                    PlanAt {
+                        index: &second.plan.index,
+                        file_position_bytes: second.plan.file_position_bytes,
+                    },
+                    (&current, second.captured_at),
+                    Some((&earlier, against.earlier_at)),
+                    url,
+                    calibration,
+                    judged.correction.as_ref(),
+                )
+                .map_err(|reason| reason.to_string())
+            })
+            .and_then(|composed| {
+                composed
+                    .place
+                    .filter(Place::enough)
+                    .ok_or_else(|| "it shows too little of the part's place".to_owned())
+            });
+        (measured, judged.records)
     }
 
     /// Whether the parts grew: the [`not_grown_finding`] when the measurement
@@ -1126,6 +1247,48 @@ impl CheckImages for PanelImages {
 
     fn restart_growth(&self, print_id: PrintId) {
         self.alignments.restart_growth(print_id);
+    }
+
+    fn settle_moved(
+        &self,
+        print_id: PrintId,
+        against: &MovedAgainst,
+        second: Result<&SecondFrame, &str>,
+    ) -> Settled {
+        let (measured, records) = match second {
+            Ok(second) => self.place_of_second(print_id, against, second),
+            Err(why) => (Err(why.to_owned()), Vec::new()),
+        };
+        let since = against.earlier_at;
+        let (said, outcome, finding) = match &measured {
+            Ok(place) if place.moved() => (
+                place_said(place),
+                "both say moved",
+                Some(moved_finding(since)),
+            ),
+            Ok(place) => (
+                place_said(place),
+                "the second does not say moved, so neither does the check",
+                against.otherwise.clone(),
+            ),
+            Err(why) => (
+                format!("not measured, because {why}"),
+                "unconfirmed",
+                // Parts that stopped growing are their own measurement, which
+                // no second frame of the part's place is owed for.
+                Some(
+                    against
+                        .otherwise
+                        .clone()
+                        .unwrap_or_else(|| unconfirmed_finding(since, why)),
+                ),
+            ),
+        };
+        eprintln!(
+            "printobserver: print {print_id}: place against the check frame captured {since}, a second frame: {said}; the first frame: {}: {outcome}",
+            against.first
+        );
+        Settled { finding, records }
     }
 
     fn composes(&self, print_id: PrintId) -> bool {

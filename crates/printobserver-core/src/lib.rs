@@ -81,6 +81,7 @@ pub mod recovery;
 pub mod resume_restore;
 mod resumes;
 pub mod scoring;
+pub mod second_frame;
 pub mod spools;
 mod standing;
 pub mod store;
@@ -103,9 +104,9 @@ pub use chamber::{
     RESEND_REASON, SENT_WAIT, resend_command,
 };
 pub use check_image::{
-    CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, PlanPosition,
-    ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM, WHOLE_FRAME_WASTE_CLAUSE,
-    colour_change_read, colour_clause,
+    CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, MovedAgainst,
+    PlanPosition, Settled, ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM,
+    WHOLE_FRAME_WASTE_CLAUSE, colour_change_read, colour_clause,
 };
 pub use clock::{Clock, SystemClock, plus_seconds, seconds_between, unix_seconds};
 pub use config::{
@@ -187,6 +188,7 @@ pub use resume_restore::{
     ResumeReason, ResumeRestoredPayload, StoppedBy,
 };
 pub use scoring::{EVIDENCE_INTERVALS, ScoringProbe, ScoringRead, ScoringReading};
+pub use second_frame::SecondFrame;
 pub use spools::SpoolCommandOutcome;
 pub use store::{
     ActionStore, AuditPage, Charge, ChargeIdentity, ChargeRecord, DEFAULT_HISTORY_WINDOW,

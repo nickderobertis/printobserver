@@ -31,7 +31,7 @@ use printobserver_obico::{ObicoVision, ObicoVisionConfig};
 use printobserver_octoprint::OctoPrintPrinter;
 use printobserver_octoprint::standin::{JobScript, ScriptedOctoPrint};
 use printobserver_oneharness::{
-    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, finding_refusal,
+    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, UNCONFIRMED_HEADING, finding_refusal,
 };
 use printobserver_panels::compose::IMAGE_HEIGHT;
 use printobserver_panels::occlusion::QUEUED_MOVES;
@@ -65,6 +65,10 @@ pub(crate) const FILE: &str = "jar-top.gcode";
 
 /// How long a journey waits for something the server does on its own clock.
 const PATIENCE: Duration = Duration::from_secs(90);
+
+/// How much of its file a job sending on sends every quarter second: a few
+/// moves, so it stays in the layer it stood in.
+const SENT_ON_BYTES: u64 = 400;
 
 /// The recorded case the frames are of.
 pub(crate) const PETG: &str = "jar-top-petg-healthy";
@@ -334,15 +338,15 @@ pub(crate) fn block_under(prompt: &str, heading: &str) -> Value {
 
 /// What one check was handed: its event, its situation's image line and
 /// frame capture time, and its attached image's bytes.
-struct Handed {
+pub(crate) struct Handed {
     event: Value,
     note: String,
-    frame_captured_at: Option<Timestamp>,
+    pub(crate) frame_captured_at: Option<Timestamp>,
     image: Vec<u8>,
 }
 
 /// Read what one run's harness process was handed.
-fn read_handed(seen: &Value) -> Handed {
+pub(crate) fn read_handed(seen: &Value) -> Handed {
     let (prompt, image) = handed(seen);
     let situation = block_under(&prompt, "## The situation when this turn began");
     Handed {
@@ -423,6 +427,25 @@ impl Journey {
                 600,
             ),
         );
+    }
+
+    /// Send the job on from `position` until its camera `host` has been asked
+    /// for `frames` frames, as a printing job sends on while a check waits
+    /// for the head to move on.
+    pub(crate) async fn sends_on(&self, position: u64, host: &ScriptedHost, frames: usize) {
+        let deadline = tokio::time::Instant::now() + PATIENCE;
+        let mut sent = position;
+        while host.exchanges().len() < frames {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "{}: the camera was asked for {} of {frames} frames",
+                self.installer,
+                host.exchanges().len()
+            );
+            sent += SENT_ON_BYTES;
+            self.at(sent);
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
     }
 
     /// Start the server, checking every `interval_s` seconds, its camera
@@ -1968,7 +1991,9 @@ async fn a_lost_previous_frame_empties_panel_3_and_the_record_goes_with_the_prin
 /// heading up to the event — or nothing when the run was handed none.
 pub(crate) fn measured_section(seen: &Value) -> Option<String> {
     let (prompt, _) = handed(seen);
-    let (before, after) = prompt.split_once(MEASURED_HEADING)?;
+    let (before, after) = [MEASURED_HEADING, UNCONFIRMED_HEADING]
+        .into_iter()
+        .find_map(|heading| prompt.split_once(heading))?;
     let (section, _) = after
         .split_once("## The event")
         .unwrap_or_else(|| panic!("the finding is not ahead of the event:\n{prompt}"));
@@ -1984,7 +2009,7 @@ pub(crate) fn measured_section(seen: &Value) -> Option<String> {
 /// refused naming it until the server escalated it to a person, which the
 /// print's history holds as that turn's answer: the turn's runs are the
 /// journey's second to fourth.
-async fn handed_first_then_refused_until_escalated(
+pub(crate) async fn handed_first_then_refused_until_escalated(
     journey: &Journey,
     server: &Running,
     print_id: PrintId,
@@ -2059,7 +2084,7 @@ async fn handed_first_then_refused_until_escalated(
 
 /// The text one run's harness was handed: a run handed an image is handed a
 /// stream-json frame carrying it, and one handed none its text alone.
-fn stdin_text(seen: &Value) -> String {
+pub(crate) fn stdin_text(seen: &Value) -> String {
     let stdin = seen["stdin"]
         .as_str()
         .expect("the harness was handed input");
@@ -2185,12 +2210,13 @@ async fn measured_finding_a_check_over_parts_that_stopped_growing_is_handed_it_f
 
 /// The jar top that came loose at about Z 10 mm and was pushed right under
 /// the head.
-const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
+pub(crate) const DETACHED: &str = "jar-top-wrong-material-detach-spaghetti";
 
 /// A check whose frame shows this layer's walls over bare sheet where the
 /// previous check's frame had the jar top is handed first, apart from its
 /// image's line, the measured finding that the part is off its walls, its
-/// place empty, naming that check's frame, and its every answer carrying on
+/// place empty, once a second frame shows it too, naming that check's frame,
+/// and its every answer carrying on
 /// is refused until the server escalates it to a person; the check before it,
 /// over the part in its place, is told nothing of a finding.
 #[tokio::test(flavor = "multi_thread")]
@@ -2247,6 +2273,7 @@ async fn measured_finding_a_check_over_a_part_pushed_off_its_walls_is_handed_it_
 
     journey.at(moved);
     alert(&started.server, &detector.url()).await;
+    journey.sends_on(moved, &camera.host, 3).await;
     handed_first_then_refused_until_escalated(
         &journey,
         &started.server,
@@ -2339,6 +2366,7 @@ async fn measured_finding_resumes_once_the_printers_own_stop_has_ended() {
         .frame_captured_at
         .expect("the check before the stop says when its frame was captured");
     alert(&started.server, &detector.url()).await;
+    journey.sends_on(moved, &camera.host, 4).await;
     let runs = journey.runs(2 + FINDING_REFUSALS).await;
     let found = moved_finding(before);
     assert_eq!(

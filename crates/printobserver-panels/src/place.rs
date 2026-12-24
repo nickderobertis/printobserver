@@ -129,7 +129,14 @@ impl Place {
     /// frame had the part: the part has left its place.
     #[must_use]
     pub fn moved(&self) -> bool {
-        self.had_part >= MIN_SAMPLES && share(self.emptied, self.had_part) >= MOVED_SHARE
+        self.enough() && share(self.emptied, self.had_part) >= MOVED_SHARE
+    }
+
+    /// Whether enough of the part is in view for a verdict: without it, a
+    /// frame that is not [`moved`](Self::moved) says nothing.
+    #[must_use]
+    pub const fn enough(&self) -> bool {
+        self.had_part >= MIN_SAMPLES
     }
 }
 
