@@ -298,6 +298,8 @@ typecheck tier="affected":
 # budgets those tests record the figures of: `github-workflows`' two macOS
 # scheduling bounds, read off the telemetry its own test target writes, so they
 # run wherever a change reaches the workflows or their policy and nowhere else.
+# A change reaching any crate runs every project that measures one, because the
+# Rust floor `just coverage` holds the run to is over every crate.
 test tier="affected":
     just node-modules
     cargo llvm-cov clean --workspace
@@ -305,8 +307,8 @@ test tier="affected":
     uv run -q python -m repo_checks.gate_tier run {{quote(tier)}} test budgets
 
 # Fail the build below the coverage floors `repo-policy.toml` records: over every
-# project for `all`, and over the projects whose tests the `affected` tier ran,
-# at the same floors, for `affected`.
+# project for `all`, and for `affected`, at the same floors, over every crate
+# where the change reaches one and the Python sources of the projects it reaches.
 coverage tier="affected":
     just node-modules
     uv run -q python -m repo_checks coverage --tier {{quote(tier)}}

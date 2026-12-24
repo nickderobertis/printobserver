@@ -18,6 +18,13 @@ name nor a commit SHA, or that names no commit, is refused rather than guessed
 around: it came from outside, and a base nobody meant is a narrower run nobody
 asked for.
 
+The `test` target of an affected run reaching any crate runs over every project
+that measures one. The Rust floor is the workspace's, one figure over every
+crate, and `just coverage` can hold a run to it only where that run measured
+every crate: a crate whose own figure is under the floor is carried by the
+others in the sweep, so a run measuring it with its dependents alone would fail
+over a change that lowered nothing.
+
 A run may also be narrowed to one side of a project tag, named in
 `PRINTOBSERVER_GATE_PROJECTS` as `<tag>` (the projects carrying it) or `!<tag>`
 (the projects carrying none of it): every project the other side holds is
@@ -51,10 +58,14 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from repo_checks import e2e_session
 from repo_checks.model import Repo
 from repo_checks.shell import run
+
+if TYPE_CHECKING:
+    from repo_checks.checks_graph import Project
 
 
 class Tier(StrEnum):
@@ -86,6 +97,11 @@ TARGET_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_:-]*$")
 #: The variable narrowing a run to one side of a project tag, and what it may hold.
 PROJECTS_VARIABLE = "PRINTOBSERVER_GATE_PROJECTS"
 TAG_FILTER = re.compile(r"^(?P<negated>!)?(?P<tag>[a-z][a-z0-9_-]*:[a-z0-9][a-z0-9_-]*)$")
+
+#: The target recording coverage as it runs, and the command by which a project's
+#: own is one that measures crates.
+MEASURED_TARGET = "test"
+MEASURES_CRATES = "cargo llvm-cov"
 
 #: The exit a refused tier or base answers with, apart from the exit of an Nx
 #: run, which is passed back as it is.
@@ -262,7 +278,68 @@ def planned(
             session = e2e_session.begun(
                 repo, candidates if reached is None else candidates & reached
             )
+    widened = _over_every_crate(repo, scope, named, narrowed)
+    if widened is not None:
+        return (
+            ["bunx", "nx", "run-many", "-t", *named, f"--projects={','.join(widened)}"],
+            f"{reason}, and every project measuring a crate, because it reaches one and the "
+            f"Rust coverage floor is over every crate",
+            session,
+        )
     return scope.nx(*named, exclude=left_out), reason, session
+
+
+def reaches_a_crate(
+    graph: Iterable[Project], reached: set[str], narrowed: ProjectFilter | None
+) -> bool:
+    """Whether a run over `reached`, on `narrowed`'s side, tests any crate."""
+    from repo_checks import checks_graph
+
+    return any(
+        project.name in reached
+        and checks_graph.RUST in project.tags
+        and (narrowed is None or narrowed.admits(project.tags))
+        for project in graph
+    )
+
+
+def _over_every_crate(
+    repo: Repo, scope: Scope, targets: Sequence[str], narrowed: ProjectFilter | None
+) -> list[str] | None:
+    """The projects a run measuring some crate runs over, in name order, or none.
+
+    They are the ones the change reaches and every one whose `test` target
+    measures a crate, on `narrowed`'s side. None where the scope is already
+    every project, where `test` is not among `targets`, or where the change
+    reaches no crate: that run is the scope's own.
+
+    Raises:
+        TierError: If a project file is refused or Nx could not answer.
+    """
+    if scope.base is None or MEASURED_TARGET not in targets:
+        return None
+    from repo_checks import checks_graph
+
+    try:
+        graph = checks_graph.projects(repo)
+    except checks_graph.ProjectFileError as malformed:
+        raise TierError(str(malformed)) from malformed
+    side = [p for p in graph if narrowed is None or narrowed.admits(p.tags)]
+    measuring = {
+        project.name
+        for project in side
+        if MEASURES_CRATES in str(project.targets.get(MEASURED_TARGET, {}).get("command", ""))
+    }
+    # Nx is asked only where the side holds a crate for the change to reach.
+    if not measuring:
+        return None
+    tested = affected_projects(repo, scope, MEASURED_TARGET) or set()
+    if not reaches_a_crate(graph, tested, narrowed):
+        return None
+    reached = tested.union(
+        *(affected_projects(repo, scope, t) or set() for t in targets if t != MEASURED_TARGET)
+    )
+    return sorted(measuring | (reached & {project.name for project in side}))
 
 
 def _git(repo: Repo, *arguments: str) -> str | None:

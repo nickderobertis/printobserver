@@ -1345,8 +1345,11 @@ implicit one — and `just check all` the **broader tier**, every project. Both
 run the graph targets `format-check`, `lint`, `typecheck`, `test`, `build` and
 `test-e2e`; no target is promoted out of the affected tier. The affected tier fails closed to the whole graph rather than to nothing: with no
 base to derive, or over a file no project owns, which the graph cannot trace to
-the suites that read it. Coverage holds the same 95% floors at both, over the
-code the run's tests reached; only the sweep is over every project's. The
+the suites that read it. Coverage holds the same 95% floors at both. The Rust
+floor is always over every crate: an affected run reaching any crate runs every
+project that measures one, because a crate under the floor alone is carried by
+the rest, and a subset would fail over a change that lowered nothing. The Python
+floor is over the sources of the projects reached. The
 repository-level steps — the Windows-target lint, `lint-workflows` and
 `check-repo` — run whole at either tier.
 
