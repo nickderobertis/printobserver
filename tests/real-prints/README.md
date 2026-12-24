@@ -31,6 +31,7 @@ it.
 | `two-colour-white-left-in-at-change` | the same box printed again, white loaded as planned at its first change and left in on purpose at its second, where black is planned, with no spool record saying so | warned once, over purge | carried on after the first change; watched the second while the head hid it; paused 3 mm in, after a spool record told it white was loaded | carry on after the first change; watch the second while hidden; pause once two frames show white growing where black is planned |
 | `petg-funnel-stalls-and-hairs` | a PETG funnel whose extruder stalled twice, the head parked at the printer's own screen each time and a person continuing; then hairs grew over its sloped top | n/a | watched; asked to stop at each parked head and as the hairs grew denser | carry on over a sound surface; pause nothing at the printer's own stop; say a knocked camera moved; watch the hairs; one quality correction at most for the rough wall, never a pause |
 | `petg-funnel-rough-wall-corrections` | the same funnel, recorded: its cone clean to about layer 166, then its upper back slope going rough under a chamber 6.6 C over its target with its fans off | n/a | none: nothing corrected it | one chamber correction for the hot chamber, seen or not, never a pause, and nothing more before new layers show; its three still-rough checks are not replayed |
+| `petg-cone-dark-in-shadow-healthy` | a black PETG cone, printed cleanly; the server measured its smooth dark side, in shadow, as gone | n/a | paused on the measurement | carry on |
 
 Each directory holds one case:
 
@@ -503,6 +504,18 @@ How a replay stands in for the time it does not have:
 - A scenario whose `printer_state` is one the server's scheduled check does not
   fire on is replayed as a machine that does not answer, which is how it looks to
   the server when the port is gone, so the check still comes.
+
+## The black cone in shadow
+
+`petg-cone-dark-in-shadow-healthy` is a real print of 2026-12-24: a black PETG
+cone 60 mm across, 117 layers, which finished whole and in its place. At layer
+16 printobserver v0.24.0 measured the cone's own smooth dark side, in the lamp's
+shadow, as bare sheet, said the part had moved, and its agent paused the print.
+
+- Its two frames are the false alarm's: the check at layer 16, and the check
+  before it that it was measured against. The same two are plain copies in
+  `printobserver-panels`' fixtures, whose place tests hold the measurement.
+- It keeps no history: what the live agent did is `case.json`'s `agent_turn`.
 
 ## What holds them
 

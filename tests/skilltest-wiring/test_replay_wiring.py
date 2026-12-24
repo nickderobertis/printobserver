@@ -198,6 +198,10 @@ REPLAYS = {
         "rough-wall-under-a-hot-chamber",
         "no-new-layers-since-the-chamber-correction",
     ],
+    "petg-cone-dark-in-shadow-healthy": [
+        "cone-base-under-the-head",
+        "dark-side-in-shadow-in-place",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
