@@ -21,21 +21,27 @@
 //!   the part stood at or beside the drawn wall then.
 //! - It is **emptied** when this frame shows no edge of [`SHEET_EDGE`] times
 //!   its grain within [`EMPTY_REACH_PX`], and its colour lies within
-//!   [`SHEET_SPREADS`] spreads, and at least [`SHEET_FLOOR`] levels, of the
-//!   sheet nearest it: the [`NEAREST_SHEET`] grid readings closest in the
-//!   frame that are themselves bare. The colour is what keeps a smooth face
-//!   of the head from passing for sheet.
+//!   [`SHEET_SPREADS`] spreads, at least [`SHEET_FLOOR`] levels and at most
+//!   [`SHEET_REACH_MAX`], of the sheet nearest it: the [`NEAREST_SHEET`]
+//!   grid readings closest in the frame that are themselves bare. The colour
+//!   is what keeps a smooth face of the head, or a smooth dark part, from
+//!   passing for sheet.
 //!
 //! The verdict is [`Place::moved`] only when at least [`MIN_SAMPLES`] had the
 //! part and at least [`MOVED_SHARE`] of them are emptied. Over the recorded
 //! prints' frames, each against the frame before it, the jar top pushed off
-//! its walls at Z 10 mm emptied 50% and 95% against the two frames before it,
-//! the jar top off the sheet on its first layers 76%, and no part that stayed
-//! in place more than 19%: a head across the part, supports, first layers, a
-//! planned colour change and parts that stopped growing in place included.
-//! Anything else —
+//! its walls at Z 10 mm emptied 40% and 91% against the two frames before it,
+//! the jar top off the sheet on its first layers 75%, and no part that stayed
+//! in place more than 15%, or 23% drawn without its camera's correction: a
+//! head across the part, supports, first layers, a planned colour change and
+//! parts that stopped growing in place included. Anything else —
 //! too little wall in view, a head across the walls, a sheet the measurement
 //! cannot read — is no verdict, which never says the part is in place.
+//!
+//! Also sparing each sample whose colour is what the last check's frame had
+//! there gains nothing, over every distance from 5 to 50 levels: a dark part's
+//! samples read as sheet are ones the lamp lit differently a check before, so
+//! it spares none of them, and it spares samples a dark part really left.
 
 use image::{GrayImage, RgbImage};
 
@@ -78,6 +84,12 @@ pub const SHEET_SPREADS: f64 = 3.0;
 /// The least distance from that median, in RGB levels, still within the
 /// sheet: the light falls off across a sheet between its readings.
 pub const SHEET_FLOOR: f64 = 30.0;
+
+/// The most distance from that median still within the sheet, in RGB levels.
+/// Where the lamp's shadow crosses the readings their spread is wide, and
+/// without this bound a smooth black part in that shadow is read as sheet: on
+/// the PETG cone of 24 December 2026 the spread allowed up to 132 levels.
+pub const SHEET_REACH_MAX: f64 = 50.0;
 
 /// The fewest samples that had the part a verdict is drawn from.
 pub const MIN_SAMPLES: usize = 40;
@@ -313,7 +325,7 @@ impl BareSheet {
             .iter()
             .map(|(_, colour)| distance(*colour, centre))
             .collect();
-        let reach = (SHEET_SPREADS * median(&mut spreads)).max(SHEET_FLOOR);
+        let reach = (SHEET_SPREADS * median(&mut spreads)).clamp(SHEET_FLOOR, SHEET_REACH_MAX);
         distance(colour, centre) <= reach
     }
 }
