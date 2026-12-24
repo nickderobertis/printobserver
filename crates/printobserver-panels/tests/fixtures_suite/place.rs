@@ -131,6 +131,21 @@ fn correction_of(case: &str, calibration: &CameraCalibration) -> Option<ViewCorr
 /// The check of `current` composed as the server composes one, with `earlier`
 /// as the previous check's frame, at the position its print recorded for it.
 fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
+    place_through(
+        case,
+        earlier,
+        current,
+        correction_of(case, &calibration_of(case)).as_ref(),
+    )
+}
+
+/// [`place_of`], drawn through the correction given.
+fn place_through(
+    case: &str,
+    earlier: &str,
+    current: &str,
+    correction: Option<&ViewCorrection>,
+) -> Option<Place> {
     let calibration = calibration_of(case);
     let index = index(case);
     let position = recorded_position_if_any(case, current)
@@ -143,7 +158,6 @@ fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
         .expect("the spool reads")
         .map(|heads| heads.trail)
         .unwrap_or_default();
-    let correction = correction_of(case, &calibration);
     let (current_jpeg, earlier_jpeg) = (frame(case, current), frame(case, earlier));
     compose_check_image(&CheckImageInputs {
         current_jpeg: &current_jpeg,
@@ -156,7 +170,7 @@ fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
         object_layer_below: None,
         print_z_mm: print_z,
         calibration: &calibration,
-        correction: correction.as_ref(),
+        correction,
         file_position_bytes: Some(position),
         facts: None,
         head_trail_mm: &heads,
@@ -206,4 +220,27 @@ fn no_frame_of_a_part_in_place_is_measured_moved() {
         measured.len() >= 10,
         "at least ten frames in place are measured with enough of their part, not {measured:#?}"
     );
+}
+
+/// The PETG cone of 24 December 2026 was paused at layer 16 on this
+/// measurement alone; a person looked, and it had not moved. Its smooth black
+/// side, in the head's shadow, was read as bare sheet. It is not measured
+/// moved through the correction its print was drawn through, nor through
+/// none, and enough of it is read for that to be a verdict.
+#[test]
+fn a_smooth_black_part_in_shadow_is_not_measured_moved() {
+    let recorded = ViewCorrection::translation([0.028_715, -9.798_498], Vec::new());
+    for correction in [Some(&recorded), None] {
+        let place = place_through(
+            "petg-cone-2026-12-24",
+            "053351-periodic_observation.jpg",
+            "053552-periodic_observation.jpg",
+            correction,
+        )
+        .expect("the cone's frames read their sheet");
+        assert!(
+            place.had_part >= MIN_SAMPLES && !place.moved(),
+            "the cone in place is not measured moved: {place:?}"
+        );
+    }
 }

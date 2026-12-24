@@ -927,6 +927,24 @@
    "z_mm": 29.0,
    "progress_pct": 98.4542,
    "file_position_bytes": 5655248
+  },
+  {
+   "case": "petg-cone-2026-12-24",
+   "file": "053351-periodic_observation.jpg",
+   "source": "printobserver-history of print 01a2a7c9-393f-73a2-80c4-753e912be19c",
+   "captured_at": "2026-12-24 05:33:51",
+   "z_mm": 1.4,
+   "progress_pct": 11.1632,
+   "file_position_bytes": 64485
+  },
+  {
+   "case": "petg-cone-2026-12-24",
+   "file": "053552-periodic_observation.jpg",
+   "source": "printobserver-history of print 01a2a7c9-393f-73a2-80c4-753e912be19c",
+   "captured_at": "2026-12-24 05:35:52",
+   "z_mm": 2.2,
+   "progress_pct": 16.1502,
+   "file_position_bytes": 93293
   }
  ]
 }
