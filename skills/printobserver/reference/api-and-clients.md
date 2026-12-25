@@ -587,6 +587,22 @@ The operator's word that the bed is clear, recorded once and honoured by every r
 
 Takes `actor` (body), `reason` (body). It answers `BedClearAnswer`: the `bed_clear_asserted` event, with no print, and a `detail` sentence. The one actor admitted is `operator`: the agent's own word, a turn claiming the operator and any claim to the system are refused `403`, and a reason that is absent or blank `400`, each recorded nowhere. The word is read back out of the event log, so it stands across a restart.
 
+### hold_setting
+
+One setting of a print kept as it is, or released, by the operator. While it is held the agent may not change it. Nothing is sent to the printer.
+
+`POST /v1/prints/{print_id}/hold_setting` — answers success, rejected.
+
+Takes `print_id` (path), `actor` (body), `setting` (body), `held` (body), `reason` (body). `setting` is an `Adjustable`: `feedrate`, `flowrate`, `bed_target`, `fan`, `chamber_fan` or `tool_target:<n>`. It answers `SettingHeldPayload` — `setting`, `held`, `reason` and an optional `value` — which is also the `setting_held` event in the print's history. `value` is `automatic` for chamber fans running on their own, `percent` for a speed, a flow or a fan, or `celsius` for a target: what printobserver holds as standing, or else the target the printer reports. It is absent when neither tells, never a guess, and a change made on the printer's own screen may not be seen. The context lists what is held as `held_settings`, each a `setting` and that `value`, which follows a later change printobserver knows of and after a restart is at least what the event recorded. The hold lasts until it is released or the print ends, and stands across a restart. While it stands the agent's request to change the setting is refused `409` as `held_by_operator`, naming the `adjustable`. A refusal is `HoldRefusedAnswer`, `409`, whose `decision` is `actor_may_not_request` for the agent and `no_active_print` for a print that has ended; a reason that is absent or blank is refused `400`, and a claim to an actor the credential is not `403`.
+
+### report_fans
+
+What the chamber's fans were read to do, handed over by whoever read them on the printer: `OctoPrint` carries no reading of them. Nothing is sent to the printer and no event is recorded.
+
+`POST /v1/printer/fans` — answers success.
+
+Takes `actor` (body), `read_at` (body), `chamber_1_percent` (body), `chamber_1_rpm` (body), `chamber_2_percent` (body), `chamber_2_rpm` (body), `filtration_percent` (body), `filtration_rpm` (body). `chamber_1` and `chamber_2` are the visible chamber fans and `filtration` the filtration fan; a `_percent` is a fan's power, 0 to 100, and an `_rpm` its speed, 0 or more. Each fan is optional, at least one is needed, and a fan's two fields come together. It answers `PrinterFans`, the report as it is kept: the newest alone, in memory. While it is under 60 seconds old it is the context's `printer_fans`, and after that it is absent. A report that is empty, half-given, out of range, over 60 seconds old or in the future is refused `400`; the agent's, and a claim to an actor the credential is not, `403`.
+
 ### recheck_camera
 
 A print's camera judged again on a fresh frame: its view, and its first-layer alignment, a latched verdict included, taking the correction afresh when the first layer is clearly found. Nothing is sent to the printer.
@@ -886,6 +902,16 @@ and returns `RecoveryAnswer`.
 
 `client.bed_clear(reason)` records the operator's word that the bed is clear and
 returns `BedClearAnswer`.
+
+#### hold_setting
+
+`client.hold_setting(print_id, setting, held, reason)` keeps one setting from the
+agent, or releases it, and returns `SettingHeldPayload`.
+
+#### report_fans
+
+`client.report_fans(read_at, ...)` hands over what the chamber's fans were read
+to do, each fan's power and speed together, and returns `PrinterFans`.
 
 #### recheck_camera
 

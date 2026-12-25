@@ -193,7 +193,7 @@ schema with an `x-event-kind` marker through `event_schema_of`, and the
 generated clients' kind-to-payload tables are produced from the marker — with
 `just check-repo`'s `generated-clients` check red when a generated copy parts
 from what the schema set writes, and the codegen refusing two schemas under one
-kind name. Fifty-eight kinds are
+kind name. Fifty-nine kinds are
 declared today, each by its owner: `printobserver-core` writes
 `action_requested`, `action_executed`, `action_rejected`,
 `intervention_expired`, `agent_assessment`, `agent_stop_unacted`,
@@ -203,7 +203,7 @@ declared today, each by its owner: `printobserver-core` writes
 `filament_change_planned_resumed`, and the printer's own stops,
 `printer_stop_reached`, `printer_stop_waiting` and `printer_stop_ended`,
 the chamber's `chamber_heat_warning` and `chamber_heat_cleared`,
-the speed rule's `nozzle_followed_speed`,
+the speed rule's `nozzle_followed_speed`, a setting an operator kept or released, `setting_held`,
 a print carrying on from a pause or a stop, `print_resumed`, and what its
 resume put back, `resume_restored`,
 and the printer timeline's own `print_started`, `print_ended`,

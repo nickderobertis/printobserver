@@ -385,7 +385,7 @@ fn the_filled_prompt_holds_only_its_slots_and_their_framing() {
     let skill_words = skill.split_whitespace().collect::<Vec<_>>().join(" ");
     for moved in [
         "Name no configuration.",
-        "Give an actor only where a command's usage asks who.",
+        "Give an actor only where usage asks.",
     ] {
         assert!(
             skill_words.contains(moved),

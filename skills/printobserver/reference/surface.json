@@ -1738,6 +1738,138 @@
     },
     {
       "answers": [
+        "success",
+        "rejected"
+      ],
+      "command": "hold-setting",
+      "image_path_field": null,
+      "method": "POST",
+      "mutating": true,
+      "operation": "hold_setting",
+      "options": [
+        {
+          "field": "print_id",
+          "located": "path",
+          "option": "--print-id",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "actor",
+          "located": "body",
+          "option": "--actor",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "actor",
+          "located": "body",
+          "option": "--actor-file",
+          "required": false,
+          "supply": "file"
+        },
+        {
+          "field": "setting",
+          "located": "body",
+          "option": "--setting",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "held",
+          "located": "body",
+          "option": "--held",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "reason",
+          "located": "body",
+          "option": "--reason",
+          "required": true,
+          "supply": "value"
+        }
+      ],
+      "path": "/v1/prints/{print_id}/hold_setting"
+    },
+    {
+      "answers": [
+        "success"
+      ],
+      "command": "report-fans",
+      "image_path_field": null,
+      "method": "POST",
+      "mutating": false,
+      "operation": "report_fans",
+      "options": [
+        {
+          "field": "actor",
+          "located": "body",
+          "option": "--actor",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "actor",
+          "located": "body",
+          "option": "--actor-file",
+          "required": false,
+          "supply": "file"
+        },
+        {
+          "field": "read_at",
+          "located": "body",
+          "option": "--read-at",
+          "required": true,
+          "supply": "value"
+        },
+        {
+          "field": "chamber_1_percent",
+          "located": "body",
+          "option": "--chamber-1-percent",
+          "required": false,
+          "supply": "value"
+        },
+        {
+          "field": "chamber_1_rpm",
+          "located": "body",
+          "option": "--chamber-1-rpm",
+          "required": false,
+          "supply": "value"
+        },
+        {
+          "field": "chamber_2_percent",
+          "located": "body",
+          "option": "--chamber-2-percent",
+          "required": false,
+          "supply": "value"
+        },
+        {
+          "field": "chamber_2_rpm",
+          "located": "body",
+          "option": "--chamber-2-rpm",
+          "required": false,
+          "supply": "value"
+        },
+        {
+          "field": "filtration_percent",
+          "located": "body",
+          "option": "--filtration-percent",
+          "required": false,
+          "supply": "value"
+        },
+        {
+          "field": "filtration_rpm",
+          "located": "body",
+          "option": "--filtration-rpm",
+          "required": false,
+          "supply": "value"
+        }
+      ],
+      "path": "/v1/printer/fans"
+    },
+    {
+      "answers": [
         "success"
       ],
       "command": "recheck-camera",
