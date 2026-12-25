@@ -463,7 +463,8 @@ fn hidden_line(queued_span_mm: Option<[[f64; 2]; 2]>, drawn: Drawn) -> String {
     };
     let reach = format!(
         "head somewhere along queued moves X {x0:.0} to {x1:.0}, Y {y0:.0} to {y1:.0} mm: \
-         what it covers is not visible; judge plastic in view, the head seen is the head"
+         what it covers is not visible; judge plastic in view, the head seen is the head: \
+         its gears, wires and the curved duct beside the nozzle are no plastic"
     );
     if drawn.hidden_mm <= 0.0 || drawn.total_mm <= 0.0 {
         return format!("head/gantry hide none of the layer wherever it is; {reach}");

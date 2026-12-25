@@ -26,6 +26,9 @@ pub struct Scripted {
     pub content_type: &'static str,
     /// The body it is answered with.
     pub body: Vec<u8>,
+    /// When the frame says it was taken, as a `Last-Modified` value; `None`
+    /// says nothing.
+    pub taken: Option<&'static str>,
 }
 
 impl Scripted {
@@ -37,6 +40,7 @@ impl Scripted {
             status: "200 OK",
             content_type: "image/jpeg",
             body,
+            taken: None,
         }
     }
 
@@ -48,6 +52,7 @@ impl Scripted {
             status,
             content_type: "text/plain",
             body: said.as_bytes().to_vec(),
+            taken: None,
         }
     }
 
@@ -65,7 +70,15 @@ impl Scripted {
             status: "200 OK",
             content_type: "image/jpeg",
             body: Vec::new(),
+            taken: None,
         }
+    }
+
+    /// The same answer, saying its frame was taken then.
+    #[must_use]
+    pub const fn taken(mut self, when: &'static str) -> Self {
+        self.taken = Some(when);
+        self
     }
 
     /// The same answer, held this long first.
@@ -192,6 +205,9 @@ async fn exchange(
     let mut head = format!("HTTP/1.1 {}\r\n", answer.status);
     let _ = write!(head, "Content-Type: {}\r\n", answer.content_type);
     let _ = write!(head, "Content-Length: {}\r\n", answer.body.len());
+    if let Some(when) = answer.taken {
+        let _ = write!(head, "Last-Modified: {when}\r\n");
+    }
     head.push_str("Connection: close\r\n\r\n");
     if stream.write_all(head.as_bytes()).await.is_err() {
         return;

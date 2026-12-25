@@ -777,7 +777,7 @@ fn the_plan_over_bare_sheet_beside_a_moved_part_is_not_marked_hidden() {
     assert!(
         reach.contains(
             "what it covers is not visible; judge plastic in view, the head seen is \
-                        the head"
+             the head: its gears, wires and the curved duct beside the nozzle are no plastic"
         ),
         "{reach}"
     );
@@ -1145,7 +1145,8 @@ fn the_gantry_across_the_sign_hides_none_the_queue_sweeps_and_the_text_says_so()
     assert!(
         said.contains("head somewhere along queued moves X 11 to 239, Y 23 to 197 mm: ")
             && said.contains(
-                "what it covers is not visible; judge plastic in view, the head seen is the head"
+                "what it covers is not visible; judge plastic in view, the head seen is the \
+                 head: its gears, wires and the curved duct beside the nozzle are no plastic"
             ),
         "{said}"
     );

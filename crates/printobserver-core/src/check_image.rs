@@ -16,12 +16,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use printobserver_printer_api::JobSnapshot;
-use printobserver_supervisor_api::{ImageFallback, ImageKind};
+use printobserver_supervisor_api::{ImageFallback, ImageKind, MeasuredFinding};
 use printobserver_types::{EventBody, EventRecord, ImageRef, PrintId, Timestamp};
 
 use crate::bed::CameraView;
 use crate::gcode_index::GcodeIndex;
 use crate::records::PrintRecord;
+use crate::second_frame::SecondFrame;
 use crate::supervisor::Supervisor;
 
 /// What a check's image is asked for.
@@ -97,8 +98,8 @@ pub struct ShownImage {
     /// frame.
     pub earlier_captured_at: Option<Timestamp>,
     /// What the server measured on the frame that says the print is not going
-    /// as planned: handed to a check's turn first, apart from the note.
-    pub finding: Option<printobserver_supervisor_api::MeasuredFinding>,
+    /// as planned.
+    pub measured: Measured,
     /// What was judged of the frame making the image, each to be appended to
     /// the request's print's history in this order. Each names the stored
     /// frame it was made on.
@@ -118,7 +119,7 @@ impl ShownImage {
             composite: false,
             fallback: None,
             earlier_captured_at: None,
-            finding: None,
+            measured: Measured::Nothing,
             records: Vec::new(),
             camera_view: None,
         }
@@ -133,6 +134,50 @@ impl ShownImage {
             ImageKind::WholeFrame
         }
     }
+}
+
+/// What was measured on a check's frame that says the print is not going as
+/// planned.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Measured {
+    /// Nothing of the kind.
+    #[default]
+    Nothing,
+    /// A finding that stands on this frame: handed to the check's turn first,
+    /// apart from the image's note.
+    Found(MeasuredFinding),
+    /// The part has moved, which one frame alone does not say: a second is
+    /// measured against the same earlier one before the turn is told
+    /// ([`crate::second_frame`]).
+    Moved(MovedAgainst),
+}
+
+/// The measurement that found a check's part moved, which a second frame is
+/// held to before the turn is told.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MovedAgainst {
+    /// Where the earlier check's frame both are measured against is stored.
+    pub earlier: PathBuf,
+    /// When that earlier frame was captured.
+    pub earlier_at: Timestamp,
+    /// What the first frame measured, as the log says it.
+    pub first: String,
+    /// How many moves the job must send past the first frame before the head
+    /// has moved on from it.
+    pub moves_on: usize,
+    /// What else the first frame measured, which stands on its own when the
+    /// second does not find the part moved.
+    pub otherwise: Option<MeasuredFinding>,
+}
+
+/// What a second frame settled.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Settled {
+    /// What the turn is handed: nothing when the second frame does not find
+    /// the part moved and nothing else was measured.
+    pub finding: Option<MeasuredFinding>,
+    /// What was judged of the second frame, as [`ShownImage::records`] is.
+    pub records: Vec<EventBody>,
 }
 
 /// What makes a check's image of one stored frame.
@@ -156,6 +201,19 @@ pub trait CheckImages: Send + Sync {
     fn shown_image(&self, request: &CheckImageRequest<'_>) -> Result<ShownImage, String> {
         self.check_image(request.print_id, request.frame)
             .map(|path| ShownImage::plain(path, None))
+    }
+
+    /// What a turn is handed once a second frame was taken of a print whose
+    /// check measured its part as moved, or could not be, `second` saying why.
+    /// By default nothing: what measures no part as moved is never asked.
+    fn settle_moved(
+        &self,
+        print_id: PrintId,
+        against: &MovedAgainst,
+        second: Result<&SecondFrame, &str>,
+    ) -> Settled {
+        let _ = (print_id, against, second);
+        Settled::default()
     }
 
     /// Whether a check of `print_id` would be shown the three-panel image of a
@@ -361,16 +419,27 @@ impl Supervisor {
                 ..ShownImage::plain(stored.clone(), None)
             }
         });
-        // What was judged of the frame is the print's record, each naming the
-        // stored frame it was made on. A record the store refuses is said on
-        // the log and costs the check nothing: the image is shown either way.
-        for body in std::mem::take(&mut shown.records) {
+        let judged = std::mem::take(&mut shown.records);
+        self.write_judged(print_id, judged).await;
+        Some(shown)
+    }
+
+    /// Write down what was judged of a frame as the print's record, each
+    /// naming the stored frame it was made on. A record the store refuses is
+    /// said on the log and costs the check nothing: the image is shown either
+    /// way.
+    pub(crate) async fn write_judged(
+        &self,
+        print_id: impl Into<Option<PrintId>>,
+        records: Vec<EventBody>,
+    ) {
+        let print_id = print_id.into();
+        for body in records {
             let kind = body.kind.clone();
             if let Err(error) = self.write_body_with_frame(print_id, body, None).await {
                 eprintln!("printobserver: a {kind} record could not be written: {error}");
             }
         }
-        Some(shown)
     }
 }
 

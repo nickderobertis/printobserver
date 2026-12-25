@@ -51,7 +51,7 @@ use printobserver_types::EventId;
 use printobserver_types::{EventBody, EventRecord, ImageRef, PrintId, Timestamp};
 use printobserver_vision_api::NormalizedAlert;
 
-use crate::check_image::{ImageUse, captured_at_of};
+use crate::check_image::{ImageUse, Measured, captured_at_of};
 use crate::context::{AgentContext, PrintContext, Since, newer_than};
 use crate::error::CoreError;
 use crate::inbox::{AlertCameraFrame, Arrival};
@@ -440,45 +440,55 @@ impl Supervisor {
         {
             return AlertCameraFrame::NotAsked;
         }
-        let image = match self.fetch_configured_frame(Some(print.id)).await {
+        match self.stored_camera_frame(print, event.id).await {
+            Ok(StoredFrame { image, captured_at }) => AlertCameraFrame::Had { image, captured_at },
+            Err(detail) => AlertCameraFrame::Missing(detail),
+        }
+    }
+
+    /// A frame from the server's own camera, taken now and stored against one
+    /// event of the print, or why there is none.
+    pub(crate) async fn stored_camera_frame(
+        &self,
+        print: &PrintRecord,
+        event_id: EventId,
+    ) -> Result<StoredFrame, String> {
+        let (url, image) = match self.fetch_configured_frame(Some(print.id)).await {
             Some((url, Frame::Good(image))) => (url, image),
-            Some((_, Frame::Failed(detail))) => return AlertCameraFrame::Missing(detail),
-            Some((_, Frame::Degraded(degraded))) => {
-                return AlertCameraFrame::Missing(degraded.detail);
-            }
-            None => return AlertCameraFrame::Missing("no camera is configured".to_owned()),
+            Some((_, Frame::Failed(detail))) => return Err(detail),
+            Some((_, Frame::Degraded(degraded))) => return Err(degraded.detail),
+            None => return Err("no camera is configured".to_owned()),
         };
-        let (url, image) = image;
         let captured_at = image.captured_at.unwrap_or_else(|| self.clock().now());
         match self
             .stores()
             .images
             .put_image(
                 print.id,
-                event.id,
+                event_id,
                 Some(url),
                 image.content_type,
                 image.bytes,
             )
             .await
         {
-            Ok(record) => AlertCameraFrame::Had {
+            Ok(record) => Ok(StoredFrame {
                 image: ImageRef {
                     id: record.id,
                     sha256: record.sha256,
                 },
                 captured_at,
-            },
+            }),
             Err(error) => {
                 let detail = error.to_string();
                 self.record_port_failure(
                     print.id,
-                    event.id,
+                    event_id,
                     PortFailureSite::ImageWrite,
                     detail.clone(),
                 )
                 .await;
-                AlertCameraFrame::Missing(detail)
+                Err(detail)
             }
         }
     }
@@ -516,16 +526,11 @@ impl Supervisor {
             .filter(|state| TERMINAL_STATES.contains(state));
         let shown = self.check_image_for(print, arrival, &context).await;
         context.camera_view = shown.camera_view;
+        let measured_finding = self.finding_for(print, arrival, &shown).await;
         let (handed, image_path) = (shown.as_recorded(event.id), shown.path);
         let mut agent = context.for_agent(None);
         agent.bounds = self.agent_bounds_of(&context);
         let facts = crate::context::turn_facts(&agent, event.id);
-        // At the printer's own stop the firmware has parked the head and
-        // lowered the bed off the plan's height, while `OctoPrint` may go on
-        // saying `Printing`: a frame then measures the part off its walls
-        // where nothing moved, and nothing the stop holds is a pause to ask
-        // for ([`crate::printer_stop`]). So no measured finding is handed.
-        let measured_finding = shown.finding.filter(|_| !self.printer_stop_open(print.id));
         let situation = TurnSituation {
             measured_finding,
             printer_state,
@@ -608,6 +613,37 @@ impl Supervisor {
             Some(state) if !ended => Supervised::Terminal(state),
             _ => Supervised::Ran,
         })
+    }
+
+    /// What the server measured on a check's frame that its turn is handed.
+    ///
+    /// At the printer's own stop the firmware has parked the head and lowered
+    /// the bed off the plan's height, while `OctoPrint` may go on saying
+    /// `Printing`: a frame then measures the part off its walls where nothing
+    /// moved, and nothing the stop holds is a pause to ask for
+    /// ([`crate::printer_stop`]). So no measured finding is handed. A part
+    /// measured as moved is held to a second frame first.
+    async fn finding_for(
+        &self,
+        print: &PrintRecord,
+        arrival: &Arrival,
+        shown: &CheckShown,
+    ) -> Option<printobserver_supervisor_api::MeasuredFinding> {
+        if self.printer_stop_open(print.id) {
+            return None;
+        }
+        let against = match &shown.measured {
+            Measured::Nothing => return None,
+            Measured::Found(finding) => return Some(finding.clone()),
+            Measured::Moved(against) => against,
+        };
+        let event = &arrival.event;
+        let first_at = shown
+            .captured_at
+            .unwrap_or_else(|| captured_at_of(event, arrival.frame_captured_at));
+        self.settled_finding(print, event.id, first_at, shown.plan.as_ref(), against)
+            .await
+            .filter(|_| !self.printer_stop_open(print.id))
     }
 
     /// Write down what an answered turn said — the session it opened, its
@@ -766,6 +802,7 @@ impl Supervisor {
             shown.note = (!said.is_empty()).then_some(said);
         }
         self.tell_fallback_once(print.id, &mut shown);
+        shown.plan = plan;
         shown
     }
 
@@ -875,7 +912,8 @@ impl Supervisor {
                     fallback: shown.fallback,
                     earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
-                    finding: shown.finding,
+                    measured: shown.measured,
+                    plan: None,
                     camera_view: shown.camera_view,
                 };
             }
@@ -912,7 +950,8 @@ impl Supervisor {
                 fallback: shown.fallback,
                 earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
-                finding: shown.finding,
+                measured: shown.measured,
+                plan: None,
                 camera_view: shown.camera_view.or(camera_frame_view),
             }
         })
@@ -1510,6 +1549,14 @@ impl printobserver_supervisor_api::TurnAccess for StopAware {
     }
 }
 
+/// A frame of the server's own camera, stored against one event.
+pub(crate) struct StoredFrame {
+    /// The stored frame.
+    pub(crate) image: ImageRef,
+    /// When it was captured.
+    pub(crate) captured_at: Timestamp,
+}
+
 /// What a check of one arrival was shown: the image, the line saying what it
 /// is, which image it is and why, and when its frame was captured.
 #[derive(Debug, Clone, Default)]
@@ -1526,8 +1573,10 @@ struct CheckShown {
     earlier_captured_at: Option<Timestamp>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
-    /// What the server measured on that frame that the turn is handed first.
-    finding: Option<printobserver_supervisor_api::MeasuredFinding>,
+    /// What the server measured on that frame.
+    measured: Measured,
+    /// Where the print stood in its plan as the check was made.
+    plan: Option<crate::check_image::PlanPosition>,
     /// What the frame's landmarks say of the camera, when they were judged.
     camera_view: Option<crate::bed::CameraView>,
 }

@@ -83,6 +83,15 @@
    "file_position_bytes": 1889117
   },
   {
+   "case": "jar-top-wrong-material-detach-spaghetti",
+   "file": "agent-027-look-194001.jpg",
+   "source": "tests/real-prints/jar-top-wrong-material-detach-spaghetti/agent-027-look-194001.jpg",
+   "captured_at": "2026-10-29 19:40:01",
+   "z_mm": 10.6,
+   "progress_pct": 40.2,
+   "file_position_bytes": 1885830
+  },
+  {
    "case": "jar-top-petg-healthy",
    "file": "agent-001-obs-120024-p00.0.jpg",
    "source": "tests/real-prints/jar-top-petg-healthy/agent-001-obs-120024-p00.0.jpg",
@@ -111,6 +120,15 @@
   },
   {
    "case": "jar-top-petg-healthy",
+   "file": "agent-026-look-124827.jpg",
+   "source": "tests/real-prints/jar-top-petg-healthy/agent-026-look-124827.jpg",
+   "captured_at": "2026-10-30 12:48:27",
+   "z_mm": 9.18,
+   "progress_pct": 37.6,
+   "file_position_bytes": 2123802
+  },
+  {
+   "case": "jar-top-petg-healthy",
    "file": "agent-027-obs-124858-p38.9.jpg",
    "source": "tests/real-prints/jar-top-petg-healthy/agent-027-obs-124858-p38.9.jpg",
    "captured_at": "2026-10-30 12:48:58",
@@ -126,6 +144,15 @@
    "z_mm": 9.8,
    "progress_pct": 39.7,
    "file_position_bytes": 2244987
+  },
+  {
+   "case": "jar-top-petg-healthy",
+   "file": "agent-029-obs-125301-p40.8.jpg",
+   "source": "tests/real-prints/jar-top-petg-healthy/agent-029-obs-125301-p40.8.jpg",
+   "captured_at": "2026-10-30 12:53:01",
+   "z_mm": 10.0,
+   "progress_pct": 40.8,
+   "file_position_bytes": 2301811
   },
   {
    "case": "jar-top-petg-healthy",
@@ -927,6 +954,24 @@
    "z_mm": 29.0,
    "progress_pct": 98.4542,
    "file_position_bytes": 5655248
+  },
+  {
+   "case": "petg-cone-2026-12-24",
+   "file": "053351-periodic_observation.jpg",
+   "source": "printobserver-history of print 01a2a7c9-393f-73a2-80c4-753e912be19c",
+   "captured_at": "2026-12-24 05:33:51",
+   "z_mm": 1.4,
+   "progress_pct": 11.1632,
+   "file_position_bytes": 64485
+  },
+  {
+   "case": "petg-cone-2026-12-24",
+   "file": "053552-periodic_observation.jpg",
+   "source": "printobserver-history of print 01a2a7c9-393f-73a2-80c4-753e912be19c",
+   "captured_at": "2026-12-24 05:35:52",
+   "z_mm": 2.2,
+   "progress_pct": 16.1502,
+   "file_position_bytes": 93293
   }
  ]
 }

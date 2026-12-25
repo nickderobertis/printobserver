@@ -198,6 +198,10 @@ REPLAYS = {
         "rough-wall-under-a-hot-chamber",
         "no-new-layers-since-the-chamber-correction",
     ],
+    "petg-cone-dark-in-shadow-healthy": [
+        "cone-base-under-the-head",
+        "dark-side-in-shadow-in-place",
+    ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",
         "outside-first-layer",
@@ -1580,6 +1584,35 @@ def test_a_timeline_passing_its_first_layer_answers_that_until_the_next_event(
     timeline.stand_at(1)
     equal(timeline.passing, None)
     equal(timeline.position(), case.moments[1].file_position_bytes)
+
+
+def test_a_job_sends_on_while_a_check_waits_for_its_second_frame(tmp_path: Path) -> None:
+    """A wait the server passes on the clock moves the job on, and the next frame is newer.
+
+    A check whose frame is measured as showing the part moved waits for the head to move
+    on before it takes one more. The job otherwise stands at the event's own position
+    until a look, so that wait would run out and every such finding be unconfirmed.
+    """
+    case = read_case("jar-top-wrong-material-detach-spaghetti")
+    index = next(
+        at
+        for at, moment in enumerate(case.moments)
+        if moment.event_image == "agent-026-obs-193913-p40.2.jpg"
+    )
+    clock = tmp_path / "clock"
+    timeline = doubles.Timeline(case=case, picture=stamped, clock=clock)
+    timeline.stand_at(index)
+    own = case.moments[index].file_position_bytes
+    first = timeline.next_fetch()
+    equal(timeline.position(), own)
+    offset, *ceiling = clock.read_text("ascii").split()
+    clock.write_text(" ".join([str(int(offset) + 10_000), *ceiling]), "ascii")
+    truth(timeline.position() > own, describing="the job to send on over the server's wait")
+    second = timeline.next_fetch()
+    truth(
+        first is not None and second is not None and second.captured > first.captured,
+        describing="the second frame to be one captured after the first",
+    )
 
 
 def test_a_gcode_named_with_spaces_is_planned_through_the_real_adapter(scratch: Path) -> None:

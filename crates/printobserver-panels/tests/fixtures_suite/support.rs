@@ -30,6 +30,7 @@ pub fn calibration_bytes() -> Vec<u8> {
 pub fn calibration_of(case: &str) -> CameraCalibration {
     let name = match case {
         "petg-spool-jam-air-print" => "core-one-2026-09-27-1280x720.json",
+        "petg-cone-2026-12-24" => "core-one-2026-11-27.json",
         "banded-sign-2026-11-29" | "petg-funnel-stalls-and-hairs" => "core-one-2026-11-29.json",
         _ => "core-one-2026-09-27.json",
     };
@@ -129,6 +130,7 @@ fn gcode_of(case: &str) -> PathBuf {
         "panel-one-kinds" => fixtures().join("gcode/panel-one-kinds.gcode"),
         "calibration-plate" => fixtures().join("gcode/calibration-plate-250x220.gcode"),
         "banded-sign-2026-11-29" => fixtures().join("gcode/duplex-sign.gcode"),
+        "petg-cone-2026-12-24" => fixtures().join("gcode/petg-cone.gcode"),
         other => panic!("no slice for {other}"),
     }
 }

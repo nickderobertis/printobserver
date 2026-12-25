@@ -84,6 +84,7 @@ pub use ledger::{
 pub use prompt::{
     ACTOR_SLOT, COMMANDS_SLOT, CONTEXT_COMMAND_SLOT, EVENT_SLOT, FACTS_SLOT, Filling,
     MEASURED_HEADING, MEASURED_SLOT, PromptTemplate, SITUATION_SLOT, SLOTS, TemplateError,
+    UNCONFIRMED_HEADING,
 };
 pub use sign_in::{HARNESS_DIRECTORY, HarnessSignIn, SIGN_INS, SignInStatus};
 pub use skill::{UnclosedFrontmatter, skill_prose};

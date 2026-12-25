@@ -151,7 +151,7 @@ async fn context(server: &Running, print_id: PrintId) -> Value {
 /// at `z_mm`, in the format of the recorded stall's parked lines
 /// (`support/printer_stop_fixture.rs`), for a plan whose layer height is not the
 /// recorded print's.
-fn parked_at(z_mm: f64) -> String {
+pub(crate) fn parked_at(z_mm: f64) -> String {
     format!("Recv: X:202.00 Y:-13.00 Z:{z_mm:.2} E:91.75 Count A:19200 B:21841 Z:27636")
 }
 
