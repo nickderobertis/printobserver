@@ -42,7 +42,9 @@ from repo_checks.shell import run
 from repo_checks.verified_download import (
     RETRY_WAITS,
     InstallerError,
+    Pinned,
     download,
+    kept,
     member_of,
     permitted,
     unpack,
@@ -343,6 +345,31 @@ def _fetch(base: str, payload: bytes) -> bytes:
         expected=hashlib.sha256(payload).hexdigest(),
         source="this suite",
     )
+
+
+@pytest.mark.parametrize("damaged", [False, True], ids=["whole", "damaged"])
+def test_a_pinned_file_is_asked_for_only_where_no_verified_copy_is_kept(
+    damaged: bool, tmp_path: Path
+) -> None:
+    """The first read keeps the bytes and the next reads them; a damaged copy is replaced."""
+    payload = b"an archive"
+    release = Release(files={"archive.tar.gz": payload})
+    into = tmp_path / "kept"
+    with serving("/v1/", release) as base:
+        pinned = Pinned(
+            url=f"{base}/v1/archive.tar.gz",
+            name="releases/archive.tar.gz",
+            sha256=hashlib.sha256(payload).hexdigest(),
+            source="this suite",
+        )
+        equal(kept(pinned, into=into), payload)
+        if damaged:
+            (into / pinned.file).write_bytes(b"an arch")
+        equal(kept(pinned, into=into), payload)
+
+    equal(release.asked, ["/v1/archive.tar.gz"] * (2 if damaged else 1))
+    equal([copy.name for copy in into.iterdir()], [pinned.file], describing="what is kept")
+    equal((into / pinned.file).read_bytes(), payload)
 
 
 @pytest.mark.parametrize("failure", [503, DROPPED], ids=["503", "dropped"])

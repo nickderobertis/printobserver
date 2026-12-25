@@ -401,6 +401,14 @@ success. `repo-policy.toml`'s `[[workflows.carried]]` records the cell and the
 job carrying it, and `.github/budgets.yaml` holds both bounds against the graph
 `github-workflows:test` evaluates.
 
+### Pinned files of the forge
+
+A test never fetches from the forge what CI could have kept. A file a test tier
+reads at a pinned address and digest is a `verified_download.Pinned` read through
+`kept`, and is listed in `release_artifacts.pinned_files`. Every job running those
+tiers restores the kept copies under `just pinned-files-key` and saves them on a
+miss, which `tools/release-artifacts/tests/test_pinned_files.py` holds.
+
 ## The scripted OctoPrint environment
 
 The printer integration tier drives a real OctoPrint, because a fake one would

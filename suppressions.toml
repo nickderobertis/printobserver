@@ -472,7 +472,7 @@ reason = "The downloads `just install-tools` makes, run by one blocking command 
 rule = "async_typed_clients_at_boundaries"
 file = "tools/repo-checks/src/repo_checks/git_lfs_release.py"
 site = "llmlint: ignore[async_typed_clients_at_boundaries]"
-reason = "The two downloads `just install-tools git-lfs` makes, through the same synchronous helpers in `verified_download` that the gh, release program and PowerShell installers use: the release's `sha256sums.asc`, then the archive it vouches for, strictly in that order, because the archive is not trusted until the checksums are read. There is nothing to overlap and no typed client for a release asset, which is bytes; an async client would put an event loop under a two-request installer whose whole contract is one exit status. The boundary this rule is about is the product's, and the product makes no such request."
+reason = "The two downloads the git-lfs installer makes for a release whose digests are not committed, through the same synchronous helpers in `verified_download` that the gh, release program and PowerShell installers use: the release's `sha256sums.asc`, then the archive it vouches for, strictly in that order, because the archive is not trusted until the checksums are read. There is nothing to overlap and no typed client for a release asset, which is bytes; an async client would put an event loop under a two-request installer whose whole contract is one exit status. The boundary this rule is about is the product's, and the product makes no such request."
 
 [[suppression]]
 rule = "async_typed_clients_at_boundaries"
@@ -1980,7 +1980,7 @@ reason = "The end-to-end tier is split into projects by what their journeys exer
 rule = "external_service_suite_stays_out_of_the_affected_tier"
 file = "tests/real-prints-lfs/project.json"
 site = "llmlint: ignore[external_service_suite_stays_out_of_the_affected_tier]"
-reason = "The one external reach in this target is `test_bootstrap_git_lfs.py` downloading the git-lfs release `repo-policy.toml` holds from github.com, which is the bootstrap step itself, and the task this project was built for requires that real step be the thing tested. It is the same download, from the same forge, that `just bootstrap` makes on every gate cell that has no git-lfs, and the gate's own bootstrap journey in `tests/repo-e2e` already makes all of bootstrap's downloads inside the affected tier. It is one fetch of about 5 MB, verified against the release's own checksums. It is not a service whose behaviour the suite depends on. A loopback stand-in could serve no real git-lfs binary to report the held release, which is the claim being proven. The fixture journeys beside it reach nothing outside the host: their LFS remote is a local directory at a file URL."
+reason = "The one external reach in this target is `test_bootstrap_git_lfs.py` downloading the git-lfs release `repo-policy.toml` holds from github.com, or reading the verified copy `just pinned-files` keeps of it across CI runs, which is the bootstrap step itself, and the task this project was built for requires that real step be the thing tested. It is the same download, from the same forge, that `just bootstrap` makes on every gate cell that has no git-lfs, and the gate's own bootstrap journey in `tests/repo-e2e` already makes all of bootstrap's downloads inside the affected tier. It is at most one fetch of about 5 MB, verified against the digest this repository commits. It is not a service whose behaviour the suite depends on. A loopback stand-in could serve no real git-lfs binary to report the held release, which is the claim being proven. The fixture journeys beside it reach nothing outside the host: their LFS remote is a local directory at a file URL."
 
 [[suppression]]
 rule = "external_service_suite_stays_out_of_the_affected_tier"
@@ -2619,8 +2619,8 @@ reason = "The same stand-in of GitHub's issues API the entry at `with IssuesForg
 [[suppression]]
 rule = "async_typed_clients_at_boundaries"
 file = "tools/release-artifacts/tests/test_github_issues_contract.py"
-site = "payload = verified("
-reason = "The drift gate's one download: GitHub's published REST description, fetched through `repo_checks.verified_download.verified` — the one place this repository downloads a pinned artifact from the forge, refuses an address nothing vouches for and compares the bytes against the pinned SHA-256 before anything reads them. It is a single blocking fetch at the start of a test module, cached by revision afterwards, with nothing to overlap it with; the entry for this rule in `verified_download.py` states why that helper is synchronous, and a second, asynchronous client here would be a download path nothing verifies."
+site = "return json.loads(kept(DESCRIPTION))"
+reason = "The drift gate's one download, made only where no copy is kept: GitHub's published REST description, read through `repo_checks.verified_download.kept` — the one place this repository downloads a pinned artifact from the forge, refuses an address nothing vouches for and compares the bytes against the pinned SHA-256 before anything reads them. It is a single blocking read at the start of a test module, with nothing to overlap it with; the entry for this rule in `verified_download.py` states why that helper is synchronous, and a second, asynchronous client here would be a download path nothing verifies."
 
 [[suppression]]
 rule = "tests_mirror_real_usage"

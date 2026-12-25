@@ -40,20 +40,23 @@
 # lanes" says why.
 #
 # A pull request restores the caches `warm.yml` saves on every push to `main`,
-# and saves none of its own: a cache a pull request saves is scoped to its merge
-# ref, which no other run restores, so open pull requests saving theirs fill the
-# repository's 10 GB quota and evict `main`'s. Bun's own cache cannot be split
+# and saves none of its own but two: a cache a pull request saves is scoped to
+# its merge ref, which no other run restores, so open pull requests saving theirs
+# fill the repository's 10 GB quota and evict `main`'s. Bun's own cache cannot be split
 # that way — the action saves on any ref whose key missed — so it is off, and its
 # executable is restored by the cache action's restore half.
 #
-# The one cache a pull request saves is the real-print suite's LFS store, keyed
-# on the cases' content: `skilltest` saves it only when that key missed, so only
-# a pull request changing the cases saves one, and its later pushes restore it
-# rather than download the cases again. `warm.yml` restores it on every push to
-# `main`, which keeps `main`'s entry from the forge's 7-day eviction, and fetches
-# and saves it when the key missed. Every restore of it falls back by key prefix
-# to the newest older store, so a fetch downloads only the objects that store
-# lacks. `.github/tests/caches.test.mjs` holds every cache step to this.
+# Those two are keyed on content `main` keeps too, and saved only where that key
+# missed. One is the pinned forge files the test tiers read, keyed on their
+# addresses and digests: every job running those tiers restores them, and saves
+# them where a pin moved or `main`'s entry is gone. The other is the real-print
+# suite's LFS store, keyed on the cases' content: `skilltest` saves it only when
+# that key missed, so only a pull request changing the cases saves one, and its
+# later pushes restore it rather than download the cases again. `warm.yml`
+# restores both on every push to `main`, which keeps `main`'s entries from the
+# forge's 7-day eviction, and fetches and saves each when its key missed. Every
+# restore of the store falls back by key prefix to the newest older one, so a
+# fetch downloads only the objects that store lacks. `.github/tests/caches.test.mjs` holds every cache step to this.
 
 name: ci
 
@@ -127,6 +130,21 @@ jobs:
         with:
           no-cache: true
       - run: just bootstrap
+      # The pinned forge files the test tiers read, restored from the cache kept
+      # under their addresses and digests: one is downloaded only on a miss.
+      - id: pinned-files
+        run: just pinned-files-key >> "$GITHUB_OUTPUT"
+      - id: pinned-files-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
+      - run: just pinned-files
+      - if: steps.pinned-files-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
       # Under squash-merge the pull-request title becomes the commit release
       # automation reads.
       - run: just check-pr-title
@@ -264,6 +282,21 @@ jobs:
           no-cache: true
       - run: just runner-temp
       - run: just bootstrap
+      # The pinned forge files the test tiers read, restored from the cache kept
+      # under their addresses and digests: one is downloaded only on a miss.
+      - id: pinned-files
+        run: just pinned-files-key >> "$GITHUB_OUTPUT"
+      - id: pinned-files-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
+      - run: just pinned-files
+      - if: steps.pinned-files-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
       # The release program every client's world carries, restored from the
       # cache `warm.yml` keeps for this platform under the source, toolchain
       # and profile it is built from; a restored program whose key no longer
@@ -363,6 +396,21 @@ jobs:
           no-cache: true
       - run: just runner-temp
       - run: just bootstrap
+      # The pinned forge files the test tiers read, restored from the cache kept
+      # under their addresses and digests: one is downloaded only on a miss.
+      - id: pinned-files
+        run: just pinned-files-key >> "$GITHUB_OUTPUT"
+      - id: pinned-files-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
+      - run: just pinned-files
+      - if: steps.pinned-files-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
       - id: release-program
         run: just release-program-key >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4

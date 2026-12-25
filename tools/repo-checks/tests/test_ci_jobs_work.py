@@ -88,6 +88,8 @@ PREPARATION = (
     ("uv", "run", "-q", "python", "-m", "repo_checks", "check-justfile"),
     ("uv", "run", "-q", "python", "-m", "repo_checks", "install-tools"),
     ("uv", "run", "-q", "python", "-m", "repo_checks", "install-hooks"),
+    ("uv", "run", "-q", "python", "-m", "release_artifacts", "pinned-files-key"),
+    ("uv", "run", "-q", "python", "-m", "release_artifacts", "pinned-files"),
     ("uv", "run", "-q", "python", "-m", "release_artifacts", "release-program-key"),
     ("uv", "run", "-q", "python", "-m", "release_artifacts", "release-program"),
     ("pwsh",),

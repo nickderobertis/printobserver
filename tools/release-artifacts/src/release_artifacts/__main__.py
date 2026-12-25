@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 
 from repo_checks.model import Repo
+from repo_checks.verified_download import InstallerError
 
-from release_artifacts import built, reused, tracking
+from release_artifacts import built, pinned_files, reused, tracking
 from release_artifacts.arming import ArmingError, arm
 from release_artifacts.build import BuildError, build, build_all, finished_program, staged_release
 from release_artifacts.built import LAUNCHCTL_TIMEOUT_SECONDS
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
             "world",
             "release-program",
             "release-program-key",
+            "pinned-files",
+            "pinned-files-key",
             "standin",
             "released",
             "answered",
@@ -220,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
                 return _release_program(repo)
             case "release-program-key":
                 print(f"{reused.KEY_FIELD}={reused.key(repo.root).value}")
+            case "pinned-files":
+                files = pinned_files.pinned_files(repo)
+                fetched = pinned_files.keep(files)
+                print(f"pinned files: {len(files)} kept, {fetched} downloaded", file=sys.stderr)
+            case "pinned-files-key":
+                print(f"{reused.KEY_FIELD}={pinned_files.key(pinned_files.pinned_files(repo))}")
             case "standin":
                 return _standin(repo, arguments)
             case "released":
@@ -252,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         ArmingError,
         BuildError,
         InstallError,
+        InstallerError,
         PublishError,
         RegistryError,
         StandinError,

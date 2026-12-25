@@ -706,6 +706,18 @@ release-program:
 release-program-key:
     @uv run -q python -m release_artifacts release-program-key
 
+# Keep a verified copy of every pinned file of the forge the test tiers read —
+# `release_artifacts.pinned_files` lists them — downloading only what
+# `.just-tmp/pinned-files` does not already hold. Each continuous-integration job
+# that runs those tiers restores that directory from its cache first.
+pinned-files:
+    uv run -q python -m release_artifacts pinned-files
+
+# The key those copies are cached under, as the line a workflow step appends to
+# `GITHUB_OUTPUT`: a digest of every pinned address and SHA-256.
+pinned-files-key:
+    @uv run -q python -m release_artifacts pinned-files-key
+
 # Bring up the scripted OctoPrint environment the integration tier drives.
 #
 # The virtual printer, a port OctoPrint binds itself and the hold print, under

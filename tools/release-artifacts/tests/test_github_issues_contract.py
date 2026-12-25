@@ -3,30 +3,24 @@
 `github_issues` declares the slice of GitHub's REST API the release workflow's
 tracking issue uses, and `tracking` and `issues_standin` are both built from
 it. Here that declaration is held to GitHub's published OpenAPI description of
-its REST API — `github/rest-api-description` at the pinned revision, downloaded
-from the forge and verified against the pinned SHA-256 before a byte of it is
-read: every operation's method and path, every query parameter it is asked
-with, every field it sends and reads with a compatible JSON type, every status
-it succeeds or is refused with, the issue and refusal documents the stand-in
-writes, and each enumerated value either side uses. One the description lacks
-fails here, naming it.
+its REST API — `github/rest-api-description` at the pinned revision, read from
+the copy kept between runs, or from the forge where none is kept, and verified
+against the pinned SHA-256 before a byte of it is read: every operation's method
+and path, every query parameter it is asked with, every field it sends and reads
+with a compatible JSON type, every status it succeeds or is refused with, the
+issue and refusal documents the stand-in writes, and each enumerated value
+either side uses. One the description lacks fails here, naming it.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from conftest import REPO_ROOT
 from release_artifacts.github_issues import (
     CREATE_LABEL,
-    DESCRIPTION_COMMIT,
-    DESCRIPTION_FILE,
-    DESCRIPTION_SHA256,
-    DESCRIPTION_URL,
     HEXADECIMAL_DIGITS,
     ISSUE,
     LIST_ISSUES,
@@ -42,36 +36,22 @@ from release_artifacts.github_issues import (
     State,
 )
 from release_artifacts.issues_standin import HANDLERS
+from release_artifacts.pinned_files import DESCRIPTION
 from release_artifacts.tracking import MEDIA_TYPE, Outcome
 from repo_checks.expect import contains, equal, truth
-from repo_checks.verified_download import verified
+from repo_checks.verified_download import kept
 
 #: One OpenAPI object as the JSON reader hands it back: its keys are the
 #: description's own, so there is no narrower shape to read it as, and each
 #: reader below narrows the one value it needs.
 Described = dict[str, Any]
 
-#: Where a verified copy is kept between runs: the recipes' own scratch space,
-#: which `.gitignore` keeps out of the tree, named by the revision it is of.
-CACHED = REPO_ROOT / ".just-tmp" / f"rest-api-description-{DESCRIPTION_COMMIT}.json"
-
 
 @pytest.fixture(scope="module")
 def description() -> Described:
     """GitHub's description at the pinned revision, verified against the pinned digest."""
-    if CACHED.is_file() and hashlib.sha256(CACHED.read_bytes()).hexdigest() == DESCRIPTION_SHA256:
-        payload = CACHED.read_bytes()
-    else:
-        # llmlint: ignore[async_typed_clients_at_boundaries] suppressions.toml has the reason.
-        payload = verified(
-            DESCRIPTION_URL,
-            name=DESCRIPTION_FILE,
-            expected=DESCRIPTION_SHA256,
-            source="`github_issues.DESCRIPTION_SHA256`",
-        )
-        CACHED.parent.mkdir(parents=True, exist_ok=True)
-        CACHED.write_bytes(payload)
-    return json.loads(payload)
+    # llmlint: ignore[async_typed_clients_at_boundaries] suppressions.toml has the reason.
+    return json.loads(kept(DESCRIPTION))
 
 
 def resolved(description: Described, schema: object) -> Described:

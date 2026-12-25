@@ -27,7 +27,10 @@
 // is kept by the cache action's two halves around it instead. An action this
 // module does not know is refused rather than assumed to keep nothing.
 //
-// One cache is exempt, and it is named: the real-print suite's LFS store, keyed
+// Two caches are exempt, and each is named by its path. The pinned forge files
+// the test tiers read are keyed on their addresses and digests, so every job
+// running those tiers restores them and saves them where that key missed, on a
+// pull request as on `main`. The other is the real-print suite's LFS store, keyed
 // on the cases' content. A pull request's `skilltest` restores it and saves it
 // only when that key missed, so only a pull request changing the cases saves
 // one, and its later pushes restore it rather than download the cases again out
@@ -113,7 +116,9 @@ const RESTORE = "actions/cache/restore";
 /** The cache action's name, for an entry either of its halves keeps. */
 const CACHE = "actions/cache";
 const SAVE = "actions/cache/save";
-/** The one cache a pull request may save, by the path it holds. */
+/** The pinned forge files, which any run saves where their key missed, by the path they hold. */
+const PINNED = ".just-tmp/pinned-files";
+/** The real-print store, which a pull request's suite may save, by the path it holds. */
 const EXEMPT = ".git/lfs/objects";
 /** The recipe that downloads the real-print cases into that store. */
 const FETCH = "just real-prints-fetch";
@@ -280,6 +285,11 @@ function isStore(step) {
   return String(step.with.path) === EXEMPT;
 }
 
+/** @param {Record<string, any>} step */
+function isPinned(step) {
+  return String(step.with.path) === PINNED;
+}
+
 /**
  * Whether a caching action's step keeps a cache at all, and what is wrong with
  * how it says so before either run is read.
@@ -321,7 +331,7 @@ function keeping(cell, step, where, caching, run) {
 /**
  * Every way one cell's cache steps do not restore and save as its workflow's
  * run should: `ci.yml`'s restore and never save under a pull request, but the
- * suite's store; `warm.yml`'s save, under a push to `main`, what missed.
+ * pinned files where their key missed and the suite's store; `warm.yml`'s save, under a push to `main`, what missed.
  *
  * @param {Cell} cell
  * @param {"pullRequest" | "main"} under
@@ -354,7 +364,7 @@ function cellFindings(cell, under) {
         found.push(`${where} saves under a key no restore step before it looks up`);
       } else if (isStore(step)) {
         // The store's save is held by the store's own findings.
-      } else if (under === "pullRequest") {
+      } else if (under === "pullRequest" && !isPinned(step)) {
         for (const answer of ["true", "false"]) {
           if (cell.runs(step, run, hit(pair, answer))) {
             found.push(`${where} saves on a pull request's ref (cache-hit ${answer})`);
@@ -362,10 +372,10 @@ function cellFindings(cell, under) {
         }
       } else {
         if (!cell.runs(step, run, hit(pair, "false"))) {
-          found.push(`${where} does not save on a push to \`main\` whose lookup missed`);
+          found.push(`${where} does not save on a ${run.label} whose lookup missed`);
         }
         if (cell.runs(step, run, hit(pair, "true"))) {
-          found.push(`${where} saves again on a push to \`main\` whose lookup hit`);
+          found.push(`${where} saves again on a ${run.label} whose lookup hit`);
         }
       }
     } else if (caching === undefined) {
@@ -682,6 +692,8 @@ function expression(inner) {
 }
 
 const CI = () => readWorkflow(WORKFLOWS, "ci.yml");
+/** How many cells `ci.yml`'s `test` matrix has. */
+const MATRIXED = CI().jobs.test.strategy.matrix.platform.length;
 const WARM = () => readWorkflow(WORKFLOWS, "warm.yml");
 
 const RUST_SAVE_OFF = "          cache-save-if: false\n";
@@ -696,6 +708,7 @@ const RELEASE_SAVE_IF = "      - if: steps.release-program-cache.outputs.cache-h
 const BUN_SETUP = "      - uses: oven-sh/setup-bun@v2\n        with:\n          no-cache: true\n";
 const BUN_SAVE_IF = "      - if: steps.bun-cache.outputs.cache-hit != 'true'\n";
 const BUN_SAVE = `${BUN_SAVE_IF}        uses: actions/cache/save@v4\n        with:\n          path: ~/.bun/bin\n          key: bun-${expression("runner.os")}-${expression("runner.arch")}-${expression("hashFiles('package.json')")}\n`;
+const PINNED_SAVE_IF = "      - if: steps.pinned-files-cache.outputs.cache-hit != 'true'\n";
 const STORE_KEY = `          key: ${expression("steps.real-prints-key.outputs.key")}\n`;
 const STORE_SAVE_IF =
   "      - if: env.REAL_PRINTS_STORE == 'true' && steps.real-prints-cache.outputs.cache-hit != 'true'\n        uses: actions/cache/save@v4\n";
@@ -704,7 +717,7 @@ const WARMER_SWITCH = `      REAL_PRINTS_STORE: ${expression("matrix.platform.id
 const SUITE_SWITCH = '      REAL_PRINTS_STORE: "true"\n';
 
 describe("the committed caches", () => {
-  test("ci.yml restores on a pull request and saves nothing but the store, and warm.yml saves what it restores", () => {
+  test("ci.yml restores on a pull request and saves nothing but the two exempt caches, and warm.yml saves what it restores", () => {
     assert.deepEqual(findings(CI(), WARM()), []);
   });
 
@@ -719,9 +732,28 @@ describe("the committed caches", () => {
     }
     assert.deepEqual(
       steps.filter((step) => action(step) === SAVE).map((step) => step.with.path),
-      [EXEMPT],
-      "the real-print store's save is ci.yml's one save step",
+      // `lint`, each `test` cell and the macOS job, then the suite's store.
+      [...Array(2 + MATRIXED).fill(PINNED), EXEMPT],
+      "ci.yml's save steps",
     );
+  });
+
+  test("every job looks the pinned files up under one entry, which a warm leg saves", () => {
+    const legs = cells(WARM());
+    const restoring = cells(CI()).filter((cell) =>
+      cell.steps.some((step) => action(step) === RESTORE && isPinned(step)),
+    );
+    assert.equal(restoring.length, 2 + MATRIXED, "lint, each test cell and the macOS job");
+    const looked = (/** @type {Cell} */ cell, /** @type {typeof RUNS.main} */ run) =>
+      cell.steps
+        .filter((step) => [RESTORE, SAVE].includes(action(step)) && isPinned(step))
+        .map((step) => cell.input(step, "key", run));
+    const keys = [
+      ...restoring.flatMap((cell) => looked(cell, RUNS.pullRequest)),
+      ...legs.flatMap((leg) => looked(leg, RUNS.main)),
+    ];
+    // The key names no runner, so the macOS job, which has no leg, restores a Linux leg's entry.
+    assert.deepEqual([...new Set(keys)], ["pinned-files-<pinned-files.key>"]);
   });
 
   test("warm.yml saves every cache a test cell restores, so the comparison reads something", () => {
@@ -739,6 +771,7 @@ describe("the committed caches", () => {
           "astral-sh/setup-uv",
           `${CACHE}: path=~/.bun/bin`,
           `${CACHE}: path=.release-program`,
+          `${CACHE}: path=${PINNED}`,
         ].sort(),
         `${leg}`,
       );
@@ -955,6 +988,21 @@ const REFUSED = [
     "          - id: windows-aarch64\n            runner: windows-11-arm\n",
     "",
     "ci.yml job `test` (windows-aarch64) has no warm leg",
+  ],
+  // The pinned forge files.
+  [
+    "ci.yml",
+    "the pinned files never saved on a pull request's miss",
+    PINNED_SAVE_IF,
+    "      - if: github.event_name == 'push'\n",
+    "does not save on a pull request whose lookup missed",
+  ],
+  [
+    "ci.yml",
+    "the pinned files saved again on a pull request's hit",
+    PINNED_SAVE_IF,
+    "      - if: always()\n",
+    "saves again on a pull request whose lookup hit",
   ],
   // The real-print store.
   [
