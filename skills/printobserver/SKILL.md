@@ -28,7 +28,7 @@ Name no configuration. Give an actor only where a command's usage asks.
 ## Deciding
 
 Place first, every check: a part in view off its walls or place, or any finding
-measured, bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
+bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
 Flow or fan the facts call at odds, seen or not: flow one, fan full, now.
 Chamber the facts read over its target, seen or not: restore it, once, as item 2.
 
@@ -60,12 +60,12 @@ marks than then. Lines are drawn at this layer's
 height, atop a part printing to plan, clear of one stopped below it; a part
 drawn is not finished, nor debris. In view, risen less than the rise, likely, unsure or unclear
 is not printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm.
-Facts' X, Y are the bed's, not a frame's.
+Facts' X, Y are the bed's.
 
 ## Colour changes
 
 Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
-change, `filament_change_planned_resumed`, names the colour from its layer up. Quote a planned change as the line names it, whole. The image line says whether colour is judged on this check, and what to do where not.
+change, `filament_change_planned_resumed`, names the colour from its layer up. Quote a planned change as the line names it, whole. The image line says whether colour is judged here, and what to do where not.
 Loose filament left from the change, off the part or a strand reaching its foot, is no
 defect unless over its top, wound round the part or nozzle, or grown since a check after the change's own. Where judged, new layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,

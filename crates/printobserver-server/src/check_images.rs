@@ -29,10 +29,11 @@
 //! One frame alone does not say a part has moved: a black part in shadow was
 //! once measured so and its healthy print paused. The core takes a second
 //! frame once the head has moved on, and [`CheckImages::settle_moved`]
-//! measures it against the same earlier frame. Both saying moved is
-//! the finding; a second that finds enough of the part and does not is none;
-//! and where no second can be had or measured the turn is told the first is
-//! unconfirmed ([`unconfirmed_finding`]) and judges the picture itself.
+//! measures it against the same earlier frame. Both saying moved is the
+//! finding; a second plainly showing the part in place ([`Place::in_place`]) is
+//! none; and where no second can be had or measured, or it reads between the
+//! two, the turn is told the first is unconfirmed ([`unconfirmed_finding`]) and
+//! judges the picture itself.
 //!
 //! A finding is handed apart from the image's line, ahead of it, rather than
 //! at that line's end: said there, the agent read it, judged the frame by eye
@@ -543,7 +544,7 @@ fn plan_z(plan: &PlanPosition) -> Option<f64> {
 
 /// What a check is handed when its frame was measured as showing the part
 /// moved, against the check frame captured at `since`, and no second frame
-/// could confirm it, for `why`: that it is unconfirmed, and that the picture
+/// settled it, for `why`: that it is unconfirmed, and that the picture
 /// decides.
 #[must_use]
 pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
@@ -551,10 +552,13 @@ pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
         kind: MeasuredFindingKind::PartMoved,
         measured_against: since,
         says: format!(
-            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame could be measured, because {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it: pause if it shows the part off its walls or place, and otherwise carry on by what it shows"
+            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame settled it: {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it: pause if it shows the part off its walls or place, and otherwise carry on by what it shows"
         ),
     }
 }
+
+/// Why a second frame reading between in place and moved settles nothing.
+pub const BETWEEN: &str = "the second read between in place and moved, as a loose part dragged partly back over its place can";
 
 /// One place measurement, as the log says it.
 fn place_said(place: &Place) -> String {
@@ -1260,30 +1264,27 @@ impl CheckImages for PanelImages {
             Err(why) => (Err(why.to_owned()), Vec::new()),
         };
         let since = against.earlier_at;
-        let (said, outcome, finding) = match &measured {
-            Ok(place) if place.moved() => (
-                place_said(place),
-                "both say moved",
-                Some(moved_finding(since)),
-            ),
-            Ok(place) => (
-                place_said(place),
-                "the second does not say moved, so neither does the check",
-                against.otherwise.clone(),
-            ),
-            Err(why) => (
-                format!("not measured, because {why}"),
-                "unconfirmed",
-                // Parts that stopped growing are their own measurement, which
-                // no second frame of the part's place is owed for.
-                Some(
-                    against
-                        .otherwise
-                        .clone()
-                        .unwrap_or_else(|| unconfirmed_finding(since, why)),
-                ),
-            ),
+        let (said, settled) = match measured {
+            Ok(place) if place.moved() => (place_said(&place), Ok(Some(moved_finding(since)))),
+            Ok(place) if place.in_place() => (place_said(&place), Ok(against.otherwise.clone())),
+            Ok(place) => (place_said(&place), Err(BETWEEN.to_owned())),
+            Err(why) => (format!("not measured, because {why}"), Err(why)),
         };
+        let outcome = match &settled {
+            Ok(Some(found)) if found.kind == MeasuredFindingKind::PartMoved => "both say moved",
+            Ok(_) => "the second shows the part in place, so the check says nothing of it",
+            Err(_) => "unconfirmed",
+        };
+        // Parts that stopped growing are their own measurement, which no second
+        // frame of the part's place is owed for.
+        let finding = settled.unwrap_or_else(|why| {
+            Some(
+                against
+                    .otherwise
+                    .clone()
+                    .unwrap_or_else(|| unconfirmed_finding(since, &why)),
+            )
+        });
         eprintln!(
             "printobserver: print {print_id}: place against the check frame captured {since}, a second frame: {said}; the first frame: {}: {outcome}",
             against.first

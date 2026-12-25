@@ -17,7 +17,7 @@
 use core::time::Duration;
 use std::path::{Path, PathBuf};
 
-use printobserver_server::check_images::{moved_finding, unconfirmed_finding};
+use printobserver_server::check_images::{BETWEEN, moved_finding, unconfirmed_finding};
 use printobserver_server::{PrintAlignment, Running};
 use printobserver_types::serde_json::{Value, json};
 use printobserver_types::{PrintId, Timestamp};
@@ -32,24 +32,56 @@ use crate::composite_checks::{
 use crate::installed_detector::INSTALLERS;
 use crate::recorded_prints::job_at;
 
-/// Where the job stood at the frame of the jar top in its place, and at the
-/// frame of it pushed off its walls
-/// (`crates/printobserver-panels/tests/fixtures/frames.json`).
-const IN_PLACE_AT: u64 = 1_609_341;
+/// Where the job stood at the frame of the loose jar top pushed off its walls
+/// (`crates/printobserver-panels/tests/fixtures/frames.json`, as every
+/// position here).
 const MOVED_AT: u64 = 1_889_117;
 
-/// The jar top in its place, the frame a check is measured against.
+/// The jar top that came loose, still in its place.
 const IN_PLACE: &str = "agent-020-obs-193110-p34.3.jpg";
-/// The jar top still in its place, 1 mm higher.
+/// The same, 1 mm higher.
 const STILL_IN_PLACE: &str = "agent-024-look-193624.jpg";
-/// The jar top pushed off its walls.
+/// It pushed off its walls.
 const MOVED: &str = "agent-026-obs-193913-p40.2.jpg";
+/// It 48 seconds later, dragged partly back over its place.
+const DRAGGED_BACK: &str = "agent-027-look-194001.jpg";
+
+/// A recorded print whose check raises a doubt: the frame its alignment
+/// passes on and the height that is, and the earlier check's frame and the
+/// doubted check's, each with where the job stood.
+struct Recorded {
+    case: &'static str,
+    slice: &'static str,
+    first_layer: (&'static str, f64),
+    earlier: (&'static str, u64),
+    doubted: (&'static str, u64),
+}
+
+/// The jar top that came loose, doubted at the frame of it pushed off its
+/// walls.
+const LOOSE: Recorded = Recorded {
+    case: DETACHED,
+    slice: "jar-top-brim.gcode",
+    first_layer: ("agent-006-obs-191658-p04.3.jpg", 1.8),
+    earlier: (IN_PLACE, 1_609_341),
+    doubted: (MOVED, MOVED_AT),
+};
+
+/// The jar top that never moved, doubted at a frame of its empty sheet, which
+/// no check of it was shown: none of its own frames is measured moved.
+const HEALTHY: Recorded = Recorded {
+    case: "jar-top-petg-healthy",
+    slice: "jar-top-petg.gcode",
+    first_layer: ("agent-007-obs-121230-p01.3.jpg", 0.6),
+    earlier: ("agent-028-obs-125100-p39.7.jpg", 2_244_987),
+    doubted: ("agent-001-obs-120024-p00.0.jpg", 2_301_811),
+};
 
 /// Stands where an unconfirmed finding says why no second frame confirmed it.
 const WHY: &str = "<why>";
 
-/// A server whose print has one check of the jar top in its place behind it
-/// and a second whose frame shows it pushed off its walls just asked for.
+/// A server whose print has one check of its part in place behind it and a
+/// second, whose frame shows the part gone, just asked for.
 struct Doubted {
     journey: Journey,
     server: Running,
@@ -68,36 +100,41 @@ impl Doubted {
     /// Bring that server up, its camera answering `second` to the frame asked
     /// for after the one that raised the doubt.
     async fn with(second: Scripted) -> Self {
-        let bytes = slice("jar-top-brim.gcode");
+        Self::over(&LOOSE, second).await
+    }
+
+    /// The same over a recorded print of its own.
+    async fn over(recorded: &Recorded, second: Scripted) -> Self {
+        let shown = |file: &str| Scripted::frame(frame(recorded.case, file));
+        let bytes = slice(recorded.slice);
         let calibration = committed();
         let spool = TempDir::new().expect("a spool directory");
         let index = index_of(&bytes, &spool.path().join("index.gcode"));
-        let first_layer = position_at(&index, bytes.len(), 1.8);
+        let first_layer = position_at(&index, bytes.len(), recorded.first_layer.1);
         let journey = Journey::new(INSTALLERS[0], &bytes, first_layer);
         let (print_id, verdict) = aligned(
             &journey,
             &calibration,
-            frame(DETACHED, "agent-006-obs-191658-p04.3.jpg"),
+            frame(recorded.case, recorded.first_layer.0),
             first_layer,
         )
         .await;
         assert!(
             matches!(verdict, PrintAlignment::Passed { .. }),
-            "the jar top's first layers pass: {verdict:?}"
+            "the part's first layers pass: {verdict:?}"
         );
         let camera = Camera {
             host: ScriptedHost::answering(vec![
-                Scripted::frame(frame(DETACHED, IN_PLACE)),
-                Scripted::frame(frame(DETACHED, MOVED)),
+                shown(recorded.earlier.0),
+                shown(recorded.doubted.0),
                 second,
             ])
             .await,
             calibration: Some(calibration),
             snapshot: true,
         };
-        let detector =
-            ScriptedHost::answering(vec![Scripted::frame(frame(DETACHED, IN_PLACE))]).await;
-        journey.at(IN_PLACE_AT);
+        let detector = ScriptedHost::answering(vec![shown(recorded.earlier.0)]).await;
+        journey.at(recorded.earlier.1);
         let started = journey.start(&camera, 3600, &json!([])).await;
         assert_eq!(adopted(&started.server).await, print_id);
         alert(&started.server, &detector.url()).await;
@@ -108,7 +145,7 @@ impl Doubted {
             .expect("the check says when its frame was captured");
         let checked_before = Self::checked(&journey, print_id);
         assert!(checked_before.is_some(), "the first check is written down");
-        journey.at(MOVED_AT);
+        journey.at(recorded.doubted.1);
         alert(&started.server, &detector.url()).await;
         Self {
             journey,
@@ -216,6 +253,36 @@ async fn part_place_kept_in_the_second_frame_is_no_finding() {
     doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
     let run = doubted.its_one_run().await;
     assert_eq!(measured_section(&run), None, "the second frame clears it");
+    doubted.server.stop().await;
+}
+
+/// A jar top that came loose and, by the second frame, lies partly over its
+/// own place again under the head reads between in place and moved: the true
+/// finding is not cleared but handed as unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_dragged_partly_back_is_unconfirmed() {
+    let recorded = Recorded {
+        earlier: (STILL_IN_PLACE, 1_702_876),
+        ..LOOSE
+    };
+    let second = Scripted::frame(frame(DETACHED, DRAGGED_BACK));
+    let doubted = Doubted::over(&recorded, second).await;
+    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.is_unconfirmed(BETWEEN).await;
+    doubted.server.stop().await;
+}
+
+/// A part that never moved, most of it under the head in the second frame,
+/// reads between the two as well: unconfirmed, and never found moved.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_kept_but_read_between_is_unconfirmed() {
+    let second = Scripted::frame(frame(HEALTHY.case, "agent-029-obs-125301-p40.8.jpg"));
+    let doubted = Doubted::over(&HEALTHY, second).await;
+    doubted
+        .journey
+        .sends_on(HEALTHY.doubted.1, &doubted.camera, 3)
+        .await;
+    doubted.is_unconfirmed(BETWEEN).await;
     doubted.server.stop().await;
 }
 

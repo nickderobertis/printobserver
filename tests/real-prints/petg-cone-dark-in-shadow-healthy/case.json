@@ -1,6 +1,11 @@
 {
   "case": "petg-cone-dark-in-shadow-healthy",
   "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "no_first_layer_frame": {
+    "why": "the case keeps the false alarm's two frames alone, the first at layer 10 (Z 1.4), with the head over the cone's left, so the server's recheck on it finds no first layer and leaves the alignment pending; without this record both checks are handed the whole frame and the cone's place, which this case is about, is never measured",
+    "projection_proven_by": "the live server's own first-layer pass of this print, which put a correction of 0.03, -9.8 px in force; and the calibration's four landmarks, found on both of this case's frames where core-one-2026-11-27.json has them. Through that calibration, with the correction and without, printobserver-panels' place test reads the cone in its place on these two frames",
+    "offset_px": 9.8
+  },
   "printer": "Prusa CORE One+ with Advanced Filtration, firmware 6.8.1, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), textured sheet",
   "printed_on": "2026-12-24, as print 01a2a7c9-393f-73a2-80c4-753e912be19c",
   "times": "local, UTC-6",

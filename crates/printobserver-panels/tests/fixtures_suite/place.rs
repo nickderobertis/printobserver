@@ -7,8 +7,10 @@
 //! it, against either earlier frame; so is the jar top that came off the
 //! sheet on its first layers. No frame of a print whose part stayed in place
 //! is — a head across the part, supports, first layers, a planned colour
-//! change and parts that stopped growing in place included. Every assertion
-//! states what was measured.
+//! change and parts that stopped growing in place included. A loose part the
+//! head dragged partly back over its place and a part in place under the head
+//! read alike, and neither is measured moved or in place. Every assertion states
+//! what was measured.
 
 use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::place::MIN_SAMPLES;
@@ -64,6 +66,7 @@ const IN_PLACE: [(&str, &[&str]); 8] = [
             "agent-018-obs-123246-p24.5.jpg",
             "agent-027-obs-124858-p38.9.jpg",
             "agent-028-obs-125100-p39.7.jpg",
+            "agent-029-obs-125301-p40.8.jpg",
             "agent-031-obs-125703-p43.2.jpg",
             "agent-049-obs-133131-p59.0.jpg",
             "agent-059-obs-135146-p74.2.jpg",
@@ -239,8 +242,35 @@ fn a_smooth_black_part_in_shadow_is_not_measured_moved() {
         )
         .expect("the cone's frames read their sheet");
         assert!(
-            place.had_part >= MIN_SAMPLES && !place.moved(),
+            place.had_part >= MIN_SAMPLES && !place.moved() && place.in_place(),
             "the cone in place is not measured moved: {place:?}"
+        );
+    }
+}
+
+/// Two frames whose share lies between in place and moved, which settles
+/// nothing as a second frame: the jar top 48 seconds after it was measured
+/// moved, dragged partly back over its place, and one that never moved, most
+/// of it under the head. No share tells the two apart.
+#[test]
+fn a_share_between_in_place_and_moved_settles_nothing() {
+    for (case, earlier, current) in [
+        (
+            "jar-top-wrong-material-detach-spaghetti",
+            "agent-024-look-193624.jpg",
+            "agent-027-look-194001.jpg",
+        ),
+        (
+            "jar-top-petg-healthy",
+            "agent-028-obs-125100-p39.7.jpg",
+            "agent-029-obs-125301-p40.8.jpg",
+        ),
+    ] {
+        let place = place_of(case, earlier, current)
+            .unwrap_or_else(|| panic!("{case}: {current} against {earlier} reads its sheet"));
+        assert!(
+            place.enough() && !place.moved() && !place.in_place(),
+            "{case}: {current} against {earlier} settles nothing: {place:?}"
         );
     }
 }

@@ -28,20 +28,28 @@
 //!   passing for sheet.
 //!
 //! The verdict is [`Place::moved`] only when at least [`MIN_SAMPLES`] had the
-//! part and at least [`MOVED_SHARE`] of them are emptied. Over the recorded
-//! prints' frames, each against the frame before it, the jar top pushed off
-//! its walls at Z 10 mm emptied 40% and 91% against the two frames before it,
-//! the jar top off the sheet on its first layers 75%, and no part that stayed
-//! in place more than 15%, or 23% drawn without its camera's correction: a
-//! head across the part, supports, first layers, a planned colour change and
-//! parts that stopped growing in place included. Anything else —
-//! too little wall in view, a head across the walls, a sheet the measurement
-//! cannot read — is no verdict, which never says the part is in place.
+//! part and at least [`MOVED_SHARE`] of them are emptied. Over the frames
+//! `tests/fixtures_suite/place.rs` holds, the jar top pushed off its walls at
+//! Z 10 mm emptied 40% and 91% against the two frames before it, the jar top
+//! off the sheet on its first layers 75%, and the PETG cone that stayed in
+//! place 15%, or 23% drawn without its camera's correction. Over every frame
+//! four recorded prints kept, each against each of the three before it, a part
+//! in place emptied up to 30.9%, so the share is no lower.
+//!
+//! One frame does not settle it, so a frame measured moved is followed by a
+//! second against the same earlier one. A loose part the head drags about can
+//! lie partly over its own place again by then: second frames of parts that
+//! really came loose emptied as little as 29.5%, which a part in place reaches
+//! too. So the second clears the first only when [`Place::in_place`] says at
+//! most [`IN_PLACE_SHARE`] is emptied, below every one of those, and between
+//! the two shares it settles nothing. Anything else — too little wall in view,
+//! a head across the walls, a sheet the measurement cannot read — is no
+//! verdict either.
 //!
 //! Also sparing each sample whose colour is what the last check's frame had
-//! there gains nothing, over every distance from 5 to 50 levels: a dark part's
-//! samples read as sheet are ones the lamp lit differently a check before, so
-//! it spares none of them, and it spares samples a dark part really left.
+//! there gains nothing over the fixtures' frames: a dark part's samples read as
+//! sheet are ones the lamp lit differently a check before, so it spares none of
+//! them, and it spares samples a dark part really left.
 
 use image::{GrayImage, RgbImage};
 
@@ -97,6 +105,12 @@ pub const MIN_SAMPLES: usize = 40;
 /// The least share of those that must be emptied.
 pub const MOVED_SHARE: f64 = 0.35;
 
+/// The most of those that may be emptied for a second frame to clear a first
+/// that was measured moved: under the 29.5% that second frames of parts that
+/// really came loose emptied at the least. Parts in place emptied up to 30.9%,
+/// so a share between this and [`MOVED_SHARE`] settles nothing.
+pub const IN_PLACE_SHARE: f64 = 0.25;
+
 /// The bed the sheet is read over, `[[x0, x1], [y0, y1]]` in bed millimetres.
 const BED_MM: [[f64; 2]; 2] = [[5.0, 245.0], [5.0, 215.0]];
 
@@ -132,8 +146,14 @@ impl Place {
         self.enough() && share(self.emptied, self.had_part) >= MOVED_SHARE
     }
 
-    /// Whether enough of the part is in view for a verdict: without it, a
-    /// frame that is not [`moved`](Self::moved) says nothing.
+    /// Whether a second frame clears a first measured [`moved`](Self::moved):
+    /// at most [`IN_PLACE_SHARE`] of what had the part shows bare sheet.
+    #[must_use]
+    pub fn in_place(&self) -> bool {
+        self.enough() && share(self.emptied, self.had_part) <= IN_PLACE_SHARE
+    }
+
+    /// Whether enough of the part is in view for a verdict.
     #[must_use]
     pub const fn enough(&self) -> bool {
         self.had_part >= MIN_SAMPLES

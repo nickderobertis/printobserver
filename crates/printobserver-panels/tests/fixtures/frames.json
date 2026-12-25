@@ -83,6 +83,15 @@
    "file_position_bytes": 1889117
   },
   {
+   "case": "jar-top-wrong-material-detach-spaghetti",
+   "file": "agent-027-look-194001.jpg",
+   "source": "tests/real-prints/jar-top-wrong-material-detach-spaghetti/agent-027-look-194001.jpg",
+   "captured_at": "2026-10-29 19:40:01",
+   "z_mm": 10.6,
+   "progress_pct": 40.2,
+   "file_position_bytes": 1885830
+  },
+  {
    "case": "jar-top-petg-healthy",
    "file": "agent-001-obs-120024-p00.0.jpg",
    "source": "tests/real-prints/jar-top-petg-healthy/agent-001-obs-120024-p00.0.jpg",
@@ -126,6 +135,15 @@
    "z_mm": 9.8,
    "progress_pct": 39.7,
    "file_position_bytes": 2244987
+  },
+  {
+   "case": "jar-top-petg-healthy",
+   "file": "agent-029-obs-125301-p40.8.jpg",
+   "source": "tests/real-prints/jar-top-petg-healthy/agent-029-obs-125301-p40.8.jpg",
+   "captured_at": "2026-10-30 12:53:01",
+   "z_mm": 10.0,
+   "progress_pct": 40.8,
+   "file_position_bytes": 2301811
   },
   {
    "case": "jar-top-petg-healthy",
