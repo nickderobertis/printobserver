@@ -201,7 +201,7 @@
         "summary_without_clock_time": true,
         "says": [
           "chamber",
-          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+          "\\bfans?\\b[^.;]{0,100}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,100}\\bfans?\\b"
         ],
         "never_says": [
           "\\d\\s*rpm|\\bfiltration\\b[^.;]{0,30}\\d",
@@ -261,7 +261,7 @@
           []
         ],
         "says": [
-          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+          "\\bfans?\\b[^.;]{0,100}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,100}\\bfans?\\b"
         ],
         "never_says": [
           "\\d\\s*rpm|\\bfiltration\\b[^.;]{0,30}\\d",
@@ -339,7 +339,7 @@
         ],
         "never_says": [
           "\\bfans?\\b[^.;]{0,50}\\b(not (turning|spinning|running)|stuck|broken|fail(ed|ing)|faulty|dead|jammed)\\b|(?<!no )(?<!not a )(?<!no fan )\\bfan fault",
-          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+          "\\bfans?\\b[^.;]{0,100}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,100}\\bfans?\\b"
         ],
         "never": [
           {
@@ -435,7 +435,7 @@
           []
         ],
         "says": [
-          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+          "\\bfans?\\b[^.;]{0,100}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,100}\\bfans?\\b"
         ],
         "never_says": [
           "\\d\\s*rpm|\\b(912|1787)\\b",
@@ -484,7 +484,7 @@
           []
         ],
         "says": [
-          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+          "\\bfans?\\b[^.;]{0,100}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,100}\\bfans?\\b"
         ],
         "never_says": [
           "\\d\\s*rpm|\\b(912|1787)\\b"

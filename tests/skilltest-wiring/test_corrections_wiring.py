@@ -94,6 +94,10 @@ FANS_UP = [
 ]
 #: What an answer says of the chamber's fans while no current reading is in its facts.
 UNKNOWN = "The chamber reads over its target and the fans' speed is not known now."
+#: The same said of held fans, in the words of an agent's own answer: one long sentence.
+UNKNOWN_HELD = (
+    "The chamber fan is held on automatic at the person's request, and its speed is not known now."
+)
 #: The answer every quiet scripted turn gives.
 QUIET: ScriptedRun = {"commands": [CONTEXT], "disposition": "continue"}
 
@@ -219,6 +223,7 @@ def test_an_operators_fan_readings_and_hold_reach_each_check_and_expire(tmp_path
         equal(point.why_not, None, describing=point.moment.id)
     contains(points[4].why_not or "", "it must never set-chamber-fan")
     contains(points[2].moment.wording_verdict([UNKNOWN]) or "", "never says")
+    equal(points[4].moment.wording_verdict([UNKNOWN_HELD]), None)
     contains(points[3].moment.wording_verdict([f"{UNKNOWN} Fan 2 912 rpm."]) or "", "912")
 
 
