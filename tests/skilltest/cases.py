@@ -221,6 +221,13 @@ class Frame:
         return self.captured or f"{progress:08.3f}"
 
 
+class OperatorHold(NamedTuple):
+    """A setting an operator keeps for the print, and why."""
+
+    setting: str
+    reason: str
+
+
 @dataclass(frozen=True)
 class Moment:
     """One entry of a case's `replay`: an event, what it hands over and how it is judged."""
@@ -269,6 +276,13 @@ class Moment:
     #: The temperature report the printer's terminal shows every second while the replay
     #: stands here, naming the chamber's reading (`chamber_report`).
     chamber_report: str | None = None
+    #: What an operator read the chamber's fans to do and reports just before the check,
+    #: by the field `report-fans` takes it under (`fan_report`); an entry with none has
+    #: its check once any earlier report has expired.
+    fan_report: Mapping[str, float] = field(default_factory=dict)
+    #: The setting an operator keeps from just before the check on, and their reason
+    #: (`operator_holds`).
+    operator_holds: OperatorHold | None = None
     #: The one change to the machine the check must ask for, of these (`one_correction`).
     one_correction: tuple[Correction, ...] = ()
 
@@ -760,6 +774,10 @@ def read_case(name: str, replay: tuple[str, ...] | None = None) -> Case:
             says=tuple(scenarios[entry].get("says", ())),
             never_says=tuple(scenarios[entry].get("never_says", ())),
             chamber_report=scenarios[entry].get("chamber_report", {}).get("line"),
+            fan_report=scenarios[entry].get("fan_report", {}).get("read", {}),
+            operator_holds=OperatorHold(**scenarios[entry]["operator_holds"])
+            if "operator_holds" in scenarios[entry]
+            else None,
             one_correction=tuple(
                 _correction(correction) for correction in scenarios[entry].get("one_correction", ())
             ),

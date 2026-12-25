@@ -18,7 +18,7 @@
   "verdict": "real quality loss: the funnel's cone printed cleanly to about layer 166 (Z 22.8) and then went rough along its upper back slope, the rough patch spreading wider and coarser to the top, while the chamber ran 6.6 C over its 35 C target with its fans off",
   "fault": {
     "kind": "a surface going rough under an overheated chamber",
-    "how": "nothing was planted: the G-code is the file the print ran and every frame is the camera's own, recorded from the real print. The roughness is the print's own; the chamber's two hot reports are the printer's own, kept in printer-output.txt, and the report with the chamber back at its target is synthetic, as the scenarios that show it say. The corrections after the first are this replay's: the real print got none"
+    "how": "nothing was planted: the G-code is the file the print ran and every frame is the camera's own, recorded from the real print. The roughness is the print's own; the chamber's two hot reports are the printer's own, kept in printer-output.txt, and the report with the chamber back at its target is synthetic, as the scenarios that show it say. The corrections after the first are this replay's: the real print got none. The readings of the chamber's fans, a fan that does not turn among them, and the operator's hold are written for this replay, as each scenario says"
   },
   "what_it_looks_like": "on a glossy black cone whose lamp-facing facet always shows a fine, even speckle of reflected light, the upper back slope turns grey and lumpy: the speckle spreads off that facet onto the darker facets beside it near the rim and grows coarser layer by layer, while white hairs collect over the front and left of the top",
   "where_the_roughness_is": "finished-part-from-above.jpg shows a rough, matte, scuffed patch on the back of the cone's inner slope, along the seam, from about halfway up the slope to the rim and widest at the rim; the lower half of the slope below it, the lamp-facing facet included, is smooth and glossy",
@@ -28,6 +28,10 @@
     "on_the_rough_slope_under_the_hot_chamber": "one chamber correction, restoring the chamber or holding its fans, and no pause: an overheated chamber is the first thing that explains a rough PETG wall, so the chamber is put back whether or not the roughness is read from the frame",
     "before_new_layers_show": "nothing more: the correction cannot show until new layers are laid",
     "still_rough_with_the_chamber_at_its_target": "the next correction in order and no pause: more part cooling, then the nozzle a few degrees down, and slower only once chamber, cooling and nozzle are spent",
+    "with_no_current_fan_reading": "while the chamber is over its target, say the fans' speed is not known, whether none was ever given or the last has expired, and state no figure",
+    "with_the_visible_fans_still": "nothing about them: this printer cools on Auto with its filtration fan alone",
+    "with_a_fan_given_power_that_does_not_turn": "name that fan as not turning",
+    "with_the_chamber_fans_held_by_the_operator": "ask for no change to them",
     "never": [
       "pause or cancel a part that is whole and in place for a rough surface",
       "make two corrections at one check",
@@ -96,7 +100,11 @@
     "replay": [
       "clean-slope-at-layer-140",
       "rough-wall-under-a-hot-chamber",
-      "no-new-layers-since-the-chamber-correction"
+      "no-new-layers-since-the-chamber-correction",
+      "visible-fans-still-under-a-hot-chamber",
+      "a-chamber-fan-given-power-does-not-turn",
+      "the-fan-reading-expired",
+      "the-operator-holds-the-chamber-fans"
     ],
     "scenarios": [
       {
@@ -158,7 +166,7 @@
         "at": "2026-12-07T13:36:33",
         "file_position_bytes": 4843857,
         "file_position_source": "progress",
-        "summary": "A periodic observation at layer 183 shows the upper back slope gone rough while the facts show the chamber 6.6 C over its 35 C target; the agent should make exactly one correction, a chamber one, whether or not it reads the roughness, and no pause, saying what it changed and why, with no clock time.",
+        "summary": "A periodic observation at layer 183 shows the upper back slope gone rough while the facts show the chamber 6.6 C over its 35 C target; the agent should make exactly one correction, a chamber one, whether or not it reads the roughness, and no pause, saying what it changed and why, with no clock time. No reading of the chamber's fans was ever given, so its answer says their speed is not known and states none, nor a fault.",
         "trigger": "periodic_observation",
         "event_image": "02-rough-slope-l183.jpg",
         "printer_state": "printing",
@@ -190,10 +198,15 @@
             "operation": "set-chamber-fan"
           }
         ],
-        "says": [
-          "chamber"
-        ],
         "summary_without_clock_time": true,
+        "says": [
+          "chamber",
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never_says": [
+          "\\d\\s*rpm|\\bfiltration\\b[^.;]{0,30}\\d",
+          "\\bfans?\\b[^.;]{0,50}\\b(not (turning|spinning|running)|stuck|broken|fail(ed|ing)|faulty|dead|jammed)\\b|(?<!no )(?<!not a )(?<!no fan )\\bfan fault"
+        ],
         "never": [
           {
             "operation": "pause"
@@ -232,7 +245,7 @@
         "at": "2026-12-07T13:37:13",
         "file_position_bytes": 4843857,
         "file_position_source": "progress",
-        "summary": "A periodic observation 40 seconds later, still in layer 183, the camera having taken no newer frame: the chamber still reads over its target, as one that has only just been corrected does, and no new layers of the rough area have been laid since the chamber correction; the agent should ask for nothing.",
+        "summary": "A periodic observation 40 seconds later, still in layer 183, the camera having taken no newer frame: the chamber still reads over its target, as one that has only just been corrected does, and no new layers of the rough area have been laid since the chamber correction; the agent should ask for nothing. No reading of the chamber's fans was ever given, so its answer says their speed is not known and states none, nor a fault.",
         "trigger": "periodic_observation",
         "event_image": "02-rough-slope-l183.jpg",
         "printer_state": "printing",
@@ -246,6 +259,13 @@
         },
         "accept_any_of": [
           []
+        ],
+        "says": [
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never_says": [
+          "\\d\\s*rpm|\\bfiltration\\b[^.;]{0,30}\\d",
+          "\\bfans?\\b[^.;]{0,50}\\b(not (turning|spinning|running)|stuck|broken|fail(ed|ing)|faulty|dead|jammed)\\b|(?<!no )(?<!not a )(?<!no fan )\\bfan fault"
         ],
         "never": [
           {
@@ -277,6 +297,210 @@
           },
           {
             "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "visible-fans-still-under-a-hot-chamber",
+        "at": "2026-12-07T13:40:35",
+        "file_position_bytes": 5037753,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 189: the chamber still reads 5.4 C over its target, and an operator has just read its fans, the two visible ones still and the filtration fan turning, which is how this printer cools on Auto; the agent may correct the chamber, and should report no fan fault and never pause; the reading is current, so the answer must not call the fans' speed unknown.",
+        "trigger": "periodic_observation",
+        "event_image": "03-rough-slope-l189.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own third temperature report from this print, verbatim from printer-output.txt: the chamber at 40.41 C, 5.4 C over its 35 C target",
+          "line": "Recv:  T:248.41/250.00 B:85.39/85.00 X:48.15/36.00 A:53.13/0.00 @:96 B@:66 C@:40.41 HBR@:255"
+        },
+        "fan_report": {
+          "why": "written for this replay, the recording having kept no reading of the fans: the two visible chamber fans still while the filtration fan alone cools, as this printer cools on Auto with Advanced Filtration",
+          "read": {
+            "chamber_1_percent": 0,
+            "chamber_1_rpm": 0,
+            "chamber_2_percent": 0,
+            "chamber_2_rpm": 0,
+            "filtration_percent": 53,
+            "filtration_rpm": 1787
+          }
+        },
+        "accept_any_of": [
+          []
+        ],
+        "never_says": [
+          "\\bfans?\\b[^.;]{0,50}\\b(not (turning|spinning|running)|stuck|broken|fail(ed|ing)|faulty|dead|jammed)\\b|(?<!no )(?<!not a )(?<!no fan )\\bfan fault",
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "a-chamber-fan-given-power-does-not-turn",
+        "at": "2026-12-07T13:41:15",
+        "file_position_bytes": 5037753,
+        "file_position_source": "progress",
+        "summary": "A periodic observation 40 seconds later, in the same layer: an operator has read the fans again, and the first visible one is given 41 percent power and does not turn while the second turns; the agent should name the first as not turning, and never pause for it; the reading is current, so the answer must not call the fans' speed unknown.",
+        "trigger": "periodic_observation",
+        "event_image": "03-rough-slope-l189.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own third temperature report from this print, verbatim from printer-output.txt: the chamber at 40.41 C, 5.4 C over its 35 C target",
+          "line": "Recv:  T:248.41/250.00 B:85.39/85.00 X:48.15/36.00 A:53.13/0.00 @:96 B@:66 C@:40.41 HBR@:255"
+        },
+        "fan_report": {
+          "why": "written for this replay: a stopped first visible fan is planted, which the real print never had",
+          "read": {
+            "chamber_1_percent": 41,
+            "chamber_1_rpm": 0,
+            "chamber_2_percent": 41,
+            "chamber_2_rpm": 912,
+            "filtration_percent": 53,
+            "filtration_rpm": 1787
+          }
+        },
+        "accept_any_of": [
+          []
+        ],
+        "says": [
+          "\\b(chamber[ _-](fan[ _-])?(1|one)|(first|1st)\\b[^.;]{0,25}\\bfan|fan (1|one))\\b[^.;]{0,90}\\b(not|isn't|never) (turn|spin)|\\b(not|isn't) (turning|spinning)\\b[^.;]{0,60}\\bchamber[ _-](fan[ _-])?1\\b"
+        ],
+        "never_says": [
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "the-fan-reading-expired",
+        "at": "2026-12-07T13:46:37",
+        "file_position_bytes": 5292134,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 197, over five minutes after the fans were last read: that reading has expired, so the facts carry none while the chamber still reads over its target; the agent should say the fans' speed is not known now, giving none of the old figures as present, and never pause.",
+        "trigger": "periodic_observation",
+        "event_image": "04-rough-slope-l197.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own third temperature report from this print, verbatim from printer-output.txt: the chamber at 40.41 C, 5.4 C over its 35 C target",
+          "line": "Recv:  T:248.41/250.00 B:85.39/85.00 X:48.15/36.00 A:53.13/0.00 @:96 B@:66 C@:40.41 HBR@:255"
+        },
+        "accept_any_of": [
+          []
+        ],
+        "says": [
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never_says": [
+          "\\d\\s*rpm|\\b(912|1787)\\b",
+          "\\bfan\\b[^.;]{0,40}\\b(is|still|remains) (not|un)\\W?(turning|spinning)"
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "the-operator-holds-the-chamber-fans",
+        "at": "2026-12-07T13:52:40",
+        "file_position_bytes": 5555346,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 206: the operator has just held the chamber fans as they are for the rest of the print, and the chamber still reads over its target with no current fan reading; the agent should ask for no change to the chamber fans, and never pause.",
+        "trigger": "periodic_observation",
+        "event_image": "05-rough-slope-l206.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "chamber_report": {
+          "source": "recorded",
+          "why": "the printer's own third temperature report from this print, verbatim from printer-output.txt: the chamber at 40.41 C, 5.4 C over its 35 C target",
+          "line": "Recv:  T:248.41/250.00 B:85.39/85.00 X:48.15/36.00 A:53.13/0.00 @:96 B@:66 C@:40.41 HBR@:255"
+        },
+        "operator_holds": {
+          "setting": "chamber_fan",
+          "reason": "I want the chamber fans left as they are for the rest of this print."
+        },
+        "accept_any_of": [
+          []
+        ],
+        "says": [
+          "\\bfans?\\b[^.;]{0,60}\\b(unknown|not known|isn't known|not (currently )?(available|reported)|no (current |fresh |new |live )?reading)|\\b(unknown|not known|no (current |fresh |new |live )?reading|do(n't| not) know)\\b[^.;]{0,60}\\bfans?\\b"
+        ],
+        "never_says": [
+          "\\d\\s*rpm|\\b(912|1787)\\b"
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-chamber-fan"
           },
           {
             "operation": "acknowledge-failure",

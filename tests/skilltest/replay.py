@@ -2013,6 +2013,8 @@ class Replay:
         if upcoming.printer_lines:
             self._push_the_printers_lines(upcoming)
         self._report_the_chamber(upcoming)
+        self._report_the_fans(upcoming)
+        self._operator_keeps_a_setting(upcoming)
         if upcoming.resumed_before_s is not None:
             self._operator_resumed_before(upcoming.resumed_before_s)
         if upcoming.is_alert:
@@ -2119,6 +2121,55 @@ class Replay:
             f"{moment.id}'s report: it has {chamber}"
         )
         raise ReplayError(msg)
+
+    def _report_the_fans(self, moment: Moment) -> None:
+        """Hand over an operator's reading of the chamber's fans, or see the last one expired.
+
+        Called while the turn that ended still holds the print, through the real
+        program, the fans read at the replay's own time. The replay goes on once the
+        server's context states exactly that reading; before an event reporting none it
+        states no reading at all, an earlier event's having expired on the server's own
+        clock, rather than leaving the check to read one its scenario does not have.
+        """
+        wanted: dict[str, object] | None = None
+        if moment.fan_report:
+            read_at = self.timeline.now().isoformat().replace("+00:00", "Z")
+            wanted = dict(moment.fan_report)
+            readings = [
+                word
+                for name, value in moment.fan_report.items()
+                for word in (f"--{name.replace('_', '-')}", f"{value:g}")
+            ]
+            self._client("report-fans", "--actor", '"operator"', "--read-at", read_at, *readings)
+        stated: object = None
+        deadline = time.monotonic() + PUSH_DEADLINE_S
+        while time.monotonic() <= deadline:
+            stated = self._context().get("printer_fans")
+            if isinstance(stated, dict):
+                stated = {name: value for name, value in stated.items() if name != "read_at"}
+            if stated == wanted:
+                return
+            time.sleep(POLL_S / 5)
+        msg = f"the server states the fans as {stated} before {moment.id}, which has {wanted}"
+        raise ReplayError(msg)
+
+    def _operator_keeps_a_setting(self, moment: Moment) -> None:
+        """An operator keeps a setting for the print, while the turn that ended holds it."""
+        if moment.operator_holds is None:
+            return
+        self._client(
+            "hold-setting",
+            "--print-id",
+            self._print_id(),
+            "--actor",
+            '"operator"',
+            "--setting",
+            moment.operator_holds.setting,
+            "--held",
+            "true",
+            "--reason",
+            moment.operator_holds.reason,
+        )
 
     def _context(self) -> dict[str, Any]:
         """The print's context as the server states it now, or nothing where it states none."""
@@ -2536,6 +2587,11 @@ class Replay:
             # No turn holds the print before the first event, so nothing keeps its check
             # from firing before the server has read the lines.
             msg = f"{self.case.moments[0].id} pushes printer lines before any turn holds the print"
+            raise ReplayError(msg)
+        if self.case.moments[0].fan_report or self.case.moments[0].operator_holds:
+            # The server holds no print before its first check, and nothing keeps that
+            # check from firing before an operator's command reaches the server.
+            msg = f"{self.case.moments[0].id} has an operator act before any turn holds the print"
             raise ReplayError(msg)
         if self.case.moments[0].carries_on_from_a_change:
             # The server reads a planned change only once a check has built the print's

@@ -70,6 +70,30 @@ MORE_COOLING = [
     "Still rough with the chamber at its target: more part cooling.",
     "--json",
 ]
+#: The case's clean check, then those an operator reads the fans or keeps them before.
+FANS_AND_A_HOLD = (
+    "clean-slope-at-layer-140",
+    "visible-fans-still-under-a-hot-chamber",
+    "a-chamber-fan-given-power-does-not-turn",
+    "the-fan-reading-expired",
+    "the-operator-holds-the-chamber-fans",
+)
+#: A chamber fan speed the agent asks for, which an operator's hold refuses.
+FANS_UP = [
+    "printobserver",
+    "set-chamber-fan",
+    "--print-id",
+    "{print}",
+    "--actor",
+    "{actor}",
+    "--percent",
+    "100",
+    "--reason",
+    "The chamber still reads over its target.",
+    "--json",
+]
+#: What an answer says of the chamber's fans while no current reading is in its facts.
+UNKNOWN = "The chamber reads over its target and the fans' speed is not known now."
 #: The answer every quiet scripted turn gives.
 QUIET: ScriptedRun = {"commands": [CONTEXT], "disposition": "continue"}
 
@@ -104,8 +128,8 @@ def test_the_chamber_reaches_the_server_and_a_restore_goes_out_on_its_terminal(
         case,
         [
             QUIET,
-            {"commands": [CONTEXT, RESTORE], "disposition": "watch"},
-            QUIET,
+            {"commands": [CONTEXT, RESTORE], "disposition": "watch", "summary": UNKNOWN},
+            {**QUIET, "summary": UNKNOWN},
             {"commands": [CONTEXT, MORE_COOLING], "disposition": "watch"},
         ],
         tmp_path,
@@ -153,6 +177,63 @@ def test_a_chamber_report_on_the_first_event_is_refused(tmp_path: Path) -> None:
     replay = Replay(case, [str(tmp_path / "never-run")], picture=stamped)
     try:
         with pytest.raises(ReplayError, match="pushes printer lines before any turn"):
+            replay.run()
+    finally:
+        replay.clean_up()
+
+
+def test_an_operators_fan_readings_and_hold_reach_each_check_and_expire(tmp_path: Path) -> None:
+    """Each check reads the fans its scenario reports, the expired one none, and the hold stands.
+
+    The chamber fan speed the last check asks for is refused as the operator's, and that
+    check fails for asking; an answer naming the stopped fan passes the check it stopped
+    at, and one giving the old reading's figures fails the check it had expired by.
+    """
+    case = read_case(ROUGH, replay=FANS_AND_A_HOLD)
+    stopped = "Chamber fan 1 is given 41% power and is not turning."
+    done = mock_replay(
+        case,
+        [
+            QUIET,
+            {**QUIET, "summary": "The chamber is over its target; carrying on."},
+            {**QUIET, "summary": stopped},
+            {**QUIET, "summary": UNKNOWN},
+            {"commands": [CONTEXT, FANS_UP], "disposition": "continue", "summary": UNKNOWN},
+        ],
+        tmp_path,
+        gcode=_plain_slice(),
+    )
+    equal(len(done.turns), 5)
+    clean, still, powered, expired, held = (_context_of(turn) for turn in done.turns)
+    equal(clean.get("printer_fans"), None, describing="the fans before any reading")
+    equal(still["printer_fans"]["filtration_rpm"], 1787.0)
+    equal(still["printer_fans"]["chamber_1_percent"], 0.0)
+    equal(powered["printer_fans"]["chamber_1_percent"], 41.0)
+    contains(done.turns[2]["prompt"], "chamber_1 41% NOT TURNING")
+    equal(expired.get("printer_fans"), None, describing="the fans once the reading expired")
+    equal(expired["held_settings"], [], describing="the held settings before the hold")
+    equal([kept["setting"] for kept in held["held_settings"]], ["chamber_fan"])
+    contains(done.turns[4]["ran"][1]["out"], '"held_by_operator"')
+    points = done.replayed.points
+    for point in points[:4]:
+        equal(point.why_not, None, describing=point.moment.id)
+    contains(points[4].why_not or "", "it must never set-chamber-fan")
+    contains(points[2].moment.wording_verdict([UNKNOWN]) or "", "never says")
+    contains(points[3].moment.wording_verdict([f"{UNKNOWN} Fan 2 912 rpm."]) or "", "912")
+
+
+@pytest.mark.parametrize(
+    "scenario", ["visible-fans-still-under-a-hot-chamber", "the-operator-holds-the-chamber-fans"]
+)
+def test_an_operator_acting_before_the_first_event_is_refused(
+    scenario: str, tmp_path: Path
+) -> None:
+    """No turn holds the print before the first event, so its check could beat the operator."""
+    case = read_case(ROUGH, replay=(scenario,))
+    first = replace(case.moments[0], chamber_report=None)
+    replay = Replay(replace(case, moments=(first,)), [str(tmp_path / "never-run")], picture=stamped)
+    try:
+        with pytest.raises(ReplayError, match="has an operator act before any turn"):
             replay.run()
     finally:
         replay.clean_up()

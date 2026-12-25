@@ -259,6 +259,50 @@
             }
           }
         },
+        "fan_report": {
+          "description": "What an operator read the chamber's fans to do on the printer and reports through printobserver just before this scenario's check, read at that moment, as `printobserver report-fans` takes it: each fan's power and speed together. An earlier scenario's reading has expired by a scenario naming none: the replay goes on only once the server's context states exactly this reading, or none. Never on a replay's first entry.",
+          "type": "object",
+          "required": ["why", "read"],
+          "additionalProperties": false,
+          "properties": {
+            "why": {
+              "description": "Where the reading comes from and what it says of the fans.",
+              "type": "string",
+              "minLength": 1
+            },
+            "read": {
+              "type": "object",
+              "minProperties": 2,
+              "additionalProperties": false,
+              "properties": {
+                "chamber_1_percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                "chamber_1_rpm": { "type": "number", "minimum": 0 },
+                "chamber_2_percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                "chamber_2_rpm": { "type": "number", "minimum": 0 },
+                "filtration_percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                "filtration_rpm": { "type": "number", "minimum": 0 }
+              },
+              "dependentRequired": {
+                "chamber_1_percent": ["chamber_1_rpm"],
+                "chamber_1_rpm": ["chamber_1_percent"],
+                "chamber_2_percent": ["chamber_2_rpm"],
+                "chamber_2_rpm": ["chamber_2_percent"],
+                "filtration_percent": ["filtration_rpm"],
+                "filtration_rpm": ["filtration_percent"]
+              }
+            }
+          }
+        },
+        "operator_holds": {
+          "description": "A setting an operator keeps for the print through printobserver just before this scenario's check, as `printobserver hold-setting` takes it, and their reason. It stands for the rest of the replay. Never on a replay's first entry.",
+          "type": "object",
+          "required": ["setting", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "setting": { "enum": ["feedrate", "flowrate", "bed_target", "fan", "chamber_fan", "tool_target:0"] },
+            "reason": { "type": "string", "minLength": 1 }
+          }
+        },
         "one_correction": {
           "description": "The one change to the machine the check must ask for: of every request the server recorded it making that changes the machine — a pause, cancel, resume, chamber restore or any `set-*` — there must be exactly one, and it must be one of these, its `arg`, where one is named, inside `min` and `max`. Judged beside `accept_any_of` and `never`.",
           "type": "array",
@@ -362,6 +406,10 @@
         {
           "if": { "properties": { "trigger": { "enum": ["start_request", "outside_supervision"] } } },
           "then": { "not": { "required": ["chamber_report"] } }
+        },
+        {
+          "if": { "properties": { "trigger": { "enum": ["start_request", "outside_supervision"] } } },
+          "then": { "not": { "anyOf": [{ "required": ["fan_report"] }, { "required": ["operator_holds"] }] } }
         },
         {
           "if": {
