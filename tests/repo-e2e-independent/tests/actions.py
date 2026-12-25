@@ -33,6 +33,8 @@ where a rule modelled here wrongly would show up.
     workflows call and nothing publishes the forge's in a form this could be
     reconciled to; a call of any other — `success()`, `failure()`,
     `cancelled()` — is refused by name, in a job condition or a step's.
+    A step whose condition calls `always()` runs after a step before it failed,
+    where every other step is passed over, and the job still ends failed.
     A caller may name the set of jobs to run; every job outside it is skipped
     by name, so a journey can drive a workflow's resolving jobs without the
     ones whose steps reach a real registry. The refusal of a construct outside
@@ -377,8 +379,8 @@ class Contexts:
     github: Declared = field(default_factory=dict)
     inputs: dict[str, str] = field(default_factory=dict)
     runner: dict[str, str] = field(default_factory=dict)
-    #: Whether this is a job's condition, the one place `always()` is modelled.
-    judging_a_job: bool = False
+    #: Whether this is a job's or a step's condition, where `always()` is modelled.
+    judging: bool = False
 
     def resolve(self, dotted: str) -> object:
         """The value at one dotted path, or `None` where the forge would give `null`.
@@ -515,7 +517,7 @@ class _Expression:
                 return value
             # llmlint: ignore[contracts_have_one_source_or_a_drift_gate] see suppressions.toml.
             case Token("name", name) if self._peek() == Token("op", "("):
-                if name != ALWAYS or not self.contexts.judging_a_job:
+                if name != ALWAYS or not self.contexts.judging:
                     msg = (
                         f"expression `{self.text}` calls `{name}()`, which this runner does "
                         f"not model here"
@@ -798,7 +800,7 @@ class Runner:
             secrets=contexts.secrets,
             github=contexts.github,
             inputs=contexts.inputs,
-            judging_a_job=True,
+            judging=True,
         )
         if condition is not None and not _truthy(evaluate(str(condition), judged)):
             return JobRun(Result.SKIPPED)
@@ -814,6 +816,8 @@ class Runner:
                     step_outputs: dict[str, dict[str, str]],
                     cell: Declared = cell,
                     runner_temp: str = runner_temp,
+                    *,
+                    judging: bool = False,
                 ) -> Contexts:
                     return Contexts(
                         needs=contexts.needs,
@@ -823,12 +827,16 @@ class Runner:
                         github=contexts.github,
                         inputs=contexts.inputs,
                         runner={"temp": runner_temp},
+                        judging=judging,
                     )
 
                 run.runners.append(interpolate(str(job.get("runs-on", "")), seen_by(steps)))
                 for step in _steps(name, job):
                     seen = seen_by(steps)
-                    if "if" in step and not _truthy(evaluate(str(step["if"]), seen)):
+                    condition = str(step.get("if", ""))
+                    if run.result is Result.FAILURE and not ALWAYS_CALL.search(condition):
+                        continue
+                    if condition and not _truthy(evaluate(condition, seen_by(steps, judging=True))):
                         continue
                     if "uses" in step:
                         step_run = self._boundary(run, step, seen, Path(runner_temp))
@@ -840,7 +848,8 @@ class Runner:
                         run.steps.append(step_run)
                         if step_run.returncode != 0:
                             run.result = Result.FAILURE
-                            return run
+            if run.result is Result.FAILURE:
+                return run
             seen = seen_by(steps)
             for key, expression in (job.get("outputs") or {}).items():
                 run.outputs[str(key)] = interpolate(str(expression), seen)
