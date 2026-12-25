@@ -885,17 +885,22 @@ async fn a_pause_with_no_terminal_claims_no_route() {
 }
 
 /// The failure detector's own pause is one printobserver did not make, so it is
-/// one `print_paused`, whose message names the detector.
+/// one `print_paused`, whose message names the detector — as soon as its alert
+/// arrives, however long the alert's picture takes to fetch.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_detectors_pause_is_recorded_naming_it() {
     let bench = Bench::printing(UNREACHED).await;
     bench.state("Paused");
     bench.polled(2).await;
-    let mut alert = failure_alert(4211, "http://127.0.0.1:1/frame.jpg");
+    // A host that takes the connection and never answers it.
+    let unanswering = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let at = unanswering.local_addr().expect("the address it bound");
+    let mut alert = failure_alert(4211, &format!("http://{at}/frame.jpg"));
     alert["event"]["print_paused"] = json!(true);
     alert["print"]["filename"] = json!(crate::printer_stop_fixture::FILE);
     alert["print"]["started_at"] = json!(bench.job_started());
     bench.post(&alert).await;
+    bench.until("obico_failure_alert", 1).await;
     let paused = the_one_pause(&bench).await;
     assert_eq!(paused["payload"]["paused_by"], json!("operator"));
     assert!(
@@ -968,4 +973,31 @@ async fn a_pause_the_store_refused_is_written_by_a_later_read() {
     bench.held.refusing_kind("print_paused", false);
     bench.until("print_paused", 1).await;
     the_one_pause(&bench).await;
+}
+
+/// A pause the print ends in is recorded before the print closes, however soon
+/// it ends; a store that refuses the pause leaves the print open, to the watch
+/// and to an operator's own close, until it takes both.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_the_print_ends_in_is_recorded_before_it_closes() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.held.refusing_kind("print_paused", true);
+    bench.state("Paused");
+    bench.polled(2).await;
+    bench.state("Operational");
+    bench.polled(4).await;
+    bench
+        .operator("close_print", json!({ "outcome": "cancelled" }))
+        .await;
+    assert!(bench.events("print_ended").await.is_empty());
+
+    bench.held.refusing_kind("print_paused", false);
+    bench.until("print_ended", 1).await;
+    let paused = the_one_pause(&bench).await;
+    let ended = bench.events("print_ended").await;
+    assert_eq!(ended.len(), 1, "{ended:#?}");
+    assert!(
+        paused["received_at"].as_str() <= ended[0]["received_at"].as_str(),
+        "{paused} after {ended:#?}"
+    );
 }

@@ -207,6 +207,21 @@ impl Supervisor {
             // The detector flagged this print, which its status says from now on.
             self.note_flagged(print.id);
         }
+        // Named before the picture is fetched: a host slow to answer would
+        // leave the pause standing long enough to be recorded as somebody
+        // else's. A store that cannot say whether the print waits at a planned
+        // change is answered below, once the picture is written.
+        if let Some(detection) = alert.detection
+            && detection.paused_the_print
+            && print.ended_at.is_none()
+            && matches!(self.turns_allowed(print.id).await, Ok(true))
+        {
+            self.note_held(
+                print.id,
+                Some(crate::resumes::Over::detector(detection.warning, event.id)),
+                false,
+            );
+        }
         let (image, frame_captured_at) = self
             .write_image(&print, &event, alert.image_url.clone())
             .await
@@ -228,11 +243,6 @@ impl Supervisor {
             && detection.paused_the_print
         {
             self.note_detector_pause(print.id, event.id, detection);
-            self.note_held(
-                print.id,
-                Some(crate::resumes::Over::detector(detection.warning, event.id)),
-                false,
-            );
         }
         let camera_frame = if alert.detection.is_some() && carried.image.is_some() {
             self.alert_camera_frame(&print, &event).await
