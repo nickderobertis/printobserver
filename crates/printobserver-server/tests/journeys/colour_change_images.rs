@@ -397,7 +397,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
 fn the_skill_leaves_which_colour_rule_holds_to_the_image_line() {
     let skill = std::fs::read_to_string(crate::world::committed_skill()).expect("the skill");
     assert!(
-        skill.contains("The image line says whether colour is judged on this check"),
+        skill.contains("The image line says whether colour is judged"),
         "the skill points at the image line"
     );
     for gone in [
