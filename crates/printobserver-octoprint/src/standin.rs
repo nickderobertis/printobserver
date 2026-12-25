@@ -501,8 +501,8 @@ impl ScriptedOctoPrint {
 
     /// Answer the held file `name`'s own record as it stood before its
     /// analysis from now on, while a forced listing shows the analysis: what
-    /// `OctoPrint` 1.11.8 does when an analysis is written within the same tick
-    /// of the file system's clock as the last read of the record.
+    /// `OctoPrint` 1.11.8 does when an analysis is written while it is reading
+    /// the record into its cache.
     ///
     /// # Panics
     ///

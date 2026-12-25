@@ -310,13 +310,14 @@ impl OctoPrintPrinter {
     /// Read what the instance knows of one file of its own storage, its
     /// analysis included once there is one.
     ///
-    /// `OctoPrint` answers one file's record from a cache it refreshes only
-    /// when its storage's modification time has *grown*. An analysis written
-    /// within the same tick of the file system's clock as the last read leaves
-    /// that time equal, and the record then says the file has none until
-    /// something else in the storage changes. No request for the record gets
-    /// past that cache, and a forced listing does, so a record showing no
-    /// analysis is read again there.
+    /// `OctoPrint` answers one file's record from a cache it stamps with its
+    /// storage's modification time after listing it, and refreshes only when
+    /// that time has *grown*. An analysis written between the listing and the
+    /// stamp, or within the stamp's own tick of the file system's clock, is
+    /// under the stamp and not in the listing, and the record then says the
+    /// file has none until something else in the storage changes. No request
+    /// for the record gets past that cache, and a forced listing does, so a
+    /// record showing no analysis is read again there.
     ///
     /// The record stands when that listing cannot be read or does not name the
     /// file: it is an answer about this file, and says what it knew.
