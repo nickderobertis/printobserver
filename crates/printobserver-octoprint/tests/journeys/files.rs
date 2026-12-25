@@ -178,14 +178,21 @@ fn an_analysis_a_stale_record_leaves_out_is_read_from_a_forced_listing() {
     );
 }
 
-/// A forced listing that is refused, unreadable, or does not name the file
-/// takes nothing from what the record said.
+/// A forced listing that is refused, unreadable, does not name the file, or
+/// says something of it no file could be, takes nothing from what the record
+/// said.
 #[test]
 fn a_record_stands_when_the_forced_listing_says_nothing_of_the_file() {
     for listing in [
         Reply::Body(403, r#"{"error": "Forbidden"}"#.to_owned()),
         Reply::Body(200, "{}".to_owned()),
         Reply::Body(200, r#"{"files": []}"#.to_owned()),
+        Reply::Body(
+            200,
+            r#"{"files": [{"name": "two-tools.gcode", "origin": "local", "size": -4,
+                 "gcodeAnalysis": {"filament": {"tool0": {"length": 10.0}}}}]}"#
+                .to_owned(),
+        ),
     ] {
         let said = format!("{listing:?}");
         let (_stub, printer) = answering_a_stale_record(listing);
