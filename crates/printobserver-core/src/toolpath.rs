@@ -9,6 +9,7 @@
 //! segments in bed millimetres, each with the [`ExtrusionKind`] its
 //! `;TYPE:` maps to.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use printobserver_types::PrintId;
@@ -164,6 +165,30 @@ impl ToolpathSegment {
     }
 }
 
+/// The side of the bed squares a layer's separate pieces are told apart in, in
+/// millimetres: wider than the gaps a brim, an infill or a support leaves within
+/// one piece, and narrower than a slicer leaves between two.
+const PIECE_CELL_MM: f64 = 2.0;
+
+/// The bed square one axis of a place is in.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a place on a bed, which the reader holds within ten metres"
+)]
+fn piece_cell(at_mm: f64) -> i32 {
+    (at_mm / PIECE_CELL_MM).floor() as i32
+}
+
+/// A count of steps no fewer than `steps`, and at least one.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a move's length over a millimetre, which the reader holds within ten metres"
+)]
+fn whole_steps(steps: f64) -> u32 {
+    steps.ceil().max(1.0) as u32
+}
+
 /// Every extrusion move of one layer, in file order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerToolpath {
@@ -182,6 +207,58 @@ impl LayerToolpath {
         self.segments
             .iter()
             .any(|segment| !segment.kind.is_support())
+    }
+
+    /// How many separate pieces this layer lays: what it lays as one connected
+    /// patch, brim and supports included, counted once each. Patches less than
+    /// [`PIECE_CELL_MM`] apart are always one, and patches at least twice that
+    /// apart are always two. A patch lying round another, as a skirt does, is
+    /// no piece of its own.
+    ///
+    /// Of a file's first layer it is how many pieces stand on the bed, which the
+    /// file's own object labels do not say: parts sliced from one model file are
+    /// labelled as one object however far apart they stand.
+    #[must_use]
+    pub fn separate_pieces(&self) -> usize {
+        let mut cells = BTreeSet::new();
+        for segment in &self.segments {
+            let [from, to] = [segment.from_mm, segment.to_mm].map(|at| at.map(f64::from));
+            let steps = whole_steps(segment.length_mm() / (PIECE_CELL_MM / 2.0));
+            for step in 0..=steps {
+                let along = f64::from(step) / f64::from(steps);
+                cells
+                    .insert([0, 1].map(|axis| {
+                        piece_cell((to[axis] - from[axis]).mul_add(along, from[axis]))
+                    }));
+            }
+        }
+        let mut patches: Vec<[i32; 4]> = Vec::new();
+        while let Some(first) = cells.pop_first() {
+            let mut reached = vec![first];
+            let [x, y] = first;
+            let mut area = [x, y, x, y];
+            while let Some([x, y]) = reached.pop() {
+                area = [
+                    area[0].min(x),
+                    area[1].min(y),
+                    area[2].max(x),
+                    area[3].max(y),
+                ];
+                for beside in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| [x + dx, y + dy])) {
+                    if cells.remove(&beside) {
+                        reached.push(beside);
+                    }
+                }
+            }
+            patches.push(area);
+        }
+        let round = |outer: &[i32; 4], inner: &[i32; 4]| {
+            outer[0] < inner[0] && outer[1] < inner[1] && outer[2] > inner[2] && outer[3] > inner[3]
+        };
+        patches
+            .iter()
+            .filter(|patch| !patches.iter().any(|other| round(patch, other)))
+            .count()
     }
 
     /// How far a job standing at `file_position_bytes` is through this layer:

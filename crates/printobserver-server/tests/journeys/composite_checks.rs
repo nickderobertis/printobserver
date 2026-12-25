@@ -89,6 +89,17 @@ const AIR_GROWING: &str = "frame-144430-p01.4.jpg";
 /// Its parts at Z 5.8, as they were at Z 2.
 const AIR_STOPPED: &str = "frame-162654-p09.8.jpg";
 
+/// The recorded plate of two parts sliced from one model file, which the slice
+/// labels as one object.
+const BUBBLER: &str = "bubbler-guard-and-pad-pla-healthy";
+
+/// Its frame past the first layer, which its alignment is decided on, and the
+/// file position the case records for it.
+const BUBBLER_ALIGNING: (&str, u64) = ("agent-005-obs-165325-p01.7.jpg", 81_152);
+
+/// A later frame of it with both parts standing, and its recorded position.
+const BUBBLER_CHECKED: (&str, u64) = ("agent-016-obs-170731-p13.8.jpg", 663_077);
+
 /// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -981,6 +992,54 @@ async fn a_print_whose_alignment_passed_is_shown_the_three_panel_image() {
         )
         .await;
     }
+}
+
+/// A print whose file stands a second piece on the bed inside its one labelled
+/// object: every check is told how many pieces the plan has and that one the head
+/// covered at the last check is not new. The facts name one object and a later
+/// layer may draw nothing of the second, so without it a check once took the
+/// piece, coming out from under the head, for debris and paused a healthy print.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned() {
+    let bytes = include_bytes!("../fixtures/real-prints/bubbler-guard-and-pad.gcode");
+    let calibration = committed();
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(bytes, &spool.path().join("index.gcode"));
+    assert_eq!(index.object_outlines().len(), 1, "one labelled object");
+    let journey = Journey::new(INSTALLERS[0], bytes, BUBBLER_ALIGNING.1);
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(BUBBLER, BUBBLER_ALIGNING.0),
+        BUBBLER_ALIGNING.1,
+    )
+    .await;
+    assert!(
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "{verdict:?}"
+    );
+    journey.at(BUBBLER_CHECKED.1);
+    let checking = Camera {
+        host: ScriptedHost::answering(vec![Scripted::frame(frame(BUBBLER, BUBBLER_CHECKED.0))])
+            .await,
+        calibration: Some(calibration),
+        snapshot: true,
+    };
+    let hold = journey.root.path().join("hold");
+    std::fs::write(&hold, b"").expect("the hold is writable");
+    let started = journey.start(&checking, 1, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+    let checked = read_handed(&journey.runs(1).await[0]);
+    std::fs::remove_file(&hold).expect("the hold is removable");
+    assert!(
+        checked.note.ends_with(
+            "; the plan stands 2 separate pieces on the bed, whatever objects the facts list; \
+             this layer may draw little of one, and one the head covered in panel 3 is not new"
+        ),
+        "{}",
+        checked.note
+    );
+    started.server.stop().await;
 }
 
 /// The detector's picture of an alert: 1280x720 of the camera's 1920x1080

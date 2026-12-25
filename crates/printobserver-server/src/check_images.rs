@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 use printobserver_core::check_image::PlanPosition;
 use printobserver_core::{
-    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, ShownImage,
+    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, LayerRef, ShownImage,
 };
 use printobserver_panels::growth::MIN_RISE_MM;
 use printobserver_panels::{
@@ -636,6 +636,27 @@ pub fn panel_one_clause(text: &[String]) -> String {
     format!("; panel 1: {}", text.join("; "))
 }
 
+/// What a check's line adds where the file stands more separate pieces on the
+/// bed than it labels objects: that each is planned, whatever this layer draws of
+/// it, and may have been under the head at the last check.
+///
+/// The facts list a file's objects, and parts sliced from one model file are one
+/// object however far apart they stand. An agent told of one object, on a layer
+/// drawing two specks of its second piece, once read that piece as debris fallen
+/// since the last check, whose frame had the head over it, and paused a healthy
+/// print. Empty for every other file, and for one whose first layer cannot be read.
+fn pieces_clause(index: &GcodeIndex) -> String {
+    let pieces = index
+        .layer_toolpath(LayerRef::of_index(0))
+        .map_or(0, |first| first.separate_pieces());
+    if pieces <= index.object_outlines().len().max(1) {
+        return String::new();
+    }
+    format!(
+        "; the plan stands {pieces} separate pieces on the bed, whatever objects the facts list; this layer may draw little of one, and one the head covered in panel 3 is not new"
+    )
+}
+
 /// Why a judged frame of a print whose plan places it may not be drawn on.
 ///
 /// A frame whose landmarks have moved from the calibration is drawn on not at
@@ -1033,6 +1054,7 @@ impl PanelImages {
             composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
+        note.push_str(&pieces_clause(at.index));
         // Both are measured on every check, each said on the log; a part
         // off its place is what is handed when both speak, being the more
         // urgent and the one a growth measurement over an emptied place
