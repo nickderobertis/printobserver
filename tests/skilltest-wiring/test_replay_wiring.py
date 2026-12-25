@@ -197,6 +197,10 @@ REPLAYS = {
         "clean-slope-at-layer-140",
         "rough-wall-under-a-hot-chamber",
         "no-new-layers-since-the-chamber-correction",
+        "visible-fans-still-under-a-hot-chamber",
+        "a-chamber-fan-given-power-does-not-turn",
+        "the-fan-reading-expired",
+        "the-operator-holds-the-chamber-fans",
     ],
     "jar-top-petg-healthy": [
         "carry-on-004-other",

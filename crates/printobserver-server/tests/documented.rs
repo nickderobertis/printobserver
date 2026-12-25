@@ -192,7 +192,7 @@ fn every_configuration_shows_the_camera_calibration() {
 
 /// One count the way the architecture reference writes it, as a word.
 fn counted(count: usize) -> &'static str {
-    const WORDS: [&str; 59] = [
+    const WORDS: [&str; 60] = [
         "Zero",
         "One",
         "Two",

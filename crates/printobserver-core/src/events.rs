@@ -270,7 +270,7 @@ impl Supervisor {
         } = turn;
         let mut next = Some((arrival, earlier));
         while let Some((arrival, earlier)) = next {
-            let supervised = self.supervise(&print, &arrival, earlier).await;
+            let supervised = Box::pin(self.supervise(&print, &arrival, earlier)).await;
             if !matches!(supervised, Ok(Supervised::Ended)) {
                 self.resume_adjusted_detector_pause(print.id).await;
             }
