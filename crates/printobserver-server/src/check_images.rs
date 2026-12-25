@@ -544,15 +544,17 @@ fn plan_z(plan: &PlanPosition) -> Option<f64> {
 
 /// What a check is handed when its frame was measured as showing the part
 /// moved, against the check frame captured at `since`, and no second frame
-/// settled it, for `why`: that it is unconfirmed, and that the picture
-/// decides.
+/// settled it, for `why`: that it is unconfirmed, that the picture decides,
+/// and what in it does. Left to look again, an agent held the part's edge in
+/// the close-up to the last check's frame, which are drawn at two scales, and
+/// watched a part standing clear of its walls.
 #[must_use]
 pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
     MeasuredFinding {
         kind: MeasuredFindingKind::PartMoved,
         measured_against: since,
         says: format!(
-            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame settled it: {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it: pause if it shows the part off its walls or place, and otherwise carry on by what it shows"
+            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame settled it: {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it, by panel 1: where bare sheet shows under any of its drawn walls clear of the head, or the part stands beside them, the part has moved: pause; where plastic, however dark, is under them, it has not: carry on by what else the picture shows"
         ),
     }
 }

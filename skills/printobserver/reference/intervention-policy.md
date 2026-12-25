@@ -847,8 +847,9 @@ turn, and measures it against the same earlier check's frame:
   stopped growing is handed if there is one. Otherwise the turn is given the
   first measurement under `Measured by the server, unconfirmed: judge the
   picture`. It says it was `measured once and not confirmed`, and why. Look at
-  the picture again and judge it: pause if it shows the part off its walls or
-  place, and otherwise carry on by what it shows. No answer is refused for it,
+  the picture again and judge it by panel 1: pause where bare sheet shows under
+  any of its drawn walls clear of the head, or the part stands beside them; with
+  plastic under them, however dark, carry on by what else it shows. No answer is refused for it,
   and nothing below applies to it.
 
 While a finding not marked unconfirmed stands for the turn's frame and the print

@@ -212,6 +212,7 @@ impl Doubted {
         assert!(
             section.contains("measured once and not confirmed")
                 && section.contains("look at the picture again and judge it")
+                && section.contains("where bare sheet shows under any of its drawn walls")
                 && !section.contains("overrule"),
             "{section}"
         );
