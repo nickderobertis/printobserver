@@ -11,8 +11,8 @@
 //! touches nothing else. Of the lines `OctoPrint` writes itself, these are
 //! read: a chamber command it sent ([`sent_chamber_command`]); a speed, a
 //! flow, a nozzle target or input shaping it sent ([`sent_setting`]); the
-//! firmware's own pause it sent; and any of those it dropped rather than send
-//! ([`dropped_command`]). A line nothing reads — any
+//! firmware's own pause and resume it sent; and any setting or chamber command
+//! it dropped rather than send ([`dropped_command`]). A line nothing reads — any
 //! other sent command, an `ok`, a temperature report naming neither the
 //! chamber nor the heatbreak, or a line of a kind not yet read at all — is no
 //! fact, and is never an error: the firmware's own chatter is not this
@@ -48,8 +48,10 @@
 //! * input shaping is `M593`, naming its axis as a bare `X` or `Y` and giving
 //!   its type as `T<number>`, its frequency as `F<hertz>` and its damping as
 //!   `D<ratio>`;
-//! * the firmware's own pause is `M601`, which `OctoPrint` sends when its pause
-//!   script carries it;
+//! * the firmware's own pause is `M601` and its own resume `M602`, which
+//!   `OctoPrint` sends when its pause and resume scripts carry them. The
+//!   firmware acknowledges `M602` at once and says `// action:resume` only once
+//!   it has heated up, moved back over the print and is printing again;
 //! * `OctoPrint` shows a line it sent as `Send: `, numbered and checksummed
 //!   while it prints a file — `Send: N1234 M141 S35*91` — and one it would not
 //!   send as `Not sending "M141 S35", printer profile has no heated chamber`,
@@ -123,7 +125,7 @@ pub fn fact_of(line: &str) -> Option<TerminalFact> {
     if let Some(sent) = line.strip_prefix(SENT) {
         return sent_chamber_command(sent)
             .or_else(|| sent_setting(sent))
-            .or_else(|| sent_firmware_pause(sent));
+            .or_else(|| sent_firmware_pause_or_resume(sent));
     }
     let Some(received) = line.strip_prefix(RECEIVED) else {
         return dropped_command(line);
@@ -150,10 +152,15 @@ fn sent_setting(text: &str) -> Option<TerminalFact> {
     })
 }
 
-/// The firmware's own pause, `M601`, which `OctoPrint` shows it sent.
-fn sent_firmware_pause(text: &str) -> Option<TerminalFact> {
+/// The firmware's own pause, `M601`, or its own resume, `M602`, which
+/// `OctoPrint` shows it sent.
+fn sent_firmware_pause_or_resume(text: &str) -> Option<TerminalFact> {
     let (code, _) = command_words(text)?;
-    (code == "M601").then_some(TerminalFact::FirmwarePauseSent)
+    match code.as_str() {
+        "M601" => Some(TerminalFact::FirmwarePauseSent),
+        "M602" => Some(TerminalFact::FirmwareResumeSent),
+        _ => None,
+    }
 }
 
 /// A command line's code, upper-cased, and its words after it: a line number

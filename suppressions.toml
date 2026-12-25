@@ -5122,6 +5122,36 @@ site = "pub reheats_itself: bool,"
 reason = "Generated from core's `NozzleReadiness`, whose `reheats_itself` field the schema marks `x-two-valued-fact`: whether the printer heats its nozzle back before it moves is a yes-or-no answer, and both are states a printer is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
 
 [[suppression]]
+rule = "no_panics_on_recoverable_errors"
+file = "crates/printobserver-core/src/supervisor.rs"
+site = ".expect(\"the putting-back thread starts\");"
+reason = "`Supervisor::start`'s own `# Panics` section states this: a supervisor whose settings would never be put back, or whose bounded changes would never expire, must not come up quietly, and the expiry driver's thread beside it has always been started the same way. It runs once, while the server starts, before anything is supervised, so there is no work an unwind loses; answering an error instead would change a public constructor every caller uses for a failure that ends the start either way."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-core/src/expiry.rs"
+site = "if !self.standing_still(print_id) {"
+reason = "This answers a race between two threads, the expiry driver deferring a change in the instant between a putting back's last look for one and its end, and no journey can hold both threads there without a hook in the product that exists only for the test. The two outcomes it chooses between are each driven: `a_timed_change_that_runs_out_while_the_printer_heats_ends_as_it_carries_on` defers a change and ends it, and `a_change_that_runs_out_over_a_second_stop_ends_after_that_stops_resume` leaves one for a later resume."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/kinds.rs"
+site = "pub paused_by: ResumedBy,"
+reason = "The published contract fixes `print_paused`'s `paused_by` to the values `print_resumed` uses for `resumed_by`, and another change is built against it, so a type of its own is not this change's to make. One place builds this payload, `Supervisor::write_outside_pause`, and it writes `operator` always."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/kinds.rs"
+site = "pub route: ResumeRoute,"
+reason = "The published contract fixes `print_paused`'s `route` to the values `print_resumed` uses for its own, and another change is built against it, so a type of its own is not this change's to make. One place builds this payload, `Supervisor::write_outside_pause`, and it writes `printer`, `octoprint` or `unknown` alone."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-core/src/resumes.rs"
+site = ".is_some_and(|began| now.saturating_sub(began) < ASKED_WITHIN)"
+reason = "Every pause or resume sent here ends its own wait: one refused, or unanswered within the printer client's own timeout, clears it, and one taken clears it as its hold or its resume is noted, even when the store refuses its event. The minute is a backstop for a database that fails between the printer taking the request and its execution being written, after which nothing else would clear it, and the journeys' store has no way to fail that one write alone."
+
+[[suppression]]
 rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-supervisor-api/src/finding.rs"
 site = "pub fn confirmed(&self) -> bool {"

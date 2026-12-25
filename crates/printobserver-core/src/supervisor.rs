@@ -56,7 +56,7 @@ use printobserver_vision_api::VisionPort;
 
 use crate::chamber::Unread;
 use crate::resume_restore::PutBack;
-use crate::standing::Setting;
+use crate::standing::{Setting, Shown};
 use crate::store::{HistoryQuery, MAX_HISTORY_LIMIT, Stores};
 
 use crate::block_on::block_on;
@@ -213,7 +213,7 @@ pub(crate) enum IssuedAs {
     ChamberFansBack(Result<(), PrinterError>),
     /// One item a resume put back, and what became of it: sent only once the
     /// host's terminal showed it going out.
-    PutBack(Result<(), PrinterError>),
+    PutBack(Shown),
 }
 
 /// What became of one recovery request.
@@ -395,16 +395,16 @@ impl core::fmt::Debug for Supervisor {
 
 impl Supervisor {
     /// Build a supervisor over the three ports and the stores, and start its
-    /// expiry driver.
+    /// expiry driver and the driver of what a resume puts back.
     ///
-    /// The driver is a thread of core's own holding a weak reference, so it
+    /// Each driver is a thread of core's own holding a weak reference, so it
     /// stops of its own accord when the last handle to the supervisor is
-    /// dropped. It reads the injected clock and nothing else, which is what
+    /// dropped. The expiry driver reads the injected clock and nothing else, which is what
     /// makes a bounded intervention expire with nothing asking it to.
     ///
     /// # Panics
     ///
-    /// Panics when the operating system refuses to start that thread, which is
+    /// Panics when the operating system refuses to start either thread, which is
     /// a supervisor whose bounded interventions would never expire — the one
     /// state this crate must not come up in quietly.
     #[must_use]
@@ -471,13 +471,27 @@ impl Supervisor {
             .spawn(move || {
                 while let Some(supervisor) = weak.upgrade() {
                     let _ = block_on(supervisor.sweep_expired());
-                    block_on(supervisor.run_put_backs());
                     block_on(supervisor.resume_due_detector_pauses());
                     drop(supervisor);
                     std::thread::sleep(poll);
                 }
             })
             .expect("the expiry driver thread starts");
+        // A thread of its own, because a putting back waits: for the printer
+        // to take each command, and for a nozzle to heat before a faster
+        // speed. Nothing the expiry driver does may wait on it.
+        let weak: Weak<Self> = Arc::downgrade(&supervisor);
+        std::thread::Builder::new()
+            .name("printobserver-put-back".to_owned())
+            .spawn(move || {
+                while let Some(supervisor) = weak.upgrade() {
+                    block_on(supervisor.run_put_backs());
+                    drop(supervisor);
+                    std::thread::sleep(poll);
+                }
+            })
+            // llmlint: ignore[no_panics_on_recoverable_errors] suppressions.toml has the reason.
+            .expect("the putting-back thread starts");
         supervisor
     }
 
@@ -902,7 +916,8 @@ impl Supervisor {
                         print_id,
                         Unread::HostDecides,
                     )
-                    .await,
+                    .await
+                    .went_through(),
                 ));
             }
             // Done once the host's terminal shows it going out
@@ -941,7 +956,7 @@ impl Supervisor {
                         let ticket = self.await_setting(command);
                         let answered = self.printer.set_feedrate_factor(percent / 100.0).await;
                         let sent = self.setting_sent(ticket, &command, answered).await;
-                        if sent.is_ok() {
+                        if sent == Shown::Sent {
                             self.note_speed_in_force(print_id, percent / 100.0);
                         }
                         sent
@@ -1001,8 +1016,20 @@ impl Supervisor {
         }
         let mut nozzle = None;
         let executed = match &request.action {
-            PrintAction::Pause { .. } => self.printer.pause().await,
-            PrintAction::Resume { .. } => self.printer.resume().await,
+            // Noted before it is sent, so a read that finds it taken before
+            // its answer is not read as somebody else's.
+            PrintAction::Pause { .. } | PrintAction::Resume { .. } => {
+                self.note_asking(record.print_id);
+                let sent = if matches!(request.action, PrintAction::Pause { .. }) {
+                    self.printer.pause().await
+                } else {
+                    self.printer.resume().await
+                };
+                if sent.is_err() {
+                    self.note_asked_in_vain(record.print_id);
+                }
+                sent
+            }
             PrintAction::Cancel { .. } => self.printer.cancel().await,
             PrintAction::StartPrint { file_name, .. } => {
                 self.printer.start(file_name.clone()).await
@@ -1132,7 +1159,8 @@ impl Supervisor {
                             record.print_id,
                             Unread::HostDecides,
                         )
-                        .await;
+                        .await
+                        .went_through();
                     if executed.is_err() {
                         break;
                     }

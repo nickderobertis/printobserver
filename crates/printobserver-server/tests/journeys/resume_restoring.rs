@@ -20,14 +20,15 @@
 
 use std::time::Duration;
 
-use printobserver_core::NOZZLE_HEAT_WAIT;
+use printobserver_core::{Clock as _, NOZZLE_HEAT_WAIT};
 use printobserver_octoprint::standin::HeatOrSpeed;
+use printobserver_types::Timestamp;
 use printobserver_types::serde_json::{Value, json};
 
 use crate::correcting::{Bench, FILE_C, Setup, assert_c, decided};
 use crate::printer_stop_fixture::{
-    BUSY_PAUSED_FOR_USER, HOST_PAUSE, HOST_PAUSED, PARKED, RECORDED_CONTINUE, RECORDED_STALL,
-    STALL, temperatures,
+    BUSY_PAUSED_FOR_USER, FIRST_FILE_LINE, HOST_PAUSE, HOST_PAUSED, HOST_RESUME, PARKED,
+    RECORDED_CONTINUE, RECORDED_STALL, SENT_OWN_RESUME, STALL, temperatures,
 };
 use crate::world::set;
 
@@ -53,6 +54,10 @@ const FILE_SHAPING_OUTSIDE: &str = "M593 Y T2 F-40.1 D1.5";
 
 /// Synthetic: the file's own part-cooling fan, at 60%.
 const FILE_PART_FAN: &str = "M106 S153";
+
+/// Longer than the wait between the agent's correction and the resume it earns,
+/// and far shorter than the wait for a nozzle to heat, in seconds.
+const GRACE_S: i64 = 21;
 
 /// How long a journey waits for what the server should do.
 const PATIENCE: Duration = Duration::from_secs(25);
@@ -346,7 +351,13 @@ async fn a_printer_that_clears_or_keeps_its_chamber_and_shaping_ends_holding_the
         // ends the print and clears what it held.
         let stopped_at = bench.octoprint.printer_received().len();
         stopped(&bench, Route::Octoprint, at).await;
+        if keeps {
+            bench.octoprint.pushes_logs(&[SENT_OWN_RESUME]);
+        }
         carried_on(&bench, Route::Octoprint, at).await;
+        if keeps {
+            bench.octoprint.pushes_logs(&[HOST_RESUME]);
+        }
         let (restored, _) = moved_on(&bench, to).await;
         let stops: Vec<usize> = if keeps { Vec::new() } else { vec![stopped_at] };
         let holds = Holds::of(&bench.octoprint.printer_received(), &stops);
@@ -574,10 +585,11 @@ async fn a_flow_shown_late_on_the_terminal_is_still_the_agents() {
 }
 
 /// With `OctoPrint`'s push channel down there is no terminal to show a
-/// command going out, so a putting back the host accepted is never recorded
-/// as `sent`: the file's chamber target and fans and a person's flow are each
-/// `dropped`, naming the channel, and the message names them as not reaching
-/// the printer.
+/// command going out, so a putting back the host accepted is recorded as
+/// neither `sent` nor `dropped`: the file's chamber target and fans and a
+/// person's flow are each `not_seen`, naming the channel, and the message names
+/// them as not seen, says nothing of them not arriving and blames no setting of
+/// `OctoPrint`'s.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
     let bench = Bench::printing(petg(&[FILE_CHAMBER])).await;
@@ -588,7 +600,11 @@ async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
     bench.octoprint.drops_sockets();
     bench.polled(3).await;
 
-    let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
+    let (at, to) = places(&bench);
+    stopped(&bench, Route::Octoprint, at).await;
+    carried_on(&bench, Route::Octoprint, at).await;
+    bench.at(at + 11).await;
+    let (restored, received) = moved_on(&bench, to).await;
     assert_eq!(
         items(&restored["items"]),
         vec![
@@ -599,7 +615,7 @@ async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
         "{restored}"
     );
     for outcome in outcomes(&restored) {
-        let reason = outcome["dropped"]["reason"].as_str().unwrap_or_default();
+        let reason = outcome["not_seen"]["reason"].as_str().unwrap_or_default();
         assert!(reason.contains("push channel being down"), "{restored}");
     }
     let message = restored["message"].as_str().unwrap_or_default();
@@ -607,6 +623,9 @@ async fn a_putting_back_with_the_push_channel_down_is_never_recorded_sent() {
         message.contains("chamber target") && message.contains("flow"),
         "{message}"
     );
+    assert!(message.contains("not seen going out"), "{message}");
+    assert!(!message.contains("did not reach"), "{message}");
+    assert!(!message.contains("Heated chamber"), "{message}");
     // The host was asked, and accepted: what it did with them is unknown.
     let after = received_since(&bench, received);
     assert_eq!(count(&after, "M221 S95"), 1, "{after:?}");
@@ -1226,9 +1245,9 @@ async fn a_restart_during_a_stop_puts_back_only_what_was_set_since() {
 /// A speed or a nozzle target that did not reach the printer is never
 /// recorded `sent`. Putting back 60% and 240 C on a file sliced at 250 C, for
 /// each of the two in turn, the other going out: refused, the item says
-/// `failed`; taken and never shown going out, `dropped`. Each gives its
+/// `failed`; taken and never shown going out, `not_seen`. Each gives its
 /// reason, the printer keeps the value it had for it, the other is `sent`,
-/// and the message names the one that did not arrive and says speed and
+/// and the message names the one not seen arriving and says speed and
 /// nozzle may not match.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_speed_or_nozzle_that_did_not_reach_the_printer_is_never_sent() {
@@ -1262,7 +1281,7 @@ async fn a_speed_or_nozzle_that_did_not_reach_the_printer_is_never_sent() {
         let word = if how == "refused" {
             "failed"
         } else {
-            "dropped"
+            "not_seen"
         };
         assert!(
             outcome[word]["reason"].is_string(),
@@ -1283,12 +1302,13 @@ async fn a_speed_or_nozzle_that_did_not_reach_the_printer_is_never_sent() {
     }
 }
 
-/// A chamber target `OctoPrint` drops is recorded `dropped` with its reason,
-/// never `sent`, and its message gives the setting and the whole command to
+/// A chamber target `OctoPrint` refuses because its printer profile has no
+/// heated chamber is recorded `failed` with its words: nothing on its terminal
+/// showed it dropped. Its message gives the setting and the whole command to
 /// send it again, which works pasted as it stands and records a real reason;
 /// a file that sets no input shaping has none sent.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dropped_chamber_target_says_how_to_send_it_again() {
+async fn a_refused_chamber_target_says_how_to_send_it_again() {
     let bench = Bench::printing(petg(&[FILE_CHAMBER, FILE_FANS])).await;
     file_starts(&bench, &[FILE_CHAMBER, FILE_FANS]).await;
     let (restored, received, _) = round_trip(&bench, Route::Octoprint).await;
@@ -1298,7 +1318,9 @@ async fn a_dropped_chamber_target_says_how_to_send_it_again() {
         expected("chamber_target", celsius(35.0), "file")
     );
     assert!(
-        target["outcome"]["dropped"]["reason"].is_string(),
+        target["outcome"]["failed"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("does not have a heated chamber")),
         "{target}"
     );
     let message = restored["message"].as_str().unwrap_or_default();
@@ -1321,6 +1343,7 @@ async fn a_dropped_chamber_target_says_how_to_send_it_again() {
         .unwrap_or_else(|| panic!("a quoted reason: {message}"));
     assert!(!reason.contains("..."), "{message}");
     assert!(message.contains("chamber target"), "{message}");
+    assert!(message.contains("turn on \"Heated chamber\""), "{message}");
     let after = received_since(&bench, received);
     assert!(
         after.iter().all(|line| !line.starts_with("M593")),
@@ -1704,7 +1727,8 @@ async fn a_hotter_nozzle_is_never_refused_as_cold() {
 }
 
 /// A resume at the printer's screen is followed by the putting back, and its
-/// record says what was not at its target as the print moved on: a cold
+/// record says what was not at its target as the print moved on, by what each
+/// read after it did: a cold
 /// nozzle, the chamber 5 C over its target — a target `OctoPrint` dropped
 /// included — each with both figures; with both at their targets that
 /// neither was off; with no chamber reading, that the chamber was not known.
@@ -1744,13 +1768,18 @@ async fn a_continue_at_the_screen_says_what_was_not_at_its_target() {
         stopped(&bench, Route::Screen, at).await;
         carried_on(&bench, Route::Screen, at).await;
         bench.octoprint.tools_read(nozzle_c);
+        // What it read while the print stood still is not how it moved on.
+        if chamber_c.is_some() {
+            bench.octoprint.pushes_logs(&[&temperatures(30.0, 36.0)]);
+        }
+        bench.polled(2).await;
+        bench.at(to).await;
         if let Some(chamber_c) = chamber_c {
             bench
                 .octoprint
                 .pushes_logs(&[&temperatures(chamber_c, 36.0)]);
         }
-        bench.polled(2).await;
-        let (restored, _) = moved_on(&bench, to).await;
+        let restored = bench.until("resume_restored", 1).await[0]["payload"].clone();
         let message = restored["message"].as_str().unwrap_or_default();
         assert!(message.contains(said), "{said}: {message}");
         assert!(message.contains("chamber target at 35 C"), "{message}");
@@ -1864,5 +1893,446 @@ async fn a_whole_recovery_puts_back_once_after_the_print_moves_on() {
         let firmware = bench.firmware();
         assert_eq!(firmware.moves_below_target(), Vec::new());
         assert!(!firmware.moves.is_empty(), "the firmware never moved");
+    }
+}
+
+/// Synthetic: the file's own flow.
+const FILE_FLOW: &str = "M221 S100";
+
+/// Where the printer's own pause leaves the job as it is resumed: the end of the
+/// one line of the file `OctoPrint` sends straight after the resume.
+const FIRST_ADVANCE: i64 = 11;
+
+/// How far the two minutes the printer heats for are stepped at a time, in
+/// seconds, and how often.
+const HEATING_STEPS: (i64, usize) = (15, 8);
+
+/// A print whose file sets the chamber's target, its fans and the flow, of an
+/// `OctoPrint` whose pause sends the printer's own pause and whose resume sends
+/// the printer's own resume, paused through printobserver and standing still
+/// with its nozzle reading `nozzle_c` and its chamber 30 C.
+async fn held_by_the_printers_own_pause(nozzle_c: f64) -> Bench {
+    let bench = Bench::printing(petg(&[FILE_CHAMBER, FILE_FANS, FILE_FLOW])).await;
+    bench.octoprint.has_heated_chamber(true);
+    bench.octoprint.pause_scripts(&["M601"], &["M602"]);
+    file_starts(&bench, &[FILE_CHAMBER, FILE_FANS, FILE_FLOW]).await;
+    let paused = bench.operator("pause", json!({})).await;
+    assert_eq!(decided(&paused), "accepted", "{paused}");
+    bench.octoprint.pushes_logs(&[HOST_PAUSE]);
+    let (at, _) = places(&bench);
+    stopped(&bench, Route::Octoprint, at).await;
+    bench.octoprint.tools_read(nozzle_c);
+    bench.octoprint.pushes_logs(&[&temperatures(30.0, 36.0)]);
+    bench.polled(2).await;
+    bench
+}
+
+/// The printer takes its own resume and one line of the file, and then nothing
+/// for two minutes while it heats: every command sent to it now queues, and
+/// nothing is put back.
+async fn the_printer_heats_for_two_minutes(bench: &Bench, at: i64) {
+    bench.reports("Printing", at).await;
+    bench.octoprint.sends_from_file(&[FIRST_FILE_LINE]);
+    for held_back in ["M141", "M106", "M221"] {
+        bench.octoprint.holds_back_commands(held_back);
+    }
+    bench.at(at + FIRST_ADVANCE).await;
+    let received = bench.octoprint.printer_received().len();
+    let requested = bench.octoprint.requests().len();
+    let (step, times) = HEATING_STEPS;
+    for _ in 0..times {
+        bench.clock.step(step);
+        bench.octoprint.pushes_logs(&[&temperatures(31.0, 36.0)]);
+        bench.polled(2).await;
+    }
+    assert_eq!(
+        bench.octoprint.printer_received().len(),
+        received,
+        "something was put back while the printer heated"
+    );
+    let asked: Vec<String> = bench.octoprint.requests()[requested..]
+        .iter()
+        .filter(|request| request.starts_with("POST") && !request.contains("login"))
+        .cloned()
+        .collect();
+    assert_eq!(
+        asked,
+        Vec::<String>::new(),
+        "asked while the printer heated"
+    );
+    assert!(
+        bench.events("resume_restored").await.is_empty(),
+        "recorded while the printer heated"
+    );
+}
+
+/// One of a record's instants, when it carries it.
+fn instant(value: &Value) -> Option<Timestamp> {
+    (!value.is_null())
+        .then(|| printobserver_types::serde_json::from_value(value.clone()).expect("an instant"))
+}
+
+/// After the printer's own pause it answers the resume at once, takes one line
+/// of the file and then nothing for two minutes while it heats up and moves back
+/// over the print, and only then says it is printing again. Nothing is put back
+/// until it says so; then the chamber's target, its fans and the flow each go
+/// out and are recorded `sent`. The nozzle and the chamber recorded are what
+/// each read after that, never before, and so is `moved_on_at`;
+/// `nozzle_ready_at` is when the nozzle was first read ready after the resume,
+/// which a nozzle still hot is long before the printer carries on. It is one
+/// resume, through printobserver.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_resume_puts_back_goes_out_once_the_printer_carries_on() {
+    for hot in [false, true] {
+        let stands_at = if hot { FILE_C } else { 150.0 };
+        let bench = Box::pin(held_by_the_printers_own_pause(stands_at)).await;
+        let (at, to) = places(&bench);
+        let answer = bench
+            .operator("resume", json!({ "user_approved": true }))
+            .await;
+        assert_eq!(decided(&answer), "accepted", "hot {hot}: {answer}");
+        let resumed_by = bench.clock.now();
+        the_printer_heats_for_two_minutes(&bench, at).await;
+
+        let warmed = bench.clock.now();
+        bench.octoprint.tools_read(249.0);
+        bench.clock.step(5);
+        bench.polled(2).await;
+        bench.octoprint.sends_every_command();
+        bench.octoprint.tools_read(248.0);
+        let carried_on_at = bench.clock.now();
+        bench.octoprint.pushes_logs(&[HOST_RESUME]);
+        bench.at(to).await;
+        bench.octoprint.pushes_logs(&[&temperatures(36.0, 36.0)]);
+
+        let restored = bench.until("resume_restored", 1).await[0]["payload"].clone();
+        assert_eq!(
+            items(&restored["items"]),
+            vec![
+                expected("chamber_target", celsius(35.0), "file"),
+                expected("chamber_fans", json!("automatic"), "file"),
+                expected("flow", percent(100.0), "file"),
+            ],
+            "{restored}"
+        );
+        assert_eq!(outcomes(&restored), vec![json!("sent"); 3], "{restored}");
+        let message = restored["message"].as_str().unwrap_or_default();
+        assert!(!message.contains("Heated chamber"), "{message}");
+        assert_eq!(restored["nozzle"]["actual_c"], json!(248.0), "{restored}");
+        assert_eq!(restored["chamber"]["actual_c"], json!(36.0), "{restored}");
+        let moved = instant(&restored["moved_on_at"]).expect("it moved on");
+        assert!(moved >= carried_on_at, "{moved} before {carried_on_at}");
+        let ready = instant(&restored["nozzle_ready_at"]).expect("it was read ready");
+        if hot {
+            assert!(ready >= resumed_by && ready < warmed, "{ready}");
+        } else {
+            assert!(ready >= warmed && ready < carried_on_at, "{ready}");
+        }
+        let resumed = bench.events("print_resumed").await;
+        assert_eq!(resumed.len(), 1, "{resumed:#?}");
+        assert_eq!(resumed[0]["payload"]["route"], "printobserver");
+        assert!(bench.events("print_paused").await.is_empty());
+    }
+}
+
+/// With the terminal unreadable — from before the pause, or lost while the
+/// printer heats — nothing shows the printer carrying on or a command going
+/// out. The print then counts as moving when its file position advances a second
+/// time, its first advance being the one line sent straight after the resume:
+/// `moved_on_at` and the nozzle's reading are from then, the chamber, which only
+/// the terminal gives, is not known rather than what it read before, and every
+/// setting is `not_seen`, none of them `sent` or `dropped`.
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_terminal_the_second_advance_is_the_print_moving() {
+    for lost_heating in [false, true] {
+        let bench = Box::pin(held_by_the_printers_own_pause(FILE_C)).await;
+        let (at, to) = places(&bench);
+        let loses_the_terminal = async || {
+            bench.octoprint.refuses_sockets(true);
+            bench.octoprint.drops_sockets();
+            bench.polled(3).await;
+        };
+        if !lost_heating {
+            loses_the_terminal().await;
+        }
+        carried_on(&bench, Route::Printobserver, at).await;
+        if lost_heating {
+            bench.at(at + FIRST_ADVANCE).await;
+            loses_the_terminal().await;
+        }
+        the_printer_heats_for_two_minutes(&bench, at).await;
+
+        bench.octoprint.sends_every_command();
+        bench.octoprint.tools_read(248.0);
+        let advances_again = bench.clock.now();
+        bench.at(to).await;
+        let restored = bench.until("resume_restored", 1).await[0]["payload"].clone();
+        assert_eq!(items(&restored["items"]).len(), 3, "{restored}");
+        for outcome in outcomes(&restored) {
+            let reason = outcome["not_seen"]["reason"].as_str().unwrap_or_default();
+            assert!(reason.contains("could not be read"), "{restored}");
+        }
+        let message = restored["message"].as_str().unwrap_or_default();
+        assert!(!message.contains("Heated chamber"), "{message}");
+        assert!(!message.contains("did not reach"), "{message}");
+        assert_eq!(restored["nozzle"]["actual_c"], json!(248.0), "{restored}");
+        assert_eq!(restored["chamber"]["actual_c"], Value::Null, "{restored}");
+        let moved = instant(&restored["moved_on_at"]).expect("it moved on");
+        assert!(moved >= advances_again, "{moved} before {advances_again}");
+        assert_eq!(bench.events("print_resumed").await.len(), 1);
+    }
+}
+
+/// A timed change that runs out while the printer heats after a resume sends
+/// nothing until the print carries on, and is ended then: the flow goes back to
+/// the file's own, once, with one `resume_restored`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_timed_change_that_runs_out_while_the_printer_heats_ends_as_it_carries_on() {
+    let bench = Bench::printing(petg(&[FILE_FLOW])).await;
+    bench.octoprint.pause_scripts(&["M601"], &["M602"]);
+    file_starts(&bench, &[FILE_FLOW]).await;
+    let thinner = bench
+        .operator(
+            "set_flowrate_factor",
+            json!({ "factor": 0.95, "duration_s": 60 }),
+        )
+        .await;
+    assert_eq!(decided(&thinner), "accepted", "{thinner}");
+    let (at, to) = places(&bench);
+    let paused = bench.operator("pause", json!({})).await;
+    assert_eq!(decided(&paused), "accepted", "{paused}");
+    bench.octoprint.pushes_logs(&[HOST_PAUSE]);
+    stopped(&bench, Route::Octoprint, at).await;
+    carried_on(&bench, Route::Printobserver, at).await;
+    assert!(bench.events("intervention_expired").await.is_empty());
+    // Two minutes: the change runs out in the first.
+    the_printer_heats_for_two_minutes(&bench, at).await;
+    assert!(
+        bench.events("intervention_expired").await.is_empty(),
+        "ended before the print carried on"
+    );
+
+    bench.octoprint.sends_every_command();
+    let received = bench.octoprint.printer_received().len();
+    bench.octoprint.pushes_logs(&[HOST_RESUME]);
+    bench.at(to).await;
+    let restored = bench.until("resume_restored", 1).await[0]["payload"].clone();
+    assert_eq!(
+        items(&restored["items"]),
+        vec![expected("flow", percent(100.0), "file")],
+        "{restored}"
+    );
+    assert_eq!(outcomes(&restored), vec![json!("sent")]);
+    let expired = bench.until("intervention_expired", 1).await;
+    assert_eq!(expired.len(), 1, "{expired:?}");
+    assert_eq!(expired[0]["payload"]["outcome"], "restored", "{expired:?}");
+    bench.polled(4).await;
+    assert_eq!(count(&received_since(&bench, received), FILE_FLOW), 1);
+    assert_eq!(bench.events("resume_restored").await.len(), 1);
+}
+
+/// Grant the agent and the supervisor what a resume the detector earned takes.
+fn grant_the_resume(document: &mut toml::Value) {
+    let words = |kinds: &[&str]| {
+        toml::Value::Array(
+            kinds
+                .iter()
+                .map(|kind| toml::Value::String((*kind).to_owned()))
+                .collect(),
+        )
+    };
+    set(
+        document,
+        "safety.actions.system",
+        words(&[
+            "resume",
+            "set_feedrate_factor",
+            "set_flowrate_factor",
+            "set_tool_target_c",
+            "set_fan_percent",
+        ]),
+    );
+}
+
+/// A resume still waited for holds up no other resume: the detector pauses the
+/// print again and the agent, its turn still open, corrects it, and the resume
+/// that earns is sent while the first resume's putting back still waits — for a
+/// printer heating up to carry on, and for a nozzle to heat before a faster
+/// speed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resume_the_detector_earned_is_sent_while_another_still_waits() {
+    for waits_for in ["the printer", "the nozzle"] {
+        let bench = Bench::printing(Setup {
+            edit: grant_the_resume,
+            ..Setup::petg()
+        })
+        .await;
+        let (at, to) = places(&bench);
+        if waits_for == "the printer" {
+            bench.octoprint.pause_scripts(&["M601"], &["M602"]);
+            person_sends(&bench, &["M221 S95"]).await;
+            let paused = bench.operator("pause", json!({})).await;
+            assert_eq!(decided(&paused), "accepted", "{paused}");
+            bench.octoprint.pushes_logs(&[HOST_PAUSE]);
+            stopped(&bench, Route::Octoprint, at).await;
+            carried_on(&bench, Route::Printobserver, at).await;
+            the_printer_heats_for_two_minutes(&bench, at).await;
+        } else {
+            // A person's slow-down and cooler nozzle that ran out while the
+            // print stood: the nozzle goes up first, and stays cold.
+            for (action, fields) in [
+                (
+                    "set_feedrate_factor",
+                    json!({ "factor": 0.8, "duration_s": 60 }),
+                ),
+                (
+                    "set_tool_target_c",
+                    json!({ "tool": 0, "target_c": 240.0, "duration_s": 60 }),
+                ),
+            ] {
+                let set = bench.operator(action, fields).await;
+                assert_eq!(decided(&set), "accepted", "{set}");
+            }
+            bench.octoprint.tools_read(240.0);
+            stopped(&bench, Route::Octoprint, at).await;
+            bench.clock.step(61);
+            bench.polled(6).await;
+            carried_on(&bench, Route::Printobserver, at).await;
+            let sent = bench.octoprint.heat_and_speed().len();
+            bench.at(to).await;
+            let sent = heat_and_speed_reach(&bench, sent + 1).await;
+            assert_eq!(sent.last(), Some(&HeatOrSpeed::Nozzle { target_c: FILE_C }));
+        }
+        let resumes = |bench: &Bench| {
+            bench
+                .octoprint
+                .job_requests()
+                .iter()
+                .filter(|request| request["action"] == "resume")
+                .count()
+        };
+        assert_eq!(resumes(&bench), 1);
+
+        bench.reports("Paused", bench.gcode.in_layer(13)).await;
+        bench.detector_paused().await;
+        let corrected = bench
+            .agent(
+                "set_fan_percent",
+                json!({ "percent": 40.0, "duration_s": 600 }),
+            )
+            .await;
+        assert_eq!(decided(&corrected), "accepted", "{corrected}");
+        bench.clock.step(GRACE_S);
+        until("the resume the detector earned", || resumes(&bench) == 2).await;
+        assert!(
+            bench.events("resume_restored").await.is_empty(),
+            "{waits_for}: the first resume was no longer waiting"
+        );
+    }
+}
+
+/// A change that runs out over a second stop, while the first resume's putting
+/// back still waits for the nozzle to heat, is left by that putting back as it
+/// ends and is ended by the second resume's, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_that_runs_out_over_a_second_stop_ends_after_that_stops_resume() {
+    let bench = Bench::printing(petg(&[FILE_FLOW])).await;
+    file_starts(&bench, &[FILE_FLOW]).await;
+    for (action, fields) in [
+        (
+            "set_feedrate_factor",
+            json!({ "factor": 0.8, "duration_s": 60 }),
+        ),
+        (
+            "set_tool_target_c",
+            json!({ "tool": 0, "target_c": 240.0, "duration_s": 60 }),
+        ),
+        (
+            "set_flowrate_factor",
+            json!({ "factor": 0.95, "duration_s": 90 }),
+        ),
+    ] {
+        let set = bench.operator(action, fields).await;
+        assert_eq!(decided(&set), "accepted", "{set}");
+    }
+    bench.octoprint.tools_read(240.0);
+    let (at, to) = places(&bench);
+    stopped(&bench, Route::Octoprint, at).await;
+    bench.clock.step(61);
+    bench.polled(6).await;
+    carried_on(&bench, Route::Printobserver, at).await;
+    let sent = bench.octoprint.heat_and_speed().len();
+    bench.at(to).await;
+    heat_and_speed_reach(&bench, sent + 1).await;
+
+    // Stopped again with the nozzle still cold, and the flow runs out.
+    stopped(&bench, Route::Octoprint, to).await;
+    bench.clock.step(30);
+    bench.polled(6).await;
+    assert!(bench.events("resume_restored").await.is_empty());
+    bench.octoprint.tools_read(FILE_C);
+    bench.until("resume_restored", 1).await;
+    bench.polled(4).await;
+    let ended = |events: Vec<Value>| {
+        events
+            .iter()
+            .filter(|event| event["payload"]["adjustable"] == "flowrate")
+            .count()
+    };
+    assert_eq!(ended(bench.events("intervention_expired").await), 0);
+
+    let received = bench.octoprint.printer_received().len();
+    carried_on(&bench, Route::Octoprint, to).await;
+    let (restored, _) = moved_on(&bench, to + FIRST_ADVANCE).await;
+    assert!(
+        items(&restored["items"]).contains(&expected("flow", percent(100.0), "file")),
+        "{restored}"
+    );
+    bench.polled(4).await;
+    assert_eq!(ended(bench.events("intervention_expired").await), 1);
+    assert_eq!(count(&received_since(&bench, received), FILE_FLOW), 1);
+}
+
+/// A command `OctoPrint`'s terminal showed it dropping is `dropped`, with the
+/// words it gave, and one it showed neither going out nor dropped is `not_seen`.
+/// Only a chamber target `OctoPrint` itself says it dropped for want of a heated
+/// chamber brings the advice to turn that setting on: dropped for another
+/// reason, or not seen, it does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_command_is_recorded_as_the_terminal_showed_it() {
+    const NO_CHAMBER: &str = "printer profile has no heated chamber";
+    for (why, outcome, advised) in [
+        (Some(NO_CHAMBER), "dropped", true),
+        (Some("a plugin suppressed it"), "dropped", false),
+        (None, "not_seen", false),
+    ] {
+        let bench = Bench::printing(petg(&[FILE_CHAMBER, FILE_FANS])).await;
+        bench.octoprint.has_heated_chamber(true);
+        file_starts(&bench, &[FILE_CHAMBER, FILE_FANS]).await;
+        person_sends(&bench, &["M221 S95"]).await;
+        let (at, to) = places(&bench);
+        stopped(&bench, Route::Octoprint, at).await;
+        carried_on(&bench, Route::Octoprint, at).await;
+        match why {
+            Some(why) => bench.octoprint.drops_commands("M141", why),
+            None => bench.octoprint.holds_back_commands("M141"),
+        }
+        let (restored, _) = moved_on(&bench, to).await;
+        let target = &outcomes(&restored)[0];
+        let reason = target[outcome]["reason"].as_str().unwrap_or_default();
+        assert!(reason.contains(why.unwrap_or("neither")), "{restored}");
+        assert_eq!(
+            outcomes(&restored)[1..],
+            [json!("sent"), json!("sent")],
+            "{restored}"
+        );
+        let message = restored["message"].as_str().unwrap_or_default();
+        assert_eq!(message.contains("Heated chamber"), advised, "{message}");
+        assert!(message.contains("restore-chamber"), "{message}");
+        assert_eq!(
+            message.contains("did not reach the printer"),
+            why.is_some(),
+            "{message}"
+        );
     }
 }

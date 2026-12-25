@@ -1296,10 +1296,21 @@ fn past_the_changes(world: &World) -> i64 {
     position
 }
 
+/// Read the job once it has sent the one line that follows a resume, which is
+/// no print moving with no terminal to say so, and leave it sending more.
+fn runs_on(world: &World, position: i64) {
+    printing_at(world, position + 64);
+    assert!(
+        watch(world).is_empty(),
+        "one line of the file was taken as the print moving"
+    );
+    printing_at(world, position + 128);
+}
+
 /// The agent's own pause is given no scheduled check however long it holds;
 /// a person resuming it at the machine is looked at by the watch's first read
-/// that finds it printing, at once, and the next scheduled check is an
-/// interval after that look.
+/// that finds it moving, at once, and the next scheduled check is an interval
+/// after that look.
 #[test]
 fn the_agents_own_pause_is_left_alone_and_its_resume_is_looked_at_at_once() {
     let (world, _, _) = colour_world();
@@ -1339,7 +1350,7 @@ fn the_agents_own_pause_is_left_alone_and_its_resume_is_looked_at_at_once() {
     );
 
     world.clock.advance(interval / 3);
-    printing_at(&world, position + 64);
+    runs_on(&world, position);
     let look = watch(&world);
     assert_eq!(look.len(), 1, "the resume was not looked at");
     run(&world, look);
@@ -1398,6 +1409,7 @@ fn a_pause_somebody_else_made_keeps_its_checks_and_is_looked_at_once() {
         observe(&world).is_empty(),
         "a check ran before the watch recorded the resume"
     );
+    runs_on(&world, position);
     let look = watch(&world);
     assert_eq!(look.len(), 1, "the print carried on was not looked at");
     run(&world, look);

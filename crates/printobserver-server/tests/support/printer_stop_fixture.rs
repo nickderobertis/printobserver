@@ -64,6 +64,23 @@ pub const HOST_PAUSE: &str = "Recv: // action:pause";
 /// Synthetic: the firmware telling its host it has paused.
 pub const HOST_PAUSED: &str = "Recv: // action:paused";
 
+/// Synthetic: the firmware telling its host it is printing again, which it says
+/// once it has heated back up and moved back over the print, whoever resumed
+/// it.
+pub const HOST_RESUME: &str = "Recv: // action:resume";
+
+/// Synthetic: `OctoPrint` sending the firmware's own pause.
+pub const SENT_OWN_PAUSE: &str = "Send: N12401 M601*92";
+
+/// Synthetic: `OctoPrint` sending the firmware's own resume, which the firmware
+/// acknowledges at once and answers with [`HOST_RESUME`] only once it is
+/// printing again.
+pub const SENT_OWN_RESUME: &str = "Send: N12438 M602*90";
+
+/// Synthetic: the one line of the file `OctoPrint` sends straight after the
+/// resume, before the firmware takes nothing more for as long as it heats up.
+pub const FIRST_FILE_LINE: &str = "M204 P3000";
+
 /// Recorded from a real print: three of the temperature reports a Prusa
 /// CORE One printing PETG sent, as `OctoPrint` showed them, each with what it
 /// says of the chamber and the heatbreak — the chamber's temperature (`C@:`),

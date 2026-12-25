@@ -18,14 +18,16 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import ssl
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 import zlib
-from http.client import HTTPException, HTTPMessage
+from http.client import HTTPException, HTTPMessage, InvalidURL
 from pathlib import Path
 from typing import IO
 
@@ -34,6 +36,11 @@ from typing import IO
 #: release that is still arriving finishes, and a server that stops answering
 #: is refused.
 DOWNLOAD_TIMEOUT = 120
+
+#: Seconds waited before each further attempt at a download that failed in a way
+#: the next one may not, so there is one more attempt than there are waits. The
+#: forge answers a moment's overload with a 503, which a gate must outlast.
+RETRY_WAITS: tuple[float, ...] = (2, 5, 15)
 
 #: The hosts an installer may download from over plain HTTP: the loopback
 #: addresses a suite serves an installer its own stand-in release on, and no
@@ -173,12 +180,31 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def transient(error: Exception) -> bool:
+    """Whether a failed download may succeed if it is simply asked for again.
+
+    A 5xx is the server's own trouble, and a connection that was refused,
+    dropped or cut short is the network's. Any other status is an answer about
+    the address, a refused redirect among them, and a certificate that does not
+    verify or an address no request can be written for is the same every time.
+    """
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code >= 500
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    if isinstance(reason, (ssl.SSLCertVerificationError, InvalidURL)):
+        return False
+    return isinstance(reason, (OSError, HTTPException))
+
+
 def download(url: str) -> bytes:
     """One file of a release, or why it could not be fetched.
 
     Every redirect the answer names is held to `followed` before it is taken,
     so a download that began at the forge over TLS cannot be walked off it onto
     plain HTTP by whatever answered.
+
+    A `transient` failure is asked again after each of `RETRY_WAITS`, from the
+    address first named; any other fails at once.
 
     Raises:
         InstallerError: If the address is not one an installer downloads from,
@@ -188,13 +214,19 @@ def download(url: str) -> bytes:
         msg = f"{url} is not an address this installer downloads from"
         raise InstallerError(msg)
     opener = urllib.request.build_opener(_Redirects)
-    try:
-        # llmlint: ignore[async_typed_clients_at_boundaries] suppressions.toml has the reason.
-        with opener.open(url, timeout=DOWNLOAD_TIMEOUT) as answer:
-            return answer.read()
-    except (urllib.error.URLError, OSError, HTTPException) as error:
-        msg = f"{url} could not be downloaded: {error}"
-        raise InstallerError(msg) from error
+    waits = iter(RETRY_WAITS)
+    while True:
+        try:
+            # llmlint: ignore[async_typed_clients_at_boundaries] suppressions.toml has the reason.
+            with opener.open(url, timeout=DOWNLOAD_TIMEOUT) as answer:
+                return answer.read()
+        except (urllib.error.URLError, OSError, HTTPException) as error:
+            wait = next(waits, None) if transient(error) else None
+            if wait is None:
+                msg = f"{url} could not be downloaded: {error}"
+                raise InstallerError(msg) from error
+            print(f"{url} failed ({error}); trying again in {wait:g} s", file=sys.stderr)
+        time.sleep(wait)
 
 
 def verified(url: str, *, name: str, expected: str, source: str) -> bytes:

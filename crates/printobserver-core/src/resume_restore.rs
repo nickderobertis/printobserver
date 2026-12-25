@@ -16,9 +16,12 @@
 //!
 //! # What is put back
 //!
-//! After each `print_resumed`, once the print is printing and its file
-//! position has moved on — and, for a print with a printer stop open, once that
-//! stop has ended — one putting back runs, as `system`, sending:
+//! After each `print_resumed`, once the print counts as moving
+//! ([`crate::resumes`], "Time to move") — and, for a print with a printer stop
+//! open, once that stop has ended — one putting back runs, as `system`. Sent any
+//! earlier, a command waits behind a printer still heating up, and nothing shows
+//! it going out in time. It runs on a thread of its own, so nothing it waits for
+//! holds up another resume or a bounded change that runs out. It sends:
 //!
 //! * the standing chamber target and fan mode, as `restore_chamber` chooses
 //!   them, except that a fan percentage the agent set, still standing, goes
@@ -49,16 +52,23 @@
 //! resumed and not yet moving, sends nothing to the printer
 //! ([`Supervisor::defer_lapsed`]): the print starts again as it stopped. Once
 //! it moves, each change that ran out is ended, and what is put back is what
-//! stands by then.
+//! stands by then. One that runs out while the putting back runs is ended as
+//! that is done.
 //!
 //! # What is recorded
 //!
 //! One [`ResumeRestoredPayload`] for each resume, once its last item is
-//! settled. An item is `sent` only once `OctoPrint`'s terminal showed it going
-//! out; `dropped` when `OctoPrint` did not pass it on — a chamber target with
-//! no heated chamber in its profile, a command it shows held back, or one it
-//! does not show going out within the wait [`SENT_WAIT`] states — and
-//! `failed` when it refused it otherwise or did not answer.
+//! settled. An item is what was seen of it and no more: `sent` once
+//! `OctoPrint`'s terminal showed it going out; `dropped` once it showed
+//! `OctoPrint` dropping it; `not_seen` when it showed neither within the wait
+//! [`SENT_WAIT`] states, or could not be read; and `failed` when `OctoPrint`
+//! refused the request or did not answer it — a chamber target with no heated
+//! chamber in its profile among them.
+//!
+//! The nozzle and the chamber it states were read after the print counted as
+//! moving, which is its `moved_on_at`: a chamber that gave no reading since is
+//! not known. `nozzle_ready_at` is when the nozzle was first read ready since
+//! the resume, by the rule the check before one uses.
 //!
 //! # The check before
 //!
@@ -93,7 +103,7 @@ use crate::kinds::{PrinterStopCause, PrinterStopHolder};
 use crate::nozzle_follow::{NOZZLE_WITHIN_C, nozzle_drop_c, nozzle_for_speed};
 use crate::planned::position_of;
 use crate::records::{InterventionId, InterventionOutcome, RejectionReason};
-use crate::standing::{Owed, Setting};
+use crate::standing::{Owed, Setting, Shown};
 use crate::supervisor::{Decided, IssuedAs, Supervisor};
 
 pub use crate::chamber::SENT_WAIT;
@@ -301,12 +311,19 @@ impl Sample for Restored {
 pub enum RestoreOutcome {
     /// `OctoPrint`'s terminal showed the command go out.
     Sent,
-    /// `OctoPrint` did not pass it on.
+    /// `OctoPrint`'s terminal showed it dropping the command.
     Dropped {
-        /// Why, as far as `OctoPrint` said.
+        /// Why, as `OctoPrint` said it.
         reason: String,
     },
-    /// `OctoPrint` refused it otherwise, or did not answer.
+    /// `OctoPrint` took the command, and its terminal showed it neither going
+    /// out nor dropped, or could not be read: whether it reached the printer
+    /// is not known.
+    NotSeen {
+        /// Why nothing was seen of it.
+        reason: String,
+    },
+    /// `OctoPrint` refused it, or did not answer.
     Failed {
         /// Why.
         reason: String,
@@ -314,12 +331,14 @@ pub enum RestoreOutcome {
 }
 
 impl RestoreOutcome {
-    /// Why it did not reach the printer, when it did not.
+    /// Why it is not known to have reached the printer, when it is not.
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
             Self::Sent => None,
-            Self::Dropped { reason } | Self::Failed { reason } => Some(reason),
+            Self::Dropped { reason } | Self::NotSeen { reason } | Self::Failed { reason } => {
+                Some(reason)
+            }
         }
     }
 }
@@ -334,6 +353,11 @@ impl Sample for RestoreOutcome {
             Self::Dropped {
                 reason: "OctoPrint did not send the chamber target of 35 °C: printer profile \
                          has no heated chamber"
+                    .to_owned(),
+            },
+            Self::NotSeen {
+                reason: "OctoPrint's terminal showed the flow of 95% neither going out nor \
+                         dropped within 5s"
                     .to_owned(),
             },
             Self::Failed {
@@ -754,8 +778,16 @@ pub struct ResumeRestoredPayload {
     pub nozzle: HeaterReadiness,
     /// The chamber as the print moved on, against its standing target.
     pub chamber: HeaterReadiness,
-    /// What was put back, what did not reach the printer and what was not at
-    /// its target, in one line for a person.
+    /// When the nozzle was first read ready after the resume, by the rule the
+    /// check before a resume uses; absent when it was not read ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_ready_at: Option<Timestamp>,
+    /// When the print counted as moving after the resume; absent when it was
+    /// never seen to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_on_at: Option<Timestamp>,
+    /// What was put back, what was not seen reaching the printer and what was
+    /// not at its target, in one line for a person.
     pub message: String,
 }
 
@@ -774,6 +806,8 @@ impl Sample for ResumeRestoredPayload {
                 ready: true,
             },
             chamber: HeaterReadiness::sample_full(),
+            nozzle_ready_at: Some(Timestamp::sample_full()),
+            moved_on_at: Some(Timestamp::sample_full()),
             message: "Put back after the resume: the nozzle at 240 C (the speed rule; PETG at \
                       60% speed prints 10 C cooler than the file's 250 C) and the flow at 95% \
                       (a person's). As the print moved on, neither the nozzle nor the chamber \
@@ -796,6 +830,8 @@ impl Sample for ResumeRestoredPayload {
                 target_c: None,
                 ready: true,
             },
+            nozzle_ready_at: None,
+            moved_on_at: None,
             message: "Nothing was put back after the resume: nothing had been sent through \
                       OctoPrint to put back."
                 .to_owned(),
@@ -952,26 +988,25 @@ fn listed(clauses: &[String]) -> String {
     }
 }
 
-/// What one send's answer becomes as an outcome.
-fn outcome_of(result: Result<(), PrinterError>, chamber_target: bool) -> RestoreOutcome {
-    match result {
-        Ok(()) => RestoreOutcome::Sent,
-        Err(PrinterError::NotSent { detail }) => RestoreOutcome::Dropped { reason: detail },
-        // `OctoPrint` refuses a chamber target outright while its printer
-        // profile says the printer has no heated chamber, which is it not
-        // passing the target on.
-        Err(
-            PrinterError::StateConflict { detail }
-            | PrinterError::Refused {
-                status: 409,
-                detail,
-            },
-        ) if chamber_target => RestoreOutcome::Dropped {
-            reason: format!("OctoPrint did not send the chamber target: {detail}"),
-        },
-        Err(error) => RestoreOutcome::Failed {
+/// What was seen of one send, as an outcome.
+fn outcome_of(shown: Shown) -> RestoreOutcome {
+    match shown {
+        Shown::Sent => RestoreOutcome::Sent,
+        Shown::Dropped(reason) => RestoreOutcome::Dropped { reason },
+        Shown::NotSeen(reason) => RestoreOutcome::NotSeen { reason },
+        Shown::Refused(error) => RestoreOutcome::Failed {
             reason: error.to_string(),
         },
+    }
+}
+
+/// The nozzle target a resumed print starts again with: the lower of the one it
+/// `stopped` at and the one `put` back, or whichever is known, or else the one
+/// the `printer` holds now.
+fn target_after(stopped: Option<f64>, put: Option<f64>, printer: Option<f64>) -> Option<f64> {
+    match (stopped, put) {
+        (Some(stopped), Some(put)) => Some(stopped.min(put)),
+        (stopped, put) => stopped.or(put).or(printer.filter(|target| *target > 0.0)),
     }
 }
 
@@ -1386,14 +1421,7 @@ impl Supervisor {
             .and_then(|stop| stop.nozzle_target_c)
             .or_else(|| self.stopped_target(print_id))
             .filter(|target| *target > 0.0);
-        let nozzle_target = match (stopped_at, plan.nozzle_c()) {
-            (Some(stopped), Some(put)) => Some(stopped.min(put)),
-            (stopped, put) => stopped.or(put).or_else(|| {
-                printer_target
-                    .filter(|target| *target > 0.0)
-                    .filter(|_| !heater_off)
-            }),
-        };
+        let nozzle_target = target_after(stopped_at, plan.nozzle_c(), printer_target);
         let at_screen = stop.is_some_and(|stop| stop.holder == PrinterStopHolder::PrinterScreen);
         let firmware_holds = self.firmware_pause_answered(print_id)
             && self
@@ -1637,9 +1665,9 @@ impl Supervisor {
     }
 
     /// Note one read of a print's job against the putting back it is owed:
-    /// the nozzle target its stop began with, and — once it is printing again
-    /// and has moved on past where it stood, with no printer stop open — that
-    /// the putting back may run.
+    /// the nozzle target its stop began with, the nozzle once it is ready, and
+    /// — once the print counts as moving, with no printer stop open — that the
+    /// putting back may run.
     pub(crate) async fn follow_put_back(
         &self,
         print: &crate::records::PrintRecord,
@@ -1652,12 +1680,44 @@ impl Supervisor {
                 self.note_stopped_target(print.id, target);
             }
         }
-        if self.owed_put_back(print.id).is_none() {
+        let Some(owed) = self.owed_put_back(print.id) else {
             return;
+        };
+        if owed.nozzle_ready_at.is_none() {
+            self.follow_nozzle_ready(print.id).await;
         }
         let printing = job.state == PrinterState::Printing && job.pause_transition.is_none();
-        if printing && !self.printer_stop_open(print.id) && self.resume_moved(print, job) {
-            self.put_back_ready(print.id);
+        if printing
+            && !self.printer_stop_open(print.id)
+            && let Some(moved_on_at) = self.resume_moved(print, job)
+        {
+            self.may_put_back(print.id, moved_on_at);
+        }
+    }
+
+    /// Read a resumed print's nozzle, and note when it is first ready by the
+    /// rule the check before a resume uses.
+    async fn follow_nozzle_ready(&self, print_id: PrintId) {
+        let Ok(snapshot) = self.read_snapshot().await else {
+            return;
+        };
+        let at = self.clock().now();
+        let (actual_c, printer_target) = tool_zero(Some(&snapshot));
+        if actual_c.is_none() {
+            return;
+        }
+        let lapsed = self.lapsed_of(print_id);
+        let ending = self.ending_of(print_id, &lapsed);
+        let plan = self
+            .restore_plan(print_id, &ending, &lapsed, Some(&snapshot))
+            .await;
+        let target = target_after(
+            self.stopped_target(print_id),
+            plan.nozzle_c(),
+            printer_target,
+        );
+        if nozzle_ready(actual_c, target) {
+            self.note_nozzle_ready(print_id, at);
         }
     }
 
@@ -1669,9 +1729,9 @@ impl Supervisor {
         for (print_id, payload) in self.take_unwritten() {
             self.write_restored(print_id, payload).await;
         }
-        for (print_id, owed) in self.take_ready_put_backs() {
-            if self.put_back(print_id, owed).await.is_err() {
-                self.owe_again(print_id, owed);
+        for (print_id, owed, moved_on_at) in self.begin_ready_put_backs() {
+            if self.put_back(print_id, owed, moved_on_at).await.is_err() {
+                self.owe_again(print_id, owed.resumed_event_id);
             }
         }
     }
@@ -1681,37 +1741,40 @@ impl Supervisor {
         clippy::too_many_lines,
         reason = "one putting back: what stands, sent in order, settled and written down"
     )]
-    async fn put_back(&self, print_id: PrintId, owed: Owed) -> Result<(), CoreError> {
-        let Some(print) = self.stores().prints.print(print_id).await? else {
-            return Ok(());
-        };
-        if print.ended_at.is_some() {
+    async fn put_back(
+        &self,
+        print_id: PrintId,
+        owed: Owed,
+        moved_on_at: Timestamp,
+    ) -> Result<(), CoreError> {
+        let print = self.stores().prints.print(print_id).await?;
+        if print.is_none_or(|print| print.ended_at.is_some()) {
+            self.forget_standing(print_id);
             return Ok(());
         }
         let snapshot = self.read_snapshot().await.ok();
-        // The nozzle and the chamber as the print moved on.
+        // The nozzle as the print moved on.
         let (actual_c, printer_target) = tool_zero(snapshot.as_ref());
         let lapsed = self.lapsed_of(print_id);
         let ending = self.ending_of(print_id, &lapsed);
         let plan = self
             .restore_plan(print_id, &ending, &lapsed, snapshot.as_ref())
             .await;
-        let moved_target = match (self.stopped_target(print_id), plan.nozzle_c()) {
-            (Some(stopped), Some(put)) => Some(stopped.min(put)),
-            (stopped, put) => stopped
-                .or(put)
-                .or(printer_target.filter(|target| *target > 0.0)),
-        };
+        let moved_target = target_after(
+            self.stopped_target(print_id),
+            plan.nozzle_c(),
+            printer_target,
+        );
         let nozzle_at_move = HeaterReadiness {
             actual_c,
             target_c: moved_target,
             ready: nozzle_ready(actual_c, moved_target),
         };
+        if actual_c.is_some() && nozzle_at_move.ready {
+            self.note_nozzle_ready(print_id, self.clock().now());
+        }
         let (facts, _, _) = self.chamber_facts(print_id);
-        let chamber_at_move = chamber_readiness(
-            facts.as_ref().and_then(|facts| facts.actual_c),
-            facts.as_ref().and_then(|facts| facts.target_c),
-        );
+        let chamber_target_c = facts.as_ref().and_then(|facts| facts.target_c);
         // What ran out while the print stood still ends now: what it
         // replaced stands again.
         let replaced: Vec<(Setting, f64)> = [Setting::Speed, Setting::Flow]
@@ -1746,7 +1809,13 @@ impl Supervisor {
                 }
                 send => {
                     let outcome = self.send_put_back(print_id, send).await;
-                    if let (PutBack::Nozzle(to_c), Some(reason)) = (send, outcome.reason()) {
+                    // A target not seen going out may have: the speed still
+                    // waits for the nozzle to read hot.
+                    if let (
+                        PutBack::Nozzle(to_c),
+                        RestoreOutcome::Dropped { reason } | RestoreOutcome::Failed { reason },
+                    ) = (send, &outcome)
+                    {
                         nozzle_failed = Some(format!(
                             "the nozzle target of {} did not reach the printer ({reason})",
                             degrees(to_c)
@@ -1762,34 +1831,33 @@ impl Supervisor {
                 note: step.item.note.clone(),
             });
         }
+        // The chamber as the print moved on: its first reading since.
+        let chamber_at_move =
+            chamber_readiness(self.chamber_after_resume().await, chamber_target_c);
+        let nozzle_ready_at = match self.owed_put_back(print_id) {
+            Some(now) if now.resumed_event_id == owed.resumed_event_id => now.nozzle_ready_at,
+            _ => owed.nozzle_ready_at,
+        };
         // The bounded changes it ended are settled by what became of their
         // settings; the rest are ended as any expiry ends them, now the print
-        // has moved.
-        let taken = self.take_lapsed(print_id);
-        for intervention in taken {
-            if ending.contains(&intervention.id) {
-                let setting = match intervention.adjustable {
-                    Adjustable::ChamberFan => Some(RestoredSetting::ChamberFans),
-                    Adjustable::Feedrate => Some(RestoredSetting::Speed),
-                    Adjustable::Flowrate => Some(RestoredSetting::Flow),
-                    Adjustable::ToolTarget { tool: 0 } => Some(RestoredSetting::Nozzle),
-                    _ => None,
-                };
-                let outcome = match items
-                    .iter()
-                    .find(|item| Some(item.restored.setting()) == setting)
-                {
-                    Some(item) => match item.outcome.reason() {
-                        None => InterventionOutcome::Restored,
-                        Some(reason) => InterventionOutcome::RestoreFailed {
-                            reason: reason.to_owned(),
-                        },
-                    },
-                    None => InterventionOutcome::RestoreUnavailable,
-                };
-                let _ = self.settle_expired(&intervention, outcome).await;
-            } else {
-                let _ = self.expire_intervention(&intervention).await;
+        // has moved. One that runs out meanwhile is ended by the next round.
+        loop {
+            let taken = self.end_put_back(
+                print_id,
+                owed.resumed_event_id,
+                &ending,
+                self.stopped_or_waiting(print_id),
+            );
+            if taken.is_empty() {
+                break;
+            }
+            for intervention in taken {
+                if ending.contains(&intervention.id) {
+                    let outcome = settled_by(&items, intervention.adjustable);
+                    let _ = self.settle_expired(&intervention, outcome).await;
+                } else {
+                    let _ = self.expire_intervention(&intervention).await;
+                }
             }
         }
         let message = restored_message(
@@ -1804,9 +1872,13 @@ impl Supervisor {
             items,
             nozzle: nozzle_at_move,
             chamber: chamber_at_move,
+            nozzle_ready_at,
+            moved_on_at: Some(moved_on_at),
             message,
         };
-        self.forget_stopped_target(print_id);
+        if !self.stopped_or_waiting(print_id) {
+            self.forget_stopped_target(print_id);
+        }
         self.write_restored(print_id, payload).await;
         Ok(())
     }
@@ -1825,21 +1897,44 @@ impl Supervisor {
     /// Send one item a putting back makes, through the one chokepoint, and
     /// answer what became of it.
     async fn send_put_back(&self, print_id: PrintId, send: PutBack) -> RestoreOutcome {
-        let chamber_target = matches!(send, PutBack::ChamberTarget(_));
-        let answered = match self
+        let shown = match self
             .issue_decided_action(Decided::PutBack { print_id, send })
             .await
         {
-            Ok(IssuedAs::PutBack(answered)) => answered,
-            Ok(_) => Err(PrinterError::Malformed {
+            Ok(IssuedAs::PutBack(shown)) => shown,
+            Ok(_) => Shown::Refused(PrinterError::Malformed {
                 detail: "the putting back was answered as another request".to_owned(),
             }),
-            Err(error) => Err(PrinterError::Malformed {
+            Err(error) => Shown::Refused(PrinterError::Malformed {
                 detail: error.to_string(),
             }),
         };
-        outcome_of(answered, chamber_target)
+        outcome_of(shown)
     }
+}
+
+/// How a bounded change a putting back ended is settled: by what became of the
+/// setting put back for it.
+fn settled_by(items: &[RestoredItem], adjustable: Adjustable) -> InterventionOutcome {
+    let setting = match adjustable {
+        Adjustable::ChamberFan => Some(RestoredSetting::ChamberFans),
+        Adjustable::Feedrate => Some(RestoredSetting::Speed),
+        Adjustable::Flowrate => Some(RestoredSetting::Flow),
+        Adjustable::ToolTarget { tool: 0 } => Some(RestoredSetting::Nozzle),
+        _ => None,
+    };
+    items
+        .iter()
+        .find(|item| Some(item.restored.setting()) == setting)
+        .map_or(InterventionOutcome::RestoreUnavailable, |item| {
+            item.outcome
+                .reason()
+                .map_or(InterventionOutcome::Restored, |reason| {
+                    InterventionOutcome::RestoreFailed {
+                        reason: reason.to_owned(),
+                    }
+                })
+        })
 }
 
 /// A message that starts with clearing the heater message, when the heater is
@@ -1903,7 +1998,7 @@ fn restored_message(
              put back."
                 .to_owned()
         } else {
-            "Nothing put back after the resume reached the printer.".to_owned()
+            "Nothing put back after the resume was seen going out to the printer.".to_owned()
         }
     } else {
         format!("Put back after the resume: {}.", listed(&sent))
@@ -1918,28 +2013,39 @@ fn restored_message(
             continue;
         };
         let what = match item.outcome {
-            RestoreOutcome::Dropped { .. } => "was dropped",
-            _ => "failed",
+            RestoreOutcome::Dropped { .. } => "was dropped and did not reach the printer",
+            RestoreOutcome::NotSeen { .. } => {
+                "was given to OctoPrint but not seen going out, so check it at the printer"
+            }
+            RestoreOutcome::Failed { .. } | RestoreOutcome::Sent => {
+                "failed and did not reach the printer"
+            }
         };
         let _ = write!(
             message,
-            " {} {what} and did not reach the printer: {}.",
+            " {} {what}: {}.",
             capitalised(&item_words(&as_planned(item))),
             reason.trim_end_matches('.')
         );
+        // The setting to turn on is named only where OctoPrint's own words
+        // said it was why.
         if item.restored.setting() == RestoredSetting::ChamberTarget {
-            let _ = write!(message, " {}", crate::chamber::resend_steps(print_id));
+            let _ = write!(
+                message,
+                " {}",
+                crate::chamber::resend_steps(print_id, Some(reason))
+            );
         }
     }
-    let reached = |setting: RestoredSetting| {
+    let seen_sent = |setting: RestoredSetting| {
         items
             .iter()
             .find(|item| item.restored.setting() == setting)
             .map(|item| item.outcome == RestoreOutcome::Sent)
     };
     if let (Some(speed), Some(nozzle_sent)) = (
-        reached(RestoredSetting::Speed),
-        reached(RestoredSetting::Nozzle),
+        seen_sent(RestoredSetting::Speed),
+        seen_sent(RestoredSetting::Nozzle),
     ) && speed != nozzle_sent
     {
         message.push_str(" So the speed and the nozzle may not match.");

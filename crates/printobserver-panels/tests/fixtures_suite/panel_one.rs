@@ -392,7 +392,8 @@ fn the_turns_lines_say_the_layer_its_colour_its_change_and_its_progress() {
         "layer 1/3, Z 0.20 mm, expect #000000",
         "colour change 1 next: layer 2, Z 0.40 mm, to #FFFFFF",
         "bold: wall, sparse, solid, top solid, bridge, support, overhang",
-        "to print, grey: sparse; bridge just laid, overhang just laid: not judged by look yet",
+        "to print, grey: sparse; bridge just laid, overhang just laid: not judged by look yet, \
+         nor wall or infill edges touching it",
         "no head mark",
         "colours, sent: red wall, blue sparse infill, yellow solid infill, \
          orange top solid, magenta bridge, cyan support, green overhang; \
@@ -451,6 +452,10 @@ fn the_turns_lines_say_a_bridge_still_to_print_is_not_laid_yet() {
     assert!(
         !text.contains("just laid"),
         "nothing is just laid in {text:?}"
+    );
+    assert!(
+        !text.contains("edges touching it"),
+        "no edge is excused by a bridge not laid in {text:?}"
     );
 }
 

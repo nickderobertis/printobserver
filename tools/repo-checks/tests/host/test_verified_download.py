@@ -16,6 +16,7 @@ installer really holds so that nothing but the address decides the outcome.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import os
 import platform
@@ -38,9 +39,17 @@ from repo_checks.powershell_release import RELEASES as POWERSHELL_RELEASES
 from repo_checks.powershell_release import archive_for, install
 from repo_checks.release_plz_release import RELEASES as RELEASE_PLZ_RELEASES
 from repo_checks.shell import run
-from repo_checks.verified_download import InstallerError, download, member_of, permitted, unpack
+from repo_checks.verified_download import (
+    RETRY_WAITS,
+    InstallerError,
+    download,
+    member_of,
+    permitted,
+    unpack,
+    verified,
+)
 from standin_powershell import publish
-from standin_release import Release, serving
+from standin_release import DROPPED, Release, serving
 
 #: Each install verb with the release the committed toolchain holds it at, read
 #: off that toolchain so the refusal under test is the address's alone and a
@@ -50,6 +59,15 @@ from standin_release import Release, serving
 #: is answered about the address exactly as every other host is, and each verb
 #: is driven on every host.
 VERBS = tuple((held.verb, held.version) for held in held_by_verb())
+
+#: How many times a download that keeps failing transiently is asked for.
+ATTEMPTS = len(RETRY_WAITS) + 1
+
+
+@pytest.fixture(autouse=True)
+def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every retry and shorten only the wait before it, so a suite waits out none."""
+    monkeypatch.setattr("repo_checks.verified_download.RETRY_WAITS", (0.01,) * len(RETRY_WAITS))
 
 
 #: Addresses no installer fetches, each for its own reason: a host that is not
@@ -298,7 +316,9 @@ def test_a_release_redirecting_to_tls_is_followed_to_the_address_it_names() -> N
         listener.settimeout(DOWNLOAD_WAIT)
 
         def accept_one() -> None:
-            with contextlib.suppress(TimeoutError), listener.accept()[0]:
+            # Closed after one connection, so a retry is refused rather than
+            # left waiting on a handshake nothing will answer.
+            with contextlib.suppress(TimeoutError), listener, listener.accept()[0]:
                 reached.set()
 
         accepting = threading.Thread(target=accept_one, daemon=True)
@@ -313,6 +333,92 @@ def test_a_release_redirecting_to_tls_is_followed_to_the_address_it_names() -> N
     truth(reached.is_set(), describing="the TLS address the redirect named, reached")
     contains(str(raised.value), "could not be downloaded")
     absent(str(raised.value), "not an address this installer follows")
+
+
+def _fetch(base: str, payload: bytes) -> bytes:
+    """The stand-in's archive, held to the digest of `payload`."""
+    return verified(
+        f"{base}/v1/archive.tar.gz",
+        name="archive.tar.gz",
+        expected=hashlib.sha256(payload).hexdigest(),
+        source="this suite",
+    )
+
+
+@pytest.mark.parametrize("failure", [503, DROPPED], ids=["503", "dropped"])
+def test_a_download_that_fails_transiently_is_asked_for_again(
+    failure: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A forge that recovers in time serves the verified bytes, and each retry is said."""
+    release = Release(files={"archive.tar.gz": b"an archive"})
+    release.failures["archive.tar.gz"] = [failure] * (ATTEMPTS - 1)
+    with serving("/v1/", release) as base:
+        equal(_fetch(base, b"an archive"), b"an archive")
+
+    equal(release.asked, ["/v1/archive.tar.gz"] * ATTEMPTS)
+    equal(capsys.readouterr().err.count("trying again in"), ATTEMPTS - 1)
+
+
+def test_a_forge_that_stays_unavailable_is_refused_after_a_bounded_number_of_attempts() -> None:
+    """A persistent 503 is refused naming the address and the answer, not asked for ever."""
+    release = Release(files={"archive.tar.gz": b"an archive"})
+    release.failures["archive.tar.gz"] = [503] * (ATTEMPTS * 2)
+    with serving("/v1/", release) as base, pytest.raises(InstallerError) as raised:
+        _fetch(base, b"an archive")
+
+    contains(str(raised.value), "/v1/archive.tar.gz could not be downloaded: HTTP Error 503")
+    equal(release.asked, ["/v1/archive.tar.gz"] * ATTEMPTS)
+
+
+@pytest.mark.parametrize("status", [403, 404, 429])
+def test_an_answer_about_the_address_is_refused_at_once(status: int) -> None:
+    """A 4xx is not asked again, even where the next answer would have been the file."""
+    release = Release(files={"archive.tar.gz": b"an archive"})
+    release.failures["archive.tar.gz"] = [status]
+    with serving("/v1/", release) as base, pytest.raises(InstallerError) as raised:
+        _fetch(base, b"an archive")
+
+    contains(str(raised.value), f"HTTP Error {status}")
+    equal(release.asked, ["/v1/archive.tar.gz"])
+
+
+def test_a_certificate_nothing_vouches_for_is_refused_at_once(
+    local_tls: ssl.SSLContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A certificate that does not verify is no passing trouble, so it is met once."""
+    monkeypatch.delenv("SSL_CERT_FILE")
+    release = Release()
+    with (
+        serving("/v1/", release) as base,
+        serving("/v1/", Release(), tls=local_tls) as secure,
+        pytest.raises(InstallerError) as raised,
+    ):
+        release.redirects["archive.tar.gz"] = f"{secure}/v1/archive.tar.gz"
+        _fetch(base, b"an archive")
+
+    contains(str(raised.value), "CERTIFICATE_VERIFY_FAILED")
+    equal(release.asked, ["/v1/archive.tar.gz"])
+
+
+def test_an_address_no_request_can_be_written_for_is_refused_at_once(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """An address carrying a space is refused by the client, and is not tried again."""
+    with serving("/v1/", Release()) as base, pytest.raises(InstallerError) as raised:
+        download(f"{base}/v1/an archive.tar.gz")
+
+    contains(str(raised.value), "could not be downloaded")
+    absent(capsys.readouterr().err, "trying again")
+
+
+def test_bytes_that_do_not_hash_to_the_digest_are_refused_at_once() -> None:
+    """A mismatch is refused off the one download that carried it."""
+    release = Release(files={"archive.tar.gz": b"other bytes"})
+    with serving("/v1/", release) as base, pytest.raises(InstallerError) as raised:
+        _fetch(base, b"an archive")
+
+    contains(str(raised.value), "nothing was installed")
+    equal(release.asked, ["/v1/archive.tar.gz"])
 
 
 @pytest.fixture

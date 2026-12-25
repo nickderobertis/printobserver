@@ -94,12 +94,12 @@
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` did not pass it on.",
+          "description": "`OctoPrint`'s terminal showed it dropping the command.",
           "properties": {
             "dropped": {
               "properties": {
                 "reason": {
-                  "description": "Why, as far as `OctoPrint` said.",
+                  "description": "Why, as `OctoPrint` said it.",
                   "type": "string"
                 }
               },
@@ -116,7 +116,29 @@
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "description": "`OctoPrint` took the command, and its terminal showed it neither going\nout nor dropped, or could not be read: whether it reached the printer\nis not known.",
+          "properties": {
+            "not_seen": {
+              "properties": {
+                "reason": {
+                  "description": "Why nothing was seen of it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it, or did not answer.",
           "properties": {
             "failed": {
               "properties": {
@@ -374,6 +396,12 @@
           "type": "string"
         }
       ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -392,12 +420,34 @@
       "type": "array"
     },
     "message": {
-      "description": "What was put back, what did not reach the printer and what was not at\nits target, in one line for a person.",
+      "description": "What was put back, what was not seen reaching the printer and what was\nnot at its target, in one line for a person.",
       "type": "string"
+    },
+    "moved_on_at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the print counted as moving after the resume; absent when it was\nnever seen to."
     },
     "nozzle": {
       "$ref": "#/$defs/HeaterReadiness",
       "description": "The nozzle as the print moved on, against the target it started again\nwith."
+    },
+    "nozzle_ready_at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the nozzle was first read ready after the resume, by the rule the\ncheck before a resume uses; absent when it was not read ready."
     },
     "resumed_event_id": {
       "$ref": "#/$defs/EventId",

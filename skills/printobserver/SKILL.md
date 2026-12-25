@@ -53,7 +53,7 @@ moved since 3: off its walls. What head or gantry covers, or too thin, is hidden
 A whole frame is no defect, nor a bed lowered at a stop or pause; only facts say the camera moved; then say so.
 - **The plan** sets shape and place, not quality; the frame shows layers below: a brim, skirt, support,
 bridge or overhang listed is designed; supports, bridges, infill: open plastic grids or ribs;
-an unlaid or just-laid bridge or overhang isn't judged yet.
+an unlaid or just-laid bridge, overhang or edge by it isn't judged yet.
 - **Position:** judge growth only against the frame the plan's rise names, none if none, never by Z or apparent
 height: a part has risen only where its top edge plainly sits higher against the sheet's
 marks than then. Lines are drawn at this layer's

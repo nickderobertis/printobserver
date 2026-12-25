@@ -1808,9 +1808,10 @@ export interface LastResume {
   /** How long ago, in whole seconds. */
   ago_s: number;
   /**
-   * Whether the job's file position has advanced past where it stood as
-   * the print was resumed: the print running on, and nothing about where a
-   * part is. Until it has, the print has not caught up: the file position,
+   * Whether the print counts as moving since it was resumed: the printer
+   * said it carried on, or the job's file position advanced as far as shows
+   * it. That is the print running on, and nothing about where a part is.
+   * Until it has, the print has not caught up: the file position,
    * the layer and the frame may all still be from before.
    */
   file_position_advanced: boolean;
@@ -2620,6 +2621,37 @@ export type PrintId = string;
 export type PrintOutcome = "completed" | "cancelled" | "failed" | "interrupted";
 
 /**
+ * A print paused with no pause asked for through printobserver. Recorded
+ * once
+ * for each such pause; a planned filament change and a stop the printer is
+ * known to have made itself, for a stall or for filament, keep their own
+ * events
+ * and are never one of these. A pause the printer asks its host for is one
+ * of
+ * these beside its `printer_stop_reached`, because the printer sends the
+ * same
+ * line whether somebody paused it at its screen or it paused by itself.
+ */
+export interface PrintPausedPayload {
+  /**
+   * What paused the print, and where when that is known, in one plain
+   * sentence for a person.
+   */
+  message: string;
+  /**
+   * Who paused it, by the rule a resume's `resumed_by` is given by: any
+   * pause printobserver did not make itself is the operator's.
+   */
+  paused_by: ResumedBy;
+  /**
+   * Where it was paused: `printer` when the printer asked its host to
+   * pause, `octoprint` when the printer's terminal was read throughout and
+   * showed it asking for none, and `unknown` when nothing shows where.
+   */
+  route: ResumeRoute;
+}
+
+/**
  * One print, and the record supervision keys from.
  *
  * The provider's own print id is carried beside this record's identifier
@@ -3244,6 +3276,7 @@ export interface Reported {
 export type RestoreOutcome =
   | "sent"
   | { dropped: { reason: string } }
+  | { not_seen: { reason: string } }
   | { failed: { reason: string } };
 
 /** A temperature put back, in degrees Celsius. */
@@ -3351,15 +3384,25 @@ export interface ResumeRestoredPayload {
   /** Each item put back, in the order it was sent. */
   items: Array<RestoredItem>;
   /**
-   * What was put back, what did not reach the printer and what was not at
-   * its target, in one line for a person.
+   * What was put back, what was not seen reaching the printer and what was
+   * not at its target, in one line for a person.
    */
   message: string;
+  /**
+   * When the print counted as moving after the resume; absent when it was
+   * never seen to.
+   */
+  moved_on_at?: Timestamp | null;
   /**
    * The nozzle as the print moved on, against the target it started again
    * with.
    */
   nozzle: HeaterReadiness;
+  /**
+   * When the nozzle was first read ready after the resume, by the rule the
+   * check before a resume uses; absent when it was not read ready.
+   */
+  nozzle_ready_at?: Timestamp | null;
   /** The resume's `print_resumed`. */
   resumed_event_id: EventId;
 }
@@ -4087,6 +4130,7 @@ export interface EventPayloads {
   port_failure: PortFailurePayload;
   preflight_checked: PreflightCheckedPayload;
   print_ended: PrintEndedPayload;
+  print_paused: PrintPausedPayload;
   print_resumed: PrintResumedPayload;
   print_started: PrintStartedPayload;
   print_untracked: PrintUntrackedPayload;
@@ -4149,6 +4193,7 @@ export const EVENT_KINDS = [
   "port_failure",
   "preflight_checked",
   "print_ended",
+  "print_paused",
   "print_resumed",
   "print_started",
   "print_untracked",
@@ -10116,6 +10161,35 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "interrupted"
   ]
  },
+ "PrintPausedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "paused_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "route": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeRoute"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrintRecord": {
   "struct": {
    "fields": {
@@ -11983,6 +12057,19 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": false
     },
+    "not_seen": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "sent": {
      "fields": {},
      "payload": null,
@@ -12397,11 +12484,29 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       "scalar": "string"
      }
     },
+    "moved_on_at": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Timestamp"
+      }
+     }
+    },
     "nozzle": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "HeaterReadiness"
+     }
+    },
+    "nozzle_ready_at": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Timestamp"
+      }
      }
     },
     "resumed_event_id": {

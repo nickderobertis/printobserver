@@ -1516,7 +1516,15 @@ async fn stored(world: &Composed, print_id: PrintId) -> Value {
         print.remove("job_print_time_s");
         print.remove("job_started_at");
     }
-    let (_, events) = world.get(&world.operation_url("history", print_id)).await;
+    // The whole history: by the end this print has more events than one default
+    // read answers, and a new one would push the oldest off it.
+    let (_, events) = world
+        .get(&format!(
+            "{}?limit={}",
+            world.operation_url("history", print_id),
+            printobserver_core::store::MAX_HISTORY_LIMIT
+        ))
+        .await;
     let (_, manifest) = world
         .get(&world.operation_url("manifest_get", print_id))
         .await;

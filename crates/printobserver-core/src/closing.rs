@@ -140,6 +140,7 @@ impl Supervisor {
         reason: &str,
     ) -> Result<(), CoreError> {
         let closing = closing_reason(reason);
+        self.record_outside_pause(print_id, true).await?;
         self.forget_detector_pause(print_id);
         self.forget_pauses(print_id);
         self.forget_standing(print_id);
