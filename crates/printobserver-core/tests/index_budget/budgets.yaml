@@ -10,8 +10,9 @@ budgets:
       both settings named as at odds with the plan), every field of the
       chamber (its reading, its standing target, whether the printer received
       that target and its fan mode) and of the heatbreak (its reading and its
-      target), the standing heat warning's cause, and — once each is in the
-      facts — the bed's height and the camera's verdict — counted as the
+      target), the standing heat warning's cause, the bed's height, the
+      camera's verdict, a setting the operator holds and a reading of the
+      chamber's three fans, one of them not turning — counted as the
       turn's own prompt carries them: compact JSON, rendered by the one
       function that fills the prompt (`printobserver_types::shown`, after
       `turn_facts`), plus the turn prompt template's bytes beyond its bytes at
@@ -28,14 +29,16 @@ budgets:
       extrusion types of the generated long plate (8 types, 16 labelled
       objects, flow and fan set), with every chamber and heatbreak field
       written, a chamber target that never reached the printer and its
-      warning standing. Basis: arithmetic — 0.385 tokens a byte is a real
+      warning standing. Two facts the prompt would state twice are left out
+      of it, and so are not counted: how many objects the plan lists, and the
+      bed's expected height where it is the layer's own. Basis: arithmetic — 0.385 tokens a byte is a real
       measurement, +127 input tokens per check for +330 B (median of 2 real
       `claude-code` turns per variant, claude-opus-5-5, cache included);
       counted as the labelled lines the same plan facts were 396 tokens
-      (1,029 B) and as the prompt carries them 273 (709 B), and the chamber,
-      heatbreak and warning fields add about 62 tokens and the bed's height
-      and camera's verdict about 33, about 368 of 400 once both are in. The
-      threshold, 400, is unchanged. Read from the telemetry the
+      (1,029 B) and as the prompt carries them 265 (689 B), the chamber,
+      heatbreak and warning fields add about 57 tokens, the bed's height and
+      camera's verdict about 22, and the held setting and the fan reading
+      about 45: 398.5 of 400. The threshold, 400, is unchanged. Read from the telemetry the
       `printobserver-core-index-budget:test` journey records; the command
       changes to the repository root first, because onebudgetspec runs it in
       this file's directory.
