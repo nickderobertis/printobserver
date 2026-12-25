@@ -7,7 +7,9 @@
 //! carried out in the turn, and not escalating, is refused in the same
 //! session, naming the finding — continue, watch and stop alike, each time.
 //! After the third refusal the turn ends, its answer made an escalation by the
-//! server, which is how an escalation reaches a person.
+//! server, which is how an escalation reaches a person. A part measured as
+//! moved that no second frame confirmed is the picture's to decide, and no
+//! answer is refused for it.
 //!
 //! Each journey drives a real turn through the real `OneHarness`, its provider
 //! process the deterministic responder, and an issuer standing in for the
@@ -19,11 +21,11 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use printobserver_oneharness::{
-    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, finding_refusal,
+    FINDING_REFUSALS, MEASURED_HEADING, SERVER_ESCALATED, UNCONFIRMED_HEADING, finding_refusal,
 };
 use printobserver_supervisor_api::{
-    MeasuredFinding, MeasuredFindingKind, SupervisorPort, TurnAccess, TurnOutcome, TurnPass,
-    TurnSession,
+    MeasuredFinding, MeasuredFindingKind, NOT_CONFIRMED, SupervisorPort, TurnAccess, TurnOutcome,
+    TurnPass, TurnSession,
 };
 use printobserver_types::{EventBody, PrintId, PrinterState, Timestamp};
 
@@ -426,4 +428,35 @@ fn the_finding_comes_first_apart_from_the_image_line() {
         !prompt.contains(MEASURED_HEADING) && !prompt.contains("measured_finding"),
         "a turn with no finding is told something of one:\n{prompt}"
     );
+}
+
+/// A finding no second frame confirmed comes first too, under a heading leaving
+/// it to the picture, and whatever the agent then answers is taken.
+#[test]
+fn an_unconfirmed_finding_is_left_to_the_picture() {
+    let found = MeasuredFinding {
+        says: format!("{NOT_CONFIRMED}: look at the picture again and judge it"),
+        ..finding(MeasuredFindingKind::PartMoved)
+    };
+    for disposition in ["continue", "watch"] {
+        let said = answer("the part is in its place", disposition, false);
+        let turned = one_turn(
+            &format!("unconfirmed-{disposition}"),
+            Some(&found),
+            PrinterState::Printing,
+            &[&said, &said],
+            Stop::NotAsked,
+        );
+        assert_eq!(turned.prompts.len(), 1, "{disposition} is refused");
+        assert!(!turned.outcome.assessment.escalating);
+        let prompt = &turned.prompts[0];
+        let section = format!(
+            "{UNCONFIRMED_HEADING}\n\n{}: {}.\n",
+            found.kind.name(),
+            found.says
+        );
+        let finding_at = prompt.find(&section).expect("the finding is handed");
+        assert!(finding_at < prompt.find("## The event").expect("the event"));
+        assert!(!prompt.contains(MEASURED_HEADING), "{prompt}");
+    }
 }

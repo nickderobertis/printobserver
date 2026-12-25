@@ -9,6 +9,10 @@
 //! it, so a constant that moves without its documents fails this rather than
 //! leaving the agent working to a number the program no longer keeps.
 //!
+//! So is what the intervention policy says of the second frame a moved part is
+//! held to: how long it is waited for, the shares that clear the finding and
+//! leave it open, and the words an unconfirmed one is handed under.
+//!
 //! The architecture reference's inventory of the event kinds and the crate
 //! declaring each is held to the checked-in schemas, whose `x-event-kind`
 //! markers are written from each payload's own `KIND` and gated against the
@@ -22,9 +26,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use printobserver_core::{DEFAULT_DETECTOR_RESUME_GRACE, MAX_LOOK_WAIT_S};
+use printobserver_core::{DEFAULT_DETECTOR_RESUME_GRACE, MAX_LOOK_WAIT_S, second_frame};
 use printobserver_obico::HANDLED_OVERWRITE;
+use printobserver_oneharness::UNCONFIRMED_HEADING;
+use printobserver_panels::place::{IN_PLACE_SHARE, MOVED_SHARE};
 use printobserver_server::DEFAULT_OBSERVATION_INTERVAL_S;
+use printobserver_supervisor_api::NOT_CONFIRMED;
 
 /// One document of the skill, its whitespace folded so that a passage reads
 /// the same wherever it wraps.
@@ -49,6 +56,25 @@ fn spoken(seconds: u64) -> &'static str {
             "the skill says {other} seconds in words: spell it here and rewrite the skill's \
              sentence to it"
         ),
+    }
+}
+
+/// What the policy says of the second frame a moved part is held to is what
+/// the server does with one.
+#[test]
+fn the_stated_second_frame_is_the_one_the_server_takes() {
+    let policy = document("reference/intervention-policy.md");
+    let wait = second_frame::AT_MOST.as_secs();
+    let (cleared, moved) = (IN_PLACE_SHARE * 100.0, MOVED_SHARE * 100.0);
+    let heading = UNCONFIRMED_HEADING.trim_start_matches("## ");
+    for passage in [
+        format!("waits up to {wait} seconds for the head to move on"),
+        format!("at most {cleared:.0}% of the part's walls reading as bare sheet"),
+        format!("between {cleared:.0}% and the {moved:.0}% that says moved"),
+        format!("under `{heading}`"),
+        format!("`{NOT_CONFIRMED}`"),
+    ] {
+        assert!(policy.contains(&passage), "the policy says: {passage}");
     }
 }
 

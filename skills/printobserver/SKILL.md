@@ -16,7 +16,7 @@ naming no print; "still clean" never skips it: [how](reference/common-operations
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look
 may wait up to 90 s; open each. A repeated capture time is no new frame, no defect.
-4. **Decide.** In the order below.
+4. **Decide.** In this order.
 5. **To act, ask for the change, then answer.** Brief reason; duration if temporary.
 Asking is acting, taken or refused: never look after it. Summary: each change, from what to
 what, why; when by layer, height or minutes ago, never clock time.
@@ -28,7 +28,7 @@ Name no configuration. Give an actor only where a command's usage asks who.
 ## Deciding
 
 Place first, every check: a part in view off its walls or place, or any finding
-measured, no other fact saying so: pause now, whatever was resumed.
+bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
 Flow or fan the facts call at odds, seen or not: flow one, fan full, now.
 Chamber the facts read over its target, seen or not: restore it, once, as item 2.
 
@@ -50,21 +50,23 @@ a position not yet advanced is no stall.
 - **Panels:** 1 the frame with this layer's plan, keyed in the note; dim grey: part under support;
 2 a close-up: any colour in it, red too, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part
 moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part.
-A whole frame is no defect, nor a bed lowered at a stop or pause; only the facts say the camera moved; then say so.
-- The plan sets shape and place, not quality; the frame shows layers below: a brim, skirt, support, bridge or overhang listed is designed; supports, bridges, infill: open plastic grids or ribs; an unlaid or just-laid bridge, overhang or edge by it isn't judged yet.
+A whole frame is no defect, nor a bed lowered at a stop or pause; only facts say the camera moved; then say so.
+- **The plan** sets shape and place, not quality; the frame shows layers below: a brim, skirt, support,
+bridge or overhang listed is designed; supports, bridges, infill: open plastic grids or ribs;
+an unlaid or just-laid bridge, overhang or edge by it isn't judged yet.
 - **Position:** judge growth only against the frame the plan's rise names, none if none, never by Z or apparent
 height: a part has risen only where its top edge plainly sits higher against the sheet's
 marks than then. Lines are drawn at this layer's
 height, atop a part printing to plan, clear of one stopped below it; a part
 drawn is not finished, nor debris. In view, risen less than the rise, likely, unsure or unclear
 is not printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm.
-Facts' X, Y are the bed's, not a frame's.
+Facts' X, Y are the bed's.
 
 ## Colour changes
 
 Compare new layers' colour in panel 2 to any panel 1 expects. The check after a planned
 change, `filament_change_planned_resumed`, names the colour from its layer up. Quote a planned change as the line names it, whole. The image line says whether colour is judged on this check, and what to do where not.
-Loose filament left from the change, off the part or a strand reaching its foot, is no
+Loose filament from the change, off the part or a strand reaching its foot, is no
 defect unless over its top, wound round the part or nozzle, or grown since a check after the change's own. Where judged, new layers plainly not the
 expected colour, no planned change under them, are a wrong spool or reload: a clear defect,
 never watched; pause now, naming spool and file.
@@ -82,7 +84,7 @@ smooth-pei, grey or dark; PLA on smooth only, PETG on textured only; nozzle and
 profile as named: one unnamed stops a start. Debris: a part, blob, anything
 raised, or a strand, any colour, even faint: a line with width and two edges, or a
 short oval; a pattern without them is texture. Not a hairline scratch, even curled, sheet
-lines, logo, pegs, holes, the connector, its cable, nor glare: lit sheet, where a
+lines, logo, pegs, holes, connector, cable, nor glare: lit sheet, where a
 part still shows an edge or shadow. Sheet the image line calls hidden stops a
 start; a corner out of frame, a rim thinner than a part there or under beam or head does not,
 nor excuses what's on it. Not starting, ask nothing; tell a person what stops it, where; start if told

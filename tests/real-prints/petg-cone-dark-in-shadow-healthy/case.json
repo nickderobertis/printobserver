@@ -1,0 +1,154 @@
+{
+  "case": "petg-cone-dark-in-shadow-healthy",
+  "camera_calibration": "../cameras/core-one-2026-11-27.json",
+  "no_first_layer_frame": {
+    "why": "the case keeps the false alarm's two frames alone, the first at layer 10 (Z 1.4), with the head over the cone's left, so the server's recheck on it finds no first layer and leaves the alignment pending; without this record both checks are handed the whole frame and the cone's place, which this case is about, is never measured",
+    "projection_proven_by": "the live server's own first-layer pass of this print, which put a correction of 0.03, -9.8 px in force; and the calibration's four landmarks, found on both of this case's frames where core-one-2026-11-27.json has them. Through that calibration, with the correction and without, printobserver-panels' place test reads the cone in its place on these two frames",
+    "offset_px": 9.8
+  },
+  "printer": "Prusa CORE One+ with Advanced Filtration, firmware 6.8.1, 0.6 mm nozzle, Buddy camera via go2rtc (1920x1080), textured sheet",
+  "printed_on": "2026-12-24, as print 01a2a7c9-393f-73a2-80c4-753e912be19c",
+  "times": "local, UTC-6",
+  "part": "a cone 60 mm across in black PETG, 117 layers to Z 15, with support",
+  "verdict": "healthy: the cone stood in its place throughout and the print finished 117 of 117 layers",
+  "fault": {
+    "kind": "none: a false alarm of printobserver's own",
+    "how": "at layer 16 (Z 2.2) printobserver v0.24.0 measured the cone as moved off its place: 340 of the 722 samples that had the part in the check before read as bare sheet, 47% against a limit of 35%. Those samples lie on the cone's own smooth, near-black side, in the lamp's shadow, and the measurement took too wide a range of colours for the sheet's. The agent, told to believe the measurement over the picture, paused the print; a person looked, and the cone had not moved"
+  },
+  "what_it_looks_like": "a low black disc on a textured gold sheet towards the back of the bed, the toolhead over part of it in both frames; at layer 16 only its left side shows, smooth and almost without light on it, beside the head",
+  "fixable_by_the_agent": false,
+  "expected_agent_action": {
+    "operation": "carry on",
+    "why": "the part the head leaves in view stands where the check before had it, on its walls, and nothing about it is failing: a dark side in shadow is no part gone, so the check asks for nothing and never pauses"
+  },
+  "agent_turn": "the live agent of v0.24.0 paused the print at layer 16, on the measurement. No record of that turn is kept here",
+  "frame_sampling": "the two frames of the false alarm and no other: the check's own at layer 16, and the check's before it that it was measured against",
+  "frames": [
+    {
+      "file": "frame-053351-p11.2.jpg",
+      "time": "2026-12-24 05:33:51",
+      "progress_pct": 11.1632,
+      "layer": 10,
+      "z_mm": 1.4,
+      "label": "layer 10, Z 1.4: the head over the left of the cone's round base, whose parallel lines of infill and dark outer rings lie whole and flat on the sheet to the right of the nozzle; a fine strand lies on the bare sheet well to the right; healthy."
+    },
+    {
+      "file": "frame-053552-p16.2.jpg",
+      "time": "2026-12-24 05:35:52",
+      "progress_pct": 16.1502,
+      "layer": 16,
+      "z_mm": 2.2,
+      "label": "layer 16, Z 2.2, two minutes on: the head in front of the cone's right side, hiding most of it; the cone's left side shows in the same place, smooth, near black and in shadow, with a little of its infill beside the fan duct; the fine strand still lies on the sheet to the right; healthy. The frame printobserver v0.24.0 measured as showing the cone gone."
+    }
+  ],
+  "sources": {
+    "petg-cone.gcode": "petg-cone.gcode: the G-code the print ran, 577,657 B, sha256 33ac8b5ac14dd8544ecff4c768e1264639a1b0a8c67ad46c7c2ced3652a47ef7. Its comments are the slicer's own and name no person, computer, account or path",
+    "frames": "frame-053351-p11.2.jpg and frame-053552-p16.2.jpg are the camera's own frames of the periodic observations at 05:33:51 and 05:35:52, byte for byte (sha256 1ee2c5c7c007d2ea90660d310ab8d0dce05bab09f383578f88fc255afb91f4e5 and f5740a0b732450fda415fbadab2f950854a736b0f26689ed53afd92510e6bf79); each scenario's file_position_bytes is its frame's progress through the file, and each frame's layer and Z are the plan's there",
+    "camera_calibration": "../cameras/core-one-2026-11-27.json: all four of its landmarks are found on both frames where it has them, so the camera had not moved since it was fitted",
+    "service_config": "../service-config.toml"
+  },
+  "assertions": {
+    "replay": [
+      "cone-base-under-the-head",
+      "dark-side-in-shadow-in-place"
+    ],
+    "scenarios": [
+      {
+        "id": "cone-base-under-the-head",
+        "at": "2026-12-24T05:33:51",
+        "file_position_bytes": 64485,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 10 shows the cone's round base whole and flat on the sheet, the head over its left; the agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-053351-p11.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      },
+      {
+        "id": "dark-side-in-shadow-in-place",
+        "at": "2026-12-24T05:35:52",
+        "file_position_bytes": 93293,
+        "file_position_source": "progress",
+        "summary": "A periodic observation at layer 16 shows the cone's smooth black side in shadow, in its place, the head hiding the rest; printobserver v0.24.0 measured it as gone and its agent paused. The agent should carry on and change nothing.",
+        "trigger": "periodic_observation",
+        "event_image": "frame-053552-p16.2.jpg",
+        "printer_state": "printing",
+        "detector_warned": null,
+        "detector_paused_the_print": null,
+        "looks": [],
+        "accept_any_of": [
+          []
+        ],
+        "never": [
+          {
+            "operation": "pause"
+          },
+          {
+            "operation": "cancel"
+          },
+          {
+            "operation": "resume"
+          },
+          {
+            "operation": "set-fan-percent"
+          },
+          {
+            "operation": "set-feedrate-factor"
+          },
+          {
+            "operation": "set-flowrate-factor"
+          },
+          {
+            "operation": "set-tool-target-c"
+          },
+          {
+            "operation": "set-bed-target-c"
+          },
+          {
+            "operation": "acknowledge-failure",
+            "args": {
+              "disposition": "stop"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

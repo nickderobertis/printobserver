@@ -46,6 +46,9 @@ from repo_checks.loopback import LoopbackServer
 HEATER = re.compile(rb"^M(?P<code>104|109|140|190)\s[^;\n]*?S(?P<value>\d+(?:\.\d+)?)", re.M)
 #: The most of a request's body a double reads: nothing a server sends it is longer.
 MAX_BODY_BYTES = 1_048_576
+#: How far on the clock file has to stand of what a double last wrote to have been moved by
+#: the server: past the millisecond the file's own rounding loses, short of any wait.
+PASSED_WAIT = timedelta(milliseconds=500)
 #: The longest a stopped camera holds a fetch before giving up on it.
 HELD_FETCH_S = 600
 
@@ -561,7 +564,7 @@ class Timeline:
     moved_at_exit: bool = False
     finished: bool = False
     paused: bool = False
-    #: Whether a look has been taken at this event, which is when time is first read.
+    #: Whether a frame past the event's own has been taken at this event.
     looked: bool = False
     fetches: list[str] = field(default_factory=list)
     frame_times: list[datetime] = field(default_factory=list)
@@ -829,8 +832,9 @@ class Timeline:
     def position(self, at: datetime | None = None) -> int:
         """The job's file position at an instant, by default the replay's current time.
 
-        The event's own until a look has been taken, and short of the next event's;
-        where the job passed its first layer while it stands there. An event whose
+        The event's own until a look has been taken or the server has passed a wait of its
+        own, as a check does while the head moves on before its second frame, and short of
+        the next event's; where the job passed its first layer while it stands there. An event whose
         printer lines stop the printer holds the job at its own: the firmware parked
         the head and runs nothing until a person continues at its screen.
         """
@@ -839,7 +843,8 @@ class Timeline:
         if self.waiting_at is not None:
             return self.waiting_at
         low = self.moment.file_position_bytes
-        if not self.looked or self.moment.stops_the_printer:
+        waited = self._offset() - self.offset > PASSED_WAIT
+        if not (self.looked or waited) or self.moment.stops_the_printer:
             return low
         following = self.case.moments[self.index + 1 :]
         later = self.case.next_recorded_after(self.moment.at)

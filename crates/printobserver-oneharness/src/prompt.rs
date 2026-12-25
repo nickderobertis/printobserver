@@ -32,6 +32,10 @@ pub const MEASURED_SLOT: &str = "{{measured}}";
 /// the matter rather than the eye.
 pub const MEASURED_HEADING: &str = "## Measured by the server: not for the eye to overrule";
 
+/// The heading a finding no second frame confirmed is written under: the
+/// picture decides that one.
+pub const UNCONFIRMED_HEADING: &str = "## Measured by the server, unconfirmed: judge the picture";
+
 /// Every slot the template declares, and there is no other.
 pub const SLOTS: [&str; 7] = [
     MEASURED_SLOT,

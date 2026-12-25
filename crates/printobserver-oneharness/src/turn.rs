@@ -29,7 +29,7 @@ use crate::config::{AgentCommand, HarnessIdentity, SupervisorConfig, TurnSeam, T
 use crate::ledger::{
     CallUsage, CompactionEnd, PrintLedger, RecordedCompaction, RecordedTurn, SessionName,
 };
-use crate::prompt::{Filling, MEASURED_HEADING, PromptTemplate};
+use crate::prompt::{Filling, MEASURED_HEADING, PromptTemplate, UNCONFIRMED_HEADING};
 use crate::skill::skill_prose;
 
 /// The directory under the state directory `OneHarness` keeps its own session
@@ -601,8 +601,13 @@ impl OneharnessSupervisor {
                 .measured_finding
                 .as_ref()
                 .map_or_else(String::new, |finding| {
+                    let heading = if finding.confirmed() {
+                        MEASURED_HEADING
+                    } else {
+                        UNCONFIRMED_HEADING
+                    };
                     format!(
-                        "\n{MEASURED_HEADING}\n\n{}: {}.\n",
+                        "\n{heading}\n\n{}: {}.\n",
                         finding.kind.name(),
                         finding.says
                     )
@@ -856,7 +861,7 @@ impl OneharnessSupervisor {
         let printing =
             request.situation.printer_state == Some(printobserver_types::PrinterState::Printing);
         match &request.situation.measured_finding {
-            Some(finding) if printing => {
+            Some(finding) if printing && finding.confirmed() => {
                 self.held_to_its_finding(request, finding, &mut reported, access);
             }
             _ if self.on_claude_code() => self.held_to_its_stop(request, &mut reported, access),
@@ -917,7 +922,9 @@ impl OneharnessSupervisor {
     /// out in the turn, or to an escalation: what the server measured is not
     /// for the eye to overrule, so an answer of any disposition given without
     /// either is refused in the same session, naming the finding, each time.
-    /// A pause or cancel asked for and refused, or failed, does not count.
+    /// A pause or cancel asked for and refused, or failed, does not count. A
+    /// finding no second frame confirmed is the picture's to decide, so no
+    /// answer is held to it.
     ///
     /// After [`FINDING_REFUSALS`] refused answers the turn ends, and its answer
     /// is made an escalation by the server itself, saying the finding: the one
