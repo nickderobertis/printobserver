@@ -152,6 +152,12 @@ every host that is not Windows; where it is absent the pass fails naming the
 `rustup target add`, because a lint that ran over none of the Windows code is
 not one that passed.
 
+`just build-workspace-tests` builds every test target with no feature named and
+runs none: the build the release pull request's maintenance budget makes, which
+every crate's own targets, naming their features, never see. The `lint` job runs
+it on every pull request, so a support helper only a feature-gated journey calls
+carries that journey's `cfg`.
+
 Every Python project's `typecheck` target type-checks for this host and for
 each platform `repo-policy.toml`'s `toolchain.python_typecheck` declares, for
 the same reason: a type checker reads `sys.platform` to decide which members a
