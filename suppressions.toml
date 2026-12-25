@@ -5220,5 +5220,5 @@ reason = "The job's position was read a moment earlier, which is what let the fr
 [[suppression]]
 rule = "changed_behavior_has_e2e"
 file = "crates/printobserver-server/src/check_images.rs"
-site = ".unwrap_or_else(|| unconfirmed_finding(since, &why)),"
+site = ".unwrap_or_else(|| unconfirmed_finding(since, &why))"
 reason = "No recorded frame shows a part both moved and not grown since the same earlier frames, and this repository's journeys show the server real prints' own frames rather than drawn ones. The choice is one line over two values, so `parts_that_stopped_growing_stand_over_an_unsettled_move` drives it through the port the supervisor calls, with and without the other finding, and the journeys drive each finding alone."

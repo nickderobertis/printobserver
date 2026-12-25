@@ -878,11 +878,10 @@ waits up to 30 seconds for the head to move on, takes one more frame before the
 turn, and measures it against the same earlier check's frame:
 
 - **Both say moved:** the finding stands as above, in that same check.
-- **The second shows it in place**, at most 25% of the part's walls reading as
-  bare sheet: no such finding is handed, and the server's log says both results.
-  A finding that the parts have stopped growing still is.
-- **The second settles nothing:** none could be had or measured, or it reads
-  between 25% and the 35% that says moved. A finding that the parts have
+- **The second does not:** it reads as the part in place, at most 25% of the
+  part's walls reading as bare sheet, as a loose part lying partly over its
+  place can too; it reads between 25% and the 35% that says moved; or none
+  could be had or measured. A finding that the parts have
   stopped growing is handed if there is one. Otherwise the turn is given the
   first measurement under `Measured by the server, unconfirmed: judge the
   picture`. It says it was `measured once and not confirmed`, and why. Look at

@@ -12,12 +12,14 @@
 //! gone from both frames, measured against the first of them, would read as in
 //! its place, having no edge there to lose. And with the earlier frame taken
 //! from the store after the first is measured, a second frame showing the part
-//! in its place clears nothing, because there is nothing to measure it against.
+//! in its place reads as nothing, because there is nothing to measure it against.
 
 use core::time::Duration;
 use std::path::{Path, PathBuf};
 
-use printobserver_server::check_images::{BETWEEN, moved_finding, unconfirmed_finding};
+use printobserver_server::check_images::{
+    BETWEEN, READ_IN_PLACE, moved_finding, unconfirmed_finding,
+};
 use printobserver_server::{PrintAlignment, Running};
 use printobserver_types::serde_json::{Value, json};
 use printobserver_types::{PrintId, Timestamp};
@@ -174,8 +176,16 @@ impl Doubted {
     /// Once the doubt is raised, send the job on until its second frame has
     /// been asked for.
     async fn sends_on(&self) {
+        self.sends_on_past(0).await;
+    }
+
+    /// [`Self::sends_on`], the job standing `bytes` further on at that second
+    /// frame.
+    async fn sends_on_past(&self, bytes: u64) {
         self.is_raised().await;
-        self.journey.sends_on(self.raised_at, &self.camera, 3).await;
+        self.journey
+            .sends_on(self.raised_at + bytes, &self.camera, 3)
+            .await;
     }
 
     /// The doubted check's one run: its answer carrying on is taken, so no
@@ -241,19 +251,35 @@ async fn part_place_gone_from_two_frames_is_found_in_the_same_check() {
     doubted.server.stop().await;
 }
 
-/// A second frame showing the part in its place leaves the check no finding.
+/// A second frame showing the part in its place demands no pause: the check is
+/// told the two frames disagree, and its answer carrying on is taken.
 #[tokio::test(flavor = "multi_thread")]
-async fn part_place_kept_in_the_second_frame_is_no_finding() {
+async fn part_place_kept_in_the_second_frame_is_left_to_the_picture() {
     let doubted = Doubted::with(Scripted::frame(frame(DETACHED, STILL_IN_PLACE))).await;
     doubted.sends_on().await;
-    let run = doubted.its_one_run().await;
-    assert_eq!(measured_section(&run), None, "the second frame clears it");
+    doubted.is_unconfirmed(READ_IN_PLACE).await;
+    doubted.server.stop().await;
+}
+
+/// A jar top that really came loose can read as in its place in the second
+/// frame, by where the head stands over it: the check is still told, so a real
+/// detachment is never passed over in silence.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_really_left_but_read_in_place_is_still_told() {
+    let recorded = Recorded {
+        earlier: (STILL_IN_PLACE, 1_702_876),
+        ..LOOSE
+    };
+    let second = Scripted::frame(frame(DETACHED, DRAGGED_BACK));
+    let doubted = Doubted::over(&recorded, second).await;
+    doubted.sends_on_past(800).await;
+    doubted.is_unconfirmed(READ_IN_PLACE).await;
     doubted.server.stop().await;
 }
 
 /// A jar top that came loose and, by the second frame, lies partly over its
 /// own place again under the head reads between in place and moved: the true
-/// finding is not cleared but handed as unconfirmed.
+/// finding is handed as unconfirmed.
 #[tokio::test(flavor = "multi_thread")]
 async fn part_place_dragged_partly_back_is_unconfirmed() {
     let recorded = Recorded {

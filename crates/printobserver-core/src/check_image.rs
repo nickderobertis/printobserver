@@ -173,8 +173,9 @@ pub struct MovedAgainst {
 /// What a second frame settled.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settled {
-    /// What the turn is handed: nothing when the second frame does not find
-    /// the part moved and nothing else was measured.
+    /// What the turn is handed: that the part moved, what else was measured, or
+    /// that the first frame's measurement is unconfirmed and the picture
+    /// decides.
     pub finding: Option<MeasuredFinding>,
     /// What was judged of the second frame, as [`ShownImage::records`] is.
     pub records: Vec<EventBody>,

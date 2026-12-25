@@ -30,10 +30,12 @@
 //! once measured so and its healthy print paused. The core takes a second
 //! frame once the head has moved on, and [`CheckImages::settle_moved`]
 //! measures it against the same earlier frame. Both saying moved is the
-//! finding; a second plainly showing the part in place ([`Place::in_place`]) is
-//! none; and where no second can be had or measured, or it reads between the
-//! two, the turn is told the first is unconfirmed ([`unconfirmed_finding`]) and
-//! judges the picture itself.
+//! finding. Anything else leaves the first unconfirmed, whether no second can be
+//! had or measured, it reads between the two, or it reads as the part in place
+//! ([`Place::in_place`]): the turn is told so ([`unconfirmed_finding`]) and
+//! judges the picture itself. A second reading in place is not left unsaid,
+//! because a jar top that really came loose, lying partly over its place again,
+//! read so too, and an agent told nothing of it watched it.
 //!
 //! A finding is handed apart from the image's line, ahead of it, rather than
 //! at that line's end: said there, the agent read it, judged the frame by eye
@@ -561,6 +563,10 @@ pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
 
 /// Why a second frame reading between in place and moved settles nothing.
 pub const BETWEEN: &str = "the second read between in place and moved, as a loose part dragged partly back over its place can";
+
+/// Why a second frame reading as the part in place withdraws the first but
+/// does not settle that nothing moved.
+pub const READ_IN_PLACE: &str = "the second read as the part in its place, as one that never moved does, and as a loose part dragged partly back over its place can";
 
 /// One place measurement, as the log says it.
 fn place_said(place: &Place) -> String {
@@ -1296,32 +1302,35 @@ impl CheckImages for PanelImages {
         };
         let since = against.earlier_at;
         let (said, settled) = match measured {
-            Ok(place) if place.moved() => (place_said(&place), Ok(Some(moved_finding(since)))),
-            Ok(place) if place.in_place() => (place_said(&place), Ok(against.otherwise.clone())),
+            Ok(place) if place.moved() => (place_said(&place), Ok(moved_finding(since))),
+            Ok(place) if place.in_place() => (place_said(&place), Err(READ_IN_PLACE.to_owned())),
             Ok(place) => (place_said(&place), Err(BETWEEN.to_owned())),
             Err(why) => (format!("not measured, because {why}"), Err(why)),
         };
         let outcome = match &settled {
-            Ok(Some(found)) if found.kind == MeasuredFindingKind::PartMoved => "both say moved",
-            Ok(_) => "the second shows the part in place, so the check says nothing of it",
+            Ok(_) => "both say moved",
+            Err(why) if why == READ_IN_PLACE => {
+                "unconfirmed, the second reading as the part in place"
+            }
             Err(_) => "unconfirmed",
         };
         // Parts that stopped growing are their own measurement, which no second
         // frame of the part's place is owed for.
         let finding = settled.unwrap_or_else(|why| {
-            Some(
-                against
-                    .otherwise
-                    .clone()
-                    // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
-                    .unwrap_or_else(|| unconfirmed_finding(since, &why)),
-            )
+            against
+                .otherwise
+                .clone()
+                // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
+                .unwrap_or_else(|| unconfirmed_finding(since, &why))
         });
         eprintln!(
             "printobserver: print {print_id}: place against the check frame captured {since}, a second frame: {said}; the first frame: {}: {outcome}",
             against.first
         );
-        Settled { finding, records }
+        Settled {
+            finding: Some(finding),
+            records,
+        }
     }
 
     fn composes(&self, print_id: PrintId) -> bool {
