@@ -75,6 +75,10 @@ impl Scripted {
     }
 
     /// The same answer, saying its frame was taken then.
+    ///
+    /// Built only under the feature the journeys calling it are, so a build
+    /// without that feature carries no helper nothing calls.
+    #[cfg(feature = "test-responder")]
     #[must_use]
     pub const fn taken(mut self, when: &'static str) -> Self {
         self.taken = Some(when);
