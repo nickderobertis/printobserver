@@ -141,11 +141,13 @@ fn spool_about(world: &World, command: &str) -> String {
 /// This entry, about the print and the spool the world is about now.
 ///
 /// A walk is built before the machine is put where each command needs it, and
-/// putting it there can replace the print the walk is about; a retirement is
-/// about a fresh spool each time; and the fans are read now. It renames and
-/// does nothing else: a caller about to run the entry puts the ledger where it needs it first, with
-/// [`World::prepare_ledger_for`], which is what lets one command be run again and
-/// again.
+/// putting it there can replace the print the walk is about, which a command
+/// names in its path or as an option; a retirement is about a fresh spool each
+/// time; the fans are read now; and a context is read since an event of the
+/// print it names. It renames and does nothing else: a caller about to run the
+/// entry puts the ledger where it needs it first, with
+/// [`World::prepare_ledger_for`], which is what lets one command be run again
+/// and again.
 #[must_use]
 pub fn about_now(driven: &Driven, world: &World) -> Driven {
     let mut now = driven.clone();
@@ -153,7 +155,7 @@ pub fn about_now(driven: &Driven, world: &World) -> Driven {
         now.values.insert("read_at".to_owned(), self::now());
     }
     for field in &now.command.fields {
-        if field.parameter.located == Located::Path && field.parameter.name == "print_id" {
+        if field.parameter.name == "print_id" && now.values.contains_key("print_id") {
             now.values.insert(
                 field.parameter.name.clone(),
                 print_about(world, &now.command.name, &world.print_id()),
@@ -165,6 +167,12 @@ pub fn about_now(driven: &Driven, world: &World) -> Driven {
                 spool_about(world, &now.command.name),
             );
         }
+    }
+    if now.command.name == "context" && now.values.contains_key("since") {
+        now.values.insert(
+            "since".to_owned(),
+            world.an_earlier_event_of(&world.print_id()),
+        );
     }
     now
 }
