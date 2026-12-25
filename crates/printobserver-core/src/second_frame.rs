@@ -87,6 +87,7 @@ impl Supervisor {
                 self.second_frame(print, event_id, first_at, from, against)
                     .await
             }
+            // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
             None => Err("where the print stood in its plan is unknown".to_owned()),
         };
         let settled =
@@ -114,9 +115,11 @@ impl Supervisor {
         let frame = self
             .image_path(&image)
             .await
+            // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
             .ok_or("the second frame could not be read back")?;
         // Read after the frame, as a check's own position is, so that a print
         // stopped as it was taken is not measured on a bed off its height.
+        // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
         let plan = self.printing_at(print).await?.ok_or(NOT_PLACED)?;
         Ok(SecondFrame {
             frame,

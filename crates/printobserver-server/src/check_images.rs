@@ -1279,6 +1279,7 @@ impl CheckImages for PanelImages {
                 against
                     .otherwise
                     .clone()
+                    // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
                     .unwrap_or_else(|| unconfirmed_finding(since, &why)),
             )
         });

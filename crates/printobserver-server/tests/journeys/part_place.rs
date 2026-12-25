@@ -30,6 +30,7 @@ use crate::composite_checks::{
     read_handed, shifted, slice, stdin_text,
 };
 use crate::installed_detector::INSTALLERS;
+use crate::lowered_bed::parked_at;
 use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 use crate::recorded_prints::job_at;
 
@@ -338,6 +339,21 @@ async fn part_place_at_the_printers_own_stop_meanwhile_is_no_finding() {
     doubted.server.stop().await;
 }
 
+/// A bed lowered while the head is waited on, `OctoPrint` still saying
+/// `Printing` and no stop reported, stands off the height the plan draws the
+/// walls at: no frame is asked for, and the finding is unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_on_a_bed_lowered_meanwhile_is_unconfirmed() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted.is_raised().await;
+    doubted.journey.octoprint.pushes_logs(&[&parked_at(60.6)]);
+    doubted
+        .is_unconfirmed("the bed is lowered off the plan's height")
+        .await;
+    assert_eq!(doubted.camera.exchanges().len(), 2, "no frame is asked for");
+    doubted.server.stop().await;
+}
+
 /// The frame a second one is measured against is the one its first was: taken
 /// from the store in between, a second frame showing the part in its place has
 /// nothing to be measured against, and the finding is unconfirmed.
@@ -385,6 +401,33 @@ async fn part_place_under_a_head_that_stays_is_unconfirmed() {
         .is_unconfirmed("the head had not moved on after 30 s")
         .await;
     assert_eq!(doubted.camera.exchanges().len(), 2, "no frame is asked for");
+    doubted.server.stop().await;
+}
+
+/// A job that crosses into the next layer is counted from that layer's start:
+/// a few moves into it no second frame is asked for, the head being where the
+/// first could still have had it, and further in one is, and settles the check.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_is_measured_again_in_the_next_layer() {
+    let bytes = slice(LOOSE.slice);
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(&bytes, &spool.path().join("index.gcode"));
+    let next = (MOVED_AT..)
+        .find(|position| index.layer_at(*position) != index.layer_at(MOVED_AT))
+        .expect("a layer above");
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted.is_raised().await;
+    doubted.journey.at(next + 100);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(doubted.camera.exchanges().len(), 2, "too few moves sent");
+    doubted.journey.sends_on(next, &doubted.camera, 3).await;
+    handed_first_then_refused_until_escalated(
+        &doubted.journey,
+        &doubted.server,
+        doubted.print_id,
+        &moved_finding(doubted.earlier_at),
+    )
+    .await;
     doubted.server.stop().await;
 }
 
