@@ -229,7 +229,8 @@ enum EntryKind {
     File,
 }
 
-/// What `GET /api/files?recursive=true` answers with.
+/// What `GET /api/files?recursive=true` and `GET /api/files/local?force=true`
+/// answer with.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ListingPayload {
     /// Every entry at the top of every origin, folders holding their own; a
@@ -375,6 +376,16 @@ impl FilePayload {
 }
 
 impl ListingPayload {
+    /// The facts of the file of this name at the top of the listing, when it
+    /// holds one.
+    pub(crate) fn named(self, name: &FileName) -> Result<Option<FileFacts>, String> {
+        self.files
+            .into_iter()
+            .find(|entry| entry.kind == EntryKind::File && entry.name == *name)
+            .map(FilePayload::facts)
+            .transpose()
+    }
+
     /// Every file of the listing that carries a print tally, folders flattened.
     ///
     /// A folder carries a tally of its own — `OctoPrint` sums its children's —
