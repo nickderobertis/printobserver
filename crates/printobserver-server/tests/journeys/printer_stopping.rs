@@ -45,8 +45,8 @@ use crate::agent::StandInAgent;
 use crate::held_events::HeldEvents;
 use crate::printer_stop_fixture::{
     ANALYSED_MM, BED_C, BUSY_PAUSED_FOR_USER, BUSY_PROCESSING, FILE, Gcode, HOST_PAUSE,
-    HOST_PAUSED, NOZZLE_C, PARKED, PLANNED_CHANGE_LAYER, STALL, STALL_LAYER, UNPLANNED_LAYER,
-    gcode, z_of,
+    HOST_PAUSED, HOST_RESUME, NOZZLE_C, PARKED, PLANNED_CHANGE_LAYER, STALL, STALL_LAYER,
+    UNPLANNED_LAYER, gcode, z_of,
 };
 use crate::stalling_firmware::{Firmware, MOVE_BYTES, Phase, Sent};
 use crate::world::{OPERATOR, SECRET, document, failure_alert, presenting, set, write};
@@ -560,10 +560,17 @@ impl Bench {
 
     /// The firmware takes what it was sent and runs one step of its own time.
     pub(crate) async fn firmware_steps(&self) {
-        {
+        let resumed = {
             let mut firmware = self.firmware();
             self.hands_on(&mut firmware);
+            let heating = matches!(firmware.phase, Phase::Reheating(_));
             firmware.steps();
+            heating && !matches!(firmware.phase, Phase::Reheating(_))
+        };
+        // It tells its host so once it is warm and printing again, whichever
+        // pause it leaves.
+        if resumed {
+            self.octoprint.pushes_logs(&[HOST_RESUME]);
         }
         self.publishes().await;
     }

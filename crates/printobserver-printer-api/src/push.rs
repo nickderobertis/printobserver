@@ -105,6 +105,10 @@ pub enum TerminalFact {
     /// that takes it holds itself, keeping its nozzle's target and heating
     /// back to it before it moves again.
     FirmwarePauseSent,
+    /// The host sent the printer the firmware's own resume, which a firmware
+    /// holding its own pause answers by asking its host to resume once it has
+    /// heated up and moved back over the print.
+    FirmwareResumeSent,
     /// The host sent the printer a chamber command, or dropped one rather than
     /// send it: whoever asked for it, the print's own file or anybody else.
     Chamber {

@@ -74,6 +74,7 @@ use printobserver_types::{EventBody, EventPayload, PrintId, Reported};
 
 use crate::error::CoreError;
 use crate::records::ActorClass;
+use crate::standing::Shown;
 use crate::supervisor::Supervisor;
 
 /// How long a temperature reading is read for: an older one is absent rather
@@ -98,6 +99,11 @@ pub const HOT_FOR: Duration = Duration::from_secs(5 * 60);
 /// A wait for something a real socket delivers, so it is measured on the
 /// host's own clock rather than the one supervision is driven by.
 pub const SENT_WAIT: Duration = Duration::from_secs(5);
+
+/// How many times the wait for a command to go out a chamber reading is
+/// waited for once a resumed print has carried on: a printer reports its
+/// temperatures every few seconds.
+const CHAMBER_READ_WAITS: u32 = 3;
 
 /// What a chamber command the host accepted is left at while its push channel
 /// is down, so that no terminal can show it going out.
@@ -433,6 +439,18 @@ pub(crate) struct ChamberPutBack {
     pub(crate) fans: (ChamberFanMode, CommandOrigin),
 }
 
+/// The chamber's first reading after a resumed print carried on.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+enum AfterResume {
+    /// No print is being waited for.
+    #[default]
+    Unasked,
+    /// A print carried on, and no reading has arrived since.
+    Awaited,
+    /// The first reading since, in degrees Celsius.
+    Read(f64),
+}
+
 /// What this supervisor holds of the chamber and the heatbreak.
 #[derive(Debug, Default)]
 pub(crate) struct ChamberWatch {
@@ -440,6 +458,8 @@ pub(crate) struct ChamberWatch {
     chamber: Option<Timed<f64>>,
     /// The heatbreak's last reading.
     heatbreak: Option<Timed<HeaterReading>>,
+    /// The first chamber reading to arrive since a resumed print carried on.
+    after_resume: AfterResume,
     /// The last chamber target the host really sent the printer.
     sent_target: Option<f64>,
     /// Each open print's chamber.
@@ -485,12 +505,25 @@ pub fn resend_command(print_id: PrintId) -> String {
 
 /// What to do about a target the host dropped: the setting to turn on, then
 /// the command that sends the target again.
-pub(crate) fn resend_steps(print_id: PrintId) -> String {
-    format!(
-        "In OctoPrint, turn on \"Heated chamber\" in the printer profile, then send the target \
-         again with: {}",
-        resend_command(print_id)
-    )
+///
+/// The setting is named only where `why`, `OctoPrint`'s own words, says the
+/// printer profile has no heated chamber.
+pub(crate) fn resend_steps(print_id: PrintId, why: Option<&str>) -> String {
+    let command = resend_command(print_id);
+    if why.is_some_and(no_heated_chamber) {
+        format!(
+            "In OctoPrint, turn on \"Heated chamber\" in the printer profile, then send the \
+             target again with: {command}"
+        )
+    } else {
+        format!("Send the target again with: {command}")
+    }
+}
+
+/// Whether `OctoPrint`'s own words say it refused a chamber command because
+/// its printer profile has no heated chamber.
+pub(crate) fn no_heated_chamber(why: &str) -> bool {
+    why.to_lowercase().contains("heated chamber")
 }
 
 /// The message a target the host dropped is warned with.
@@ -499,11 +532,11 @@ fn dropped_message(print_id: PrintId, target_c: Option<f64>, why: Option<&str>) 
         || "The chamber target".to_owned(),
         |target| format!("The chamber target of {}", degrees(target)),
     );
-    let why = why.map_or_else(String::new, |why| format!(" (\"{why}\")"));
+    let said = why.map_or_else(String::new, |why| format!(" (\"{why}\")"));
     format!(
-        "{target} never reached the printer: OctoPrint did not send it{why}, so the printer's \
+        "{target} never reached the printer: OctoPrint did not send it{said}, so the printer's \
          chamber fans are not driven towards it. {}",
-        resend_steps(print_id)
+        resend_steps(print_id, why)
     )
 }
 
@@ -544,7 +577,7 @@ fn hot_message(cause: ChamberHeatCause, print_id: PrintId, measured: &Measured) 
             let _ = write!(
                 message,
                 " The printer never received that target: OctoPrint did not send it{why}. {}",
-                resend_steps(print_id)
+                resend_steps(print_id, measured.why.as_deref())
             );
         }
     }
@@ -718,6 +751,44 @@ impl Supervisor {
         (chamber, heatbreak, print.warned.into_iter().collect())
     }
 
+    /// Note that a resumed print carried on now: the chamber as it did is the
+    /// first reading to arrive from here on.
+    pub(crate) fn read_chamber_after_resume(&self) {
+        self.chamber_watch().after_resume = AfterResume::Awaited;
+    }
+
+    /// What the chamber read as a resumed print carried on: its first reading
+    /// since [`Self::read_chamber_after_resume`], waited for while the push
+    /// channel is open and a chamber has ever reported, for at most
+    /// [`CHAMBER_READ_WAITS`] times the wait for a command to go out. Nothing
+    /// when none arrived: a reading from before is never answered.
+    pub(crate) async fn chamber_after_resume(&self) -> Option<f64> {
+        let started = std::time::Instant::now();
+        let wait = self
+            .config()
+            .chamber_sent_wait
+            .saturating_mul(CHAMBER_READ_WAITS);
+        loop {
+            // Read before the chamber lock is taken, never under it.
+            let channel_down = self.watch_state().channel_is_down();
+            {
+                let held = self.chamber_watch();
+                if let AfterResume::Read(value) = held.after_resume {
+                    return Some(value);
+                }
+                if held.chamber.is_none() || channel_down || started.elapsed() >= wait {
+                    return None;
+                }
+            }
+            if crate::delay::Delay::new(Duration::from_millis(50))
+                .await
+                .is_err()
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+
     /// The chamber's fan mode standing for one print: automatic until a
     /// command the printer received says otherwise.
     pub(crate) fn chamber_fan_standing(&self, print_id: PrintId) -> ChamberFanMode {
@@ -826,7 +897,7 @@ impl Supervisor {
     /// What became of one chamber command printobserver sent for a print:
     /// the host's own refusal when its endpoint refused it, and otherwise what
     /// its terminal showed within [`SENT_WAIT`] — going out, dropped with its
-    /// reason, or nothing at all, which is no command sent. A command that
+    /// reason, or nothing at all, which is not seen. A command that
     /// went out stands for the print it was sent for, as whose it was.
     /// `unread` says what a push channel that is down leaves it at.
     pub(crate) async fn chamber_command_sent(
@@ -836,7 +907,7 @@ impl Supervisor {
         answered: Result<(), PrinterError>,
         print_id: PrintId,
         unread: Unread,
-    ) -> Result<(), PrinterError> {
+    ) -> Shown {
         let origin = self
             .chamber_watch()
             .awaited
@@ -846,7 +917,7 @@ impl Supervisor {
         let sent = self
             .terminal_answer(ticket, command, answered, unread)
             .await;
-        if sent.is_ok()
+        if sent == Shown::Sent
             && let Some(origin) = origin
         {
             if let ChamberCommand::Target { target_c } = command {
@@ -868,7 +939,7 @@ impl Supervisor {
         command: &ChamberCommand,
         answered: Result<(), PrinterError>,
         unread: Unread,
-    ) -> Result<(), PrinterError> {
+    ) -> Shown {
         // With the push channel down there is no terminal to read, and the
         // host's own answer is all there is, unless only the terminal counts.
         let host_decides = unread == Unread::HostDecides && self.watch_state().channel_is_down();
@@ -876,7 +947,7 @@ impl Supervisor {
             self.chamber_watch()
                 .awaited
                 .retain(|held| held.ticket != ticket);
-            return answered;
+            return answered.map_or_else(Shown::Refused, |()| Shown::Sent);
         }
         let started = std::time::Instant::now();
         let wait = self.config().chamber_sent_wait;
@@ -893,29 +964,13 @@ impl Supervisor {
                     }
                     None if started.elapsed() >= wait => {
                         held.awaited.retain(|held| held.ticket != ticket);
-                        let unread = if channel_down {
-                            ", its push channel being down"
-                        } else {
-                            ""
-                        };
-                        return Err(PrinterError::NotSent {
-                            detail: format!(
-                                "OctoPrint's terminal did not show {} going out within {:?}{unread}",
-                                command_words(command),
-                                wait
-                            ),
-                        });
+                        return Shown::not_seen(&command_words(command), wait, channel_down);
                     }
                     None => None,
                 }
             };
             match answer {
-                Some(CommandSent::Sent) => return Ok(()),
-                Some(CommandSent::Dropped { why }) => {
-                    return Err(PrinterError::NotSent {
-                        detail: format!("OctoPrint did not send {}: {why}", command_words(command)),
-                    });
-                }
+                Some(answer) => return Shown::of(answer, &command_words(command)),
                 None => {
                     if crate::delay::Delay::new(Duration::from_millis(50))
                         .await
@@ -943,6 +998,9 @@ impl Supervisor {
             let mut held = self.chamber_watch();
             if let Some(value) = report.chamber_actual_c {
                 held.chamber = Some(Timed { at: now, value });
+                if held.after_resume == AfterResume::Awaited {
+                    held.after_resume = AfterResume::Read(value);
+                }
             }
             if let Some(value) = report.heatbreak {
                 held.heatbreak = Some(Timed { at: now, value });

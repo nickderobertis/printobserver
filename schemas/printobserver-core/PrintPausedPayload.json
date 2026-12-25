@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "ResumeRoute": {
+      "description": "Where a resume was made, claimed only as far as the evidence shows it.",
+      "oneOf": [
+        {
+          "const": "printobserver",
+          "description": "Through printobserver: it sent the resume.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its\nterminal showed it sending the printer's own resume, and printobserver\nsent no resume.",
+          "type": "string"
+        },
+        {
+          "const": "printer",
+          "description": "At the printer: its terminal asked its host to resume, or it carried\non from a stop held at its own screen.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Nothing shows where.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A print paused with no pause asked for through printobserver. Recorded once\nfor each such pause; a planned filament change and a stop the printer is\nknown to have made itself, for a stall or for filament, keep their own events\nand are never one of these. A pause the printer asks its host for is one of\nthese beside its `printer_stop_reached`, because the printer sends the same\nline whether somebody paused it at its screen or it paused by itself.",
+  "properties": {
+    "message": {
+      "description": "What paused the print, and where when that is known, in one plain\nsentence for a person.",
+      "type": "string"
+    },
+    "paused_by": {
+      "$ref": "#/$defs/ResumedBy",
+      "description": "Who paused it, by the rule a resume's `resumed_by` is given by: any\npause printobserver did not make itself is the operator's."
+    },
+    "route": {
+      "$ref": "#/$defs/ResumeRoute",
+      "description": "Where it was paused: `printer` when the printer asked its host to\npause, `octoprint` when the printer's terminal was read throughout and\nshowed it asking for none, and `unknown` when nothing shows where."
+    }
+  },
+  "required": [
+    "paused_by",
+    "route",
+    "message"
+  ],
+  "title": "PrintPausedPayload",
+  "type": "object",
+  "x-event-kind": "print_paused"
+}

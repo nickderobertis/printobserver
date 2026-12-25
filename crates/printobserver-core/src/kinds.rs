@@ -1578,14 +1578,64 @@ pub enum ResumedBy {
 pub enum ResumeRoute {
     /// Through printobserver: it sent the resume.
     Printobserver,
-    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and
-    /// printobserver sent no resume.
+    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its
+    /// terminal showed it sending the printer's own resume, and printobserver
+    /// sent no resume.
     Octoprint,
     /// At the printer: its terminal asked its host to resume, or it carried
     /// on from a stop held at its own screen.
     Printer,
     /// Nothing shows where.
     Unknown,
+}
+
+/// A print paused with no pause asked for through printobserver. Recorded once
+/// for each such pause; a planned filament change and a stop the printer is
+/// known to have made itself, for a stall or for filament, keep their own events
+/// and are never one of these. A pause the printer asks its host for is one of
+/// these beside its `printer_stop_reached`, because the printer sends the same
+/// line whether somebody paused it at its screen or it paused by itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct PrintPausedPayload {
+    /// Who paused it, by the rule a resume's `resumed_by` is given by: any
+    /// pause printobserver did not make itself is the operator's.
+    pub paused_by: ResumedBy,
+    /// Where it was paused: `printer` when the printer asked its host to
+    /// pause, `octoprint` when the printer's terminal was read throughout and
+    /// showed it asking for none, and `unknown` when nothing shows where.
+    pub route: ResumeRoute,
+    /// What paused the print, and where when that is known, in one plain
+    /// sentence for a person.
+    pub message: String,
+}
+
+impl EventPayload for PrintPausedPayload {
+    const KIND: &'static str = "print_paused";
+}
+
+impl Sample for PrintPausedPayload {
+    fn sample_full() -> Self {
+        Self {
+            paused_by: ResumedBy::Operator,
+            route: ResumeRoute::Octoprint,
+            message: "The print was paused in OctoPrint, not by printobserver.".to_owned(),
+        }
+    }
+
+    fn sample_alternates() -> Vec<Self> {
+        vec![
+            Self {
+                route: ResumeRoute::Printer,
+                ..Self::sample_full()
+            },
+            Self {
+                route: ResumeRoute::Unknown,
+                ..Self::sample_full()
+            },
+        ]
+    }
 }
 
 /// What a resume carried the print on from: the pause or the printer stop it
@@ -1690,9 +1740,9 @@ pub struct LastResume {
     /// one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resumed_over: Option<ResumedOver>,
-    /// Whether the job's file position has advanced past where it stood as
-    /// the print was resumed: the print running on, and nothing about where a
-    /// part is. Until it has, the print has not caught up: the file position,
+    /// Whether the print counts as moving since it was resumed: the printer
+    /// said it carried on, or the job's file position advanced as far as shows
+    /// it. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,
     /// the layer and the frame may all still be from before.
     pub file_position_advanced: bool,
 }

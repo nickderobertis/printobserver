@@ -319,6 +319,11 @@ fn setting_lines_are_pushed_with_the_facts_they_state() {
         ),
         ("Send: N31 M601*40", Some(TerminalFact::FirmwarePauseSent)),
         (
+            "Send: N12438 M602*90",
+            Some(TerminalFact::FirmwareResumeSent),
+        ),
+        ("Send: N12439 M204 P3000*18", None),
+        (
             "Warn: Not sending \"M104 S240\", the queue is held",
             Some(TerminalFact::Setting {
                 command: SettingCommand::NozzleTarget {

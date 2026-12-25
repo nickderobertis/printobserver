@@ -642,6 +642,18 @@ impl Bench {
     /// The agent's turn: opened once, by a failure alert about this print, and
     /// held open.
     async fn turn(&self) -> (reqwest::Client, String) {
+        self.turn_over(false).await
+    }
+
+    /// Have the detector alert about this print, saying it paused it, which
+    /// opens the agent's turn.
+    pub async fn detector_paused(&self) {
+        self.turn_over(true).await;
+    }
+
+    /// [`Bench::turn`], opened by an alert saying whether the detector paused
+    /// the print.
+    async fn turn_over(&self, paused: bool) -> (reqwest::Client, String) {
         let mut turn = self.turn.lock().await;
         if let Some((client, session)) = turn.as_ref() {
             return (client.clone(), session.clone());
@@ -649,7 +661,7 @@ impl Bench {
         self.agent.hold_turns();
         let issued = self.agent.passes().len();
         let mut alert = failure_alert(OBICO_PRINT, "http://127.0.0.1:1/frame.jpg");
-        alert["event"]["print_paused"] = json!(false);
+        alert["event"]["print_paused"] = json!(paused);
         alert["print"]["filename"] = json!(FILE);
         alert["print"]["started_at"] =
             json!(printobserver_core::unix_seconds(self.clock.now()) - PRINT_TIME_S);

@@ -2172,9 +2172,11 @@ pub struct LastPrint {
 pub struct LastResume {
     /// How long ago, in whole seconds.
     pub ago_s: i64,
-    /// Whether the job's file position has advanced past where it stood as
-    /// the print was resumed: the print running on, and nothing about where a
-    /// part is. Until it has, the print has not caught up: the file position,
+    /// Whether the print counts as moving since it was resumed: the printer
+    /// said it carried on, or the job's file position advanced as far as
+    /// shows
+    /// it. That is the print running on, and nothing about where a part is.
+    /// Until it has, the print has not caught up: the file position,
     /// the layer and the frame may all still be from before.
     pub file_position_advanced: bool,
     /// Who resumed it.
@@ -3412,6 +3414,30 @@ pub enum PrintOutcome {
     Interrupted,
 }
 
+/// A print paused with no pause asked for through printobserver. Recorded
+/// once
+/// for each such pause; a planned filament change and a stop the printer is
+/// known to have made itself, for a stall or for filament, keep their own
+/// events
+/// and are never one of these. A pause the printer asks its host for is one
+/// of
+/// these beside its `printer_stop_reached`, because the printer sends the
+/// same
+/// line whether somebody paused it at its screen or it paused by itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrintPausedPayload {
+    /// What paused the print, and where when that is known, in one plain
+    /// sentence for a person.
+    pub message: String,
+    /// Who paused it, by the rule a resume's `resumed_by` is given by: any
+    /// pause printobserver did not make itself is the operator's.
+    pub paused_by: ResumedBy,
+    /// Where it was paused: `printer` when the printer asked its host to
+    /// pause, `octoprint` when the printer's terminal was read throughout and
+    /// showed it asking for none, and `unknown` when nothing shows where.
+    pub route: ResumeRoute,
+}
+
 /// One print, and the record supervision keys from.
 ///
 /// The provider's own print id is carried beside this record's identifier
@@ -4363,13 +4389,21 @@ pub enum RestoreOutcome {
     /// `OctoPrint`'s terminal showed the command go out.
     #[serde(rename = "sent")]
     Sent,
-    /// `OctoPrint` did not pass it on.
+    /// `OctoPrint`'s terminal showed it dropping the command.
     #[serde(rename = "dropped")]
     Dropped {
-        /// Why, as far as `OctoPrint` said.
+        /// Why, as `OctoPrint` said it.
         reason: String,
     },
-    /// `OctoPrint` refused it otherwise, or did not answer.
+    /// `OctoPrint` took the command, and its terminal showed it neither going
+    /// out nor dropped, or could not be read: whether it reached the printer
+    /// is not known.
+    #[serde(rename = "not_seen")]
+    NotSeen {
+        /// Why nothing was seen of it.
+        reason: String,
+    },
+    /// `OctoPrint` refused it, or did not answer.
     #[serde(rename = "failed")]
     Failed {
         /// Why.
@@ -4597,12 +4631,20 @@ pub struct ResumeRestoredPayload {
     pub chamber: HeaterReadiness,
     /// Each item put back, in the order it was sent.
     pub items: Vec<RestoredItem>,
-    /// What was put back, what did not reach the printer and what was not at
-    /// its target, in one line for a person.
+    /// What was put back, what was not seen reaching the printer and what was
+    /// not at its target, in one line for a person.
     pub message: String,
+    /// When the print counted as moving after the resume; absent when it was
+    /// never seen to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_on_at: Option<Timestamp>,
     /// The nozzle as the print moved on, against the target it started again
     /// with.
     pub nozzle: HeaterReadiness,
+    /// When the nozzle was first read ready after the resume, by the rule the
+    /// check before a resume uses; absent when it was not read ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_ready_at: Option<Timestamp>,
     /// The resume's `print_resumed`.
     pub resumed_event_id: EventId,
 }
@@ -4613,8 +4655,10 @@ pub enum ResumeRoute {
     /// Through printobserver: it sent the resume.
     #[serde(rename = "printobserver")]
     Printobserver,
-    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and
-    /// printobserver sent no resume.
+    /// In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or
+    /// its
+    /// terminal showed it sending the printer's own resume, and printobserver
+    /// sent no resume.
     #[serde(rename = "octoprint")]
     Octoprint,
     /// At the printer: its terminal asked its host to resume, or it carried
@@ -5879,6 +5923,10 @@ impl EventPayloadKind for PrintEndedPayload {
     const KIND: &'static str = "print_ended";
 }
 
+impl EventPayloadKind for PrintPausedPayload {
+    const KIND: &'static str = "print_paused";
+}
+
 impl EventPayloadKind for PrintResumedPayload {
     const KIND: &'static str = "print_resumed";
 }
@@ -5976,7 +6024,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 58] = [
+pub const EVENT_KINDS: [&str; 59] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -6011,6 +6059,7 @@ pub const EVENT_KINDS: [&str; 58] = [
     "port_failure",
     "preflight_checked",
     "print_ended",
+    "print_paused",
     "print_resumed",
     "print_started",
     "print_untracked",

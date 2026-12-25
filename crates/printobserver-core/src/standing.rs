@@ -36,7 +36,7 @@ use std::sync::{MutexGuard, PoisonError};
 use printobserver_printer_api::{
     Adjustable, CommandSent, InputShaping, PrinterError, SettingCommand,
 };
-use printobserver_types::{EventId, PrintId};
+use printobserver_types::{EventId, PrintId, Timestamp};
 
 use crate::chamber::CommandOrigin;
 use crate::error::CoreError;
@@ -133,14 +133,54 @@ struct Awaited {
     answer: Option<CommandSent>,
 }
 
-/// What is known of the firmware's own pause in one print's current pause.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FirmwarePause {
-    /// The host was seen sending it, and the firmware has not answered.
+/// What `OctoPrint` was seen to do with one command sent through it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Shown {
+    /// Its terminal showed the command going out.
     Sent,
-    /// The host was seen sending it, and the firmware then answered that it
-    /// paused.
-    Answered,
+    /// Its terminal showed it dropping the command, and why.
+    Dropped(String),
+    /// Its terminal showed neither within the wait, or could not be read.
+    NotSeen(String),
+    /// It refused the request itself, or did not answer it.
+    Refused(PrinterError),
+}
+
+impl Shown {
+    /// What the terminal said of a command called `named`.
+    pub(crate) fn of(answer: CommandSent, named: &str) -> Self {
+        match answer {
+            CommandSent::Sent => Self::Sent,
+            CommandSent::Dropped { why } => {
+                Self::Dropped(format!("OctoPrint did not send {named}: {why}"))
+            }
+        }
+    }
+
+    /// Nothing seen of a command called `named` within `wait`, the push
+    /// channel down when `unread`.
+    pub(crate) fn not_seen(named: &str, wait: Duration, unread: bool) -> Self {
+        Self::NotSeen(if unread {
+            format!(
+                "OctoPrint's terminal could not be read, its push channel being down, so whether \
+                 {named} went out is not known"
+            )
+        } else {
+            format!(
+                "OctoPrint's terminal showed {named} neither going out nor dropped within {wait:?}"
+            )
+        })
+    }
+
+    /// The answer an ordinary action takes from it: only a command seen going
+    /// out went through.
+    pub(crate) fn went_through(self) -> Result<(), PrinterError> {
+        match self {
+            Self::Sent => Ok(()),
+            Self::Dropped(detail) | Self::NotSeen(detail) => Err(PrinterError::NotSent { detail }),
+            Self::Refused(error) => Err(error),
+        }
+    }
 }
 
 /// A putting back one print is owed by a resume.
@@ -152,6 +192,8 @@ pub(crate) struct Owed {
     pub(crate) route: ResumeRoute,
     /// Where the print is since the resume: whether the putting back may run.
     pub(crate) since: SinceResume,
+    /// When the nozzle was first read ready since the resume.
+    pub(crate) nozzle_ready_at: Option<Timestamp>,
 }
 
 /// Where a resumed print is, for the putting back it is owed.
@@ -159,8 +201,12 @@ pub(crate) struct Owed {
 pub(crate) enum SinceResume {
     /// It has not moved on yet, so nothing is put back.
     Standing,
-    /// It has moved on past where it stood, so the putting back may run.
-    MovedOn,
+    /// It has carried on, at this instant, so the putting back may run.
+    MovedOn(Timestamp),
+    /// It carried on at this instant, and the putting back is running. The
+    /// print is held to stand still until it is done, so a bounded change
+    /// that runs out meanwhile is ended by it.
+    PuttingBack(Timestamp),
 }
 
 /// What this supervisor holds of every open print's settings.
@@ -184,8 +230,6 @@ pub(crate) struct StandingWatch {
     /// The record of a putting back that ran and could not be written down,
     /// by print, until a later round writes it.
     unwritten: BTreeMap<PrintId, crate::resume_restore::ResumeRestoredPayload>,
-    /// What is known of the firmware's own pause, by print.
-    firmware: BTreeMap<PrintId, FirmwarePause>,
     /// The nozzle target each print held as its current stop began.
     stopped_target: BTreeMap<PrintId, f64>,
     /// The check each print's resume was decided on, until its answer takes
@@ -513,10 +557,10 @@ impl Supervisor {
         ticket: u64,
         command: &SettingCommand,
         answered: Result<(), PrinterError>,
-    ) -> Result<(), PrinterError> {
-        if answered.is_err() {
+    ) -> Shown {
+        if let Err(refused) = answered {
             self.standing().awaited.retain(|held| held.ticket != ticket);
-            return answered;
+            return Shown::Refused(refused);
         }
         let started = std::time::Instant::now();
         let wait = self.config().chamber_sent_wait;
@@ -533,29 +577,13 @@ impl Supervisor {
                     }
                     None if started.elapsed() >= wait => {
                         held.awaited.retain(|held| held.ticket != ticket);
-                        let unread = if channel_down {
-                            ", its push channel being down"
-                        } else {
-                            ""
-                        };
-                        return Err(PrinterError::NotSent {
-                            detail: format!(
-                                "OctoPrint's terminal did not show {} going out within {:?}{unread}",
-                                command_words(command),
-                                wait
-                            ),
-                        });
+                        return Shown::not_seen(&command_words(command), wait, channel_down);
                     }
                     None => None,
                 }
             };
             match answer {
-                Some(CommandSent::Sent) => return Ok(()),
-                Some(CommandSent::Dropped { why }) => {
-                    return Err(PrinterError::NotSent {
-                        detail: format!("OctoPrint did not send {}: {why}", command_words(command)),
-                    });
-                }
+                Some(answer) => return Shown::of(answer, &command_words(command)),
                 None => {
                     if crate::delay::Delay::new(Duration::from_millis(50))
                         .await
@@ -605,34 +633,6 @@ impl Supervisor {
         self.standing().lapsed.remove(&print_id).unwrap_or_default()
     }
 
-    /// Note that the host was seen sending the running print's firmware its
-    /// own pause.
-    pub(crate) fn note_firmware_pause_sent(&self, print_id: PrintId) {
-        self.standing()
-            .firmware
-            .insert(print_id, FirmwarePause::Sent);
-    }
-
-    /// Note that the firmware said it paused the print: an answer to its own
-    /// pause when the host was seen sending it, which this answers.
-    pub(crate) fn note_firmware_answered(&self, print_id: PrintId) -> bool {
-        let mut held = self.standing();
-        let Some(pause) = held.firmware.get_mut(&print_id) else {
-            return false;
-        };
-        *pause = FirmwarePause::Answered;
-        true
-    }
-
-    /// Whether the firmware was sent its own pause in this pause and answered
-    /// that it paused.
-    pub(crate) fn firmware_pause_answered(&self, print_id: PrintId) -> bool {
-        self.standing()
-            .firmware
-            .get(&print_id)
-            .is_some_and(|pause| *pause == FirmwarePause::Answered)
-    }
-
     /// Note the nozzle target one print held as its stop began, once.
     pub(crate) fn note_stopped_target(&self, print_id: PrintId, target_c: f64) {
         if target_c > 0.0 {
@@ -648,8 +648,7 @@ impl Supervisor {
         self.standing().stopped_target.get(&print_id).copied()
     }
 
-    /// Note that a resume owes one print a putting back, and that what is
-    /// known of its pause is over.
+    /// Note that a resume owes one print a putting back.
     pub(crate) fn owe_put_back(
         &self,
         print_id: PrintId,
@@ -657,13 +656,13 @@ impl Supervisor {
         route: ResumeRoute,
     ) {
         let mut held = self.standing();
-        held.firmware.remove(&print_id);
         held.owed.insert(
             print_id,
             Owed {
                 resumed_event_id,
                 route,
                 since: SinceResume::Standing,
+                nozzle_ready_at: None,
             },
         );
     }
@@ -673,32 +672,86 @@ impl Supervisor {
         self.standing().owed.get(&print_id).copied()
     }
 
-    /// Note that one print owed a putting back has moved on, so it may run.
-    pub(crate) fn put_back_ready(&self, print_id: PrintId) {
+    /// Note that one print owed a putting back carried on at `moved_on_at`,
+    /// so it may run, answering whether that was not known before.
+    pub(crate) fn put_back_ready(&self, print_id: PrintId, moved_on_at: Timestamp) -> bool {
+        let mut held = self.standing();
+        let Some(owed) = held
+            .owed
+            .get_mut(&print_id)
+            .filter(|owed| owed.since == SinceResume::Standing)
+        else {
+            return false;
+        };
+        owed.since = SinceResume::MovedOn(moved_on_at);
+        true
+    }
+
+    /// Note that the nozzle was read ready at `at`, for a print owed a putting
+    /// back whose nozzle was not read ready before.
+    pub(crate) fn note_nozzle_ready(&self, print_id: PrintId, at: Timestamp) {
         if let Some(owed) = self.standing().owed.get_mut(&print_id) {
-            owed.since = SinceResume::MovedOn;
+            owed.nozzle_ready_at.get_or_insert(at);
         }
     }
 
-    /// Take every putting back that may run now.
-    pub(crate) fn take_ready_put_backs(&self) -> Vec<(PrintId, Owed)> {
-        let mut held = self.standing();
-        let ready: Vec<PrintId> = held
+    /// Begin every putting back that may run now, each with when its print
+    /// carried on. It stays owed until [`Self::end_put_back`].
+    pub(crate) fn begin_ready_put_backs(&self) -> Vec<(PrintId, Owed, Timestamp)> {
+        self.standing()
             .owed
-            .iter()
-            .filter(|(_, owed)| owed.since == SinceResume::MovedOn)
-            .map(|(print_id, _)| *print_id)
-            .collect();
-        ready
-            .into_iter()
-            .filter_map(|print_id| held.owed.remove(&print_id).map(|owed| (print_id, owed)))
+            .iter_mut()
+            .filter_map(|(print_id, owed)| {
+                let SinceResume::MovedOn(at) = owed.since else {
+                    return None;
+                };
+                owed.since = SinceResume::PuttingBack(at);
+                Some((*print_id, *owed, at))
+            })
             .collect()
     }
 
-    /// Put back a putting back that could not be written, so the next round
-    /// runs it again.
-    pub(crate) fn owe_again(&self, print_id: PrintId, owed: Owed) {
-        self.standing().owed.entry(print_id).or_insert(owed);
+    /// End the putting back one resume owed, once no bounded change that ran
+    /// out during it is left: those still to end are answered, and it is over
+    /// when none is. Both under one lock, so none is left behind. A change
+    /// that ran out over a print `stopped` again is that stop's to end, and a
+    /// later resume's putting back is left owed.
+    pub(crate) fn end_put_back(
+        &self,
+        print_id: PrintId,
+        resumed_event_id: EventId,
+        ending: &[InterventionId],
+        stopped: bool,
+    ) -> Vec<Intervention> {
+        let mut held = self.standing();
+        let current = held
+            .owed
+            .get(&print_id)
+            .is_some_and(|owed| owed.resumed_event_id == resumed_event_id);
+        let mut taken = held.lapsed.remove(&print_id).unwrap_or_default();
+        if stopped || !current {
+            let (ended, left): (Vec<_>, Vec<_>) = taken
+                .into_iter()
+                .partition(|lapsed| ending.contains(&lapsed.id));
+            taken = ended;
+            if !left.is_empty() {
+                held.lapsed.insert(print_id, left);
+            }
+        }
+        if taken.is_empty() && current {
+            held.owed.remove(&print_id);
+        }
+        taken
+    }
+
+    /// Have a putting back that could not run be run again on the next round.
+    pub(crate) fn owe_again(&self, print_id: PrintId, resumed_event_id: EventId) {
+        if let Some(owed) = self.standing().owed.get_mut(&print_id)
+            && owed.resumed_event_id == resumed_event_id
+            && let SinceResume::PuttingBack(at) = owed.since
+        {
+            owed.since = SinceResume::MovedOn(at);
+        }
     }
 
     /// Keep the record of a putting back that ran and could not be written
@@ -749,7 +802,6 @@ impl Supervisor {
         held.restarted.remove(&print_id);
         held.lapsed.remove(&print_id);
         held.owed.remove(&print_id);
-        held.firmware.remove(&print_id);
         held.stopped_target.remove(&print_id);
         held.checks.remove(&print_id);
     }

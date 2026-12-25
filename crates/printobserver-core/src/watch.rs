@@ -825,6 +825,8 @@ impl Supervisor {
             Err(detail) => {
                 state.channel = Channel::Down(detail);
                 state.pushes.gap = true;
+                drop(state);
+                self.note_terminal_unread();
             }
         }
     }

@@ -761,7 +761,7 @@
           "type": "integer"
         },
         "file_position_advanced": {
-          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "description": "Whether the print counts as moving since it was resumed: the printer\nsaid it carried on, or the job's file position advanced as far as shows\nit. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {

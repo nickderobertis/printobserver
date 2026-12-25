@@ -423,8 +423,16 @@ impl Supervisor {
             // One that runs out while its print stands still sends nothing:
             // it is ended once the print moves on ([`crate::resume_restore`]).
             if self.standing_still(intervention.print_id) {
+                let print_id = intervention.print_id;
                 self.deadlines().forget(intervention.id);
                 self.defer_lapsed(intervention);
+                // A putting back that ended as this one was deferred read
+                // nothing to end, so what it left is ended here.
+                if !self.standing_still(print_id) {
+                    for left in self.take_lapsed(print_id) {
+                        let _ = self.expire_intervention(&left).await;
+                    }
+                }
                 continue;
             }
             let _ = self.expire_intervention(&intervention).await;

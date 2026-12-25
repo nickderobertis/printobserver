@@ -1363,6 +1363,7 @@ impl Supervisor {
             _ => return Ok(false),
         };
         self.forget_detector_pause(print_id);
+        self.record_outside_pause(print_id, true).await?;
         self.expire_all_active(print_id).await?;
         self.settle_filament(&print, state, reason, closing_job)
             .await?;

@@ -185,6 +185,15 @@ async fn waits_at_the_change(world: &World, print_id: PrintId) {
     tokio::time::sleep(POLL * 5).await;
 }
 
+/// The resumed job runs on past `from`: the one line the host sends at once,
+/// and then the lines after it. This machine has no terminal to read, so the
+/// second is what says it is moving.
+async fn runs_on(world: &World, from: i64) {
+    world.printer.at_byte(from + 100);
+    tokio::time::sleep(POLL * 3).await;
+    world.printer.at_byte(from + 600);
+}
+
 /// The agent pauses the print from inside a turn of its own, as itself.
 async fn the_agent_pauses(world: &World, print_id: PrintId) {
     world.agent.hold_turns();
@@ -273,7 +282,7 @@ async fn a_print_carrying_on_is_looked_at_at_once_and_its_agents_pause_is_left_a
     world
         .printer
         .runs_job(FILE, PrinterState::Printing, Some(1200));
-    world.printer.at_byte(carried_on + 600);
+    runs_on(&world, carried_on).await;
     let resumed_at = Timestamp::now();
     let handed = turns(&world, paused_turns + 1, PROMPTLY).await;
     let look = &handed[paused_turns].event;
@@ -358,7 +367,7 @@ async fn looking_as_a_print_carries_on_sends_the_machine_nothing() {
         )
         .await;
     assert_eq!(status, reqwest::StatusCode::OK, "{answer}");
-    world.printer.at_byte(at_the_change() + 4096 + 700);
+    runs_on(&world, at_the_change() + 4096 + 100).await;
     let handed = world.agent.turns().len();
     turns(&world, handed + 1, PATIENCE).await;
 

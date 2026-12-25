@@ -538,6 +538,26 @@ Leaving the stall screen, and resuming the firmware's own pause, both set the
 nozzle back to its earlier target, even after the heater timeout, and wait for
 it before the head moves.
 
+### Every pause made outside printobserver
+
+A pause printobserver did not make is recorded once as `print_paused`. A pause
+asked here, a planned change, an extruder stall and a filament request keep
+their own events and never add one.
+
+- **`paused_by`** is always `operator`, by the rule `resumed_by` follows, a pause
+  the failure detector made included.
+- **`route`** is `printer` when the printer asked its host to pause; `octoprint`
+  when the terminal was read throughout and showed it asking for none; and
+  `unknown` otherwise.
+- **`message`** says it in one sentence, naming the failure detector when its
+  alert says it paused the print.
+
+The printer sends the same line whether somebody paused it at its screen or it
+paused by itself, so a pause it asks for is recorded beside its
+`printer_stop_reached`, cause `printer_request`, and the message says only that
+the printer paused. Any other is recorded once it has stood 10 seconds, or as it
+ends, so what else would name it can arrive.
+
 ### Every resume, and time to move
 
 Every resume of a print is recorded once as `print_resumed`, however it was
@@ -551,17 +571,29 @@ to `Printing`), and as a printer stop ends. A planned change's own
   claimed only as far as something shows it: `printer` when the printer's
   terminal asked its host to resume, or a stop it held at its own screen with
   `OctoPrint` never pausing ended; `octoprint` when a read found `OctoPrint`
-  itself resuming the job; and `unknown` otherwise.
+  itself resuming the job, or its terminal showed it sending the printer's own
+  resume; and `unknown` otherwise.
 - **`paused_s`** is how long the print was held, and **`resumed_over`** the
   `reason` and `event_id` of the pause or the printer stop it ended, when one
   was recorded. **`message`** says the same in one sentence for a person.
 
-As a job carries on, its file position is not updated at once. So after a
-resume the look and every scheduled check wait until the file position has
-moved past where it stood, or 3 minutes have passed. An alert still gives a
+A resumed print has not carried on yet: `OctoPrint` sends one line of the file,
+which moves the file position, and then nothing until the printer has heated up
+and moved back over the print. What counts as it moving is:
+
+- after the printer's own pause (`M601`), the `// action:resume` it answers its
+  own resume (`M602`) with, which is no second resume and none made at the
+  printer;
+- when the terminal could not be read at any time since the pause, or the
+  printer's own resume was never seen going out, the file position advancing a
+  second time;
+- otherwise, the file position moving past where it stood.
+
+So after a resume the look and every scheduled check wait until the print counts
+as moving, or 3 minutes have passed. An alert still gives a
 turn at once, and nothing refuses a pause for this. The context's
 `last_resume` states who resumed, `ago_s`, `resumed_over`, and
-`file_position_advanced`: whether the print has run on since, which says
+`file_position_advanced`: whether the print counts as moving since, which says
 nothing about where a part is. A server started since a resume states none.
 
 A colour that differs from the frame before is expected exactly at a planned
@@ -580,9 +612,9 @@ itself. So an `OctoPrint` whose pause script sends `M601` should lose nothing,
 and one without it should lose all three. Putting back a value that was never
 lost changes nothing, so the putting back works either way.
 
-After every `print_resumed`, however it was made, once the print is printing
-and its file position has moved on — and, with a printer stop open, once that
-stop has ended — printobserver alone sends, as `system`:
+After every `print_resumed`, however it was made, once the print counts as
+moving — and, with a printer stop open, once that stop has ended — printobserver
+alone sends, as `system`:
 
 - the standing chamber target and fan mode, as `restore-chamber` chooses them,
   except that a fan percentage the agent set, still standing, goes back as it
@@ -604,21 +636,28 @@ replaces the file's, and a later line of the file replaces the person's. A
 change made on the printer's own screen is not visible here: when nothing was
 sent through `OctoPrint` nothing is sent again, so it survives; when both
 happened, the one sent through `OctoPrint` is put back. Nothing is sent between
-a resume and the file position moving on.
+a resume and the print moving, a bounded change that runs out meanwhile
+included, and the wait holds up no other resume.
 
 One **`resume_restored`** is written for each resume once its last item is
 settled: `resumed_event_id`, and `items`, each with `setting`, `value`,
 `source` (`file`, `operator`, `agent`, or `speed_rule` for a nozzle target that
-rule gave), `outcome` and any `note`. An item is `sent` only once `OctoPrint`'s
-terminal showed it going out; `dropped`, with the reason, when `OctoPrint` did
-not pass it on — a chamber target with no heated chamber in its profile, or a
-command it shows held back or does not show going out within 5 seconds, as
-while its push channel is down, when no terminal can show it; and
-`failed`, with the reason, when it refused it otherwise or did not answer. The
-record's `nozzle` and `chamber` say whether each was at its target as the print
-moved on, and its `message`, one line, names what was put back, what did not
-reach the printer — saying when the speed and the nozzle may not match — and,
-for a dropped chamber target, the whole command to send it again.
+rule gave), `outcome` and any `note`. An `outcome` is only what was seen:
+
+- `sent` once `OctoPrint`'s terminal showed it going out;
+- `dropped`, with the reason, once the terminal showed `OctoPrint` dropping it;
+- `not_seen`, with the reason, when the terminal showed neither within 5 seconds
+  or could not be read: it may have gone out, so check it at the printer;
+- `failed`, with the reason, when `OctoPrint` refused it or did not answer.
+
+`moved_on_at` is when the print counted as moving, and the record's `nozzle` and
+`chamber` are what each read after it, against its target; a chamber with no
+reading since gives `null`. `nozzle_ready_at` is when the nozzle was first read
+ready after the resume, by the check's rule below, and is absent when it was not.
+Its `message`, one line, names what was put back and what was not seen reaching
+the printer — saying when the speed and the nozzle may not match — and, for a
+chamber target, the whole command to send it again, naming the "Heated chamber"
+setting only where `OctoPrint`'s own words say its profile has none.
 
 These standing settings are **not stored**. After printobserver restarts during
 a print, nothing set before the restart is put back, and the check below and
