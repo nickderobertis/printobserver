@@ -1037,6 +1037,7 @@ async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned()
     let started = journey.start(&watching, 1, &json!([])).await;
     assert_eq!(adopted(&started.server).await, print_id);
     let checked = read_handed(&journey.runs(1).await[0]);
+    std::fs::remove_file(&hold).expect("the hold is removable");
     assert!(
         checked.note.ends_with(
             "; the plan stands 2 separate pieces on the bed, whatever objects the facts list; \
@@ -1047,12 +1048,13 @@ async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned()
     );
     started.server.stop().await;
 
+    // Letting the held check go lets further ones run until the server stops.
+    let already = journey.runs(1).await.len();
     spool_unwritable(&journey.root.path().join("state"), print_id);
     let watching = camera().await;
     let started = journey.start(&watching, 1, &json!([])).await;
     assert_eq!(adopted(&started.server).await, print_id);
-    let unread = read_handed(&journey.runs(2).await[1]);
-    std::fs::remove_file(&hold).expect("the hold is removable");
+    let unread = read_handed(&journey.runs(already + 1).await[already]);
     assert!(
         unread
             .note
