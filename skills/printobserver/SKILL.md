@@ -15,7 +15,7 @@ Outside, at each milestone take and open your own frame, `printobserver look` na
 2. **Judge the frame.** Too dark, blurred or aimed at nothing is uncertain.
 3. **Decide on the image in hand;** a turn with one has no look. With none, a look may wait up to 90 s; open each. A repeated capture time is no new frame, no defect.
 4. **Decide.**
-5. **To act, ask for the change, then answer.** Brief reason; duration if temporary. Asking is acting, taken or refused: never look after it. Summary: each change, from what to what, why; when by layer, height or minutes ago, never clock time.
+5. **To act, ask for the change, then answer.** Brief reason; duration if temporary. Asking is acting, taken or refused: never look after it. Summary: each change, old to new, why; any time, a frame's too, by layer, height or minutes ago, never the clock.
 6. **Your answer's disposition records the check,** stop with any pause, never watch; watch after a setting or unsure while printing; else continue, false alarms included.
 
 Name no configuration. Give an actor only where usage asks.
