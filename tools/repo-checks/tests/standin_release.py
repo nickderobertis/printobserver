@@ -22,6 +22,9 @@ from http.server import BaseHTTPRequestHandler
 
 from repo_checks.loopback import LoopbackServer
 
+#: The entry of `Release.failures` that closes the connection with no answer.
+DROPPED = 0
+
 
 @dataclass(slots=True)
 class Release:
@@ -40,6 +43,9 @@ class Release:
     #: forge redirects to its own asset store — so this is what lets a suite
     #: drive both the redirect an installer follows and the one it refuses.
     redirects: dict[str, str] = field(default_factory=dict)
+    #: The statuses a name is answered with first, one per request, before the
+    #: release serves it: a forge briefly overloaded, or `DROPPED`.
+    failures: dict[str, list[int]] = field(default_factory=dict)
 
 
 @contextmanager
@@ -57,6 +63,13 @@ def serving(prefix: str, release: Release, *, tls: ssl.SSLContext | None = None)
         def do_GET(self) -> None:
             release.asked.append(self.path)
             name = self.path.rsplit("/", 1)[-1]
+            if release.failures.get(name):
+                status = release.failures[name].pop(0)
+                if status == DROPPED:
+                    self.close_connection = True
+                else:
+                    self.send_error(status)
+                return
             if self.path.startswith(prefix) and name in release.redirects:
                 self.send_response(302)
                 self.send_header("Location", release.redirects[name])
