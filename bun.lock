@@ -6,7 +6,7 @@
       "name": "printobserver-repo",
       "devDependencies": {
         "@biomejs/biome": "^2.5.12",
-        "@onebudgetspec/cli": "0.1.3",
+        "@onebudgetspec/cli": "0.4.3",
         "@types/bun": "^1.4.1",
         "nx": "^22.7.9",
         "smol-toml": "^1.6.1",
@@ -17,7 +17,7 @@
       "name": "printobserver-github-workflows",
       "dependencies": {
         "@actions/expressions": "0.3.61",
-        "@onebudgetspec/sdk": "0.1.5",
+        "@onebudgetspec/sdk": "0.4.3",
         "smol-toml": "1.6.1",
         "yaml": "2.9.0",
       },
@@ -77,21 +77,19 @@
 
     "@nx/nx-win32-x64-msvc": ["@nx/nx-win32-x64-msvc@22.7.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwxvj3hDseNWtmmn9UvXyfCQPk/H+0PdstKTBsD9oMUn6NBi6SWERNKlv9QMu11EN7gQfkpSf2FxhEZcJa5fVw=="],
 
-    "@onebudgetspec/cli": ["@onebudgetspec/cli@0.1.3", "", { "optionalDependencies": { "@onebudgetspec/cli-darwin-arm64": "0.1.3", "@onebudgetspec/cli-darwin-x64": "0.1.3", "@onebudgetspec/cli-linux-arm64": "0.1.3", "@onebudgetspec/cli-linux-x64": "0.1.3", "@onebudgetspec/cli-win32-arm64": "0.1.3", "@onebudgetspec/cli-win32-x64": "0.1.3" }, "bin": { "onebudgetspec": "bin/onebudgetspec.js" } }, "sha512-iamgIA8Rlm9tdpJcSuem45lMMKDsp6u/bsGKT3PPGCrM/YS4eF5EujFWVJkt8aq/CZxrSxe4iL5WoI/Sm/WAwA=="],
+    "@onebudgetspec/cli": ["@onebudgetspec/cli@0.4.3", "", { "optionalDependencies": { "@onebudgetspec/cli-darwin-arm64": "0.4.3", "@onebudgetspec/cli-linux-arm64": "0.4.3", "@onebudgetspec/cli-linux-x64": "0.4.3", "@onebudgetspec/cli-win32-arm64": "0.4.3", "@onebudgetspec/cli-win32-x64": "0.4.3" }, "bin": { "onebudgetspec": "bin/onebudgetspec.js" } }, "sha512-Rr7W2XlaH6R9BTw+kF8ymY3Q8Xq4lxo8h/OTO7bPpaRlHXLVAWH80QoEo/wn8Hv23JOcBUC08IYvVWo5pIg/EQ=="],
 
-    "@onebudgetspec/cli-darwin-arm64": ["@onebudgetspec/cli-darwin-arm64@0.1.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-/oChqGOmYfDVep6uKJMEQaNhASe8195msrpPv10+/54phujMeCcQcen3J4x7GMNdV7e0XN1XE7IS4dNQ9mzaeA=="],
+    "@onebudgetspec/cli-darwin-arm64": ["@onebudgetspec/cli-darwin-arm64@0.4.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-mLgxrRiEIHCr9S8hEh3VyDxGmJdzY6E3rQ1spTb0btQEUK0jTbmquhU2iuTFyBby2weyAb9tWOaifm06KlPfew=="],
 
-    "@onebudgetspec/cli-darwin-x64": ["@onebudgetspec/cli-darwin-x64@0.1.3", "", { "os": "darwin", "cpu": "x64" }, "sha512-aTRi9xGaTcZ1Akbp7/mk7USj3rSJt8vCTPv5QDHI7Oo5EgfwVMGuP6kP9cDQKou9XEUDfl3Np5sKyD6d0UQGjQ=="],
+    "@onebudgetspec/cli-linux-arm64": ["@onebudgetspec/cli-linux-arm64@0.4.3", "", { "os": "linux", "cpu": "arm64" }, "sha512-lpKAbsB2QdfDNJA1izqXGrGbentp49wQVp17Stz/UAj26MyPXtC7b61T0dIMyrT5vpW6CyQ7PYL9mCetf8YOfQ=="],
 
-    "@onebudgetspec/cli-linux-arm64": ["@onebudgetspec/cli-linux-arm64@0.1.3", "", { "os": "linux", "cpu": "arm64" }, "sha512-4VZAlqAt8qo3XeyxCeOMMfKDAoYGQbVzQMJ2kEl4F2gQXjmOIb2M4T4lRPz+D9GsQk4RYA8atz54EU9EVu3ALg=="],
+    "@onebudgetspec/cli-linux-x64": ["@onebudgetspec/cli-linux-x64@0.4.3", "", { "os": "linux", "cpu": "x64" }, "sha512-psMmScqkxoyZg1GnsFQ6EmQt4Bfk9r4/iBt3qokwceTPaj1eKcw+L7JxFVA59L5FuCJ8DIYoqCq4cIq8WqqrTg=="],
 
-    "@onebudgetspec/cli-linux-x64": ["@onebudgetspec/cli-linux-x64@0.1.3", "", { "os": "linux", "cpu": "x64" }, "sha512-M1tZ6cfXQpedCLHR4qD7dxyrLKA1rkdJJPWuAlFpfBR8MVqCW/VFpM1HcUNVToVcBiBAdouv64J1mDgYClwvFg=="],
+    "@onebudgetspec/cli-win32-arm64": ["@onebudgetspec/cli-win32-arm64@0.4.3", "", { "os": "win32", "cpu": "arm64" }, "sha512-XKAlV/5tjTgyPOZvGBR6K9knlaaVaqoADea53S2timsv2p68Unk0mILL4AgSykZUNrFOg25KVmLVFC32e/dp7A=="],
 
-    "@onebudgetspec/cli-win32-arm64": ["@onebudgetspec/cli-win32-arm64@0.1.3", "", { "os": "win32", "cpu": "arm64" }, "sha512-waRrYrt9Memj2LMTRQqLAecxh+5Qy4GAJEfjIBfeaey3cVuOghPYxcNQoTpfklLKK/NA1j+bbuqhBDX19aN7tA=="],
+    "@onebudgetspec/cli-win32-x64": ["@onebudgetspec/cli-win32-x64@0.4.3", "", { "os": "win32", "cpu": "x64" }, "sha512-phZ4cFjUBut9EBIgmjegOZFiU6UdPD+FT23pwBojthTwZos9p65bQ6TsP2EuB0DkIWvJHnK0dAeJFz1slWT5hA=="],
 
-    "@onebudgetspec/cli-win32-x64": ["@onebudgetspec/cli-win32-x64@0.1.3", "", { "os": "win32", "cpu": "x64" }, "sha512-eOW/fz30SZqJfR0281VD5o832ijdjKzDeTxjAIQmfXHJnJPTBarfYBQr/7U/Z8AR+q6PyDmNnJ9ckuIGnIBU/w=="],
-
-    "@onebudgetspec/sdk": ["@onebudgetspec/sdk@0.1.5", "", { "optionalDependencies": { "@onebudgetspec/cli": "0.1.5" } }, "sha512-toA72Z35BdRryOxFx9SF1adI5TBU2fY9Z4ISEbS93wtXx67IaXHBP6qcBB2I2zBijwfwu+cbktVmq4aqrV5E7w=="],
+    "@onebudgetspec/sdk": ["@onebudgetspec/sdk@0.4.3", "", { "optionalDependencies": { "@onebudgetspec/cli": "0.4.3" } }, "sha512-hrZHDGz2/9BCSFWCBNxbO5O9SNH6vqM2/U4Cd+y9L9BKZmRGIqXzlAS1if1HpYHcReNkO6xkMCw8pRSBYNeXDQ=="],
 
     "@printobserver/sdk": ["@printobserver/sdk@workspace:npm/printobserver-sdk"],
 
@@ -326,19 +324,5 @@
     "yargs": ["yargs@17.7.2", "", { "dependencies": { "cliui": "^8.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.3", "y18n": "^5.0.5", "yargs-parser": "^21.1.1" } }, "sha512-7dSzzRQ++CKnNI/krKnYRV7JKKPUXMEh61soaHKg9mrWEhzFWhFnxPxGl+69cD1Ou63C13NUPCnmIcrvqCuM6w=="],
 
     "yargs-parser": ["yargs-parser@21.1.1", "", {}, "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli": ["@onebudgetspec/cli@0.1.5", "", { "optionalDependencies": { "@onebudgetspec/cli-darwin-arm64": "0.1.5", "@onebudgetspec/cli-darwin-x64": "0.1.5", "@onebudgetspec/cli-linux-arm64": "0.1.5", "@onebudgetspec/cli-linux-x64": "0.1.5", "@onebudgetspec/cli-win32-arm64": "0.1.5", "@onebudgetspec/cli-win32-x64": "0.1.5" }, "bin": { "onebudgetspec": "bin/onebudgetspec.js" } }, "sha512-wbK98cY7yl0BCL57JCXQcleuajCqyAnSdKpaC2Vx9RW9hoNnmuz6qdYHdEnUjtvLygtj9ehvQx8YW5TxQhUG8Q=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-darwin-arm64": ["@onebudgetspec/cli-darwin-arm64@0.1.5", "", { "os": "darwin", "cpu": "arm64" }, "sha512-CUh2ML7tq0PekDsnE0iV3BHhnmLKLXPEMafYXor4yV6NxVnh/HxlFQuoLyPTKmCaWgkkbtdFtu9KD29RZGCyIg=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-darwin-x64": ["@onebudgetspec/cli-darwin-x64@0.1.5", "", { "os": "darwin", "cpu": "x64" }, "sha512-1oSfEL0cdXHyIcMCWPiazqvDtoaTCfdcXc7IRbTiCZHHvvZcp6qrkqKMSG8KoO7Ql29fPXZOWKCvqQDAWGR/Mg=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-linux-arm64": ["@onebudgetspec/cli-linux-arm64@0.1.5", "", { "os": "linux", "cpu": "arm64" }, "sha512-9iLFbj9SA7uTIIzVNId+HMS2KCmbTTCmXItioBvdLVxxWAp6LnJn66Qol5oIPuIa42IH0xGpRnpVo6o+pek8HQ=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-linux-x64": ["@onebudgetspec/cli-linux-x64@0.1.5", "", { "os": "linux", "cpu": "x64" }, "sha512-5KDzTmxfiWLV59GKtYTuyV4Psc5Ioqqwa4DWtglYvhkv/U4y1uk6lbCWBy5GSYyEndPqJNowLJboMu1OhfxAkQ=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-win32-arm64": ["@onebudgetspec/cli-win32-arm64@0.1.5", "", { "os": "win32", "cpu": "arm64" }, "sha512-UltK6kofxXPCTZ84M20YFMXZ/DxvzBYoCR4tgvp7CDGBQANQ1wq+hFL8w2wJczDApwLxobilnG9E6rW2o1y3vg=="],
-
-    "@onebudgetspec/sdk/@onebudgetspec/cli/@onebudgetspec/cli-win32-x64": ["@onebudgetspec/cli-win32-x64@0.1.5", "", { "os": "win32", "cpu": "x64" }, "sha512-7JqBsIu/UYxJJrrXBAF8zrxLq3uG+oFtQEkm6cjbTsRGYpJzgFj5KntJvpNWTnUysgGYix8H4VZJYRRrUnPD2A=="],
   }
 }
