@@ -120,6 +120,15 @@
   },
   {
    "case": "jar-top-petg-healthy",
+   "file": "agent-026-look-124827.jpg",
+   "source": "tests/real-prints/jar-top-petg-healthy/agent-026-look-124827.jpg",
+   "captured_at": "2026-10-30 12:48:27",
+   "z_mm": 9.18,
+   "progress_pct": 37.6,
+   "file_position_bytes": 2123802
+  },
+  {
+   "case": "jar-top-petg-healthy",
    "file": "agent-027-obs-124858-p38.9.jpg",
    "source": "tests/real-prints/jar-top-petg-healthy/agent-027-obs-124858-p38.9.jpg",
    "captured_at": "2026-10-30 12:48:58",

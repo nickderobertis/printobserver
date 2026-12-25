@@ -9,8 +9,10 @@
 //! is — a head across the part, supports, first layers, a planned colour
 //! change and parts that stopped growing in place included. A loose part the
 //! head dragged partly back over its place and a part in place under the head
-//! read alike, and neither is measured moved or in place. Every assertion states
-//! what was measured.
+//! read alike, and neither is measured moved or in place. What spares a sample
+//! whose colour has not changed is held by how far apart it leaves the two: the
+//! lowest share of a part that came loose, and the highest of one in place.
+//! Every assertion states what was measured.
 
 use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::place::MIN_SAMPLES;
@@ -197,31 +199,67 @@ fn a_part_off_its_walls_is_measured_moved() {
     }
 }
 
+/// The share of what had the part that a frame shows as bare sheet, said beside
+/// the frames it was measured on; nothing where too little of the part is in
+/// view for a verdict.
+fn share_of(case: &str, earlier: &str, current: &str, place: Option<Place>) -> Option<f64> {
+    let place = place?;
+    println!("{case}: {current} against {earlier}: {place:?}");
+    let exact = |count: usize| f64::from(u32::try_from(count).expect("a count of samples"));
+    place
+        .enough()
+        .then(|| exact(place.emptied) / exact(place.had_part))
+}
+
 /// No frame of a print whose part stayed in place is measured moved, each
 /// against the frame before it; and enough of them are measured at all that
 /// the verdict is one the measurement could have given.
+///
+/// Nor is any near it: the first frame of every part that came loose stands
+/// more than ten points of share clear of all of them, 40.2% against 28.8%.
+/// Without sparing the samples whose colour the last check's frame already
+/// had, it is 40.4% against 30.9%.
 #[test]
 fn no_frame_of_a_part_in_place_is_measured_moved() {
-    let mut measured = Vec::new();
-    for (case, files) in IN_PLACE {
-        for pair in files.windows(2) {
-            let [earlier, current] = [pair[0], pair[1]];
-            if recorded_position_if_any(case, current).is_none() {
-                continue;
-            }
-            let place = place_of(case, earlier, current);
-            assert!(
-                !place.is_some_and(|place| place.moved()),
-                "{case}: {current} against {earlier} is not measured moved: {place:?}"
-            );
-            if let Some(place) = place.filter(|place| place.had_part >= MIN_SAMPLES) {
-                measured.push(format!("{case}/{current}: {place:?}"));
-            }
-        }
+    let in_place = IN_PLACE
+        .into_iter()
+        .flat_map(|(case, files)| files.windows(2).map(move |pair| (case, pair[0], pair[1])))
+        .filter(|(case, _, current)| recorded_position_if_any(case, current).is_some())
+        .chain([
+            (
+                "petg-cone-2026-12-24",
+                "053351-periodic_observation.jpg",
+                "053552-periodic_observation.jpg",
+            ),
+            (
+                "jar-top-petg-healthy",
+                "agent-026-look-124827.jpg",
+                "agent-029-obs-125301-p40.8.jpg",
+            ),
+        ]);
+    let mut shares = Vec::new();
+    for (case, earlier, current) in in_place {
+        let place = place_of(case, earlier, current);
+        assert!(
+            !place.is_some_and(|place| place.moved()),
+            "{case}: {current} against {earlier} is not measured moved: {place:?}"
+        );
+        shares.extend(share_of(case, earlier, current, place));
     }
     assert!(
-        measured.len() >= 10,
-        "at least ten frames in place are measured with enough of their part, not {measured:#?}"
+        shares.len() >= 10,
+        "at least ten frames in place are measured with enough of their part, not {shares:?}"
+    );
+    let highest = shares.into_iter().fold(0.0, f64::max);
+    let lowest_moved = MOVED
+        .into_iter()
+        .filter_map(|(case, earlier, current)| {
+            share_of(case, earlier, current, place_of(case, earlier, current))
+        })
+        .fold(1.0, f64::min);
+    assert!(
+        lowest_moved - highest > 0.105,
+        "the lowest share of a part that moved, {lowest_moved:.3}, stands clear of the highest of one in place, {highest:.3}"
     );
 }
 
@@ -262,7 +300,7 @@ fn a_share_between_in_place_and_moved_settles_nothing() {
         ),
         (
             "jar-top-petg-healthy",
-            "agent-028-obs-125100-p39.7.jpg",
+            "agent-026-look-124827.jpg",
             "agent-029-obs-125301-p40.8.jpg",
         ),
     ] {

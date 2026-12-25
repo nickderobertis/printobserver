@@ -75,7 +75,7 @@ const HEALTHY: Recorded = Recorded {
     case: "jar-top-petg-healthy",
     slice: "jar-top-petg.gcode",
     first_layer: ("agent-007-obs-121230-p01.3.jpg", 0.6),
-    earlier: ("agent-028-obs-125100-p39.7.jpg", 2_244_987),
+    earlier: ("agent-026-look-124827.jpg", 2_123_802),
     doubted: ("agent-001-obs-120024-p00.0.jpg", 2_301_811),
 };
 
