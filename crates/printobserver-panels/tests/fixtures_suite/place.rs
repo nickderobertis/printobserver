@@ -7,8 +7,12 @@
 //! it, against either earlier frame; so is the jar top that came off the
 //! sheet on its first layers. No frame of a print whose part stayed in place
 //! is — a head across the part, supports, first layers, a planned colour
-//! change and parts that stopped growing in place included. Every assertion
-//! states what was measured.
+//! change and parts that stopped growing in place included. A loose part the
+//! head dragged partly back over its place and a part in place under the head
+//! read alike, and neither is measured moved or in place. What spares a sample
+//! whose colour has not changed is held by how far apart it leaves the two: the
+//! lowest share of a part that came loose, and the highest of one in place.
+//! Every assertion states what was measured.
 
 use printobserver_panels::occlusion::QUEUED_MOVES;
 use printobserver_panels::place::MIN_SAMPLES;
@@ -64,6 +68,7 @@ const IN_PLACE: [(&str, &[&str]); 8] = [
             "agent-018-obs-123246-p24.5.jpg",
             "agent-027-obs-124858-p38.9.jpg",
             "agent-028-obs-125100-p39.7.jpg",
+            "agent-029-obs-125301-p40.8.jpg",
             "agent-031-obs-125703-p43.2.jpg",
             "agent-049-obs-133131-p59.0.jpg",
             "agent-059-obs-135146-p74.2.jpg",
@@ -131,6 +136,21 @@ fn correction_of(case: &str, calibration: &CameraCalibration) -> Option<ViewCorr
 /// The check of `current` composed as the server composes one, with `earlier`
 /// as the previous check's frame, at the position its print recorded for it.
 fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
+    place_through(
+        case,
+        earlier,
+        current,
+        correction_of(case, &calibration_of(case)).as_ref(),
+    )
+}
+
+/// [`place_of`], drawn through the correction given.
+fn place_through(
+    case: &str,
+    earlier: &str,
+    current: &str,
+    correction: Option<&ViewCorrection>,
+) -> Option<Place> {
     let calibration = calibration_of(case);
     let index = index(case);
     let position = recorded_position_if_any(case, current)
@@ -143,7 +163,6 @@ fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
         .expect("the spool reads")
         .map(|heads| heads.trail)
         .unwrap_or_default();
-    let correction = correction_of(case, &calibration);
     let (current_jpeg, earlier_jpeg) = (frame(case, current), frame(case, earlier));
     compose_check_image(&CheckImageInputs {
         current_jpeg: &current_jpeg,
@@ -156,7 +175,7 @@ fn place_of(case: &str, earlier: &str, current: &str) -> Option<Place> {
         object_layer_below: None,
         print_z_mm: print_z,
         calibration: &calibration,
-        correction: correction.as_ref(),
+        correction,
         file_position_bytes: Some(position),
         facts: None,
         head_trail_mm: &heads,
@@ -180,30 +199,116 @@ fn a_part_off_its_walls_is_measured_moved() {
     }
 }
 
+/// The share of what had the part that a frame shows as bare sheet, said beside
+/// the frames it was measured on; nothing where too little of the part is in
+/// view for a verdict.
+fn share_of(case: &str, earlier: &str, current: &str, place: Option<Place>) -> Option<f64> {
+    let place = place?;
+    println!("{case}: {current} against {earlier}: {place:?}");
+    let exact = |count: usize| f64::from(u32::try_from(count).expect("a count of samples"));
+    place
+        .enough()
+        .then(|| exact(place.emptied) / exact(place.had_part))
+}
+
 /// No frame of a print whose part stayed in place is measured moved, each
 /// against the frame before it; and enough of them are measured at all that
 /// the verdict is one the measurement could have given.
+///
+/// Nor is any near it: the first frame of every part that came loose stands
+/// more than ten points of share clear of all of them, 40.2% against 28.8%.
+/// Without sparing the samples whose colour the last check's frame already
+/// had, it is 40.4% against 30.9%.
 #[test]
 fn no_frame_of_a_part_in_place_is_measured_moved() {
-    let mut measured = Vec::new();
-    for (case, files) in IN_PLACE {
-        for pair in files.windows(2) {
-            let [earlier, current] = [pair[0], pair[1]];
-            if recorded_position_if_any(case, current).is_none() {
-                continue;
-            }
-            let place = place_of(case, earlier, current);
-            assert!(
-                !place.is_some_and(|place| place.moved()),
-                "{case}: {current} against {earlier} is not measured moved: {place:?}"
-            );
-            if let Some(place) = place.filter(|place| place.had_part >= MIN_SAMPLES) {
-                measured.push(format!("{case}/{current}: {place:?}"));
-            }
-        }
+    let in_place = IN_PLACE
+        .into_iter()
+        .flat_map(|(case, files)| files.windows(2).map(move |pair| (case, pair[0], pair[1])))
+        .filter(|(case, _, current)| recorded_position_if_any(case, current).is_some())
+        .chain([
+            (
+                "petg-cone-2026-12-24",
+                "053351-periodic_observation.jpg",
+                "053552-periodic_observation.jpg",
+            ),
+            (
+                "jar-top-petg-healthy",
+                "agent-026-look-124827.jpg",
+                "agent-029-obs-125301-p40.8.jpg",
+            ),
+        ]);
+    let mut shares = Vec::new();
+    for (case, earlier, current) in in_place {
+        let place = place_of(case, earlier, current);
+        assert!(
+            !place.is_some_and(|place| place.moved()),
+            "{case}: {current} against {earlier} is not measured moved: {place:?}"
+        );
+        shares.extend(share_of(case, earlier, current, place));
     }
     assert!(
-        measured.len() >= 10,
-        "at least ten frames in place are measured with enough of their part, not {measured:#?}"
+        shares.len() >= 10,
+        "at least ten frames in place are measured with enough of their part, not {shares:?}"
     );
+    let highest = shares.into_iter().fold(0.0, f64::max);
+    let lowest_moved = MOVED
+        .into_iter()
+        .filter_map(|(case, earlier, current)| {
+            share_of(case, earlier, current, place_of(case, earlier, current))
+        })
+        .fold(1.0, f64::min);
+    assert!(
+        lowest_moved - highest > 0.105,
+        "the lowest share of a part that moved, {lowest_moved:.3}, stands clear of the highest of one in place, {highest:.3}"
+    );
+}
+
+/// The PETG cone of 24 December 2026 was paused at layer 16 on this
+/// measurement alone; a person looked, and it had not moved. Its smooth black
+/// side, in the head's shadow, was read as bare sheet. It is not measured
+/// moved through the correction its print was drawn through, nor through
+/// none, and enough of it is read for that to be a verdict.
+#[test]
+fn a_smooth_black_part_in_shadow_is_not_measured_moved() {
+    let recorded = ViewCorrection::translation([0.028_715, -9.798_498], Vec::new());
+    for correction in [Some(&recorded), None] {
+        let place = place_through(
+            "petg-cone-2026-12-24",
+            "053351-periodic_observation.jpg",
+            "053552-periodic_observation.jpg",
+            correction,
+        )
+        .expect("the cone's frames read their sheet");
+        assert!(
+            place.had_part >= MIN_SAMPLES && !place.moved() && place.in_place(),
+            "the cone in place is not measured moved: {place:?}"
+        );
+    }
+}
+
+/// Two frames whose share lies between in place and moved, which settles
+/// nothing as a second frame: the jar top 48 seconds after it was measured
+/// moved, dragged partly back over its place, and one that never moved, most
+/// of it under the head. No share tells the two apart.
+#[test]
+fn a_share_between_in_place_and_moved_settles_nothing() {
+    for (case, earlier, current) in [
+        (
+            "jar-top-wrong-material-detach-spaghetti",
+            "agent-024-look-193624.jpg",
+            "agent-027-look-194001.jpg",
+        ),
+        (
+            "jar-top-petg-healthy",
+            "agent-026-look-124827.jpg",
+            "agent-029-obs-125301-p40.8.jpg",
+        ),
+    ] {
+        let place = place_of(case, earlier, current)
+            .unwrap_or_else(|| panic!("{case}: {current} against {earlier} reads its sheet"));
+        assert!(
+            place.enough() && !place.moved() && !place.in_place(),
+            "{case}: {current} against {earlier} settles nothing: {place:?}"
+        );
+    }
 }

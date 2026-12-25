@@ -21,21 +21,31 @@
 //!   the part stood at or beside the drawn wall then.
 //! - It is **emptied** when this frame shows no edge of [`SHEET_EDGE`] times
 //!   its grain within [`EMPTY_REACH_PX`], and its colour lies within
-//!   [`SHEET_SPREADS`] spreads, and at least [`SHEET_FLOOR`] levels, of the
-//!   sheet nearest it: the [`NEAREST_SHEET`] grid readings closest in the
-//!   frame that are themselves bare. The colour is what keeps a smooth face
-//!   of the head from passing for sheet.
+//!   [`SHEET_SPREADS`] spreads, at least [`SHEET_FLOOR`] levels and at most
+//!   [`SHEET_REACH_MAX`], of the sheet nearest it: the [`NEAREST_SHEET`]
+//!   grid readings closest in the frame that are themselves bare. The colour
+//!   is what keeps a smooth face of the head, or a smooth dark part, from
+//!   passing for sheet. Nor may it lie within [`SAME_COLOUR`] levels of what
+//!   the last check's frame had there: what has not changed is still the part.
 //!
 //! The verdict is [`Place::moved`] only when at least [`MIN_SAMPLES`] had the
-//! part and at least [`MOVED_SHARE`] of them are emptied. Over the recorded
-//! prints' frames, each against the frame before it, the jar top pushed off
-//! its walls at Z 10 mm emptied 50% and 95% against the two frames before it,
-//! the jar top off the sheet on its first layers 76%, and no part that stayed
-//! in place more than 19%: a head across the part, supports, first layers, a
-//! planned colour change and parts that stopped growing in place included.
-//! Anything else —
+//! part and at least [`MOVED_SHARE`] of them are emptied. Over the frames
+//! `tests/fixtures_suite/place.rs` holds, the jar top pushed off its walls at
+//! Z 10 mm emptied 40% and 91% against the two frames before it, the jar top
+//! off the sheet on its first layers 75%, the PETG cone that stayed in place
+//! 15%, or 23% drawn without its camera's correction, and no part in place more
+//! than 28.8%. Nor did one over every frame four recorded prints kept, each
+//! against each of the three before it.
+//!
+//! One frame does not settle it, so a frame measured moved is followed by a
+//! second against the same earlier one. A loose part the head drags about can
+//! lie partly over its own place again by then: second frames of parts that
+//! really came loose emptied as little as 29.5%, too near what a part in place
+//! reaches to tell them apart. So the second clears the first only when
+//! [`Place::in_place`] says at most [`IN_PLACE_SHARE`] is emptied, below every
+//! one of those, and between the two shares it settles nothing. Anything else —
 //! too little wall in view, a head across the walls, a sheet the measurement
-//! cannot read — is no verdict, which never says the part is in place.
+//! cannot read — is no verdict either.
 
 use image::{GrayImage, RgbImage};
 
@@ -79,11 +89,31 @@ pub const SHEET_SPREADS: f64 = 3.0;
 /// sheet: the light falls off across a sheet between its readings.
 pub const SHEET_FLOOR: f64 = 30.0;
 
+/// The most distance from that median still within the sheet, in RGB levels.
+/// Where the lamp's shadow crosses the readings their spread is wide, and
+/// without this bound a smooth black part in that shadow is read as sheet: on
+/// the PETG cone of 24 December 2026 the spread allowed up to 132 levels.
+pub const SHEET_REACH_MAX: f64 = 50.0;
+
+/// The most a sample's colour may differ from what the last check's frame had
+/// at the same pixel and still be what stood there then, in RGB levels. Over
+/// the frames `tests/fixtures_suite/place.rs` holds, 10 brings the highest
+/// share of a part in place from 30.9% to 28.8% and the lowest detachment only
+/// from 40.4% to 40.2%, so the two stand further apart. A wider bound spares
+/// samples a dark part really left: 20 brings that detachment to 36.5%.
+pub const SAME_COLOUR: f64 = 10.0;
+
 /// The fewest samples that had the part a verdict is drawn from.
 pub const MIN_SAMPLES: usize = 40;
 
 /// The least share of those that must be emptied.
 pub const MOVED_SHARE: f64 = 0.35;
+
+/// The most of those that may be emptied for a second frame to clear a first
+/// that was measured moved: under the 29.5% that second frames of parts that
+/// really came loose emptied at the least. Parts in place emptied up to 28.8%,
+/// so a share between this and [`MOVED_SHARE`] settles nothing.
+pub const IN_PLACE_SHARE: f64 = 0.25;
 
 /// The bed the sheet is read over, `[[x0, x1], [y0, y1]]` in bed millimetres.
 const BED_MM: [[f64; 2]; 2] = [[5.0, 245.0], [5.0, 215.0]];
@@ -117,7 +147,20 @@ impl Place {
     /// frame had the part: the part has left its place.
     #[must_use]
     pub fn moved(&self) -> bool {
-        self.had_part >= MIN_SAMPLES && share(self.emptied, self.had_part) >= MOVED_SHARE
+        self.enough() && share(self.emptied, self.had_part) >= MOVED_SHARE
+    }
+
+    /// Whether a second frame clears a first measured [`moved`](Self::moved):
+    /// at most [`IN_PLACE_SHARE`] of what had the part shows bare sheet.
+    #[must_use]
+    pub fn in_place(&self) -> bool {
+        self.enough() && share(self.emptied, self.had_part) <= IN_PLACE_SHARE
+    }
+
+    /// Whether enough of the part is in view for a verdict.
+    #[must_use]
+    pub const fn enough(&self) -> bool {
+        self.had_part >= MIN_SAMPLES
     }
 }
 
@@ -178,7 +221,9 @@ pub(crate) fn measure_place(inputs: &PlaceInputs<'_>) -> Option<Place> {
         }
         place.had_part += 1;
         if current < SHEET_EDGE * grain_now
-            && mean_colour(inputs.current, at).is_some_and(|colour| sheet.holds(at, colour))
+            && mean_colour(inputs.current, at).is_some_and(|colour| {
+                sheet.holds(at, colour) && !unchanged(inputs.previous, at, colour)
+            })
         {
             place.emptied += 1;
         }
@@ -313,7 +358,7 @@ impl BareSheet {
             .iter()
             .map(|(_, colour)| distance(*colour, centre))
             .collect();
-        let reach = (SHEET_SPREADS * median(&mut spreads)).max(SHEET_FLOOR);
+        let reach = (SHEET_SPREADS * median(&mut spreads)).clamp(SHEET_FLOOR, SHEET_REACH_MAX);
         distance(colour, centre) <= reach
     }
 }
@@ -353,6 +398,12 @@ fn mean_colour(frame: &RgbImage, at: [f64; 2]) -> Option<[f64; 3]> {
         }
     }
     Some(sum.map(|total| total / count))
+}
+
+/// Whether a colour at a pixel is the one the last check's frame had there, so
+/// what it shows is what stood there then.
+fn unchanged(previous: &RgbImage, at: [f64; 2], colour: [f64; 3]) -> bool {
+    mean_colour(previous, at).is_some_and(|before| distance(before, colour) <= SAME_COLOUR)
 }
 
 /// The distance between two colours, in RGB levels.

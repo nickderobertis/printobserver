@@ -103,6 +103,9 @@ mod indexing;
 mod ingress;
 #[path = "journeys/installed_detector.rs"]
 mod installed_detector;
+#[cfg(feature = "test-responder")]
+#[path = "journeys/part_place.rs"]
+mod part_place;
 // The responder binary this journey runs is built only under the feature this
 // crate's own test target is run with.
 #[cfg(feature = "test-responder")]

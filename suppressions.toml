@@ -5156,3 +5156,33 @@ rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub struct PrinterFans {"
 reason = "Generated: the task states a fan report as flat optional fields, a `_percent` and an `_rpm` for each fan, so the client struct carries them as independent public fields. The server alone holds a fan's two to each other, through core's `PrinterFans`, and refuses a report that breaks it saying why, which `a_fan_report_that_cannot_be_shown_is_refused_saying_why` drives. The schema marks it `x-fixed-flat-answer`, which is what makes `tools/contract-codegen` write this directive."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-supervisor-api/src/finding.rs"
+site = "pub fn confirmed(&self) -> bool {"
+reason = "Whether a second frame confirmed a finding is read off its own words rather than an enum of its own because the task that added it requires the published types to stay as they are, with the difference in the finding's words: `MeasuredFinding` is serialized with unknown fields denied, so a field or kind for it would be a new contract every reader has to take. The words are one constant, `NOT_CONFIRMED`, which the server writes the finding from and this reads, only a part-moved finding is ever read so, and the server's `part_place` journeys and the supervisor port's `an_unconfirmed_finding_is_left_to_the_picture` hold both ends to it."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-core/src/second_frame.rs"
+site = "None => Err(\"where the print stood in its plan is unknown\".to_owned()),"
+reason = "No journey can reach it: the server measures a part's place only against the plan's walls at the job's position, so a check whose place in its plan is unknown measures no move and owes no second frame. The arm is here because a check's own plan position is optional, and it answers as every other second frame that cannot be had does, which the `part_place` journeys drive."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-core/src/second_frame.rs"
+site = ".ok_or(\"the second frame could not be read back\")?;"
+reason = "The store answers that it does not hold a frame it acknowledged writing one statement earlier, so proving it would take a fault landed between two of the server's own calls, which no scripted camera or printer can time. It leaves the same unconfirmed finding, by the same path, as the refused, stale, blank and knocked second frames the `part_place` journeys drive through the running server."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-core/src/second_frame.rs"
+site = "let plan = self.printing_at(print).await?.ok_or(NOT_PLACED)?;"
+reason = "The job's position was read a moment earlier, which is what let the frame be asked for, so losing it here takes a printer host that stops answering between the camera's answer and the server's next read, which a journey could only hit by racing it. It leaves the same unconfirmed finding, by the same path, as the other second frames not measured, which the `part_place` journeys drive through the running server."
+
+[[suppression]]
+rule = "changed_behavior_has_e2e"
+file = "crates/printobserver-server/src/check_images.rs"
+site = ".unwrap_or_else(|| unconfirmed_finding(since, &why)),"
+reason = "No recorded frame shows a part both moved and not grown since the same earlier frames, and this repository's journeys show the server real prints' own frames rather than drawn ones. The choice is one line over two values, so `parts_that_stopped_growing_stand_over_an_unsettled_move` drives it through the port the supervisor calls, with and without the other finding, and the journeys drive each finding alone."

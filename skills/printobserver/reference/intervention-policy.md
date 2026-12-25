@@ -832,7 +832,26 @@ so the frame cannot be measured against the plan, though `OctoPrint` may still
 say `Printing`. Once the stop ends, as the job moves on, every check is measured
 and handed its finding again.
 
-While such a finding stands for the turn's frame and the print is printing:
+One frame alone does not say a part has moved: a dark part in shadow can read as
+bare sheet in its place. So when a check's frame measures it moved, the server
+waits up to 30 seconds for the head to move on, takes one more frame before the
+turn, and measures it against the same earlier check's frame:
+
+- **Both say moved:** the finding stands as above, in that same check.
+- **The second shows it in place**, at most 25% of the part's walls reading as
+  bare sheet: no such finding is handed, and the server's log says both results.
+  A finding that the parts have stopped growing still is.
+- **The second settles nothing:** none could be had or measured, or it reads
+  between 25% and the 35% that says moved. A finding that the parts have
+  stopped growing is handed if there is one. Otherwise the turn is given the
+  first measurement under `Measured by the server, unconfirmed: judge the
+  picture`. It says it was `measured once and not confirmed`, and why. Look at
+  the picture again and judge it: pause if it shows the part off its walls or
+  place, and otherwise carry on by what it shows. No answer is refused for it,
+  and nothing below applies to it.
+
+While a finding not marked unconfirmed stands for the turn's frame and the print
+is printing:
 
 - **An answer is taken** once a pause or cancel asked for in that turn has been
   carried out, that is taken by policy and done by the printer, whatever the
@@ -854,5 +873,6 @@ every one of these, both findings and each disposition, and the server's
 `crates/printobserver-server/tests/journeys/composite_checks.rs` drive both
 findings from recorded frames through to the escalation in the print's
 history, and a check after the printer's own stop has ended to its finding;
+`part_place.rs` beside it drives the second frame to each of its three outcomes;
 `recorded_prints.rs` beside it drives an alert at the printer's own stop, over
 a recorded frame of the head parked, to no finding.
