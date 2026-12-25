@@ -817,6 +817,10 @@ async fn scheduled_check_and_look(
         ),
         "{installer}: the check's note names its own frame and when it was captured"
     );
+    assert!(
+        !scheduled.note.contains("separate pieces"),
+        "{installer}: a file of one piece, labelled as one object, says nothing of pieces"
+    );
 
     let look = &operator_look(&started.server, print_id).await;
     assert_eq!(
@@ -999,6 +1003,8 @@ async fn a_print_whose_alignment_passed_is_shown_the_three_panel_image() {
 /// covered at the last check is not new. The facts name one object and a later
 /// layer may draw nothing of the second, so without it a check once took the
 /// piece, coming out from under the head, for debris and paused a healthy print.
+/// Once the first layer that count is read from cannot be read back, the check is
+/// shown the whole frame and told so instead.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned() {
     let bytes = include_bytes!("../fixtures/real-prints/bubbler-guard-and-pad.gcode");
@@ -1019,18 +1025,18 @@ async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned()
         "{verdict:?}"
     );
     journey.at(BUBBLER_CHECKED.1);
-    let checking = Camera {
+    let camera = async || Camera {
         host: ScriptedHost::answering(vec![Scripted::frame(frame(BUBBLER, BUBBLER_CHECKED.0))])
             .await,
-        calibration: Some(calibration),
+        calibration: Some(calibration.clone()),
         snapshot: true,
     };
     let hold = journey.root.path().join("hold");
     std::fs::write(&hold, b"").expect("the hold is writable");
-    let started = journey.start(&checking, 1, &json!([])).await;
+    let watching = camera().await;
+    let started = journey.start(&watching, 1, &json!([])).await;
     assert_eq!(adopted(&started.server).await, print_id);
     let checked = read_handed(&journey.runs(1).await[0]);
-    std::fs::remove_file(&hold).expect("the hold is removable");
     assert!(
         checked.note.ends_with(
             "; the plan stands 2 separate pieces on the bed, whatever objects the facts list; \
@@ -1038,6 +1044,22 @@ async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned()
         ),
         "{}",
         checked.note
+    );
+    started.server.stop().await;
+
+    spool_unwritable(&journey.root.path().join("state"), print_id);
+    let watching = camera().await;
+    let started = journey.start(&watching, 1, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+    let unread = read_handed(&journey.runs(2).await[1]);
+    std::fs::remove_file(&hold).expect("the hold is removable");
+    assert!(
+        unread
+            .note
+            .contains("the layer's planned toolpath could not be read from the print's spool")
+            && !unread.note.contains("separate pieces"),
+        "{}",
+        unread.note
     );
     started.server.stop().await;
 }
