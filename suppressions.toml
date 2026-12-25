@@ -5120,3 +5120,9 @@ rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub reheats_itself: bool,"
 reason = "Generated from core's `NozzleReadiness`, whose `reheats_itself` field the schema marks `x-two-valued-fact`: whether the printer heats its nozzle back before it moves is a yes-or-no answer, and both are states a printer is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-supervisor-api/src/finding.rs"
+site = "pub fn confirmed(&self) -> bool {"
+reason = "Whether a second frame confirmed a finding is read off its own words rather than an enum of its own because the task that added it requires the published types to stay as they are, with the difference in the finding's words: `MeasuredFinding` is serialized with unknown fields denied, so a field or kind for it would be a new contract every reader has to take. The words are one constant, `NOT_CONFIRMED`, which the server writes the finding from and this reads, only a part-moved finding is ever read so, and the server's `part_place` journeys and the supervisor port's `an_unconfirmed_finding_is_left_to_the_picture` hold both ends to it."

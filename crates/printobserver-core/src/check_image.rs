@@ -98,12 +98,8 @@ pub struct ShownImage {
     /// frame.
     pub earlier_captured_at: Option<Timestamp>,
     /// What the server measured on the frame that says the print is not going
-    /// as planned: handed to a check's turn first, apart from the note.
-    pub finding: Option<MeasuredFinding>,
-    /// What the frame was measured against when `finding` is that the part has
-    /// moved: one frame alone does not say so, and a second is measured
-    /// against the same earlier one ([`crate::second_frame`]).
-    pub moved_against: Option<MovedAgainst>,
+    /// as planned.
+    pub measured: Measured,
     /// What was judged of the frame making the image, each to be appended to
     /// the request's print's history in this order. Each names the stored
     /// frame it was made on.
@@ -123,8 +119,7 @@ impl ShownImage {
             composite: false,
             fallback: None,
             earlier_captured_at: None,
-            finding: None,
-            moved_against: None,
+            measured: Measured::Nothing,
             records: Vec::new(),
             camera_view: None,
         }
@@ -139,6 +134,22 @@ impl ShownImage {
             ImageKind::WholeFrame
         }
     }
+}
+
+/// What was measured on a check's frame that says the print is not going as
+/// planned.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Measured {
+    /// Nothing of the kind.
+    #[default]
+    Nothing,
+    /// A finding that stands on this frame: handed to the check's turn first,
+    /// apart from the image's note.
+    Found(MeasuredFinding),
+    /// The part has moved, which one frame alone does not say: a second is
+    /// measured against the same earlier one before the turn is told
+    /// ([`crate::second_frame`]).
+    Moved(MovedAgainst),
 }
 
 /// The measurement that found a check's part moved, which a second frame is

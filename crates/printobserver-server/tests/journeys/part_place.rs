@@ -30,6 +30,7 @@ use crate::composite_checks::{
     read_handed, shifted, slice, stdin_text,
 };
 use crate::installed_detector::INSTALLERS;
+use crate::printer_stop_fixture::{BUSY_PAUSED_FOR_USER, PARKED, STALL};
 use crate::recorded_prints::job_at;
 
 /// Where the job stood at the frame of the loose jar top pushed off its walls
@@ -87,6 +88,8 @@ struct Doubted {
     server: Running,
     camera: ScriptedHost,
     print_id: PrintId,
+    /// Where the job stood at the frame that raises the doubt.
+    raised_at: u64,
     /// The print's checked frames before the doubted check.
     checked_before: Option<String>,
     /// How long the printed file is.
@@ -143,7 +146,7 @@ impl Doubted {
         let earlier_at = read_handed(&runs[0])
             .frame_captured_at
             .expect("the check says when its frame was captured");
-        let checked_before = Self::checked(&journey, print_id);
+        let checked_before = journey.checked_frames(print_id);
         assert!(checked_before.is_some(), "the first check is written down");
         journey.at(recorded.doubted.1);
         alert(&started.server, &detector.url()).await;
@@ -152,6 +155,7 @@ impl Doubted {
             server: started.server,
             camera: camera.host,
             print_id,
+            raised_at: recorded.doubted.1,
             checked_before,
             size: bytes.len(),
             earlier_at,
@@ -159,29 +163,18 @@ impl Doubted {
         }
     }
 
-    /// The record of the print's checked frames.
-    fn checked(journey: &Journey, print_id: PrintId) -> Option<String> {
-        std::fs::read_to_string(
-            journey
-                .root
-                .path()
-                .join("state/checked-frames")
-                .join(format!("{print_id}.json")),
-        )
-        .ok()
+    /// Wait until the frame that raises the doubt has been measured.
+    async fn is_raised(&self) {
+        self.journey
+            .measures_after(self.print_id, self.checked_before.as_deref())
+            .await;
     }
 
-    /// Wait until the frame that raises the doubt has been measured, which is
-    /// when it is written down as the print's newest checked frame.
-    async fn is_raised(&self) {
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
-        while Self::checked(&self.journey, self.print_id) == self.checked_before {
-            assert!(
-                tokio::time::Instant::now() < deadline,
-                "the doubted check's frame was never measured"
-            );
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
+    /// Once the doubt is raised, send the job on until its second frame has
+    /// been asked for.
+    async fn sends_on(&self) {
+        self.is_raised().await;
+        self.journey.sends_on(self.raised_at, &self.camera, 3).await;
     }
 
     /// The doubted check's one run: its answer carrying on is taken, so no
@@ -234,7 +227,7 @@ impl Doubted {
 #[tokio::test(flavor = "multi_thread")]
 async fn part_place_gone_from_two_frames_is_found_in_the_same_check() {
     let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     handed_first_then_refused_until_escalated(
         &doubted.journey,
         &doubted.server,
@@ -250,7 +243,7 @@ async fn part_place_gone_from_two_frames_is_found_in_the_same_check() {
 #[tokio::test(flavor = "multi_thread")]
 async fn part_place_kept_in_the_second_frame_is_no_finding() {
     let doubted = Doubted::with(Scripted::frame(frame(DETACHED, STILL_IN_PLACE))).await;
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     let run = doubted.its_one_run().await;
     assert_eq!(measured_section(&run), None, "the second frame clears it");
     doubted.server.stop().await;
@@ -267,7 +260,7 @@ async fn part_place_dragged_partly_back_is_unconfirmed() {
     };
     let second = Scripted::frame(frame(DETACHED, DRAGGED_BACK));
     let doubted = Doubted::over(&recorded, second).await;
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     doubted.is_unconfirmed(BETWEEN).await;
     doubted.server.stop().await;
 }
@@ -278,10 +271,7 @@ async fn part_place_dragged_partly_back_is_unconfirmed() {
 async fn part_place_kept_but_read_between_is_unconfirmed() {
     let second = Scripted::frame(frame(HEALTHY.case, "agent-029-obs-125301-p40.8.jpg"));
     let doubted = Doubted::over(&HEALTHY, second).await;
-    doubted
-        .journey
-        .sends_on(HEALTHY.doubted.1, &doubted.camera, 3)
-        .await;
+    doubted.sends_on().await;
     doubted.is_unconfirmed(BETWEEN).await;
     doubted.server.stop().await;
 }
@@ -290,7 +280,7 @@ async fn part_place_kept_but_read_between_is_unconfirmed() {
 #[tokio::test(flavor = "multi_thread")]
 async fn part_place_with_no_second_frame_is_unconfirmed() {
     let doubted = Doubted::with(Scripted::exit_status_69()).await;
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     doubted.is_unconfirmed("refused the request").await;
     doubted.server.stop().await;
 }
@@ -301,8 +291,50 @@ async fn part_place_with_no_second_frame_is_unconfirmed() {
 async fn part_place_with_a_second_frame_not_measured_is_unconfirmed() {
     let knocked = shifted(&frame(DETACHED, STILL_IN_PLACE), 60);
     let doubted = Doubted::with(Scripted::frame(knocked)).await;
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     doubted.is_unconfirmed("the camera has moved again").await;
+    doubted.server.stop().await;
+}
+
+/// A camera that answers a frame it took before the first gives nothing newer
+/// to measure, and leaves the finding unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_with_a_frame_no_newer_is_unconfirmed() {
+    let stale =
+        Scripted::frame(frame(DETACHED, STILL_IN_PLACE)).taken("Thu, 29 Oct 2026 19:36:24 GMT");
+    let doubted = Doubted::with(stale).await;
+    doubted.sends_on().await;
+    doubted
+        .is_unconfirmed("the camera gave no newer frame")
+        .await;
+    doubted.server.stop().await;
+}
+
+/// A second frame showing the empty sheet and none of the camera's landmarks,
+/// its picture blank, cannot be measured, and leaves the finding unconfirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_with_a_blank_second_frame_is_unconfirmed() {
+    let blank = shifted(&frame(DETACHED, STILL_IN_PLACE), u32::MAX);
+    let doubted = Doubted::with(Scripted::frame(blank)).await;
+    doubted.sends_on().await;
+    doubted.is_unconfirmed("the frame is blank").await;
+    doubted.server.stop().await;
+}
+
+/// The printer stopping the print itself while the head is waited on parks the
+/// head and lowers the bed, so nothing is measured and no finding is handed:
+/// the stop already holds the print.
+#[tokio::test(flavor = "multi_thread")]
+async fn part_place_at_the_printers_own_stop_meanwhile_is_no_finding() {
+    let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
+    doubted.is_raised().await;
+    doubted
+        .journey
+        .octoprint
+        .pushes_logs(&[STALL, BUSY_PAUSED_FOR_USER, PARKED]);
+    let run = doubted.its_one_run().await;
+    assert_eq!(measured_section(&run), None, "the printer holds the print");
+    assert_eq!(doubted.camera.exchanges().len(), 2, "no frame is asked for");
     doubted.server.stop().await;
 }
 
@@ -322,7 +354,7 @@ async fn part_place_is_measured_again_against_the_same_earlier_frame() {
     for path in stored {
         std::fs::remove_file(path).expect("the earlier frame is taken away");
     }
-    doubted.journey.sends_on(MOVED_AT, &doubted.camera, 3).await;
+    doubted.sends_on().await;
     doubted
         .is_unconfirmed("the earlier check's frame is gone")
         .await;

@@ -46,8 +46,8 @@ use std::sync::Arc;
 
 use printobserver_core::check_image::PlanPosition;
 use printobserver_core::{
-    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, MovedAgainst, SecondFrame,
-    Settled, ShownImage,
+    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, Measured, MovedAgainst,
+    SecondFrame, Settled, ShownImage,
 };
 use printobserver_panels::growth::MIN_RISE_MM;
 use printobserver_panels::occlusion::QUEUED_MOVES;
@@ -1083,27 +1083,24 @@ impl PanelImages {
         // off its place is what is handed when both speak, being the more
         // urgent and the one a growth measurement over an emptied place
         // follows from.
-        let (finding, moved_against) = if shown.made_for == ImageUse::Check {
+        let measured = if shown.made_for == ImageUse::Check {
             let moved = moved_measured(print_id, &composed, previous);
             let grown = self.growth_measured(print_id, plan, &current, url, calibration);
-            match moved {
-                Some(against) => (
-                    Some(moved_finding(against.earlier_at)),
-                    Some(MovedAgainst {
-                        otherwise: grown,
-                        ..against
-                    }),
-                ),
-                None => (grown, None),
+            match (moved, grown) {
+                (Some(against), otherwise) => Measured::Moved(MovedAgainst {
+                    otherwise,
+                    ..against
+                }),
+                (None, Some(finding)) => Measured::Found(finding),
+                (None, None) => Measured::Nothing,
             }
         } else {
-            (None, None)
+            Measured::Nothing
         };
         Ok(Ok(ShownImage {
             composite: true,
             earlier_captured_at: earlier.as_ref().map(|(_, at)| *at),
-            finding,
-            moved_against,
+            measured,
             ..ShownImage::plain(destination, Some(note))
         }))
     }
@@ -1389,5 +1386,44 @@ impl CheckImages for PanelImages {
             ));
         }
         Ok(image)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use printobserver_core::{CheckImages as _, MovedAgainst};
+    use printobserver_types::{PrintId, Timestamp};
+
+    /// Parts measured as stopped growing are found on the first frame alone,
+    /// so a part that also read as moved, which no second frame settled, leaves
+    /// that finding standing rather than the doubt.
+    #[test]
+    fn parts_that_stopped_growing_stand_over_an_unsettled_move() {
+        let state = tempfile::TempDir::new().expect("a state directory");
+        let store =
+            printobserver_store_sqlite::MemoryStore::new(state.path()).expect("an in-memory store");
+        let alignments =
+            crate::alignment::Alignments::new(state.path(), None, std::sync::Arc::new(store))
+                .expect("the verdicts' directories");
+        let images = super::PanelImages::new(state.path(), std::sync::Arc::new(alignments), None);
+        let since = Timestamp::from_unix_seconds(1_791_489_600).expect("a time");
+        let against = |otherwise| MovedAgainst {
+            earlier: state.path().join("earlier.jpg"),
+            earlier_at: since,
+            first: "160 of 400 samples".to_owned(),
+            moves_on: 1,
+            otherwise,
+        };
+        let why = "the camera answered nothing";
+        let stopped = super::not_grown_finding(since, 1.0);
+
+        let both = images.settle_moved(PrintId::new(), &against(Some(stopped.clone())), Err(why));
+        assert_eq!(both.finding, Some(stopped));
+
+        let moved_alone = images.settle_moved(PrintId::new(), &against(None), Err(why));
+        assert_eq!(
+            moved_alone.finding,
+            Some(super::unconfirmed_finding(since, why))
+        );
     }
 }

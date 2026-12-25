@@ -56,8 +56,9 @@ impl MeasuredFinding {
     /// the picture to be looked at again and judged, so no answer is held to
     /// it.
     #[must_use]
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     pub fn confirmed(&self) -> bool {
-        !self.says.contains(NOT_CONFIRMED)
+        self.kind != MeasuredFindingKind::PartMoved || !self.says.contains(NOT_CONFIRMED)
     }
 }
 

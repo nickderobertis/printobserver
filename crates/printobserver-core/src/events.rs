@@ -51,7 +51,7 @@ use printobserver_types::EventId;
 use printobserver_types::{EventBody, EventRecord, ImageRef, PrintId, Timestamp};
 use printobserver_vision_api::NormalizedAlert;
 
-use crate::check_image::{ImageUse, captured_at_of};
+use crate::check_image::{ImageUse, Measured, captured_at_of};
 use crate::context::{AgentContext, PrintContext, Since, newer_than};
 use crate::error::CoreError;
 use crate::inbox::{AlertCameraFrame, Arrival};
@@ -632,8 +632,10 @@ impl Supervisor {
         if self.printer_stop_open(print.id) {
             return None;
         }
-        let Some(against) = &shown.moved_against else {
-            return shown.finding.clone();
+        let against = match &shown.measured {
+            Measured::Nothing => return None,
+            Measured::Found(finding) => return Some(finding.clone()),
+            Measured::Moved(against) => against,
         };
         let event = &arrival.event;
         let first_at = shown
@@ -910,8 +912,7 @@ impl Supervisor {
                     fallback: shown.fallback,
                     earlier_captured_at: shown.earlier_captured_at,
                     captured_at: Some(*captured_at),
-                    finding: shown.finding,
-                    moved_against: shown.moved_against,
+                    measured: shown.measured,
                     plan: None,
                     camera_view: shown.camera_view,
                 };
@@ -949,8 +950,7 @@ impl Supervisor {
                 fallback: shown.fallback,
                 earlier_captured_at: shown.earlier_captured_at,
                 captured_at: arrival.frame_captured_at,
-                finding: shown.finding,
-                moved_against: shown.moved_against,
+                measured: shown.measured,
                 plan: None,
                 camera_view: shown.camera_view.or(camera_frame_view),
             }
@@ -1573,10 +1573,8 @@ struct CheckShown {
     earlier_captured_at: Option<Timestamp>,
     /// When the frame it shows was captured, when the turn is told.
     captured_at: Option<Timestamp>,
-    /// What the server measured on that frame that the turn is handed first.
-    finding: Option<printobserver_supervisor_api::MeasuredFinding>,
-    /// What it was measured against, when it says the part has moved.
-    moved_against: Option<crate::check_image::MovedAgainst>,
+    /// What the server measured on that frame.
+    measured: Measured,
     /// Where the print stood in its plan as the check was made.
     plan: Option<crate::check_image::PlanPosition>,
     /// What the frame's landmarks say of the camera, when they were judged.

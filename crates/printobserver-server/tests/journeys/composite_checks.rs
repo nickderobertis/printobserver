@@ -66,9 +66,9 @@ pub(crate) const FILE: &str = "jar-top.gcode";
 /// How long a journey waits for something the server does on its own clock.
 const PATIENCE: Duration = Duration::from_secs(90);
 
-/// How much of its file a job sending on sends every quarter second: a few
-/// moves, so it stays in the layer it stood in.
-const SENT_ON_BYTES: u64 = 400;
+/// How much of its file a job sends on by while a check waits for the head to
+/// move on: more moves than a printer holds queued, in the layer it stood in.
+const SENT_ON_BYTES: u64 = 1_600;
 
 /// The recorded case the frames are of.
 pub(crate) const PETG: &str = "jar-top-petg-healthy";
@@ -429,12 +429,39 @@ impl Journey {
         );
     }
 
-    /// Send the job on from `position` until its camera `host` has been asked
-    /// for `frames` frames, as a printing job sends on while a check waits
-    /// for the head to move on.
-    pub(crate) async fn sends_on(&self, position: u64, host: &ScriptedHost, frames: usize) {
+    /// The record of the print's checked frames, once a check wrote one.
+    pub(crate) fn checked_frames(&self, print_id: PrintId) -> Option<String> {
+        std::fs::read_to_string(
+            self.root
+                .path()
+                .join("state/checked-frames")
+                .join(format!("{print_id}.json")),
+        )
+        .ok()
+    }
+
+    /// Wait until a check's frame has been measured, which is when it is
+    /// written down beside the ones `before` it: a job moved on sooner is
+    /// measured where it had not been as its frame was taken.
+    pub(crate) async fn measures_after(&self, print_id: PrintId, before: Option<&str>) {
         let deadline = tokio::time::Instant::now() + PATIENCE;
-        let mut sent = position;
+        while self.checked_frames(print_id).as_deref() == before {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "{}: the check's frame was never measured",
+                self.installer
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    /// Send the job on from `position`, as a printing job sends on while a
+    /// check waits for the head to move on, and wait until its camera `host`
+    /// has been asked for `frames` frames. It is sent on once and to one
+    /// place, so the second frame is measured there however slow the host is.
+    pub(crate) async fn sends_on(&self, position: u64, host: &ScriptedHost, frames: usize) {
+        self.at(position + SENT_ON_BYTES);
+        let deadline = tokio::time::Instant::now() + PATIENCE;
         while host.exchanges().len() < frames {
             assert!(
                 tokio::time::Instant::now() < deadline,
@@ -442,9 +469,7 @@ impl Journey {
                 self.installer,
                 host.exchanges().len()
             );
-            sent += SENT_ON_BYTES;
-            self.at(sent);
-            tokio::time::sleep(Duration::from_millis(250)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
     }
 
@@ -2272,7 +2297,9 @@ async fn measured_finding_a_check_over_a_part_pushed_off_its_walls_is_handed_it_
         .expect("the alert's situation says when its frame was captured");
 
     journey.at(moved);
+    let checked = journey.checked_frames(print_id);
     alert(&started.server, &detector.url()).await;
+    journey.measures_after(print_id, checked.as_deref()).await;
     journey.sends_on(moved, &camera.host, 3).await;
     handed_first_then_refused_until_escalated(
         &journey,
@@ -2365,7 +2392,9 @@ async fn measured_finding_resumes_once_the_printers_own_stop_has_ended() {
     let before = read_handed(&runs[0])
         .frame_captured_at
         .expect("the check before the stop says when its frame was captured");
+    let checked = journey.checked_frames(print_id);
     alert(&started.server, &detector.url()).await;
+    journey.measures_after(print_id, checked.as_deref()).await;
     journey.sends_on(moved, &camera.host, 4).await;
     let runs = journey.runs(2 + FINDING_REFUSALS).await;
     let found = moved_finding(before);

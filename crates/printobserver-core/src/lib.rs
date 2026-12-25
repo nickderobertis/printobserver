@@ -104,8 +104,8 @@ pub use chamber::{
     RESEND_REASON, SENT_WAIT, resend_command,
 };
 pub use check_image::{
-    CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, MovedAgainst,
-    PlanPosition, Settled, ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM,
+    CHANGE_WASTE_CLAUSE, CheckImageRequest, CheckImages, FreshView, ImageUse, Measured,
+    MovedAgainst, PlanPosition, Settled, ShownImage, TOLD_FALLBACK, WHOLE_FRAME_COLOUR_WATCHED_MM,
     WHOLE_FRAME_WASTE_CLAUSE, colour_change_read, colour_clause,
 };
 pub use clock::{Clock, SystemClock, plus_seconds, seconds_between, unix_seconds};
