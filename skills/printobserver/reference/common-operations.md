@@ -769,7 +769,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_calibration
 image_fallback.message: no camera calibration is configured
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no camera calibration is configured
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on it, because no camera calibration is configured
 image_path: STATE_DIR/images/4f/4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 job.completion.out_of_range: false
 job.completion.value: 0.42

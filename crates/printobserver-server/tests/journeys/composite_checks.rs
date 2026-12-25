@@ -1239,7 +1239,8 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
         );
         assert!(
             fallen_back.note.starts_with(
-                "the whole camera frame, scaled to fit 1280x720 and uncropped, because "
+                "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan \
+                 drawn on it, because "
             ) && fallen_back.note.contains("resolution")
                 && fallen_back.note.contains(
                     "; the detector's own picture, because the camera gave no frame of its own \

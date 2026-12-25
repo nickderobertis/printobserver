@@ -327,6 +327,11 @@ pub const COVERED_CLAUSE: &str = "; the part's planned place is under the head, 
 
 /// The line saying a check was shown the whole frame, and why.
 ///
+/// It says no plan is drawn on it, whatever the reason: the skill calls the
+/// lines on a composed image the plan, and on the first check of a healthy
+/// print the agent took the white marks printed on the sheet for them, and
+/// judged the part's place against lines no plan drew.
+///
 /// A whole frame shown because the camera moved since its calibration, or
 /// because the first layer was not clearly found, carries the bound
 /// [`UNSEEN_RISE_BOUND_MM`] on judging a rise by eye; every other whole frame
@@ -348,7 +353,7 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
         ""
     };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{covered}{bound}"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, with no plan drawn on it, because {reason}{covered}{bound}"
     )
 }
 
