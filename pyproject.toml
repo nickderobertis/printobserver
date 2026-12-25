@@ -43,7 +43,7 @@ dev = [
     # `repo-policy.toml`'s `[[toolchain.tool]]` `onebudgetspec`, which
     # `just check-repo` holds this pin to: the SDK requires `onebudgetspec-cli`
     # at its own release, whose wheel puts that binary in this environment.
-    "onebudgetspec-sdk==0.1.5",
+    "onebudgetspec-sdk==0.4.3",
 ]
 # zig, as the cross C compiler `just lint`'s Windows-target pass hands cargo on a
 # Unix host. Its own group rather than `dev` so hosts that never run that pass —

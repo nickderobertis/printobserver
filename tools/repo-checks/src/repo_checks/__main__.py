@@ -79,6 +79,10 @@ COMMANDS = (
     "telemetry_budget",
 )
 
+# The verbs that check a budget and can save its report: the only verbs
+# `--save-results` means anything to.
+BUDGET_CHECKS = ("ci_budgets", "crate_package_budget")
+
 # The checks that read a base revision as well as the tree: what a change adds,
 # and what it takes away.
 BASE_AWARE = {"suppressions": suppressions, "integration-tier": integration_tier}
@@ -97,6 +101,11 @@ def _into(named: str | None) -> Path | None:
     directory against PATH's own absolute entries rather than against a name.
     """
     return Path(named).resolve() if named is not None else None
+
+
+def _saved(named: str | None) -> Path | None:
+    """The file a budget check's report is saved to, or none where no file is named."""
+    return Path(named) if named is not None else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -152,7 +161,20 @@ def main(argv: list[str] | None = None) -> int:
             "it to the projects that run reached, `all` (the default) is every project"
         ),
     )
+    parser.add_argument(
+        "--save-results",
+        default=None,
+        help=(
+            "for ci_budgets and crate_package_budget: the file under the tree to save the "
+            "budget check's report to, whatever its verdict"
+        ),
+    )
     parsed = parser.parse_args(argv)
+    if parsed.save_results is not None:
+        if parsed.name not in BUDGET_CHECKS:
+            parser.error(f"--save-results can only be used with {' or '.join(BUDGET_CHECKS)}")
+        if not parsed.save_results.strip():
+            parser.error("--save-results needs a nonempty value")
     if parsed.tier is not None and parsed.name != "coverage":
         parser.error("--tier can only be used with coverage")
     if parsed.figure is not None and parsed.name != "telemetry_budget":
@@ -208,11 +230,11 @@ def main(argv: list[str] | None = None) -> int:
         case "ci_job_count_budget":
             return ci_budgets.measure_job_count()
         case "ci_budgets":
-            return ci_budgets.check_budgets(repo)
+            return ci_budgets.check_budgets(repo, save_results=_saved(parsed.save_results))
         case "crate_package_bytes_budget":
             return crate_packages.measure()
         case "crate_package_budget":
-            return crate_packages.check_budget(repo)
+            return crate_packages.check_budget(repo, _saved(parsed.save_results))
         case "telemetry_budget":
             return telemetry_budget.measure(parsed.argument, parsed.figure)
         case "lint-windows-target":

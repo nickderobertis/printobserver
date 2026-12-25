@@ -4982,6 +4982,18 @@ site = "- run: just supply-chain"
 reason = "The supply chain reports and gates nothing, which is the contract it had before this change as a job of its own that no required context named; folding it into the required `lint` job must not turn every advisory published upstream into a refusal of whatever change lands next. Its findings are not hidden: the step goes red with cargo-deny's own annotations on the pull request, and it runs last so it hides no verdict before it. The two advisories it reports today (RUSTSEC-2026-0459 in libsqlite3-sys, RUSTSEC-2026-0486 in rustix) are dependency work held for follow-up, not defects of the change under review."
 
 [[suppression]]
+rule = "diagnostics_error_or_absent"
+file = ".github/workflows/ci.yml"
+site = "timeout-minutes: 1"
+reason = "Uploads the reports of this job's own budget checks for the budget history. `budgets` is a required check, each budget's verdict is its own step's and still fails the job, and a history figure lost to an artifact-service fault must not refuse the change; the collecting step after it then names the budget as not measured."
+
+[[suppression]]
+rule = "diagnostics_error_or_absent"
+file = ".github/workflows/ci.yml"
+site = "timeout-minutes: 3"
+reason = "Collects what other jobs already enforced and keeps the history. `budgets` is a required check, so a download, comment or upload that fails here must not refuse a change no budget failed; the step itself goes red and its log and comment say what is missing."
+
+[[suppression]]
 rule = "no_second_broader_sweep_over_an_already_gated_commit"
 file = ".github/workflows/warm.yml"
 site = "- run: just ci-warm"

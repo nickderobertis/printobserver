@@ -114,3 +114,12 @@ jobs:
           JOB: ${{ inputs.job }}
           PLATFORM: ${{ inputs.platform }}
         run: just dispatch-run "$JOB" "$PLATFORM"
+      # What a `test` job's budget checks measured, whatever they answered. No
+      # history reads a run a person started.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-check-other-dispatch
+          path: budget-reports/
+          if-no-files-found: ignore
+          retention-days: 1

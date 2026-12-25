@@ -403,7 +403,8 @@ def _step_condition_findings(repo: Repo, job: dict[str, Any], where: str) -> lis
     """Only teardown, owned scratch cleanup and failure evidence may be conditional.
 
     An upload under `failure()` runs only once the tier has already failed, so
-    it carries that failure's evidence out and skips no verification. A cache
+    it carries that failure's evidence out and skips no verification; one under
+    `always()`, as the saved budget reports' is, runs whatever happened. A cache
     save verifies nothing either: it keeps what a step built for a later run,
     and the workflow saves only from a run on `main`, under whatever condition.
     """
@@ -417,7 +418,7 @@ def _step_condition_findings(repo: Repo, job: dict[str, Any], where: str) -> lis
         if run_line == "just runner-temp cleanup" and condition == "always()":
             continue
         uses = str(step.get("uses", ""))
-        if uses.startswith("actions/upload-artifact@") and condition == "failure()":
+        if uses.startswith("actions/upload-artifact@") and condition in {"failure()", "always()"}:
             continue
         if uses.startswith("actions/cache/save@") and not run_line:
             continue
