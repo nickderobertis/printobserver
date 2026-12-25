@@ -64,8 +64,16 @@ const WATCHED_ON_WHOLE_FRAME: &str = "on a whole frame colour is not judged unti
 const PANEL_TWO_SAID: &str =
     "panel 2 a close-up of the part with nothing drawn, so any colour in it is plastic";
 
-/// What a check colour is judged on is told, for a change loading `colour`.
+/// What a three-panel check colour is judged on is told, for a change loading
+/// `colour`: the panel and the layers to judge.
 fn judged(colour: &str) -> String {
+    format!(
+        "colour is judged on this check, in panel 2, where red is plastic too, by the part's top layers, never the band under them: those plainly not {colour} are a wrong spool: pause"
+    )
+}
+
+/// What a whole frame colour is judged on is told, for a change loading `colour`.
+fn judged_whole(colour: &str) -> String {
     format!(
         "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
     )
@@ -382,7 +390,7 @@ async fn a_whole_frame_after_a_colour_change_is_told_colour_is_judged_only_past_
         line.ends_with(&format!(
             "{}{}",
             printed_since(1, 20, "6.2", 31, "#FFFFFF"),
-            judged("#FFFFFF")
+            judged_whole("#FFFFFF")
         )),
         "a whole frame past 5 mm, the check before it later than the change's own: {line}"
     );

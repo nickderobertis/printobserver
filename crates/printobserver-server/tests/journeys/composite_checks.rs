@@ -1145,6 +1145,9 @@ async fn alert_with_detector_picture(
     (alerted, url, digest)
 }
 
+/// What every whole frame's line opens with: that no plan is drawn on it.
+const WHOLE_FRAME_SAID: &str = "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on it, because ";
+
 /// A detector's alert on a print whose alignment passed is shown the
 /// three-panel image of the server's own camera frame, taken as the alert
 /// arrived, whatever the detector's picture is: Obico's is 1280x720 of a
@@ -1238,10 +1241,8 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             &format!("{installer}: an alert the camera gave no frame for"),
         );
         assert!(
-            fallen_back.note.starts_with(
-                "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan \
-                 drawn on it, because "
-            ) && fallen_back.note.contains("resolution")
+            fallen_back.note.starts_with(WHOLE_FRAME_SAID)
+                && fallen_back.note.contains("resolution")
                 && fallen_back.note.contains(
                     "; the detector's own picture, because the camera gave no frame of its own \
                      as the alert arrived: "
