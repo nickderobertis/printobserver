@@ -245,7 +245,7 @@ ci-warm:
     bunx nx run-many -t compile-integration --output-style=stream
     cargo build --release --locked -p printobserver
     if [ "${PRINTOBSERVER_PLATFORM:-}" = linux-x86_64 ]; then \
-    just lint all; just build-workspace-tests; \
+    just lint all && just build-workspace-tests && \
     just build-workspace-tests-without-debug-assertions; fi
 
 # The Python floor over each platform's whole gate, from the halves the `lint`
