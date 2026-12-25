@@ -304,25 +304,42 @@ impl Hold {
     }
 }
 
-/// The printer's own pause (`M601`) in one print's current pause, and the
-/// resume that lifts it, as the terminal showed them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct OwnPause {
-    /// Whether the printer answered that it paused.
-    answered: bool,
-    /// How far its resume has got.
-    lifting: OwnResume,
-    /// Whether the resume that ends it is recorded: what is known of it is then
-    /// that resume's, and no longer the print's current pause.
-    over: bool,
+/// The printer's own pause (`M601`), and the resume that lifts it, as the
+/// terminal showed them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OwnPause {
+    /// The host sent it, and the printer has not answered.
+    Asked,
+    /// A resume was seen before any answer: this pause's, its answer missed, or
+    /// one of a stop the pause is queued behind.
+    Queued(OwnResume),
+    /// The printer answered that it paused.
+    Holding,
+    /// The printer answered, and its resume has got this far.
+    Lifting(OwnResume),
+}
+
+impl OwnPause {
+    /// How far its resume has got, when anything has been seen of one.
+    const fn lifting(self) -> Option<OwnResume> {
+        match self {
+            Self::Asked | Self::Holding => None,
+            Self::Queued(resume) | Self::Lifting(resume) => Some(resume),
+        }
+    }
+
+    /// Note how far its resume has got.
+    const fn lift(&mut self, resume: OwnResume) {
+        *self = match self {
+            Self::Asked | Self::Queued(_) => Self::Queued(resume),
+            Self::Holding | Self::Lifting(_) => Self::Lifting(resume),
+        };
+    }
 }
 
 /// How far the resume of the printer's own pause has got.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OwnResume {
-    /// Nothing has been seen of it.
-    #[default]
-    Unseen,
     /// The host sent it (`M602`), and the printer has not answered: it is
     /// heating up and moving back over the print.
     Sent,
@@ -330,6 +347,38 @@ enum OwnResume {
     CarriedOn,
     /// The printer said so with no resume sent to it: it was resumed there.
     AtPrinter,
+}
+
+/// Which of a print's pauses the printer's own was seen in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Own {
+    /// Neither its current pause nor the one its latest resume ended.
+    #[default]
+    Unseen,
+    /// Its current pause.
+    Now(OwnPause),
+    /// The pause its latest resume, already recorded, ended.
+    Over(OwnPause),
+}
+
+impl Own {
+    /// The pause, whichever it is.
+    const fn pause_mut(&mut self) -> Option<&mut OwnPause> {
+        match self {
+            Self::Unseen => None,
+            Self::Now(pause) | Self::Over(pause) => Some(pause),
+        }
+    }
+
+    /// Whether the printer was sent its resume and has not answered.
+    const fn answering(self) -> bool {
+        match self {
+            Self::Unseen => false,
+            Self::Now(pause) | Self::Over(pause) => {
+                matches!(pause.lifting(), Some(OwnResume::Sent))
+            }
+        }
+    }
 }
 
 /// What counts as a print just resumed moving.
@@ -430,8 +479,8 @@ pub(crate) struct PauseMemo {
     holding: Holding,
     /// The latest resume.
     resumed: Option<Resumed>,
-    /// The printer's own pause, while one was seen sent.
-    own: Option<OwnPause>,
+    /// The printer's own pause.
+    own: Own,
     /// What the watch has been able to read of it.
     watched: Watched,
     /// When a pause or a resume being sent from here now was begun, on the
@@ -444,7 +493,9 @@ impl PauseMemo {
     /// says nothing of it.
     fn hold(&mut self, hold: Hold) {
         if !matches!(self.holding, Holding::Held(_)) {
-            self.own = self.own.filter(|own| !own.over);
+            if matches!(self.own, Own::Over(_)) {
+                self.own = Own::Unseen;
+            }
             self.holding.open(hold);
         }
     }
@@ -490,12 +541,16 @@ impl PauseMemo {
 
     /// What counts as the latest resume moving.
     fn moves(&self) -> Moves {
-        match self.own.filter(|own| own.over).map(|own| own.lifting) {
-            Some(OwnResume::CarriedOn) => Moves::Now,
-            Some(OwnResume::Sent) if !self.watched.terminal_missed => Moves::AtAnswer,
-            Some(OwnResume::Sent | OwnResume::Unseen) => Moves::AtSecondAdvance,
-            None if self.watched.terminal_missed => Moves::AtSecondAdvance,
-            Some(OwnResume::AtPrinter) | None => Moves::AtFirstAdvance,
+        let missed = self.watched.terminal_missed;
+        match self.own {
+            Own::Over(pause) => match pause.lifting() {
+                Some(OwnResume::CarriedOn) => Moves::Now,
+                Some(OwnResume::Sent) if !missed => Moves::AtAnswer,
+                Some(OwnResume::AtPrinter) => Moves::AtFirstAdvance,
+                Some(OwnResume::Sent) | None => Moves::AtSecondAdvance,
+            },
+            Own::Unseen | Own::Now(_) if missed => Moves::AtSecondAdvance,
+            Own::Unseen | Own::Now(_) => Moves::AtFirstAdvance,
         }
     }
 
@@ -694,14 +749,14 @@ impl Supervisor {
 
     /// Note that the host was seen sending the print's printer its own pause.
     pub(crate) fn note_firmware_pause_sent(&self, print_id: PrintId) {
-        self.pause_memos().entry(print_id).or_default().own = Some(OwnPause::default());
+        self.pause_memos().entry(print_id).or_default().own = Own::Now(OwnPause::Asked);
     }
 
     /// Forget the printer's own pause in a print whose planned change was
     /// carried on from: it was that change's.
     pub(crate) fn forget_own_pause(&self, print_id: PrintId) {
         if let Some(memo) = self.pause_memos().get_mut(&print_id) {
-            memo.own = None;
+            memo.own = Own::Unseen;
         }
     }
 
@@ -713,12 +768,11 @@ impl Supervisor {
         let Some(memo) = memos.get_mut(&print_id) else {
             return false;
         };
-        let Some(own) = memo.own.as_mut().filter(|own| !own.over) else {
+        let Own::Now(own) = &mut memo.own else {
             return false;
         };
-        if !own.answered {
-            own.answered = true;
-            own.lifting = OwnResume::Unseen;
+        if matches!(own, OwnPause::Asked | OwnPause::Queued(_)) {
+            *own = OwnPause::Holding;
             if let Some(hold) = memo.holding.hold_mut() {
                 hold.shown = None;
             }
@@ -729,10 +783,9 @@ impl Supervisor {
     /// Whether the printer was sent its own pause in this pause and answered
     /// that it paused.
     pub(crate) fn firmware_pause_answered(&self, print_id: PrintId) -> bool {
-        self.pause_memos()
-            .get(&print_id)
-            .and_then(|memo| memo.own)
-            .is_some_and(|own| own.answered && !own.over)
+        self.pause_memos().get(&print_id).is_some_and(|memo| {
+            matches!(memo.own, Own::Now(OwnPause::Holding | OwnPause::Lifting(_)))
+        })
     }
 
     /// Note that the host was seen sending the print's printer its own resume:
@@ -744,13 +797,13 @@ impl Supervisor {
             return;
         };
         // Its pause may have gone out while the terminal was not read.
-        if memo.watched.terminal_missed && memo.own.is_none_or(|own| own.over) {
-            memo.own = Some(OwnPause::default());
+        if memo.watched.terminal_missed && !matches!(memo.own, Own::Now(_)) {
+            memo.own = Own::Now(OwnPause::Asked);
         }
-        if let Some(own) = memo.own.as_mut()
-            && own.lifting == OwnResume::Unseen
+        if let Some(own) = memo.own.pause_mut()
+            && own.lifting().is_none()
         {
-            own.lifting = OwnResume::Sent;
+            own.lift(OwnResume::Sent);
         }
         let ours = memo.asking(now);
         if let Some(hold) = memo.holding.hold_mut()
@@ -764,10 +817,9 @@ impl Supervisor {
     /// Whether the printer was sent its own resume and has not answered yet, so
     /// a print whose file position moved is not moving.
     pub(crate) fn resume_unanswered(&self, print_id: PrintId) -> bool {
-        self.pause_memos().get(&print_id).is_some_and(|memo| {
-            !memo.watched.terminal_missed
-                && memo.own.is_some_and(|own| own.lifting == OwnResume::Sent)
-        })
+        self.pause_memos()
+            .get(&print_id)
+            .is_some_and(|memo| !memo.watched.terminal_missed && memo.own.answering())
     }
 
     /// Note that the printer's terminal asked its host to resume the print:
@@ -782,26 +834,27 @@ impl Supervisor {
                 return;
             };
             let unread = memo.watched.terminal_missed;
-            let at_printer = match memo.own.as_mut() {
-                Some(own) => match own.lifting {
-                    OwnResume::Sent => {
-                        own.lifting = OwnResume::CarriedOn;
+            let over = matches!(memo.own, Own::Over(_));
+            let at_printer = match memo.own.pause_mut() {
+                Some(own) => match own.lifting() {
+                    Some(OwnResume::Sent) => {
+                        own.lift(OwnResume::CarriedOn);
                         false
                     }
                     // Its resume was missed, or was sent from a script that
                     // carries none: the printer is printing again either way.
-                    OwnResume::Unseen if own.over || unread => {
-                        own.lifting = OwnResume::CarriedOn;
+                    None if over || unread => {
+                        own.lift(OwnResume::CarriedOn);
                         false
                     }
-                    OwnResume::Unseen => {
-                        own.lifting = OwnResume::AtPrinter;
+                    None => {
+                        own.lift(OwnResume::AtPrinter);
                         true
                     }
                     // The printer says it once as it resumes and may say it
                     // again once it has.
-                    OwnResume::CarriedOn => false,
-                    OwnResume::AtPrinter => !own.over,
+                    Some(OwnResume::CarriedOn) => false,
+                    Some(OwnResume::AtPrinter) => !over,
                 },
                 None => true,
             };
@@ -1018,7 +1071,7 @@ impl Supervisor {
             let Some(hold) = memo.holding.take(Holding::Free) else {
                 return Ok(());
             };
-            let answering = memo.own.is_some_and(|own| own.lifting == OwnResume::Sent);
+            let answering = memo.own.answering();
             let noted = self.note_resume(
                 memo,
                 ResumedBy::Operator,
@@ -1078,10 +1131,10 @@ impl Supervisor {
             moved_at: moved.then_some(now),
         });
         // What is known of an earlier pause's resume says nothing of this one.
-        memo.own = memo
-            .own
-            .filter(|own| !own.over)
-            .map(|own| OwnPause { over: true, ..own });
+        memo.own = match memo.own {
+            Own::Now(own) => Own::Over(own),
+            Own::Unseen | Own::Over(_) => Own::Unseen,
+        };
         // An answer the printer gave before this resume was found.
         memo.note_moved(None, now);
         NotedResume {
@@ -1126,8 +1179,8 @@ impl Supervisor {
                 let mut memos = self.pause_memos();
                 let memo = memos.entry(print_id).or_default();
                 memo.resumed = noted.earlier;
-                if let Some(own) = memo.own.as_mut() {
-                    own.over = false;
+                if let Own::Over(own) = memo.own {
+                    memo.own = Own::Now(own);
                 }
                 if route != ResumeRoute::Printobserver && !matches!(memo.holding, Holding::Held(_))
                 {
