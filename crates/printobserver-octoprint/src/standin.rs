@@ -270,8 +270,17 @@ struct HeldFile {
     bytes: Vec<u8>,
     /// The filament its analysis says tool 0 feeds, in millimetres.
     analysed_mm: f64,
-    /// Whether its own record is still answered from before that analysis.
-    record_is_stale: bool,
+    /// What its own record is answered from.
+    record: FileRecord,
+}
+
+/// What a held file's own record is answered from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FileRecord {
+    /// The file as it stands, its analysis included.
+    Current,
+    /// The instance's cache, from before the analysis.
+    BeforeAnalysis,
 }
 
 /// The endpoints a script has made fail every request they are sent.
@@ -486,7 +495,7 @@ impl ScriptedOctoPrint {
             name,
             bytes,
             analysed_mm,
-            record_is_stale: false,
+            record: FileRecord::Current,
         });
     }
 
@@ -504,7 +513,7 @@ impl ScriptedOctoPrint {
             .iter_mut()
             .find(|file| file.name.as_str() == name)
             .expect("a stale record is one of a held file")
-            .record_is_stale = true;
+            .record = FileRecord::BeforeAnalysis;
     }
 
     /// How many bytes of held files' downloads it has written, over every
@@ -1297,7 +1306,7 @@ fn held_files_answer(request: &Request, held: &mut Script, body: &Value) -> Opti
         ("GET", Some(name)) => {
             let file = holds(held, name)?;
             let mut record = held_file_body(&file, request.header("host"));
-            if file.record_is_stale
+            if file.record == FileRecord::BeforeAnalysis
                 && let Some(fields) = record.as_object_mut()
             {
                 fields.remove("gcodeAnalysis");
