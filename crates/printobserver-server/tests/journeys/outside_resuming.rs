@@ -72,9 +72,11 @@ async fn the_pause_request(bench: &Bench) -> Value {
 /// Wait until the watch has found the print's pause taken: the check before
 /// a resume says how long it has stood still only from then.
 ///
-/// Counting reads of the job is no wait for that, because a scheduled check
-/// and a turn's context read the job too, and a few of theirs can come and go
-/// before the watch's own next read.
+/// Counting reads of the job is no wait for that. A scheduled check and a
+/// turn's context read the job too, and a few of theirs can come and go before
+/// the watch's own next read; and the watch itself reads a printing job more
+/// than once a round, so two reads can be the end of one round and the start of
+/// the next, before that next one has noted what it read.
 async fn the_watch_found_it_paused(bench: &Bench) {
     let deadline = tokio::time::Instant::now() + PATIENCE;
     loop {
@@ -725,8 +727,19 @@ async fn a_pause_would_be_recorded(bench: &Bench) {
     bench.polled(4).await;
 }
 
-/// The print's one `print_paused`, once a second would have been recorded too.
+/// The print's one `print_paused`, for a pause standing now that is not
+/// recorded yet: the clock is stepped only once the watch has found the pause,
+/// because how long it has stood is counted from then.
+async fn the_one_standing_pause(bench: &Bench) -> Value {
+    the_watch_found_it_paused(bench).await;
+    bench.clock.to_seconds(bench.clock.stepped_s() + NAMED_S);
+    the_one_pause(bench).await
+}
+
+/// The print's one `print_paused`, once it is recorded and a second would have
+/// been recorded too.
 async fn the_one_pause(bench: &Bench) -> Value {
+    bench.until("print_paused", 1).await;
     a_pause_would_be_recorded(bench).await;
     let paused = bench.events("print_paused").await;
     assert_eq!(paused.len(), 1, "{paused:#?}");
@@ -817,7 +830,7 @@ async fn a_pause_made_in_octoprint_is_recorded_once() {
         bench.state("Paused");
         bench.polled(3).await;
         if !resumed_at_once {
-            the_one_pause(&bench).await;
+            the_one_standing_pause(&bench).await;
         }
         bench.octoprint.pushes_logs(&[SENT_OWN_RESUME]);
         resumed_in_octoprint(&bench).await;
@@ -879,7 +892,7 @@ async fn a_pause_with_no_terminal_claims_no_route() {
     bench.octoprint.drops_sockets();
     bench.polled(3).await;
     bench.state("Paused");
-    let paused = the_one_pause(&bench).await;
+    let paused = the_one_standing_pause(&bench).await;
     assert_eq!(paused["payload"]["route"], json!("unknown"), "{paused}");
     claims_none_of(&message_of(&paused), &["in OctoPrint", "at the printer"]);
 }
@@ -969,6 +982,7 @@ async fn a_pause_the_store_refused_is_written_by_a_later_read() {
     let bench = Bench::printing(UNREACHED).await;
     bench.held.refusing_kind("print_paused", true);
     bench.state("Paused");
+    the_watch_found_it_paused(&bench).await;
     no_pause_is_recorded(&bench, "while the store refuses it").await;
     bench.held.refusing_kind("print_paused", false);
     bench.until("print_paused", 1).await;
