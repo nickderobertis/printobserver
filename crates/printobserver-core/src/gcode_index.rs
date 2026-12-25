@@ -1080,6 +1080,15 @@ pub struct Rise {
     pub mm: [f64; 2],
 }
 
+impl Rise {
+    /// The rise and the height it is measured from, each named, in one line.
+    #[must_use]
+    pub fn in_short(&self) -> String {
+        let [from, risen] = self.mm;
+        format!("{risen:.1} mm since the frame at Z {from:.1}")
+    }
+}
+
 /// Declare every field of an object whose value may be null required — and
 /// of each object written inline as one of its fields, as an enum variant's
 /// body is — so such a field is always sent, its null meaning what its

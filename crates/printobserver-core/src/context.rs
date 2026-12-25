@@ -573,7 +573,11 @@ impl PrintContext {
 /// record.
 ///
 /// The settings the operator keeps and the fans' reading are each stated in one
-/// short sentence, under the same name, rather than as a document. What the
+/// short sentence, under the same name, rather than as a document. So is how far
+/// the plan has risen: read as a bare pair of numbers, the height it rose from
+/// was once taken for the rise, and a healthy print paused for not having grown
+/// that far. The frame it rose from is named by its height, not by an instant,
+/// which found its way into what a person reads. What the
 /// plan's own facts already say is left out: how many objects it lists, and the
 /// bed's expected height where that is the layer's.
 #[must_use]
@@ -592,6 +596,11 @@ pub fn turn_facts(
         .map(HeldSetting::to_string)
         .collect();
     let fans = facts.printer_fans.as_ref().map(PrinterFans::in_short);
+    let rise = facts
+        .slicer
+        .as_ref()
+        .and_then(|plan| plan.rise.as_ref())
+        .map(Rise::in_short);
     let unread_over_target = fans.is_none() && facts.chamber.as_ref().is_some_and(over_target);
     match printobserver_types::serde_json::to_value(facts) {
         Ok(Value::Object(mut fields)) => {
@@ -607,6 +616,11 @@ pub fn turn_facts(
                 && let Some(chamber) = fields.get_mut("chamber").and_then(Value::as_object_mut)
             {
                 chamber.insert("fan_speed".to_owned(), Value::from(FAN_SPEED_UNKNOWN));
+            }
+            if let Some(rise) = rise
+                && let Some(plan) = fields.get_mut("slicer").and_then(Value::as_object_mut)
+            {
+                plan.insert("rise".to_owned(), Value::from(rise));
             }
             without_repeats(&mut fields);
             Some(fields)
