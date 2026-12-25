@@ -26,6 +26,9 @@ use std::time::{Duration, Instant};
 
 use printobserver_types::Timestamp;
 
+use crate::delay::Delay;
+use crate::store::BoxFuture;
+
 /// The instant core reads the current time from.
 ///
 /// Shareable across threads, because the expiry driver reads it from a thread
@@ -58,6 +61,20 @@ pub trait Clock: Send + Sync {
     /// all — the server takes on its own schedule in real time.
     fn paced(&self) -> Duration {
         self.elapsed()
+    }
+
+    /// Wait this long, from the first poll, holding no thread of the caller's.
+    ///
+    /// The wait between two attempts at a camera's frame is asked for here, so
+    /// that what the supervisor asked to wait can be read off its clock: how
+    /// late a loaded host then wakes it is the host's doing and not its own.
+    ///
+    /// # Errors
+    ///
+    /// Answers the operating system's own error when the wait could not be
+    /// started.
+    fn wait(&self, duration: Duration) -> BoxFuture<'static, std::io::Result<()>> {
+        Box::pin(Delay::new(duration))
     }
 }
 

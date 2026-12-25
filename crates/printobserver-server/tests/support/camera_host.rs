@@ -10,6 +10,7 @@ use core::fmt::Write as _;
 use core::time::Duration;
 use std::net::SocketAddr;
 
+use printobserver_types::Timestamp;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -102,6 +103,9 @@ pub const GO2RTC_FAILURE: &str = "exit status 69";
 pub struct Exchange {
     /// When the request's head had arrived.
     pub received: std::time::Instant,
+    /// The same moment on the wall clock, which the server stamps what it
+    /// stores from.
+    pub received_at: Timestamp,
     /// When the answer had been written, or `None` when it never was.
     pub answered: Option<std::time::Instant>,
 }
@@ -196,6 +200,7 @@ async fn exchange(
         let mut held = recorded.lock().expect("the record is not poisoned");
         held.push(Exchange {
             received: std::time::Instant::now(),
+            received_at: Timestamp::now(),
             answered: None,
         });
         held.len() - 1

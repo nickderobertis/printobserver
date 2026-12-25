@@ -9,11 +9,13 @@
 //! it was asked and when.
 
 use core::time::Duration;
+use std::sync::Arc;
 use std::time::Instant;
 
 use printobserver_core::store::StoredQuery;
 use printobserver_core::{
-    CameraRetryPayload, PeriodicObservationPayload, PortFailurePayload, PortFailureSite,
+    CameraRetryPayload, Clock, PeriodicObservationPayload, PortFailurePayload, PortFailureSite,
+    SystemClock,
 };
 use printobserver_types::{EventPayload as _, EventRecord, PrintId};
 
@@ -39,7 +41,17 @@ pub async fn checking_over(
     url: String,
     between: impl FnOnce(printobserver_core::store::Stores) -> printobserver_core::store::Stores,
 ) -> World {
-    World::configured_over(
+    checking_on(Arc::new(SystemClock), url, between).await
+}
+
+/// The same, on the clock one journey reads the server's own waits from.
+pub async fn checking_on(
+    clock: Arc<dyn Clock>,
+    url: String,
+    between: impl FnOnce(printobserver_core::store::Stores) -> printobserver_core::store::Stores,
+) -> World {
+    World::tuned_on(
+        clock,
         RecordingPrinter::printing(),
         StandInAgent::new(),
         |document| {
@@ -52,6 +64,7 @@ pub async fn checking_over(
             table.insert("snapshot_url".to_owned(), toml::Value::String(url));
             set(document, "camera", toml::Value::Table(table));
         },
+        |_| {},
         between,
     )
     .await
@@ -137,13 +150,18 @@ impl FirstCheck {
             .collect()
     }
 
-    /// The one failure at the camera recorded against the check.
+    /// The one failure at the camera recorded against the check, waited for
+    /// because it is written just after the check is.
     ///
     /// # Panics
     ///
-    /// Panics when there is not exactly one.
+    /// Panics when there is not exactly one, or none within [`PATIENCE`].
     pub async fn camera_failure(&self, world: &World) -> PortFailurePayload {
+        let deadline = Instant::now() + PATIENCE;
         let mut failures = self.failures(world).await;
+        while failures.is_empty() && Instant::now() < deadline {
+            failures = self.failures(world).await;
+        }
         assert_eq!(failures.len(), 1, "{failures:?}");
         let failure = failures.remove(0);
         assert_eq!(failure.site, PortFailureSite::CameraLook, "{failure:?}");
