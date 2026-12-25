@@ -93,7 +93,7 @@ def test_the_lint_job_runs_both_builds_on_every_pull_request() -> None:
 
 
 @pytest.mark.skipif(
-    sys.platform == "win32", reason="the `lint` job, on Linux, is the one caller of these recipes"
+    sys.platform != "linux", reason="the `lint` job, on Linux, is the one caller of these recipes"
 )
 @pytest.mark.parametrize("recipe", RECIPES)
 def test_a_helper_only_a_feature_gated_test_calls_fails_the_build(
