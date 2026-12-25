@@ -6,6 +6,7 @@
 //! says which request answered each, and names the one that is derived. The
 //! same reads against a running instance are the integration tier's.
 
+use printobserver_octoprint::standin::minted;
 use printobserver_octoprint::{OctoPrintConfig, OctoPrintPrinter};
 use printobserver_printer_api::{FileFacts, PrinterError, PrinterPort as _, ToolFilament};
 use printobserver_types::{FileName, Timestamp};
@@ -154,7 +155,8 @@ fn answering_a_stale_record(listing: Reply) -> (Stub, OctoPrintPrinter) {
         "/api/files/local?force=true" => listing.clone(),
         _ => Reply::Body(200, recorded("file-before-analysis.json")),
     });
-    let config = OctoPrintConfig::new(&stub.base_url(), "test-key").expect("a configuration");
+    let config =
+        OctoPrintConfig::new(&stub.base_url(), minted("octoprint-key")).expect("a configuration");
     (stub, OctoPrintPrinter::new(config))
 }
 
