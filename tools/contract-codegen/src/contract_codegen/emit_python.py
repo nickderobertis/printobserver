@@ -14,7 +14,7 @@ import json
 from contract_codegen import version
 from contract_codegen.banner import banner
 from contract_codegen.doc import wrapped
-from contract_codegen.examples import is_ledger_refusal
+from contract_codegen.examples import is_hold_refusal, is_ledger_refusal
 from contract_codegen.model import (
     ACTOR_PARAMETER,
     ENVELOPE,
@@ -737,6 +737,16 @@ def emit_walk(contract: Contract) -> str:
                     ]
                     if is_ledger_refusal(step.rejection)
                     else [
+                        "            equal(refused.requested, None)",
+                        "            equal(refused.allowed, None)",
+                        "            truth(",
+                        "                isinstance(refused.reason, dict)",
+                        '                and "actor_may_not_request" in refused.reason,',
+                        '                describing="the refusal itself to be carried",',
+                        "            )",
+                    ]
+                    if is_hold_refusal(step.rejection)
+                    else [
                         "            equal(refused.requested, 1.5)",
                         '            equal(refused.allowed, {"min": 0.5, "max": 1.25})',
                         "            truth(",
@@ -846,6 +856,7 @@ LIVE_TOKENS = {
     "bool:false": "False",
     "bool:true": "True",
     "world.spool_id": "world.spool_id",
+    "world.read_at": "world.read_at",
     "absent": "None",
 }
 

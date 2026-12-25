@@ -10,8 +10,9 @@
 //! # Reading, and acting
 //!
 //! Reading is `GET /api/printer` and `GET /api/job`, and for the files the
-//! instance holds `GET /api/files/local/<name>` and
-//! `GET /api/files?recursive=true`. A printer that is not operational —
+//! instance holds `GET /api/files/local/<name>`, `GET /api/files?recursive=true`
+//! and, for a file whose record shows no analysis,
+//! `GET /api/files/local?force=true`. A printer that is not operational —
 //! closed, offline, offline after an error — is refused by `GET /api/printer`
 //! with `409`; that refusal is read against `GET /api/connection`, and a
 //! connection that says the printer is offline or in error is answered as a
@@ -116,6 +117,10 @@ const COMMAND_PATH: &str = "/api/printer/command";
 const LOCAL_FILE_PATH: &str = "/api/files/local/";
 /// Listing every file of every origin, folders and all.
 const FILES_PATH: &str = "/api/files?recursive=true";
+/// Listing the instance's own storage as it stands, past its caches; the
+/// printer's card, which a forced listing of every origin asks the printer to
+/// list again, is left alone.
+const LOCAL_FILES_AFRESH_PATH: &str = "/api/files/local?force=true";
 /// Reading the instance's settings, which is where the scripts it sends around
 /// a pause and a resume are kept.
 const SETTINGS_PATH: &str = "/api/settings";
@@ -300,6 +305,43 @@ impl OctoPrintPrinter {
         let path = local_file_path(file_name);
         let body = self.request(Method::Get, &path, None)?;
         decode(&body, &path)
+    }
+
+    /// Read what the instance knows of one file of its own storage, its
+    /// analysis included once there is one.
+    ///
+    /// `OctoPrint` answers one file's record from a cache it stamps with its
+    /// storage's modification time after listing it, and refreshes only when
+    /// that time has *grown*. An analysis written between the listing and the
+    /// stamp, or within the stamp's own tick of the file system's clock, is
+    /// under the stamp and not in the listing, and the record then says the
+    /// file has none until something else in the storage changes. No request
+    /// for the record gets past that cache, and a forced listing does, so a
+    /// record showing no analysis is read again there.
+    ///
+    /// The record stands when that listing cannot be read or does not name the
+    /// file: it is an answer about this file, and says what it knew.
+    fn read_facts(&self, file_name: &FileName) -> Result<FileFacts, PrinterError> {
+        let recorded = self.read_file(file_name)?.facts().map_err(|detail| {
+            malformed(format!("{} answered {detail}", local_file_path(file_name)))
+        })?;
+        if recorded.filament.is_some() {
+            return Ok(recorded);
+        }
+        Ok(self
+            .read_facts_afresh(file_name)
+            .ok()
+            .flatten()
+            .unwrap_or(recorded))
+    }
+
+    /// Read one file's facts from a listing the instance makes afresh.
+    fn read_facts_afresh(&self, file_name: &FileName) -> Result<Option<FileFacts>, PrinterError> {
+        let body = self.request(Method::Get, LOCAL_FILES_AFRESH_PATH, None)?;
+        let listing: ListingPayload = decode(&body, LOCAL_FILES_AFRESH_PATH)?;
+        listing
+            .named(file_name)
+            .map_err(|detail| malformed(format!("{LOCAL_FILES_AFRESH_PATH} answered {detail}")))
     }
 
     /// Read every file of every origin that carries a print tally.
@@ -794,11 +836,7 @@ impl PrinterPort for OctoPrintPrinter {
     }
 
     fn file_facts(&self, file_name: FileName) -> BoxFuture<'_, Result<FileFacts, PrinterError>> {
-        Box::pin(async move {
-            self.read_file(&file_name)?.facts().map_err(|detail| {
-                malformed(format!("{} answered {detail}", local_file_path(&file_name)))
-            })
-        })
+        Box::pin(async move { self.read_facts(&file_name) })
     }
 
     // llmlint: ignore-block[invalid_states_unrepresentable] suppressions.toml has the reason.

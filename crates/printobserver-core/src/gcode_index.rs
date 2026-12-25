@@ -1080,6 +1080,15 @@ pub struct Rise {
     pub mm: [f64; 2],
 }
 
+impl Rise {
+    /// The rise and the height it is measured from, each named, in one line.
+    #[must_use]
+    pub fn in_short(&self) -> String {
+        let [from, risen] = self.mm;
+        format!("{risen:.1} mm since the frame at Z {from:.1}")
+    }
+}
+
 /// Declare every field of an object whose value may be null required — and
 /// of each object written inline as one of its fields, as an enum variant's
 /// body is — so such a field is always sent, its null meaning what its
@@ -3148,7 +3157,8 @@ impl crate::supervisor::Supervisor {
     /// A change is placed against the file by the position the print had last
     /// been read to have reached when it was made, at the file's start when no
     /// position had been read yet; a change whose bounded intervention has
-    /// since expired stands no more.
+    /// since expired stands no more, and one that stopped being timed because
+    /// the operator keeps its setting stands on.
     async fn changes_since(
         &self,
         print_id: PrintId,
@@ -3158,13 +3168,19 @@ impl crate::supervisor::Supervisor {
     ) -> Result<(Option<f64>, Option<f64>), crate::error::CoreError> {
         use printobserver_types::EventPayload as _;
 
-        use crate::kinds::{ActionExecutedPayload, ActionRequestedPayload};
-        use crate::records::PrintAction;
+        use crate::kinds::{
+            ActionExecutedPayload, ActionRequestedPayload, InterventionExpiredPayload,
+        };
+        use crate::records::{InterventionOutcome, PrintAction};
 
-        let kinds = [ActionRequestedPayload::KIND, ActionExecutedPayload::KIND]
-            .iter()
-            .filter_map(|kind| printobserver_types::EventKind::new(*kind).ok())
-            .collect();
+        let kinds = [
+            ActionRequestedPayload::KIND,
+            ActionExecutedPayload::KIND,
+            InterventionExpiredPayload::KIND,
+        ]
+        .iter()
+        .filter_map(|kind| printobserver_types::EventKind::new(*kind).ok())
+        .collect();
         let events = self
             .stores()
             .events
@@ -3182,6 +3198,14 @@ impl crate::supervisor::Supervisor {
             .filter_map(Result::ok)
             .map(|payload| (payload.action_id, payload.action))
             .collect();
+        let standing_on: Vec<crate::records::InterventionId> = events
+            .iter()
+            .filter_map(printobserver_types::EventRecord::payload_as::<InterventionExpiredPayload>)
+            .filter_map(Result::ok)
+            .filter(|settled| settled.outcome == InterventionOutcome::HeldByOperator)
+            .map(|settled| settled.intervention_id)
+            .chain(interventions.iter().map(|active| active.id))
+            .collect();
         let mut flow = None;
         let mut fan = None;
         // Newest first, so the first change of each kind is the latest.
@@ -3192,7 +3216,7 @@ impl crate::supervisor::Supervisor {
         {
             let standing = executed
                 .intervention_id
-                .is_none_or(|opened| interventions.iter().any(|active| active.id == opened));
+                .is_none_or(|opened| standing_on.contains(&opened));
             // Where in the file the change was made; one made before any
             // position was known is placed at the file's start.
             let made = executed

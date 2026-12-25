@@ -306,14 +306,19 @@ def test_a_value_the_real_walk_cannot_supply_stops_the_generator(
 def test_every_action_the_server_serves_is_driven_as_a_refusal(
     scratch: Callable[[], Path],
 ) -> None:
-    """One refused call per method carrying an action of the vocabulary."""
+    """One refused call per method carrying an action of the vocabulary.
+
+    All but `hold_setting`, which no grant decides: it is refused to the agent
+    alone, whom this walk has no credential of.
+    """
     from contract_codegen.walk import plan_live, rejected_live
 
     contract = load(scratch())
 
     equal(
         {step.name for step in rejected_live(contract)},
-        {operation.name for operation in contract.operations if operation.rejectable},
+        {operation.name for operation in contract.operations if operation.rejectable}
+        - {"hold_setting"},
         describing="the actions the real walk drives as refusals",
     )
     equal(

@@ -8,7 +8,8 @@ to a print the detector paused, who may command the spool ledger, the filament
 check a start is held to, the material and sheet a start is held to, what
 marks a spool unverified, and what clears each mark, planned and
 unplanned filament changes, stops the printer makes by itself, what a resume
-puts back and the check before one, the chamber and the heatbreak, the agent's correction limits and the one rule for
+puts back and the check before one, the chamber and the heatbreak, a setting the
+operator keeps, the agent's correction limits and the one rule for
 speed and temperature, and a finding the server measured.
 
 Every claim here is stated against the thing it describes: the fields a
@@ -75,6 +76,12 @@ second, acceptable request would be composed from.
   carries `interval_s` and `since_last_s`, so the caller knows how long to wait.
 - `unsupported_adjustable` — the adjustable is not one this printer has. It
   carries `adjustable`.
+
+One more refuses the agent alone:
+
+- `held_by_operator` — the operator keeps this setting for the print. It carries
+  `adjustable`. Asking again will not help until the operator releases it; "A
+  setting the operator keeps" below says what a hold reaches.
 
 Three more refuse an operator's close of a print record left open, each
 because the record might still be live:
@@ -739,9 +746,45 @@ its target. `OctoPrint` 1.11.8 parses neither, so printobserver reads both off
   as every adjustment is, while a printer stop waits or a planned change
   waits. A configuration that grants neither refuses both.
 
+- **How a CORE One cools.** With Advanced Filtration, Auto cools the chamber
+  with the filtration fan alone, and the two visible chamber fans stand still
+  by design: still visible fans are never a fault by themselves. On one
+  recorded print those fans at 100% took under 1 °C off the chamber.
+- **The fans' speeds.** `OctoPrint` carries no reading of them, so an operator
+  gives one with `report_fans`. The newest is kept in memory and is the
+  context's `printer_fans`, and in the agent's facts, only while it is under 60
+  seconds old. With no reading there, how fast the fans turn is not known, and
+  an earlier reading is not the present one: while the chamber reads over its
+  target, the turn's facts say so, as the chamber's `fan_speed`. The facts name a
+  fan that is given power and does not turn.
+
 Heat that nobody can see is heat nobody can fix. A hot chamber or heatbreak
 may explain stringing, curled overhang edges or a scuffed surface; when one
 is warned of, putting its cooling back comes before pausing.
+
+## A setting the operator keeps
+
+`hold_setting` keeps one setting of a print as the operator has it: the speed,
+the flow, the bed's target, a nozzle's target, the part-cooling fan or the
+chamber's fans. While it stands, the agent's request to change that setting is
+refused `held_by_operator`. Only the operator holds or releases one.
+
+- **What it never blocks.** A pause, a cancel, anything the operator asks for,
+  what a resume puts back, and `restore_chamber`, which sends only what already
+  stood.
+- **The nozzle beside a speed change.** While a nozzle target is held the
+  nozzle does not follow the agent's speed change, and the answer says why.
+- **A change still timed.** The agent's timed change of a setting stops being
+  timed once the setting is held. The setting stays where it was held until
+  somebody changes it or the hold is released, and a release does not start the
+  old timer again.
+- **How long it lasts.** Until it is released or the print ends, across a
+  restart of the server. The next print starts with none.
+
+Each hold and release is a `setting_held` event in the print's history, and the
+context lists what is held as `held_settings`, with the value each stands at
+where printobserver knows it. A change made on the printer's own screen may not
+be seen.
 
 ## The agent's correction limits
 
@@ -835,16 +878,16 @@ waits up to 30 seconds for the head to move on, takes one more frame before the
 turn, and measures it against the same earlier check's frame:
 
 - **Both say moved:** the finding stands as above, in that same check.
-- **The second shows it in place**, at most 25% of the part's walls reading as
-  bare sheet: no such finding is handed, and the server's log says both results.
-  A finding that the parts have stopped growing still is.
-- **The second settles nothing:** none could be had or measured, or it reads
-  between 25% and the 35% that says moved. A finding that the parts have
+- **The second does not:** it reads as the part in place, at most 25% of the
+  part's walls reading as bare sheet, as a loose part lying partly over its
+  place can too; it reads between 25% and the 35% that says moved; or none
+  could be had or measured. A finding that the parts have
   stopped growing is handed if there is one. Otherwise the turn is given the
   first measurement under `Measured by the server, unconfirmed: judge the
   picture`. It says it was `measured once and not confirmed`, and why. Look at
-  the picture again and judge it: pause if it shows the part off its walls or
-  place, and otherwise carry on by what it shows. No answer is refused for it,
+  the picture again and judge it by panel 1: pause where bare sheet shows under
+  any of its drawn walls clear of the head, or the part stands beside them; with
+  plastic under them, however dark, carry on by what else it shows. No answer is refused for it,
   and nothing below applies to it.
 
 While a finding not marked unconfirmed stands for the turn's frame and the print

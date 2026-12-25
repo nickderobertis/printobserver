@@ -356,6 +356,7 @@ const DECLARED_FIELDS: &[StatedType] = &[
             ("analysis_unavailable", "object", true),
             ("camera_check_refused", "object", true),
             ("continue_at_printer", "object", true),
+            ("held_by_operator", "object", true),
             ("insufficient_filament", "object", true),
             ("intervention_still_active", "object", true),
             ("invalid_from_state", "object", true),

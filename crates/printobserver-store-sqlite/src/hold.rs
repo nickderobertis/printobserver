@@ -141,5 +141,6 @@ pub fn settle_label(outcome: &InterventionOutcome) -> &'static str {
         InterventionOutcome::RestoreUnavailable => "restore_unavailable",
         InterventionOutcome::RestoreFailed { .. } => "restore_failed",
         InterventionOutcome::Superseded { .. } => "superseded",
+        InterventionOutcome::HeldByOperator => "held_by_operator",
     }
 }

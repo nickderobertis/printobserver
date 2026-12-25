@@ -31,6 +31,8 @@ pub struct Supervisor {
     pub spool_id: String,
     /// The file the start step asks the machine to print.
     pub file_name: String,
+    /// The instant it came up, which a report of the chamber's fans is read at.
+    pub read_at: String,
 }
 
 /// A supervisor held up for as long as this is alive.
@@ -149,6 +151,7 @@ pub fn standing(into: &Path, refusing: bool) -> Standing {
         event_id: named("event_id"),
         spool_id: named("spool_id"),
         file_name: named("file_name"),
+        read_at: named("read_at"),
     };
     // A spool every spool command is about is one this system could have
     // minted: its identifier is the 36 characters every identifier here is.
@@ -157,6 +160,12 @@ pub fn standing(into: &Path, refusing: bool) -> Standing {
         36,
         "the world described a spool by no identifier: {:?}",
         at.spool_id
+    );
+    // A report of the fans is read at an instant the server can parse.
+    assert!(
+        at.read_at.contains('T') && (at.read_at.ends_with('Z') || at.read_at.ends_with("+00:00")),
+        "the world described when the fans are read by no UTC instant: {:?}",
+        at.read_at
     );
     Standing { at, holding }
 }

@@ -39,11 +39,13 @@
 //!
 //! One frame does not settle it, so a frame measured moved is followed by a
 //! second against the same earlier one. A loose part the head drags about can
-//! lie partly over its own place again by then: second frames of parts that
-//! really came loose emptied as little as 29.5%, too near what a part in place
-//! reaches to tell them apart. So the second clears the first only when
-//! [`Place::in_place`] says at most [`IN_PLACE_SHARE`] is emptied, below every
-//! one of those, and between the two shares it settles nothing. Anything else —
+//! lie partly over its own place again by then, and what its second frame reads
+//! moves with where the head stands: the jar top 48 seconds after it came loose
+//! emptied anywhere from 20.0% to 32% over the next 20,000 bytes of its job. A
+//! part in place reads the same, so no second frame says by itself that nothing
+//! moved. One [`Place::in_place`] finds at most [`IN_PLACE_SHARE`] emptied in
+//! reads as the part in place, and one between the two shares as neither; the
+//! picture decides both. Anything else —
 //! too little wall in view, a head across the walls, a sheet the measurement
 //! cannot read — is no verdict either.
 
@@ -109,10 +111,9 @@ pub const MIN_SAMPLES: usize = 40;
 /// The least share of those that must be emptied.
 pub const MOVED_SHARE: f64 = 0.35;
 
-/// The most of those that may be emptied for a second frame to clear a first
-/// that was measured moved: under the 29.5% that second frames of parts that
-/// really came loose emptied at the least. Parts in place emptied up to 28.8%,
-/// so a share between this and [`MOVED_SHARE`] settles nothing.
+/// The most of those that may be emptied for a second frame to read as the part
+/// in place. It does not prove one: a part that really came loose emptied as
+/// little as 20.0% there, and parts in place up to 28.8%.
 pub const IN_PLACE_SHARE: f64 = 0.25;
 
 /// The bed the sheet is read over, `[[x0, x1], [y0, y1]]` in bed millimetres.
@@ -150,8 +151,9 @@ impl Place {
         self.enough() && share(self.emptied, self.had_part) >= MOVED_SHARE
     }
 
-    /// Whether a second frame clears a first measured [`moved`](Self::moved):
-    /// at most [`IN_PLACE_SHARE`] of what had the part shows bare sheet.
+    /// Whether a second frame reads as the part in place after a first measured
+    /// [`moved`](Self::moved): at most [`IN_PLACE_SHARE`] of what had the part
+    /// shows bare sheet.
     #[must_use]
     pub fn in_place(&self) -> bool {
         self.enough() && share(self.emptied, self.had_part) <= IN_PLACE_SHARE

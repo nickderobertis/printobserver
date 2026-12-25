@@ -264,6 +264,15 @@ pub struct Supervisor {
     /// issued before its outcome is settled, so two expiries interleaved would
     /// each put the value back.
     expiring: TurnLocks,
+    /// One change of what the operator keeps of a print's settings, or one
+    /// change of the agent's that they may refuse, at a time
+    /// ([`crate::holds`]). Taken before [`Supervisor::expiring`], never under
+    /// it.
+    holding: TurnLocks,
+    /// The settings the operator keeps for each print, once read.
+    pub(crate) holds: Mutex<crate::holds::HoldWatch>,
+    /// The newest report of the chamber's fans, while it is fresh.
+    pub(crate) fans: Mutex<crate::fans::FanWatch>,
     /// One write to the spool ledger at a time.
     ///
     /// Every spool command, every settlement, every filament-change signal and
@@ -429,6 +438,9 @@ impl Supervisor {
             resolving: TurnLocks::default(),
             resolving_key: PrintId::new(),
             expiring: TurnLocks::default(),
+            holding: TurnLocks::default(),
+            holds: Mutex::new(crate::holds::HoldWatch::default()),
+            fans: Mutex::new(crate::fans::FanWatch::default()),
             spool_writes: TurnLocks::default(),
             seen_running: Mutex::new(BTreeSet::new()),
             last_agent_action: Mutex::new(BTreeMap::new()),
@@ -588,6 +600,11 @@ impl Supervisor {
     /// One expiry of a print's interventions at a time.
     pub(crate) const fn expiring(&self) -> &TurnLocks {
         &self.expiring
+    }
+
+    /// One change of what the operator keeps of a print's settings at a time.
+    pub(crate) const fn holding(&self) -> &TurnLocks {
+        &self.holding
     }
 
     /// Both of the clock's readings as this supervisor started.

@@ -219,7 +219,8 @@ fn examples_in(root: &Path, document: &str) -> Vec<Example> {
 /// `SPOOL_ID` is the world's own spool, which is registered the first time
 /// anything asks for it — so it is bound only for an example that names it, and
 /// an example before the first such one runs against a ledger it has not
-/// touched.
+/// touched. `READ_AT` is the moment the example is run, for a reading a caller
+/// took just before giving it.
 fn bindings(world: &World, example: &Example) -> BTreeMap<&'static str, String> {
     let mut bound = BTreeMap::from([
         ("PRINT_ID", world.print_id().clone()),
@@ -227,6 +228,7 @@ fn bindings(world: &World, example: &Example) -> BTreeMap<&'static str, String> 
         ("EVENT_ID", world.event_id.clone()),
         ("FILE", world.printable_file()),
         ("STATE_DIR", state_dir_as_written(world)),
+        ("READ_AT", printobserver_types::Timestamp::now().to_string()),
     ]);
     if example
         .steps

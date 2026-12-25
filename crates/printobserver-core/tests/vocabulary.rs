@@ -93,8 +93,10 @@ const SPOOL_COMMAND_KINDS: [&str; 5] = [
     "retire_spool",
 ];
 
-/// The kind vocabulary names the same actions and then the five spool commands, so
-/// nothing can name a policy for an action the vocabularies do not declare.
+/// The kind vocabulary names the same actions, then keeping a setting — which
+/// is asked for by an operation of its own and refused under this name — and
+/// then the five spool commands, so nothing can name a policy for an action the
+/// vocabularies do not declare.
 #[test]
 fn the_kind_vocabulary_names_the_same_actions_and_the_spool_commands() {
     let kinds: Vec<String> = arms(&schema_of::<ActionKind>())
@@ -107,6 +109,7 @@ fn the_kind_vocabulary_names_the_same_actions_and_the_spool_commands() {
         })
         .collect();
     let mut stated = STATED_VARIANTS.to_vec();
+    stated.push("hold_setting");
     stated.extend(SPOOL_COMMAND_KINDS);
     assert_eq!(kinds, stated);
 }

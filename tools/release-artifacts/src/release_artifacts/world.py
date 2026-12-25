@@ -28,6 +28,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socket import socket
@@ -183,6 +184,8 @@ class Running:
     state: Path
     #: The file a journey against this world starts a print of.
     file_name: str
+    #: The instant it came up, which a report of the chamber's fans is read at.
+    read_at: str
 
 
 class WorldError(RuntimeError):
@@ -531,6 +534,7 @@ class World:
             spool_id=spool_id,
             state=self.state,
             file_name=HOLD_FILE,
+            read_at=datetime.now(UTC).isoformat(),
         )
 
     def stop(self) -> None:

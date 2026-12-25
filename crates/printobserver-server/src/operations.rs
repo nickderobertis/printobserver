@@ -7,12 +7,13 @@
 //! [`SpoolCommand`](printobserver_core::SpoolCommand) and of
 //! [`RecoveryAction`](printobserver_core::RecoveryAction) the contracts
 //! declare, and the recovery read beside the last ([`RECOVERY_STATUS`]),
-//! plus twenty operations beside them — the prints listing, status, context,
+//! plus twenty-two operations beside them — the prints listing, status, context,
 //! image materialization, history, the event log followed in the order it was
 //! stored, a fresh look at a print and one at the printer, the manifest's read
 //! and write, the four reads of the spool ledger: the spools, one spool, the
 //! printer's own history and a filament check — the operator's word that the
-//! bed is clear, a recheck of a print's camera, a check of the camera on the
+//! bed is clear, a setting the operator keeps for a print, a reading of the
+//! chamber's fans handed over, a recheck of a print's camera, a check of the camera on the
 //! empty sheet before a print, a check of the supervising agent's harness and
 //! a check that the failure detector's record is read and a check that a print
 //! is ready to resume, and nothing else. The router is built by folding
@@ -262,6 +263,12 @@ pub enum Effect {
     Recovery(RecoveryActionKind),
     /// It writes a record without asking anything of the machine.
     Write,
+    /// It keeps a setting against the agent or releases it, so it carries a
+    /// reason and can be refused — and asks nothing of the machine.
+    Hold,
+    /// It hands this server a reading, kept in memory alone: no record is
+    /// changed, so it carries no reason.
+    Report,
 }
 
 /// One command of the spool ledger's vocabulary, and nothing else.
@@ -390,7 +397,9 @@ impl Operation {
         match self.effect {
             Effect::Mutating(kind) => Some(kind),
             Effect::Command(kind) => Some(kind.action_kind()),
-            Effect::Read | Effect::Write | Effect::Recovery(_) => None,
+            Effect::Read | Effect::Write | Effect::Recovery(_) | Effect::Hold | Effect::Report => {
+                None
+            }
         }
     }
 
@@ -414,7 +423,11 @@ impl Operation {
     pub const fn is_mutating(&self) -> bool {
         matches!(
             self.effect,
-            Effect::Mutating(_) | Effect::Command(_) | Effect::Recovery(_) | Effect::Write
+            Effect::Mutating(_)
+                | Effect::Command(_)
+                | Effect::Recovery(_)
+                | Effect::Write
+                | Effect::Hold
         )
     }
 
@@ -512,17 +525,17 @@ impl Operation {
     #[must_use]
     pub const fn answers_with(&self) -> &'static [Answer] {
         match self.effect {
-            Effect::Mutating(_) | Effect::Command(_) | Effect::Recovery(_) => {
+            Effect::Mutating(_) | Effect::Command(_) | Effect::Recovery(_) | Effect::Hold => {
                 &[Answer::Success, Answer::Rejected]
             }
-            Effect::Read | Effect::Write => &[Answer::Success],
+            Effect::Read | Effect::Write | Effect::Report => &[Answer::Success],
         }
     }
 
     /// The schema of one answer this operation produces.
     ///
-    /// A rejection is the same shape as an acceptance and deliberately so: the
-    /// answer to a rejected action is the action record carrying the policy's
+    /// A rejection of an action is the same shape as an acceptance and
+    /// deliberately so: the answer to a rejected action is the action record carrying the policy's
     /// own decision, rather than a second document a caller has to know about.
     ///
     /// # Panics
@@ -555,6 +568,11 @@ impl Operation {
             ("look" | "printer_look", _) => schema_for!(crate::wire::LookAnswer),
             ("manifest_get" | "manifest_set", _) => schema_for!(crate::wire::ManifestAnswer),
             (BED_CLEAR, _) => schema_for!(crate::wire::BedClearAnswer),
+            (HOLD_SETTING, _) if answer == Answer::Rejected => {
+                schema_for!(crate::wire::HoldRefusedAnswer)
+            }
+            (HOLD_SETTING, _) => schema_for!(printobserver_core::SettingHeldPayload),
+            (REPORT_FANS, _) => schema_for!(printobserver_core::PrinterFans),
             (RECHECK_CAMERA, _) => schema_for!(crate::wire::RecheckCameraAnswer),
             (CHECK_CAMERA, _) => schema_for!(crate::camera_check::CameraCheck),
             (CHECK_HARNESS, _) => schema_for!(crate::readiness::HarnessReadiness),
@@ -632,7 +650,7 @@ impl Vocabulary {
             Effect::Mutating(kind) => Some((Self::Actions, tag(kind))),
             Effect::Command(kind) => Some((Self::Commands, tag(kind.action_kind()))),
             Effect::Recovery(kind) => Some((Self::Recovery, kind.as_str().to_owned())),
-            Effect::Read | Effect::Write => None,
+            Effect::Read | Effect::Write | Effect::Hold | Effect::Report => None,
         }
     }
 
@@ -927,7 +945,7 @@ pub fn command_for(operation: &str) -> String {
 }
 
 /// Every public operation this server serves, and there is no other.
-pub const OPERATIONS: [Operation; 46] = [
+pub const OPERATIONS: [Operation; 48] = [
     // Takes nothing: it is how a caller finds the identifier every other
     // print-specific operation takes.
     // llmlint: ignore[names_match_behavior] suppressions.toml has the reason.
@@ -1200,6 +1218,52 @@ pub const OPERATIONS: [Operation; 46] = [
         printer_wide: None,
         mints_print: false,
     },
+    // Keeps one setting of a print for the operator, or releases it: recorded
+    // in the print's history, and nothing is asked of the machine.
+    Operation {
+        name: HOLD_SETTING,
+        effect: Effect::Hold,
+        method: Method::Post,
+        accepts: Some(MEDIA_TYPE),
+        body: &[
+            Declared {
+                shape: Some("Actor"),
+                ..Declared::once("actor", true, ValueKind::Structured)
+            },
+            Declared {
+                shape: Some("Adjustable"),
+                ..Declared::once("setting", true, ValueKind::Text)
+            },
+            Declared::once("held", true, ValueKind::Boolean),
+            Declared::once("reason", true, ValueKind::Text),
+        ],
+        ..read(HOLD_SETTING, "/prints/{print_id}/hold_setting")
+    },
+    // Hands over what the chamber's fans were read to do, which `OctoPrint`
+    // carries no reading of. The printer's rather than a print's.
+    Operation {
+        name: REPORT_FANS,
+        effect: Effect::Report,
+        method: Method::Post,
+        accepts: Some(MEDIA_TYPE),
+        body: &[
+            Declared {
+                shape: Some("Actor"),
+                ..Declared::once("actor", true, ValueKind::Structured)
+            },
+            Declared {
+                shape: Some("Timestamp"),
+                ..Declared::once("read_at", true, ValueKind::Text)
+            },
+            Declared::once("chamber_1_percent", false, ValueKind::Number),
+            Declared::once("chamber_1_rpm", false, ValueKind::Number),
+            Declared::once("chamber_2_percent", false, ValueKind::Number),
+            Declared::once("chamber_2_rpm", false, ValueKind::Number),
+            Declared::once("filtration_percent", false, ValueKind::Number),
+            Declared::once("filtration_rpm", false, ValueKind::Number),
+        ],
+        ..read(REPORT_FANS, "/printer/fans")
+    },
     // Judges a print's camera again on a fresh frame — its view and its
     // first-layer alignment, a latched verdict included — and asks nothing of
     // the machine.
@@ -1262,6 +1326,12 @@ pub const OPERATIONS: [Operation; 46] = [
 /// vocabulary it is decided into.
 pub const BED_CLEAR: &str = "bed_clear";
 
+/// One setting of a print kept for the operator, or released.
+pub const HOLD_SETTING: &str = "hold_setting";
+
+/// What the chamber's fans were read to do, handed over.
+pub const REPORT_FANS: &str = "report_fans";
+
 /// A print's camera judged again on a fresh frame.
 pub const RECHECK_CAMERA: &str = "recheck_camera";
 
@@ -1287,14 +1357,15 @@ pub const CAMERA_CHECK_IMAGE_FIELD: &str = "image_path";
 /// checked against now, and what each would meet.
 pub const RECOVERY_STATUS: &str = "recover_status";
 
-/// The twenty operations this server serves beside the vocabularies.
+/// The twenty-two operations this server serves beside the vocabularies.
 ///
 /// Seventeen of them read — a check of the camera on the empty sheet before a
 /// print among them, one that runs one turn of the supervising agent's
 /// harness, in no session, one that reads the failure detector's record and
 /// one that checks a print is ready to resume —
 /// one writes a manifest, one records the operator's
-/// word that the bed is clear and one judges a print's camera again on a fresh
+/// word that the bed is clear, one a setting they keep for a print, one takes a
+/// reading of the chamber's fans, kept in memory alone, and one judges a print's camera again on a fresh
 /// frame, none of which asks anything of the machine;
 /// what they have in common is that none of them is an action, a spool command
 /// or a recovery action the contracts declare. A look writes its own record into the
@@ -1303,7 +1374,7 @@ pub const RECOVERY_STATUS: &str = "recover_status";
 /// the printer's, and neither asks anything of the machine; a filament check,
 /// a harness check, a detector check and a resume check record nothing at
 /// all.
-pub const BESIDE_THE_ACTIONS: [&str; 20] = [
+pub const BESIDE_THE_ACTIONS: [&str; 22] = [
     "prints",
     "status",
     "context",
@@ -1319,6 +1390,8 @@ pub const BESIDE_THE_ACTIONS: [&str; 20] = [
     "printer_history",
     "preflight",
     BED_CLEAR,
+    HOLD_SETTING,
+    REPORT_FANS,
     RECHECK_CAMERA,
     CHECK_CAMERA,
     CHECK_HARNESS,
@@ -1361,7 +1434,84 @@ pub fn operation(name: &str) -> Option<&'static Operation> {
 mod tests {
     use printobserver_core::ActionKind;
 
-    use super::{Effect, MEDIA_TYPE, Method, OPERATIONS, VERSION_PREFIX, operation};
+    use std::collections::BTreeMap;
+
+    use printobserver_types::schemars::schema_for;
+    use printobserver_types::serde_json::{Map, Value, json};
+
+    use super::{
+        Effect, HOLD_SETTING, MEDIA_TYPE, Method, OPERATIONS, REPORT_FANS, VERSION_PREFIX,
+        operation,
+    };
+    use crate::wire::{HoldSettingBody, fan_report_of};
+
+    /// One operation's declared body: each value's name, and whether it is
+    /// required.
+    fn declared_body(name: &str) -> BTreeMap<&'static str, bool> {
+        operation(name)
+            .expect("the operation is declared")
+            .body
+            .iter()
+            .map(|value| (value.name, value.required))
+            .collect()
+    }
+
+    /// The values a fan report declares are the fields its type has, and it
+    /// requires what that type requires: a caller built from the declaration
+    /// can state every fan, and is refused no declared field.
+    #[test]
+    fn a_fan_report_declares_exactly_what_its_type_reads() {
+        let schema = schema_for!(printobserver_core::PrinterFans).to_value();
+        let required: Vec<&str> = schema["required"]
+            .as_array()
+            .expect("the reading requires its instant")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        let mut typed: BTreeMap<&str, bool> = schema["properties"]
+            .as_object()
+            .expect("the reading has fields")
+            .keys()
+            .map(|name| (name.as_str(), required.contains(&name.as_str())))
+            .collect();
+        typed.insert("actor", true);
+        assert_eq!(declared_body(REPORT_FANS), typed);
+
+        let mut whole: Map<String, Value> = declared_body(REPORT_FANS)
+            .into_keys()
+            .map(|name| (name.to_owned(), json!(1.0)))
+            .collect();
+        whole.insert("actor".to_owned(), json!("operator"));
+        whole.insert("read_at".to_owned(), json!("2026-01-31T09:30:00Z"));
+        fan_report_of(whole).expect("a report of every declared value is read");
+    }
+
+    /// The values a hold declares are the ones its body reads: all of them
+    /// together are read, and each is needed, a missing reason being refused
+    /// where every write's is.
+    #[test]
+    fn a_hold_declares_exactly_what_its_body_reads() {
+        let whole = json!({
+            "actor": "operator", "setting": "fan", "held": true, "reason": "quiet",
+        });
+        let fields = whole.as_object().expect("a document");
+        assert_eq!(
+            declared_body(HOLD_SETTING),
+            fields.keys().map(|name| (name.as_str(), true)).collect()
+        );
+        let read = |body: Map<String, Value>| {
+            printobserver_types::serde_json::from_value::<HoldSettingBody>(Value::Object(body))
+        };
+        assert!(read(fields.clone()).is_ok());
+        for name in fields.keys() {
+            let mut without = fields.clone();
+            without.remove(name);
+            match read(without) {
+                Ok(body) => assert_eq!((name.as_str(), body.reason), ("reason", None)),
+                Err(error) => assert!(error.to_string().contains(name.as_str()), "{error}"),
+            }
+        }
+    }
 
     /// Every method is spelled the way the wire spells it.
     #[test]
@@ -1413,7 +1563,7 @@ mod tests {
                     assert_eq!(declared.recovery_kind(), Some(kind));
                     assert!(declared.is_mutating());
                 }
-                Effect::Write => {
+                Effect::Write | Effect::Hold => {
                     assert_eq!(declared.action_kind(), None);
                     assert!(
                         declared.is_mutating(),
@@ -1422,7 +1572,7 @@ mod tests {
                         declared.name
                     );
                 }
-                Effect::Read => {
+                Effect::Read | Effect::Report => {
                     assert_eq!(declared.action_kind(), None);
                     assert!(!declared.is_mutating());
                 }

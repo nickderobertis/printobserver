@@ -1747,6 +1747,12 @@ impl Supervisor {
         owed: Owed,
         moved_on_at: Timestamp,
     ) -> Result<(), CoreError> {
+        // What the operator keeps does not change while this chooses what
+        // stands and sends it. It is let go of for each wait on the printer,
+        // or a hold and the agent's next change would wait out the heating:
+        // all that is unsent by then already stands as it will be sent.
+        let mut holding = Some(self.holding().acquire(print_id).await);
+        self.holds_of(print_id).await?;
         let print = self.stores().prints.print(print_id).await?;
         if print.is_none_or(|print| print.ended_at.is_some()) {
             self.forget_standing(print_id);
@@ -1798,7 +1804,9 @@ impl Supervisor {
                     }
                 }
                 _ if let Before::Heated { to_c } = step.before => {
+                    drop(holding.take());
                     let (heated, read_c) = self.nozzle_heated(to_c).await;
+                    holding = Some(self.holding().acquire(print_id).await);
                     if heated {
                         self.send_put_back(print_id, step.send).await
                     } else {
@@ -1831,6 +1839,7 @@ impl Supervisor {
                 note: step.item.note.clone(),
             });
         }
+        drop(holding);
         // The chamber as the print moved on: its first reading since.
         let chamber_at_move =
             chamber_readiness(self.chamber_after_resume().await, chamber_target_c);

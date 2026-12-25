@@ -14,6 +14,7 @@
 import type {
   ActionAnswer,
   Actor,
+  HoldRefusedAnswer,
   Range,
   RecoveryAnswer,
   RecoveryRejection,
@@ -129,13 +130,13 @@ export class Rejected extends ClientError {
    * decision, a spool command's, carrying the decision and the events its
    * refusal wrote, or a recovery's, carrying its own refusal.
    */
-  readonly answer: ActionAnswer | SpoolCommandAnswer | RecoveryAnswer;
+  readonly answer: ActionAnswer | SpoolCommandAnswer | RecoveryAnswer | HoldRefusedAnswer;
 
   constructor(
     reason: RejectionReason | RecoveryRejection,
     requested: number | undefined,
     allowed: Range | undefined,
-    answer: ActionAnswer | SpoolCommandAnswer | RecoveryAnswer,
+    answer: ActionAnswer | SpoolCommandAnswer | RecoveryAnswer | HoldRefusedAnswer,
   ) {
     super(
       `the supervisor's policy refused this action: ${JSON.stringify(reason)}` +

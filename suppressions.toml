@@ -1363,6 +1363,12 @@ reason = "A generated method takes one argument per value its operation declares
 
 [[suppression]]
 rule = "clippy::too_many_arguments"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub fn report_fans("
+reason = "A generated method takes one argument per value its operation declares, in the order every client takes them, and `report_fans` declares seven beside its actor: when the fans were read, and three fans' power and speed, each of those optional and flat by the operation's own contract. Gathering them into a struct for this one method would give the Rust client a calling convention its other methods and the two other clients do not have. The generator writes this directive only above a method past the lint's limit."
+
+[[suppression]]
+rule = "clippy::too_many_arguments"
 file = "tools/contract-codegen/src/contract_codegen/emit_rust.py"
 site = 'lines.append("    #[expect(clippy::too_many_arguments)]")'
 reason = "Not a directive over this file's own code: it is the text the emitter writes above a generated method past the lint's limit, so that the directive standing in `crates/printobserver-sdk/src/contract.rs` is regenerated rather than lost on the next `just generate-clients`. The reason is that file's entry for this rule."
@@ -5165,6 +5171,42 @@ reason = "Every pause or resume sent here ends its own wait: one refused, or una
 
 [[suppression]]
 rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/kinds.rs"
+site = "pub held: bool,"
+reason = "The task states the `setting_held` event as `setting`, `held`, `reason` and an optional `value`, which the clients and a supervising person read. Both values of `held` are real states of the setting — kept, or released — and the schema marks it `x-two-valued-fact`. It is no tag over other fields: every one is written either way."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-core/src/fans.rs"
+site = "struct PrinterFansFields {"
+reason = "The task states a fan report as flat optional fields, each fan a `_percent` and an `_rpm` of its own, in the request and in the context alike. This private struct is that wire form alone: every report is read out of it through `TryFrom` into `PrinterFans`, whose fans are each a whole `FanReading` or none, which refuses half a reading, a value out of range and a report naming no fan, and `a_fan_report_that_cannot_be_shown_is_refused_saying_why` drives each of those through the server."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-server/src/wire.rs"
+site = "pub held: bool,"
+reason = "The task states the body of `hold_setting` as `actor`, `setting`, `held` and `reason`: `true` keeps the setting and `false` releases it. Both are requests the operator makes, every other field is taken either way, and `deny_unknown_fields` refuses anything beside them, so an enum would only be another spelling of the stated flag."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub held: bool,"
+reason = "Generated from core's `SettingHeldPayload`, whose `held` field the schema marks `x-two-valued-fact`: whether the setting was kept or released is a yes-or-no fact, and both are states a setting is in. Core's own entry for that field says so; the Rust emitter writes this directive above every field the schema marks so."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "held: bool,"
+reason = "Generated: the task states the body of `hold_setting` as a flag `held`, and a client's method takes each value its operation declares as one argument of that value's own type. Both values are requests the operator makes, to keep the setting and to release it, so neither is an invalid state; the server's own entry for the body says so, and core takes a named `HoldChange`."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
+site = "pub struct PrinterFans {"
+reason = "Generated: the task states a fan report as flat optional fields, a `_percent` and an `_rpm` for each fan, so the client struct carries them as independent public fields. The server alone holds a fan's two to each other, through core's `PrinterFans`, and refuses a report that breaks it saying why, which `a_fan_report_that_cannot_be_shown_is_refused_saying_why` drives. The schema marks it `x-fixed-flat-answer`, which is what makes `tools/contract-codegen` write this directive."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-supervisor-api/src/finding.rs"
 site = "pub fn confirmed(&self) -> bool {"
 reason = "Whether a second frame confirmed a finding is read off its own words rather than an enum of its own because the task that added it requires the published types to stay as they are, with the difference in the finding's words: `MeasuredFinding` is serialized with unknown fields denied, so a field or kind for it would be a new contract every reader has to take. The words are one constant, `NOT_CONFIRMED`, which the server writes the finding from and this reads, only a part-moved finding is ever read so, and the server's `part_place` journeys and the supervisor port's `an_unconfirmed_finding_is_left_to_the_picture` hold both ends to it."
@@ -5190,5 +5232,5 @@ reason = "The job's position was read a moment earlier, which is what let the fr
 [[suppression]]
 rule = "changed_behavior_has_e2e"
 file = "crates/printobserver-server/src/check_images.rs"
-site = ".unwrap_or_else(|| unconfirmed_finding(since, &why)),"
+site = ".unwrap_or_else(|| unconfirmed_finding(since, &why))"
 reason = "No recorded frame shows a part both moved and not grown since the same earlier frames, and this repository's journeys show the server real prints' own frames rather than drawn ones. The choice is one line over two values, so `parts_that_stopped_growing_stand_over_an_unsettled_move` drives it through the port the supervisor calls, with and without the other finding, and the journeys drive each finding alone."

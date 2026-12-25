@@ -745,7 +745,8 @@ fn the_rise_is_measured_from_the_newest_half_hour_old_frame_a_look_was_given_too
 /// the plan's rise is measured from it rather than from an observation older
 /// still: a check after an alert, a pause and a person's resume was told the
 /// rise since the print's first frame hours before, and paused a print that
-/// had grown as planned since the alert's frame (`warning-after-resume`).
+/// had grown as planned since the alert's frame (`warning-after-resume`). A
+/// turn's facts say it in words.
 #[test]
 fn the_rise_is_measured_from_an_alerts_frame_too() {
     let world = World::with_camera();
@@ -809,6 +810,18 @@ fn the_rise_is_measured_from_an_alerts_frame_too() {
             mm: [0.4, 0.0],
         }),
         "the newer half-hour-old frame, the alert's, was not measured from"
+    );
+
+    // The turn is told it in words that say which number is the rise, where the
+    // pair alone was read the wrong way round.
+    world
+        .handle(crate::world::failure_alert_with_image(7))
+        .expect("the second alert is handled");
+    let turns = world.agent.turns();
+    let facts = turns[2].facts.as_ref().expect("the turn is given facts");
+    assert_eq!(
+        facts["slicer"]["rise"],
+        printobserver_types::serde_json::json!("0.0 mm since the frame at Z 0.4")
     );
 }
 

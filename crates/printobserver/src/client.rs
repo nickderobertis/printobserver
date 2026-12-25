@@ -181,6 +181,7 @@ fn rejection_note(document: &Value) -> String {
         spool_note(refused)
             .or_else(|| pairing_note(refused))
             .or_else(|| interval_note(refused))
+            .or_else(|| held_note(refused))
     }) {
         return note;
     }
@@ -302,6 +303,17 @@ fn interval_note(refusal: &Value) -> Option<String> {
         "the supervisor's policy refused this action: min_interval_not_elapsed. The agent last \
          acted {since_last_s}s ago and its minimum interval is {interval_s}s, so {left_s}s of it \
          are left: send this same command again once they have passed"
+    ))
+}
+
+/// A change of a setting the operator keeps for the print: asking again inside
+/// a range is no next step, because only the operator lets it change.
+fn held_note(refusal: &Value) -> Option<String> {
+    let setting = refusal.pointer("/held_by_operator/adjustable")?.as_str()?;
+    Some(format!(
+        "the supervisor's policy refused this action: held_by_operator. The operator keeps \
+         `{setting}` for this print, and only they can change it until they release it: leave it \
+         as it is"
     ))
 }
 
@@ -681,5 +693,18 @@ mod tests {
         }
         let other = refused("out_of_bounds", &json!({ "cause": "mismatch" }));
         assert!(other.contains("policy refused this action"), "{other}");
+    }
+
+    /// A change of a setting the operator keeps is told to leave it, not to ask
+    /// again inside a range.
+    #[test]
+    fn a_kept_settings_refusal_note_says_to_leave_it() {
+        let note = rejection_note(&json!({ "record": { "decision": { "rejected": {
+            "held_by_operator": { "adjustable": "chamber_fan" }
+        } } } }));
+        for said in ["held_by_operator", "`chamber_fan`", "leave it"] {
+            assert!(note.contains(said), "{note}");
+        }
+        assert!(!note.contains("Ask again"), "{note}");
     }
 }

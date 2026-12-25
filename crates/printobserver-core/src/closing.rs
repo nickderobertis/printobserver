@@ -146,6 +146,7 @@ impl Supervisor {
         self.forget_standing(print_id);
         self.forget_chamber(print_id);
         self.forget_nozzle_follow(print_id);
+        self.forget_holds(print_id);
         let last_position = self.stores().filament.file_position(print_id).await?;
         let ended = self.draft_of(
             Some(print_id),

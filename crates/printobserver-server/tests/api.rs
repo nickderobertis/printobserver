@@ -93,6 +93,8 @@ mod failing;
 mod finding;
 #[path = "journeys/following.rs"]
 mod following;
+#[path = "journeys/holding.rs"]
+mod holding;
 #[path = "journeys/images.rs"]
 mod images;
 #[path = "journeys/indexing.rs"]

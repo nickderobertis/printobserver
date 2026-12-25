@@ -13,7 +13,7 @@ import json
 from contract_codegen import version
 from contract_codegen.banner import banner
 from contract_codegen.doc import wrapped
-from contract_codegen.examples import is_ledger_refusal
+from contract_codegen.examples import is_hold_refusal, is_ledger_refusal
 from contract_codegen.model import (
     ACTOR_PARAMETER,
     ENVELOPE,
@@ -561,6 +561,12 @@ def emit_walk(contract: Contract) -> str:
                     ]
                     if is_ledger_refusal(step.rejection)
                     else [
+                        "  expect(rejection.requested).toBeUndefined();",
+                        "  expect(rejection.allowed).toBeUndefined();",
+                        '  expect(rejection.reason).toHaveProperty("actor_may_not_request");',
+                    ]
+                    if is_hold_refusal(step.rejection)
+                    else [
                         "  expect(rejection.requested).toBe(1.5);",
                         "  expect(rejection.allowed).toEqual({ min: 0.5, max: 1.25 });",
                         '  expect(rejection.reason).toHaveProperty("out_of_bounds");',
@@ -653,6 +659,7 @@ LIVE_TOKENS = {
     "bool:false": "false",
     "bool:true": "true",
     "world.spool_id": "world.spool_id",
+    "world.read_at": "world.read_at",
     "absent": "undefined",
 }
 

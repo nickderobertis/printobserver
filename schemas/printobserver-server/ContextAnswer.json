@@ -76,6 +76,14 @@
           ],
           "description": "The heatbreak: its reading (`null` when it reported none in the last\nminute) and its target. Absent only while the printer has reported\nnone."
         },
+        "held_settings": {
+          "default": [],
+          "description": "The settings the operator keeps for this print, which the agent may not\nchange, each with what it stands at as far as printobserver knows. A\nchange made on the printer's own screen may not be seen.",
+          "items": {
+            "$ref": "#/$defs/HeldSetting"
+          },
+          "type": "array"
+        },
         "interventions": {
           "description": "The interventions still active.",
           "items": {
@@ -141,6 +149,17 @@
             }
           ],
           "description": "The printer's heaters now, when they could be read."
+        },
+        "printer_fans": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrinterFans"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chamber's fans as they were last reported, while that report is\nunder 60 seconds old; absent otherwise, when how they run is not known."
         },
         "printer_stop": {
           "anyOf": [
@@ -732,6 +751,69 @@
       ],
       "type": "object"
     },
+    "HeldSetting": {
+      "additionalProperties": false,
+      "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+      "properties": {
+        "setting": {
+          "$ref": "#/$defs/Adjustable",
+          "description": "The setting."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+        }
+      },
+      "required": [
+        "setting"
+      ],
+      "type": "object"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
       "format": "uuid",
@@ -897,6 +979,11 @@
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -1036,6 +1123,78 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "PrintId",
       "type": "string"
+    },
+    "PrinterFans": {
+      "additionalProperties": false,
+      "description": "The chamber's fans as they were read, on the wire: a fan's two fields come\ntogether, and at least one fan is there.",
+      "properties": {
+        "chamber_1_percent": {
+          "description": "The first visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_1_rpm": {
+          "description": "The first visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_percent": {
+          "description": "The second visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_rpm": {
+          "description": "The second visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_percent": {
+          "description": "The filtration fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_rpm": {
+          "description": "The filtration fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When they were read."
+        }
+      },
+      "required": [
+        "read_at"
+      ],
+      "type": "object",
+      "x-fixed-flat-answer": true
     },
     "PrinterState": {
       "description": "The state a source reports a printer or a print to be in.\n\nThe `unknown` arm exists so that a state nobody anticipated is recorded\ncarrying the source's own word for it rather than lost.",

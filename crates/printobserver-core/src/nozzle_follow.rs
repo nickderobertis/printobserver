@@ -31,6 +31,9 @@
 //!   nozzle goes to the lower of it and the rule's figure;
 //! * otherwise the nozzle is the **file's**, at the rule's figure.
 //!
+//! A nozzle target the operator keeps for the print ([`crate::holds`]) follows
+//! no speed at all until they release it.
+//!
 //! A target the file sets while a slow-down stands moves the figure, once the
 //! print reaches its line and not before ([`Supervisor::follow_file_nozzle`]).
 //! A bounded agent target that expires goes to the rule's figure for the speed
@@ -160,7 +163,8 @@ pub enum NozzleFollowOutcome {
     /// The print's material has no entry in the table, or is not known, so
     /// the nozzle was not changed.
     NoEntry,
-    /// A person set the nozzle's target themselves, and it was left alone.
+    /// A person set the nozzle's target themselves, or keeps it for the
+    /// print, and it was left alone.
     LeftToPerson,
     /// The speed was set outside printobserver, so the rule never saw it and
     /// the nozzle stayed at its old target.
@@ -298,6 +302,8 @@ pub(crate) enum Step {
         /// That target.
         at_c: f64,
     },
+    /// The operator keeps the nozzle's target ([`crate::holds`]).
+    Held,
     /// The file's target where the print is could not be read.
     Unknown,
 }
@@ -367,24 +373,7 @@ impl Plan {
         let from = self.from_c;
         match self.step {
             Step::Move { to_c } => {
-                let went = from.map_or_else(
-                    || format!("the nozzle went to {}", degrees(to_c)),
-                    |from| {
-                        if to_c < from {
-                            format!(
-                                "the nozzle went from {} to {}",
-                                degrees(from),
-                                degrees(to_c)
-                            )
-                        } else {
-                            format!(
-                                "the nozzle went back from {} to {}",
-                                degrees(from),
-                                degrees(to_c)
-                            )
-                        }
-                    },
-                );
+                let went = went_to(from, to_c);
                 let outcome = if from.is_some_and(|from| to_c < from) {
                     NozzleFollowOutcome::Lowered
                 } else {
@@ -444,6 +433,15 @@ impl Plan {
                     degrees(at_c)
                 ),
             ),
+            Step::Held => (
+                Some(NozzleFollowOutcome::LeftToPerson),
+                from,
+                format!(
+                    "Speed went to {speed} {on}, and the nozzle {}: the operator holds it for \
+                     this print, and it follows no speed until they release it.",
+                    stays_at(from)
+                ),
+            ),
             Step::Unknown => (
                 None,
                 from,
@@ -454,6 +452,16 @@ impl Plan {
                 ),
             ),
         }
+    }
+}
+
+/// Where the nozzle went, from its earlier target when that is known.
+fn went_to(from: Option<f64>, to_c: f64) -> String {
+    let to = degrees(to_c);
+    match from {
+        None => format!("the nozzle went to {to}"),
+        Some(from) if to_c < from => format!("the nozzle went from {} to {to}", degrees(from)),
+        Some(from) => format!("the nozzle went back from {} to {to}", degrees(from)),
     }
 }
 
@@ -741,6 +749,14 @@ impl Supervisor {
             from_c,
             step: Step::NoEntry,
         };
+        if self
+            .holds_of(print_id)
+            .await?
+            .contains(&Adjustable::ToolTarget { tool: TOOL })
+        {
+            plan.step = Step::Held;
+            return Ok(plan);
+        }
         let Some(material) = plan.material.clone() else {
             return Ok(plan);
         };
@@ -999,7 +1015,7 @@ impl Supervisor {
         Ok(match plan.step {
             Step::Move { to_c } | Step::Stay { at_c: to_c, .. } => Some(to_c),
             Step::LeftToPerson { at_c } => Some(at_c),
-            Step::NoEntry | Step::Unknown => None,
+            Step::NoEntry | Step::Held | Step::Unknown => None,
         })
     }
 

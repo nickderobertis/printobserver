@@ -17,9 +17,11 @@
 
 use crate::bed::{BedFacts, CameraView};
 use crate::chamber::{ChamberFacts, ChamberHeatCause, HeatbreakFacts};
+use crate::fans::PrinterFans;
 use crate::gcode_index::{
     BedArea, PlanFact, PlanMismatch, PlannedChange, PlannedChangeKind, Rise, SetValue, SlicerPlan,
 };
+use crate::holds::HeldSetting;
 use crate::kinds::{LastResume, PrinterStop};
 use crate::records::{EffectiveBounds, Intervention, JobManifest, PrintRecord};
 use crate::watch::{DetectorHealth, DetectorHealthStatus};
@@ -94,6 +96,15 @@ pub struct PrintContext {
     /// position report stands ([`crate::bed`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bed: Option<BedFacts>,
+    /// The settings the operator keeps for this print, which the agent may not
+    /// change, each with what it stands at as far as printobserver knows. A
+    /// change made on the printer's own screen may not be seen.
+    #[serde(default)]
+    pub held_settings: Vec<HeldSetting>,
+    /// The chamber's fans as they were last reported, while that report is
+    /// under 60 seconds old; absent otherwise, when how they run is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_fans: Option<PrinterFans>,
     /// What the server judged of the check's frame against the camera's
     /// landmarks; absent when it judged none, as for a read outside a check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,6 +133,8 @@ impl Sample for PrintContext {
             ],
             last_resume: Some(LastResume::sample_full()),
             bed: Some(BedFacts::sample_full()),
+            held_settings: vec![HeldSetting::sample_full()],
+            printer_fans: Some(PrinterFans::sample_full()),
             camera_view: Some(CameraView::sample_full()),
         }
     }
@@ -144,6 +157,8 @@ impl Sample for PrintContext {
             heat_warnings: Vec::new(),
             last_resume: None,
             bed: None,
+            held_settings: Vec::new(),
+            printer_fans: None,
             camera_view: None,
         }
     }
@@ -264,6 +279,15 @@ pub struct AgentContext {
     /// has not moved. Absent while no position report stands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bed: Option<BedFacts>,
+    /// The settings the operator keeps for this print, which the agent may not
+    /// change, each with what it stands at as far as printobserver knows. A
+    /// change made on the printer's own screen may not be seen.
+    #[serde(default)]
+    pub held_settings: Vec<HeldSetting>,
+    /// The chamber's fans as they were last reported, while that report is
+    /// under 60 seconds old; absent otherwise, when how they run is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_fans: Option<PrinterFans>,
     /// Whether the check's frame shows the camera `in_place` or `moved`, by
     /// its landmarks: the one fact that says the camera moved. Absent when the
     /// server could not judge it.
@@ -530,6 +554,8 @@ impl PrintContext {
             heat_warnings: self.heat_warnings.clone(),
             last_resume: self.last_resume.clone(),
             bed: self.bed.clone(),
+            held_settings: self.held_settings.clone(),
+            printer_fans: self.printer_fans,
             camera_view: self.camera_view,
         }
     }
@@ -545,6 +571,15 @@ impl PrintContext {
 /// out of `newest_event` when it is the newest; and `latest_image` is left out,
 /// the turn being handed its image and none of its commands reading that
 /// record.
+///
+/// The settings the operator keeps and the fans' reading are each stated in one
+/// short sentence, under the same name, rather than as a document. So is how far
+/// the plan has risen: read as a bare pair of numbers, the height it rose from
+/// was once taken for the rise, and a healthy print paused for not having grown
+/// that far. The frame it rose from is named by its height, not by an instant,
+/// which found its way into what a person reads. What the
+/// plan's own facts already say is left out: how many objects it lists, and the
+/// bed's expected height where that is the layer's.
 #[must_use]
 pub fn turn_facts(
     context: &AgentContext,
@@ -555,9 +590,76 @@ pub fn turn_facts(
     facts.recent_events.retain(|event| event.id != shown);
     facts.newest_event = facts.newest_event.filter(|newest| *newest != shown);
     facts.latest_image = None;
+    let held: Vec<String> = facts
+        .held_settings
+        .iter()
+        .map(HeldSetting::to_string)
+        .collect();
+    let fans = facts.printer_fans.as_ref().map(PrinterFans::in_short);
+    let rise = facts
+        .slicer
+        .as_ref()
+        .and_then(|plan| plan.rise.as_ref())
+        .map(Rise::in_short);
+    let unread_over_target = fans.is_none() && facts.chamber.as_ref().is_some_and(over_target);
     match printobserver_types::serde_json::to_value(facts) {
-        Ok(Value::Object(fields)) => Some(fields),
+        Ok(Value::Object(mut fields)) => {
+            if held.is_empty() {
+                fields.remove("held_settings");
+            } else {
+                fields.insert("held_settings".to_owned(), Value::from(held.join(", ")));
+            }
+            if let Some(fans) = fans {
+                fields.insert("printer_fans".to_owned(), Value::from(fans));
+            }
+            if unread_over_target
+                && let Some(chamber) = fields.get_mut("chamber").and_then(Value::as_object_mut)
+            {
+                chamber.insert("fan_speed".to_owned(), Value::from(FAN_SPEED_UNKNOWN));
+            }
+            if let Some(rise) = rise
+                && let Some(plan) = fields.get_mut("slicer").and_then(Value::as_object_mut)
+            {
+                plan.insert("rise".to_owned(), Value::from(rise));
+            }
+            without_repeats(&mut fields);
+            Some(fields)
+        }
         _ => None,
+    }
+}
+
+/// What a turn's facts say of the speed of the fans of a chamber over its
+/// target while no fresh report of them stands. Said, because an agent left to
+/// notice that a reading is missing answered as if it had one, or said a speed
+/// it was given was unknown.
+const FAN_SPEED_UNKNOWN: &str = "not known now";
+
+/// Whether a chamber reads over its standing target.
+fn over_target(chamber: &ChamberFacts) -> bool {
+    matches!((chamber.actual_c, chamber.target_c), (Some(actual), Some(target)) if actual > target)
+}
+
+/// Drop from a turn's facts each value another of them already states: the
+/// count of the objects the plan lists, and the bed's expected height where it
+/// is the layer's own. One that differs stays.
+fn without_repeats(facts: &mut printobserver_types::serde_json::Map<String, Value>) {
+    let plan = facts.get("slicer");
+    let layer_z_mm = plan.and_then(|plan| plan.get("z_mm")).cloned();
+    let listed = plan
+        .and_then(|plan| plan.get("objects"))
+        .and_then(Value::as_array)
+        .map(|objects| Value::from(objects.len()));
+    for (holder, repeat, stated) in [
+        ("bed", "expected_z_mm", layer_z_mm),
+        ("slicer", "object_count", listed),
+    ] {
+        if let Some(fields) = facts.get_mut(holder).and_then(Value::as_object_mut)
+            && stated.is_some()
+            && fields.get(repeat) == stated.as_ref()
+        {
+            fields.remove(repeat);
+        }
     }
 }
 

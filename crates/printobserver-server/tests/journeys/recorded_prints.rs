@@ -425,9 +425,10 @@ async fn an_alert_at_the_printers_own_stop_is_handed_no_measured_finding() {
     let facts = block_under(&prompt, "## The print's facts");
     assert_eq!(
         facts["bed"],
-        json!({ "z_mm": 69.0, "expected_z_mm": parked.z_mm, "lowered_mm": 50.0 }),
+        json!({ "z_mm": 69.0, "lowered_mm": 50.0 }),
         "{facts:#}"
     );
+    assert_eq!(facts["slicer"]["z_mm"], json!(parked.z_mm), "{facts:#}");
     assert_eq!(facts["camera_view"], "in_place", "{facts:#}");
     assert_eq!(
         measured_section(&runs[1]),

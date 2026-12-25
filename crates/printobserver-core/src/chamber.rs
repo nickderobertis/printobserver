@@ -64,8 +64,9 @@ use std::sync::{MutexGuard, PoisonError};
 use std::time::Duration;
 
 use printobserver_printer_api::{
-    ChamberCommand, ChamberFanMode, CommandSent, HEATER_ACTUAL_C_RANGE, HEATER_TARGET_C_RANGE,
-    HeaterReading, HeaterSnapshot, PrinterError, PrinterSnapshot, TemperatureReport,
+    Adjustable, ChamberCommand, ChamberFanMode, CommandSent, HEATER_ACTUAL_C_RANGE,
+    HEATER_TARGET_C_RANGE, HeaterReading, HeaterSnapshot, PrinterError, PrinterSnapshot,
+    TemperatureReport,
 };
 use printobserver_types::contract::Sample;
 use printobserver_types::schemars::JsonSchema;
@@ -806,13 +807,19 @@ impl Supervisor {
     /// What restoring one print's chamber sends: a person's own target where
     /// one of theirs followed the file's, else the file's own; and a person's
     /// own fan mode where they set one, else the fans handed back to the
-    /// firmware.
+    /// firmware. Fans the operator keeps are sent the mode they stand at.
     pub(crate) fn chamber_restoration(&self, print_id: PrintId) -> (Option<f64>, ChamberFanMode) {
+        let kept = self.keeps(print_id, Adjustable::ChamberFan);
         let held = self.chamber_watch();
         let print = held.prints.get(&print_id).cloned().unwrap_or_default();
         (
             print.person_target.or(print.file_target),
-            print.person_fan.unwrap_or(ChamberFanMode::Automatic),
+            print
+                .fan
+                .filter(|_| kept)
+                .map(|fan| fan.value)
+                .or(print.person_fan)
+                .unwrap_or(ChamberFanMode::Automatic),
         )
     }
 
@@ -825,6 +832,7 @@ impl Supervisor {
         print_id: PrintId,
         fan_ending: bool,
     ) -> Option<ChamberPutBack> {
+        let kept = self.keeps(print_id, Adjustable::ChamberFan);
         let held = self.chamber_watch();
         let print = held.prints.get(&print_id)?;
         if print.target.is_none() && print.fan.is_none() {
@@ -837,6 +845,7 @@ impl Supervisor {
                 .file_target
                 .map(|target| (target, CommandOrigin::File)));
         let fans = match (print.fan, print.person_fan) {
+            (Some(fan), _) if kept && !fan_ending => (fan.value, CommandOrigin::Operator),
             (
                 Some(Standing {
                     value,
@@ -874,6 +883,51 @@ impl Supervisor {
                     .collect()
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// How the chamber's fans run for one print, as far as this supervisor
+    /// knows: the last mode the printer received, or on their own once the
+    /// chamber has reported and nothing sent before this server started could
+    /// be missing.
+    pub(crate) fn chamber_fan_known(&self, print_id: PrintId) -> Option<ChamberFanMode> {
+        let restarted = self.restarted_during(print_id);
+        let held = self.chamber_watch();
+        let print = held.prints.get(&print_id);
+        print
+            .and_then(|print| print.fan)
+            .map(|fan| fan.value)
+            .or_else(|| {
+                let seen =
+                    held.chamber.is_some() || print.is_some_and(|print| print.target.is_some());
+                (seen && !restarted).then_some(ChamberFanMode::Automatic)
+            })
+    }
+
+    /// Stand the mode the chamber's fans run in as the operator's own, who
+    /// keeps it.
+    pub(crate) fn chamber_fan_kept(&self, print_id: PrintId) {
+        let mut held = self.chamber_watch();
+        if let Some(print) = held.prints.get_mut(&print_id)
+            && let Some(fan) = print.fan.as_mut()
+        {
+            fan.origin = CommandOrigin::Operator;
+            print.person_fan = Some(fan.value);
+        }
+    }
+
+    /// Stand the mode a record says the operator keeps the chamber's fans in,
+    /// unless this supervisor has seen one sent since it started.
+    pub(crate) fn chamber_fan_recorded(&self, print_id: PrintId, mode: ChamberFanMode) {
+        let mut held = self.chamber_watch();
+        let print = held.prints.entry(print_id).or_default();
+        if print.fan.is_none() {
+            print.fan = Some(Standing {
+                value: mode,
+                sent: true,
+                origin: CommandOrigin::Operator,
+            });
+            print.person_fan = Some(mode);
         }
     }
 

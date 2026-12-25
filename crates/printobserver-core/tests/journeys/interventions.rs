@@ -5,15 +5,18 @@
 //! calling no expiry method and issuing no action — because a bounded
 //! intervention expires on its own and nothing has to ask it to.
 
+use printobserver_core::store::StoreError;
 use printobserver_core::{
-    Actor, Intervention, InterventionOutcome, PolicyDecision, PrintAction, RejectionReason,
+    Actor, HoldChange, HoldOutcome, Intervention, InterventionOutcome, PolicyDecision, PrintAction,
+    RejectionReason,
 };
 use printobserver_printer_api::{Adjustable, PrinterState};
 use printobserver_printer_api::{FAN_PERCENT_RANGE, FEEDRATE_FACTOR_RANGE};
 use printobserver_types::{PrintId, Range, Reported};
 
+use crate::fakes::StoreMethod;
 use crate::journal::Call;
-use crate::world::{World, assert_same};
+use crate::world::{World, agent_actor, assert_same};
 
 /// How long every bounded adjustment in this corpus stands for.
 const DURATION_S: i64 = 60;
@@ -426,4 +429,69 @@ fn a_chamber_fan_speed_expires_back_to_the_mode_that_stood_before_it() {
         })],
         "the speed held before was not put back"
     );
+}
+
+/// Have the operator keep the part fan, or release it.
+fn hold_the_fan(world: &World, print_id: PrintId, change: HoldChange) {
+    let recorded = printobserver_core::block_on(world.core.hold_setting(
+        print_id,
+        &Actor::Operator,
+        Adjustable::Fan,
+        change,
+        "the operator wants it left".to_owned(),
+    ))
+    .expect("the hold is recorded");
+    assert!(matches!(recorded, HoldOutcome::Recorded(_)), "{recorded:?}");
+}
+
+/// A hold whose store could not end the agent's timed change is recorded all
+/// the same, and that change still puts nothing back: its own expiry settles it
+/// as held while the setting is kept, and a release settles it first.
+#[test]
+fn a_hold_that_could_not_end_the_agents_change_still_puts_nothing_back() {
+    for released in [false, true] {
+        let world = World::new();
+        let print = world.open_print(7);
+        world.printer.reports_state(PrinterState::Printing);
+        let changed = world
+            .request(
+                print.id,
+                PrintAction::SetFanPercent {
+                    percent: 80.0,
+                    duration_s: Some(DURATION_S),
+                    reason: "cooling the overhang".to_owned(),
+                    actor: agent_actor(print.id),
+                },
+            )
+            .expect("the request is recorded")
+            .intervention
+            .expect("the adjustment opened an intervention");
+        let outcome = || {
+            world
+                .store
+                .intervention(changed.id)
+                .expect("the intervention reads back")
+                .outcome
+        };
+        world.store.fails(
+            StoreMethod::SettleIntervention,
+            StoreError::Database {
+                detail: "the disk is full".to_owned(),
+            },
+        );
+        hold_the_fan(&world, print.id, HoldChange::Keep);
+        assert_eq!(outcome(), InterventionOutcome::StillActive);
+        world.journal.clear();
+
+        world.store.recovers(StoreMethod::SettleIntervention);
+        if released {
+            hold_the_fan(&world, print.id, HoldChange::Release);
+            assert_eq!(outcome(), InterventionOutcome::HeldByOperator);
+        }
+        world.clock.advance(DURATION_S + 1);
+        world.wait_until("the change is settled as held", || {
+            outcome() == InterventionOutcome::HeldByOperator
+        });
+        assert_eq!(world.journal.printer_actions(), vec![], "{released}");
+    }
 }

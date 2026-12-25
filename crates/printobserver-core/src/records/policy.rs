@@ -124,6 +124,12 @@ pub enum RejectionReason {
         /// The action they asked for.
         action: ActionKind,
     },
+    /// The operator keeps this setting for the print, so the agent may not
+    /// change it until they release it.
+    HeldByOperator {
+        /// The setting they keep.
+        adjustable: Adjustable,
+    },
     /// There is no active print to act on.
     NoActivePrint,
     /// The printer is not in a state this action is valid from.

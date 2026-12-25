@@ -160,7 +160,7 @@ Reached at `GET /v1/prints/{print_id}/context`.
 - `--print-id` — the print this command is about (required).
 - `--since` — the newest event already read, which the last answer named as `newest_event`: only the events after it are answered (optional).
 
-**Output.** The print's context, each fact once and as it is now — the print's state, the heaters, the effective bounds, the active interventions, the failure detector's status, the recent events (each what happened and what it changed), the newest event's identifier and the slicer's plan at the job's position, under `slicer`: the layer, counting the first as 1, its height and the last layer's, what the layer lays material as, and the slicer's own minutes left — and the absolute path on the server's own host where the latest image was materialized.
+**Output.** The print's context, each fact once and as it is now — the print's state, the heaters, the effective bounds, the active interventions, the settings the operator keeps (`held_settings`), the chamber fans' reading while it is under 60 seconds old (`printer_fans`), the failure detector's status, the recent events (each what happened and what it changed), the newest event's identifier and the slicer's plan at the job's position, under `slicer`: the layer, counting the first as 1, its height and the last layer's, what the layer lays material as, and the slicer's own minutes left — and the absolute path on the server's own host where the latest image was materialized.
 
 **Failures.** `image-elsewhere` when that path names no file on the host this command ran on: the rest of the answer is printed and the path is replaced by a line saying why. `refused` when `--since` names none of the print's events. `unreachable` and `refused` as for every command.
 
@@ -820,6 +820,49 @@ Reached at `POST /v1/printer/bed_clear`.
 **Output.** The `bed_clear_asserted` event it recorded, carrying the actor and the reason and no print, and a `detail` sentence saying what it means from now on.
 
 **Failures.** `usage` when the reason is empty, before any request is made. `refused` for an `--actor` the credential is not, for the agent's word and for the system's, none of which is recorded. `unreachable` when nothing answers at the configured address.
+
+### hold-setting
+
+Keep one setting of a print as it is, or release it, as the operator. While it is held the agent's request to change it is refused as `held_by_operator`; a pause, a cancel, `restore-chamber`, what a resume puts back and anything the operator asks for are not. Nothing is sent to the printer. It lasts until it is released or the print ends, and stands across a restart of the server. A timed change of the agent's still running on the setting stops being timed: the setting stays where it is, and a release does not start that timer again.
+
+Reached at `POST /v1/prints/{print_id}/hold_setting`.
+
+**Arguments.**
+
+- `--print-id` — the print whose setting is kept (required).
+- `--actor` — who is asking: `operator`, the one actor who may (required).
+- `--actor-file` — the path of a file carrying that value instead (optional).
+- `--setting` — `feedrate`, `flowrate`, `bed_target`, `fan`, `chamber_fan`, or `tool_target:<n>` for one tool's nozzle target (required).
+- `--held` — `true` to keep it, `false` to release it (required).
+- `--reason` — why this change is being made, in the actor's own words (required).
+
+**Output.** What was recorded: `setting`, `held`, `reason`, and the `value` it stood at. `value` is `automatic` for chamber fans running on their own, `percent` for a speed, a flow or a fan, or `celsius` for a target: what printobserver holds as standing, or else the target the printer reports. It is absent when neither tells, never a guess, and a change made on the printer's own screen may not be seen.
+
+**Failures.** `rejected` when the server refuses it: the answer's `decision` is `rejected`, carrying `actor_may_not_request` for the agent or `no_active_print` for a print that has ended. `usage` when the reason is empty, before any request is made. `refused` for an `--actor` the credential is not. `unreachable` when nothing answers at the configured address.
+
+### report-fans
+
+Give printobserver what the chamber's fans were read to do on the printer, as the operator. `OctoPrint` carries no reading of them. The newest report alone is kept, in memory, and adds no event; while it is under 60 seconds old it is the context's `printer_fans` and in the agent's facts, where a fan given power that does not turn is named, and after that it is absent. Nothing is sent to the printer.
+
+Reached at `POST /v1/printer/fans`.
+
+**Arguments.**
+
+- `--actor` — who is asking: `operator`, the one actor who may (required).
+- `--actor-file` — the path of a file carrying that value instead (optional).
+- `--read-at` — when the fans were read, in UTC (required). Refused when it is over 60 seconds old or in the future.
+- `--chamber-1-percent` — the first visible fan's power, 0 to 100 (optional).
+- `--chamber-1-rpm` — the first visible fan's speed, 0 or more (optional).
+- `--chamber-2-percent` — the second visible fan's power, 0 to 100 (optional).
+- `--chamber-2-rpm` — the second visible fan's speed, 0 or more (optional).
+- `--filtration-percent` — the filtration fan's power, 0 to 100 (optional).
+- `--filtration-rpm` — the filtration fan's speed, 0 or more (optional).
+
+At least one fan is needed, and a fan's power and speed come together.
+
+**Output.** The report as it is kept, under the same names.
+
+**Failures.** `refused` for a report with no fan, half of one, a value out of range or a `--read-at` that is too old or in the future, for an `--actor` the credential is not, and for the agent. `unreachable` when nothing answers at the configured address.
 
 ### recheck-camera
 

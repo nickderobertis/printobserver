@@ -32,6 +32,9 @@ pub enum InterventionOutcome {
         /// The intervention that replaced it.
         by: InterventionId,
     },
+    /// The operator kept the setting before it expired, so it stopped being
+    /// timed and nothing was sent.
+    HeldByOperator,
 }
 
 /// One adjustment made for a bounded time.

@@ -434,6 +434,22 @@ fn a_configuration_granting_the_agent_close_print_is_refused_at_start() {
     );
 }
 
+/// `printobserver server` refuses a configuration granting the agent
+/// `hold_setting`, naming the action, and serves nothing: keeping a setting is
+/// what the operator holds against the agent.
+#[test]
+fn a_configuration_granting_the_agent_hold_setting_is_refused_at_start() {
+    let said = starting::refused_start(|document| {
+        let agent = &mut document["safety"]["actions"]["agent"];
+        *agent = printobserver_types::serde_json::json!(["pause", "hold_setting"]);
+    });
+
+    assert!(
+        said.contains("hold_setting") && said.contains("agent") && said.contains("safety"),
+        "the refusal does not name the action, the agent and where it is granted: {said}"
+    );
+}
+
 /// The recovery facts of a machine the tier stands in, every key stated.
 fn recovery_facts() -> printobserver_types::serde_json::Value {
     printobserver_types::serde_json::json!({

@@ -1204,6 +1204,30 @@ def test_a_replay_starting_with_a_chamber_report_is_refused(
     refused_with(check("real-prints-replay", copy), ROUGH, HOT, "pushes printer lines")
 
 
+@pytest.mark.parametrize(
+    "scenario", ["visible-fans-still-under-a-hot-chamber", "the-operator-holds-the-chamber-fans"]
+)
+def test_a_replay_starting_with_an_operators_act_is_refused(
+    check: Run, tree: Callable[[], Tree], scenario: str
+) -> None:
+    """No turn holds the print before a replay's first event, so an operator could come late."""
+    copy = tree()
+    data = case_json(copy, ROUGH)
+    data["assertions"]["replay"] = [scenario]
+    write_case(copy, ROUGH, data)
+    refused_with(check("real-prints-replay", copy), ROUGH, scenario, "has an operator act")
+
+
+def test_half_a_fan_reading_is_refused(check: Run, tree: Callable[[], Tree]) -> None:
+    """A fan's power and speed come together, as `report-fans` takes them."""
+    copy = tree()
+    data = case_json(copy, ROUGH)
+    reading = _funnel_scenario(data, "visible-fans-still-under-a-hot-chamber")["fan_report"]
+    del reading["read"]["filtration_rpm"]
+    write_case(copy, ROUGH, data)
+    refused_with(check("real-prints-schema", copy), ROUGH, "fan_report", "filtration_rpm")
+
+
 def test_a_wording_pattern_that_does_not_compile_is_refused(
     check: Run, tree: Callable[[], Tree]
 ) -> None:

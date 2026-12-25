@@ -6,6 +6,7 @@
 //! says which request answered each, and names the one that is derived. The
 //! same reads against a running instance are the integration tier's.
 
+use printobserver_octoprint::standin::minted;
 use printobserver_octoprint::{OctoPrintConfig, OctoPrintPrinter};
 use printobserver_printer_api::{FileFacts, PrinterError, PrinterPort as _, ToolFilament};
 use printobserver_types::{FileName, Timestamp};
@@ -131,9 +132,78 @@ fn a_file_before_its_analysis_carries_no_filament() {
             last_print: None,
         }
     );
-    let request = stub.only_request();
-    assert_eq!(request.method, "GET");
-    assert_eq!(request.path, "/api/files/local/two-tools.gcode");
+    let asked: Vec<(String, String)> = stub
+        .requests()
+        .into_iter()
+        .map(|request| (request.method, request.path))
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("GET", "/api/files/local/two-tools.gcode"),
+            ("GET", "/api/files/local?force=true"),
+        ]
+        .map(|(method, path)| (method.to_owned(), path.to_owned())),
+        "a record showing no analysis is read again past the instance's cache"
+    );
+}
+
+/// A printer whose instance answers a file's own record from before its
+/// analysis, and a forced listing with `listing`.
+fn answering_a_stale_record(listing: Reply) -> (Stub, OctoPrintPrinter) {
+    let stub = Stub::start(move |request| match request.path.as_str() {
+        "/api/files/local?force=true" => listing.clone(),
+        _ => Reply::Body(200, recorded("file-before-analysis.json")),
+    });
+    let config =
+        OctoPrintConfig::new(&stub.base_url(), minted("octoprint-key")).expect("a configuration");
+    (stub, OctoPrintPrinter::new(config))
+}
+
+/// `OctoPrint` can go on answering a file's record from before its analysis
+/// once the analysis is written: a forced listing shows it, so it is read.
+#[test]
+fn an_analysis_a_stale_record_leaves_out_is_read_from_a_forced_listing() {
+    let listing = format!(
+        r#"{{"files": [{}, {}]}}"#,
+        recorded("file-printed.json"),
+        recorded("file-analysed-never-printed.json")
+    );
+    let (_stub, printer) = answering_a_stale_record(Reply::Body(200, listing));
+
+    let facts = block_on(printer.file_facts(file("two-tools.gcode"))).expect("the facts");
+
+    assert_eq!(facts.file_name, "two-tools.gcode");
+    assert_eq!(
+        facts.filament,
+        Some(vec![tool(0, 10.0, Some(0.0)), tool(1, 7.0, Some(0.0))])
+    );
+}
+
+/// A forced listing that is refused, unreadable, does not name the file, or
+/// says something of it no file could be, takes nothing from what the record
+/// said.
+#[test]
+fn a_record_stands_when_the_forced_listing_says_nothing_of_the_file() {
+    for listing in [
+        Reply::Body(403, r#"{"error": "Forbidden"}"#.to_owned()),
+        Reply::Body(200, "{}".to_owned()),
+        Reply::Body(200, r#"{"files": []}"#.to_owned()),
+        Reply::Body(
+            200,
+            r#"{"files": [{"name": "two-tools.gcode", "origin": "local", "size": -4,
+                 "gcodeAnalysis": {"filament": {"tool0": {"length": 10.0}}}}]}"#
+                .to_owned(),
+        ),
+    ] {
+        let said = format!("{listing:?}");
+        let (_stub, printer) = answering_a_stale_record(listing);
+
+        let facts = block_on(printer.file_facts(file("two-tools.gcode"))).expect("the facts");
+
+        assert_eq!(facts.size_bytes, Some(184), "{said}");
+        assert_eq!(facts.filament, None, "{said}");
+    }
 }
 
 /// An analysed file carries each tool's filament.

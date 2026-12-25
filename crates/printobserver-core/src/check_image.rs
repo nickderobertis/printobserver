@@ -173,8 +173,9 @@ pub struct MovedAgainst {
 /// What a second frame settled.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settled {
-    /// What the turn is handed: nothing when the second frame does not find
-    /// the part moved and nothing else was measured.
+    /// What the turn is handed: that the part moved, what else was measured, or
+    /// that the first frame's measurement is unconfirmed and the picture
+    /// decides.
     pub finding: Option<MeasuredFinding>,
     /// What was judged of the second frame, as [`ShownImage::records`] is.
     pub records: Vec<EventBody>,
@@ -496,7 +497,8 @@ pub const TOLD_FALLBACK: &str = "of the reason an earlier check already told";
 /// the millimetres and layers printed since the last colour change the job
 /// has read, the colour that change loads, and whether colour is judged on
 /// this check — never on the change's own check, whose few new layers are too
-/// few to judge; on a three-panel check after it, always; and on a whole frame
+/// few to judge; on a three-panel check after it, always, by the part's top
+/// layers in the close-up; and on a whole frame
 /// only once those layers pass [`WHOLE_FRAME_COLOUR_WATCHED_MM`]. Nothing
 /// before any colour change has been read, so a print that has made none is
 /// told none of it.
@@ -521,9 +523,20 @@ pub fn colour_clause(plan: &PlanPosition, kind: ImageKind, at_change: bool) -> O
     let colour = change
         .color
         .unwrap_or_else(|| "the colour the change loads, which the file does not name".to_owned());
-    let judged = format!(
-        "colour is judged on this check: new layers in view plainly not {colour} are a wrong spool: pause"
-    );
+    // The plan draws walls red in panel 1. Replayed, a turn took a red part for
+    // them, and the pale band laid before the change for the new layers, and
+    // carried on: so it is told where to look and which layers are new.
+    let judged = match kind {
+        ImageKind::ThreePanel => format!(
+            "colour is judged on this check, in panel 2, where red is plastic too, by the part's \
+             top layers, never the band under them: those plainly not {colour} are a wrong spool: \
+             pause"
+        ),
+        ImageKind::WholeFrame => format!(
+            "colour is judged on this check: new layers in view plainly not {colour} are a wrong \
+             spool: pause"
+        ),
+    };
     // Replayed, a turn told colour is not judged still described the new
     // layers' colour, wrongly; where it is not judged, the answer names none.
     let verdict = if at_change {

@@ -380,6 +380,46 @@ async fn a_start_sliced_for_another_material_is_refused_unless_the_operator_over
     watch.server.stop().await;
 }
 
+/// `OctoPrint` can go on answering a file's record from before its analysis
+/// once the analysis is written. A start of that file is judged on the
+/// analysis a forced listing shows, at once, rather than waiting its whole
+/// wait out and being refused for an analysis that is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_is_judged_on_an_analysis_octoprints_own_record_leaves_out() {
+    const WAIT_S: i64 = 2;
+    let watch = watching(|document| {
+        let wait = toml::Value::Integer(WAIT_S);
+        let spools = toml::Table::from_iter([("analysis_wait_seconds".to_owned(), wait)]);
+        set(document, "spools", toml::Value::Table(spools));
+    })
+    .await;
+    watch.octoprint.keeps_a_stale_record_of(PLA_FILE);
+    loaded_with(&watch, "PLA").await;
+
+    let (status, started) = started_by_operator(
+        &watch,
+        &start(&json!("operator"), PLA_FILE, Some("smooth-pei"), &[]),
+    )
+    .await;
+
+    assert_eq!(status, reqwest::StatusCode::OK, "{started}");
+    assert_eq!(starts(&watch), 1);
+    let print = started["record"]["print_id"]
+        .as_str()
+        .expect("the start's print");
+    let checked = events_of(&watch, print, "preflight_checked").await;
+    let preflight = &checked.last().expect("the check is recorded")["payload"]["preflight"];
+    assert_eq!(preflight["verdict"], "passed", "{preflight}");
+    assert!(
+        preflight["tools"][0]["result"]["need"]["required_g"]
+            .as_f64()
+            .is_some_and(|required| required > 0.0),
+        "the start was not judged on the file's analysis: {preflight}"
+    );
+
+    watch.server.stop().await;
+}
+
 /// A manifest declaring no sheet is refused naming `sheet`, even with both
 /// overrides; each default pairing passes or is refused as the table says; and
 /// a refused pairing passes on the operator's override, recorded as such, and

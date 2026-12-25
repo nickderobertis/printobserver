@@ -141,16 +141,21 @@ fn spool_about(world: &World, command: &str) -> String {
 /// This entry, about the print and the spool the world is about now.
 ///
 /// A walk is built before the machine is put where each command needs it, and
-/// putting it there can replace the print the walk is about; a retirement is
-/// about a fresh spool each time. It renames and does nothing else: a caller
-/// about to run the entry puts the ledger where it needs it first, with
-/// [`World::prepare_ledger_for`], which is what lets one command be run again and
-/// again.
+/// putting it there can replace the print the walk is about, which a command
+/// names in its path or as an option; a retirement is about a fresh spool each
+/// time; the fans are read now; and a context is read since an event of the
+/// print it names. It renames and does nothing else: a caller about to run the
+/// entry puts the ledger where it needs it first, with
+/// [`World::prepare_ledger_for`], which is what lets one command be run again
+/// and again.
 #[must_use]
 pub fn about_now(driven: &Driven, world: &World) -> Driven {
     let mut now = driven.clone();
+    if now.values.contains_key("read_at") {
+        now.values.insert("read_at".to_owned(), self::now());
+    }
     for field in &now.command.fields {
-        if field.parameter.located == Located::Path && field.parameter.name == "print_id" {
+        if field.parameter.name == "print_id" && now.values.contains_key("print_id") {
             now.values.insert(
                 field.parameter.name.clone(),
                 print_about(world, &now.command.name, &world.print_id()),
@@ -163,12 +168,18 @@ pub fn about_now(driven: &Driven, world: &World) -> Driven {
             );
         }
     }
+    if now.command.name == "context" && now.values.contains_key("since") {
+        now.values.insert(
+            "since".to_owned(),
+            world.an_earlier_event_of(&world.print_id()),
+        );
+    }
     now
 }
 
 /// These arguments, naming the print the world is about now wherever they
 /// name a print — a close's own record for a close — and the spool a
-/// retirement is about now; the same reason as
+/// retirement is about now, and reading the fans now; the same reason as
 /// [`about_now`]. A request asked against the print that ended before the
 /// walk, or the spool already retired, keeps naming that one.
 ///
@@ -181,6 +192,9 @@ pub fn naming_the_print_and_spool_now(arguments: &[String], world: &World) -> Ve
     for index in 1..now.len() {
         if now[index - 1] == "--print-id" && !world.is_the_ended_print(&now[index]) {
             now[index] = print_about(world, &command, &world.print_id());
+        }
+        if now[index - 1] == "--read-at" {
+            now[index] = self::now();
         }
         if now[index - 1] == "--since" && command == "context" {
             let print_id = now
@@ -288,6 +302,7 @@ fn ordered(world: &World) -> Vec<Entry> {
             vec![("print_id".to_owned(), world.print_id())],
         ),
     ];
+    found.extend(kept_and_reported());
     found.extend(recovery());
     found.extend(actions(world));
     found.push(named(
@@ -366,6 +381,44 @@ fn ledger(world: &World) -> Vec<Entry> {
         acting("adjust-spool", vec![value("gross_g", "900")]),
         acting("retire-spool", vec![]),
     ]
+}
+
+/// A setting the operator keeps for the print and a report of the chamber's
+/// fans, neither of which asks anything of the machine. The report is read when
+/// its command is run: see [`about_now`].
+fn kept_and_reported() -> Vec<Entry> {
+    let value = |field: &str, given: &str| (field.to_owned(), given.to_owned());
+    vec![
+        named(
+            "hold-setting",
+            Reports::Printing,
+            vec![
+                value("actor", "operator"),
+                value("setting", "chamber_fan"),
+                value("held", "true"),
+                value("reason", &reason_of("hold-setting")),
+            ],
+        ),
+        named(
+            "report-fans",
+            Reports::Printing,
+            vec![
+                value("actor", "operator"),
+                value("read_at", &now()),
+                value("chamber_1_percent", "41"),
+                value("chamber_1_rpm", "0"),
+                value("chamber_2_percent", "42"),
+                value("chamber_2_rpm", "912"),
+                value("filtration_percent", "53"),
+                value("filtration_rpm", "1787"),
+            ],
+        ),
+    ]
+}
+
+/// This instant, as a caller writes one.
+fn now() -> String {
+    printobserver_types::Timestamp::now().to_string()
 }
 
 /// The recovery read, the operator's word that the bed is clear, a recheck of

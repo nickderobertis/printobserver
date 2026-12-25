@@ -7,6 +7,7 @@
 //! (`tests/fixtures/real-prints/README.md`); each is checked here against an
 //! independent direct parse of the same bytes written in this file.
 
+use core::fmt::Write as _;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -739,4 +740,79 @@ fn a_file_planning_no_colour_change_expects_no_colour() {
         lines.iter().all(|line| !line.contains("#FF8000")),
         "{lines:?}"
     );
+}
+
+/// How many separate pieces a file's first layer stands on the bed.
+fn pieces_of(name: &str, text: &str) -> usize {
+    let dir = spool_dir(name);
+    let (world, print) = printing(text, Some(dir.clone()));
+    let first = index_of(&world, &print)
+        .layer_toolpath(LayerRef::of_index(0))
+        .expect("the first layer reads back");
+    let _ = std::fs::remove_dir_all(dir);
+    first.separate_pieces()
+}
+
+/// A made-up first layer: each square's corner and side, in millimetres, laid
+/// as one labelled object's walls.
+fn squares(corners: &[([f64; 2], f64)]) -> String {
+    let mut text = String::from("M83\n;LAYER_CHANGE\n;Z:0.2\nM486 S0\n;TYPE:External perimeter\n");
+    for ([x, y], side) in corners {
+        writeln!(text, "G1 X{x} Y{y}").expect("text is writable");
+        for (dx, dy) in [(1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)] {
+            writeln!(text, "G1 X{} Y{} E1", x + dx * side, y + dy * side)
+                .expect("text is writable");
+        }
+    }
+    text.push_str("M486 S-1\n");
+    text
+}
+
+/// How many pieces a first layer stands on the bed is read from what it lays,
+/// not from the file's object labels: two parts of one labelled object are two,
+/// parts nearly touching are one, and a skirt round a part is no piece.
+#[test]
+fn the_first_layers_separate_pieces_are_counted_whatever_the_file_labels() {
+    // Recorded slices: one part over support, one with a brim, and two plates of
+    // several labelled objects, each of which is one piece.
+    for (name, text, objects) in [
+        ("pieces-jar", JAR_TOP, 1),
+        (
+            "pieces-brim",
+            include_str!("../fixtures/real-prints/jar-top-brim.gcode"),
+            1,
+        ),
+        ("pieces-seven", SEVEN_OBJECTS, 7),
+        (
+            "pieces-air",
+            include_str!("../fixtures/real-prints/air-print-plate-three-layers.gcode"),
+            10,
+        ),
+    ] {
+        assert_eq!(pieces_of(name, text), objects, "{name}");
+    }
+
+    let part = ([50.0, 50.0], 20.0);
+    for (name, laid, pieces) in [
+        ("one part", vec![part], 1),
+        (
+            "two parts of one object",
+            vec![part, ([90.0, 50.0], 10.0)],
+            2,
+        ),
+        (
+            "parts a millimetre apart",
+            vec![part, ([71.0, 50.0], 10.0)],
+            1,
+        ),
+        ("a skirt round a part", vec![part, ([40.0, 40.0], 40.0)], 1),
+        (
+            "a skirt round two parts",
+            vec![part, ([90.0, 50.0], 10.0), ([40.0, 40.0], 70.0)],
+            2,
+        ),
+        ("nothing laid", Vec::new(), 0),
+    ] {
+        assert_eq!(pieces_of("made-up", &squares(&laid)), pieces, "{name}");
+    }
 }

@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-297 types. The set is every type any crate declares under
+302 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -540,6 +540,11 @@ Declared by `printobserver-server`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -1060,6 +1065,11 @@ Declared by `printobserver-server`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -1313,7 +1323,7 @@ Declared by `printobserver-server`.
         },
         {
           "const": "left_to_person",
-          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "description": "A person set the nozzle's target themselves, or keeps it for the\nprint, and it was left alone.",
           "type": "string"
         },
         {
@@ -2183,6 +2193,29 @@ Declared by `printobserver-server`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -3917,6 +3950,11 @@ Declared by `printobserver-core`.
       "type": "string"
     },
     {
+      "const": "hold_setting",
+      "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+      "type": "string"
+    },
+    {
       "const": "register_spool",
       "description": "Register a spool.",
       "type": "string"
@@ -4046,6 +4084,11 @@ Declared by `printobserver-core`.
         {
           "const": "close_print",
           "description": "Close a print record printobserver left open.",
+          "type": "string"
+        },
+        {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
           "type": "string"
         },
         {
@@ -5197,6 +5240,29 @@ Declared by `printobserver-core`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -6476,6 +6542,11 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -6978,6 +7049,29 @@ Declared by `printobserver-core`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -10653,6 +10747,69 @@ Declared by `printobserver-core`.
       ],
       "type": "object"
     },
+    "HeldSetting": {
+      "additionalProperties": false,
+      "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+      "properties": {
+        "setting": {
+          "$ref": "#/$defs/Adjustable",
+          "description": "The setting."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+        }
+      },
+      "required": [
+        "setting"
+      ],
+      "type": "object"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
       "format": "uuid",
@@ -10818,6 +10975,11 @@ Declared by `printobserver-core`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -10957,6 +11119,78 @@ Declared by `printobserver-core`.
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "PrintId",
       "type": "string"
+    },
+    "PrinterFans": {
+      "additionalProperties": false,
+      "description": "The chamber's fans as they were read, on the wire: a fan's two fields come\ntogether, and at least one fan is there.",
+      "properties": {
+        "chamber_1_percent": {
+          "description": "The first visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_1_rpm": {
+          "description": "The first visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_percent": {
+          "description": "The second visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_rpm": {
+          "description": "The second visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_percent": {
+          "description": "The filtration fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_rpm": {
+          "description": "The filtration fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When they were read."
+        }
+      },
+      "required": [
+        "read_at"
+      ],
+      "type": "object",
+      "x-fixed-flat-answer": true
     },
     "PrinterState": {
       "description": "The state a source reports a printer or a print to be in.\n\nThe `unknown` arm exists so that a state nobody anticipated is recorded\ncarrying the source's own word for it rather than lost.",
@@ -11248,6 +11482,14 @@ Declared by `printobserver-core`.
       ],
       "description": "The heatbreak: its reading (`null` when it reported none in the last\nminute) and its target. Absent only while the printer has reported\nnone."
     },
+    "held_settings": {
+      "default": [],
+      "description": "The settings the operator keeps for this print, which the agent may not\nchange, each with what it stands at as far as printobserver knows. A\nchange made on the printer's own screen may not be seen.",
+      "items": {
+        "$ref": "#/$defs/HeldSetting"
+      },
+      "type": "array"
+    },
     "interventions": {
       "description": "The interventions still active.",
       "items": {
@@ -11313,6 +11555,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The printer's heaters now, when they could be read."
+    },
+    "printer_fans": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterFans"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The chamber's fans as they were last reported, while that report is\nunder 60 seconds old; absent otherwise, when how they run is not known."
     },
     "printer_stop": {
       "anyOf": [
@@ -15062,6 +15315,14 @@ Declared by `printobserver-server`.
           ],
           "description": "The heatbreak: its reading (`null` when it reported none in the last\nminute) and its target. Absent only while the printer has reported\nnone."
         },
+        "held_settings": {
+          "default": [],
+          "description": "The settings the operator keeps for this print, which the agent may not\nchange, each with what it stands at as far as printobserver knows. A\nchange made on the printer's own screen may not be seen.",
+          "items": {
+            "$ref": "#/$defs/HeldSetting"
+          },
+          "type": "array"
+        },
         "interventions": {
           "description": "The interventions still active.",
           "items": {
@@ -15127,6 +15388,17 @@ Declared by `printobserver-server`.
             }
           ],
           "description": "The printer's heaters now, when they could be read."
+        },
+        "printer_fans": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrinterFans"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chamber's fans as they were last reported, while that report is\nunder 60 seconds old; absent otherwise, when how they run is not known."
         },
         "printer_stop": {
           "anyOf": [
@@ -15718,6 +15990,69 @@ Declared by `printobserver-server`.
       ],
       "type": "object"
     },
+    "HeldSetting": {
+      "additionalProperties": false,
+      "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+      "properties": {
+        "setting": {
+          "$ref": "#/$defs/Adjustable",
+          "description": "The setting."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+        }
+      },
+      "required": [
+        "setting"
+      ],
+      "type": "object"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
       "format": "uuid",
@@ -15883,6 +16218,11 @@ Declared by `printobserver-server`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -16022,6 +16362,78 @@ Declared by `printobserver-server`.
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "title": "PrintId",
       "type": "string"
+    },
+    "PrinterFans": {
+      "additionalProperties": false,
+      "description": "The chamber's fans as they were read, on the wire: a fan's two fields come\ntogether, and at least one fan is there.",
+      "properties": {
+        "chamber_1_percent": {
+          "description": "The first visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_1_rpm": {
+          "description": "The first visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_percent": {
+          "description": "The second visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_rpm": {
+          "description": "The second visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_percent": {
+          "description": "The filtration fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_rpm": {
+          "description": "The filtration fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When they were read."
+        }
+      },
+      "required": [
+        "read_at"
+      ],
+      "type": "object",
+      "x-fixed-flat-answer": true
     },
     "PrinterState": {
       "description": "The state a source reports a printer or a print to be in.\n\nThe `unknown` arm exists so that a state nobody anticipated is recorded\ncarrying the source's own word for it rather than lost.",
@@ -19384,6 +19796,133 @@ Declared by `printobserver-printer-api`.
 }
 ```
 
+### HeldSetting
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "Adjustable": {
+      "description": "One thing an adjustment may change.",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
+      "title": "Adjustable",
+      "type": "string"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+  "properties": {
+    "setting": {
+      "$ref": "#/$defs/Adjustable",
+      "description": "The setting."
+    },
+    "value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+    }
+  },
+  "required": [
+    "setting"
+  ],
+  "title": "HeldSetting",
+  "type": "object"
+}
+```
+
+### HeldValue
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a kept setting stands at.",
+  "oneOf": [
+    {
+      "const": "automatic",
+      "description": "The chamber's fans, on their own.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A speed, a flow or a fan, in percent.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A heater's target, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "HeldValue"
+}
+```
+
 ### HistoryAnswer
 
 Declared by `printobserver-server`.
@@ -19618,6 +20157,1754 @@ Declared by `printobserver-core`.
     "kinds"
   ],
   "title": "HistoryQuery",
+  "type": "object"
+}
+```
+
+### HoldRefusedAnswer
+
+Declared by `printobserver-server`.
+
+```json
+{
+  "$defs": {
+    "ActionKind": {
+      "description": "One action of the closed vocabulary, named without its payload.\n\nThis is what a safety envelope grants and what a policy rejection names; the\npayload lives on [`PrintAction`] itself.",
+      "oneOf": [
+        {
+          "const": "pause",
+          "description": "Pause the print.",
+          "type": "string"
+        },
+        {
+          "const": "resume",
+          "description": "Resume the print.",
+          "type": "string"
+        },
+        {
+          "const": "cancel",
+          "description": "Cancel the print.",
+          "type": "string"
+        },
+        {
+          "const": "start_print",
+          "description": "Start a print of a named file.",
+          "type": "string"
+        },
+        {
+          "const": "set_feedrate_factor",
+          "description": "Set the feedrate factor.",
+          "type": "string"
+        },
+        {
+          "const": "set_flowrate_factor",
+          "description": "Set the flowrate factor.",
+          "type": "string"
+        },
+        {
+          "const": "set_tool_target_c",
+          "description": "Set a tool's target temperature.",
+          "type": "string"
+        },
+        {
+          "const": "set_bed_target_c",
+          "description": "Set the bed's target temperature.",
+          "type": "string"
+        },
+        {
+          "const": "set_fan_percent",
+          "description": "Set the fan percentage.",
+          "type": "string"
+        },
+        {
+          "const": "restore_chamber",
+          "description": "Send the chamber's standing target and fan mode again.",
+          "type": "string"
+        },
+        {
+          "const": "set_chamber_fan",
+          "description": "Hold the chamber's fans at a percentage.",
+          "type": "string"
+        },
+        {
+          "const": "acknowledge_failure",
+          "description": "Acknowledge a failure event.",
+          "type": "string"
+        },
+        {
+          "const": "close_print",
+          "description": "Close a print record printobserver left open.",
+          "type": "string"
+        },
+        {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
+          "const": "register_spool",
+          "description": "Register a spool.",
+          "type": "string"
+        },
+        {
+          "const": "load_spool",
+          "description": "Load a spool onto a tool.",
+          "type": "string"
+        },
+        {
+          "const": "unload_spool",
+          "description": "Unload a spool from its tool.",
+          "type": "string"
+        },
+        {
+          "const": "adjust_spool",
+          "description": "Correct a spool's remaining figure.",
+          "type": "string"
+        },
+        {
+          "const": "retire_spool",
+          "description": "Retire a spool.",
+          "type": "string"
+        }
+      ]
+    },
+    "ActorClass": {
+      "description": "An actor class, which is what a safety envelope grants actions to.",
+      "oneOf": [
+        {
+          "const": "agent",
+          "description": "The supervising agent.",
+          "type": "string"
+        },
+        {
+          "const": "operator",
+          "description": "A person.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "The supervisor itself.",
+          "type": "string"
+        }
+      ]
+    },
+    "Adjustable": {
+      "description": "One thing an adjustment may change.",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
+      "title": "Adjustable",
+      "type": "string"
+    },
+    "CameraCheckId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one check of the camera's alignment on the empty build sheet.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "CameraCheckId",
+      "type": "string"
+    },
+    "CameraCheckObjection": {
+      "description": "Why a start naming a camera check was refused.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No camera check of that identifier is recorded.",
+          "properties": {
+            "objection": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check did not find the camera aligned.",
+          "properties": {
+            "objection": {
+              "const": "not_aligned",
+              "type": "string"
+            },
+            "verdict": {
+              "$ref": "#/$defs/CameraCheckVerdict",
+              "description": "What it found instead."
+            }
+          },
+          "required": [
+            "objection",
+            "verdict"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The check was made on another sheet than the one the manifest declares.",
+          "properties": {
+            "checked_on": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the check was made on."
+            },
+            "declared": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The sheet the manifest declares."
+            },
+            "objection": {
+              "const": "other_sheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "objection",
+            "checked_on",
+            "declared"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CameraCheckVerdict": {
+      "description": "What one camera check found.",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "The camera is aligned with its calibration, and the check carries the\ncorrection a print started under it is drawn through.",
+          "type": "string"
+        },
+        {
+          "const": "not_aligned",
+          "description": "The camera moved, or the sheet lies beyond the tolerance: a\ncalibration run is owed.",
+          "type": "string"
+        },
+        {
+          "const": "unavailable",
+          "description": "The camera gave no frame that can show it.",
+          "type": "string"
+        }
+      ]
+    },
+    "EventId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one event.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "EventId",
+      "type": "string"
+    },
+    "FileName": {
+      "description": "A file name a printer's own file API can be asked for: no path separator, no NUL byte, no `.` or `..` segment, no drive prefix, and not empty.",
+      "minLength": 1,
+      "not": {
+        "pattern": "^([.]{1,2}$|[A-Za-z]:)"
+      },
+      "pattern": "^[^/\\\\\u0000]+$",
+      "title": "FileName",
+      "type": "string"
+    },
+    "InterventionId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one bounded intervention.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "InterventionId",
+      "type": "string"
+    },
+    "MaterialName": {
+      "description": "A filament material as a spool's registration or a slicer's settings name it, such as `PLA`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "MaterialName",
+      "type": "string"
+    },
+    "MaterialObjection": {
+      "description": "Why the material check objects to a start, with what it compared.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The file was sliced for another material than the loaded spool's.",
+          "properties": {
+            "cause": {
+              "const": "mismatch",
+              "type": "string"
+            },
+            "loaded": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "That spool's material."
+            },
+            "sliced_for": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "The material the file's own `filament_type` names for the tool."
+            },
+            "spool": {
+              "$ref": "#/$defs/PreflightSpool",
+              "description": "The spool loaded on it."
+            },
+            "tool": {
+              "description": "The tool, in the printer's own numbering.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cause",
+            "tool",
+            "spool",
+            "loaded",
+            "sliced_for"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The file names no `filament_type`, so what it was sliced for is\nunknown.",
+          "properties": {
+            "cause": {
+              "const": "undeclared",
+              "type": "string"
+            },
+            "file_name": {
+              "$ref": "#/$defs/FileName",
+              "description": "The file that was to be compared."
+            },
+            "loaded": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "That spool's material."
+            },
+            "spool": {
+              "$ref": "#/$defs/PreflightSpool",
+              "description": "The spool loaded on it."
+            },
+            "tool": {
+              "description": "The tool, in the printer's own numbering.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cause",
+            "tool",
+            "spool",
+            "loaded",
+            "file_name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The file's settings could not be read from the printer.",
+          "properties": {
+            "cause": {
+              "const": "unread",
+              "type": "string"
+            },
+            "detail": {
+              "description": "What the printer answered instead, in its own words.",
+              "type": "string"
+            },
+            "file_name": {
+              "$ref": "#/$defs/FileName",
+              "description": "The file whose settings could not be read."
+            },
+            "loaded": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "That spool's material."
+            },
+            "spool": {
+              "$ref": "#/$defs/PreflightSpool",
+              "description": "The spool loaded on it."
+            },
+            "tool": {
+              "description": "The tool, in the printer's own numbering.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cause",
+            "tool",
+            "spool",
+            "loaded",
+            "file_name",
+            "detail"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PauseTransition": {
+      "description": "A pause the source has been asked for and not yet finished taking, or one\nit has been asked to leave and not yet left.",
+      "oneOf": [
+        {
+          "const": "pausing",
+          "description": "Asked to pause, and not yet paused: the printer is still running the\nlines it had been sent.",
+          "type": "string"
+        },
+        {
+          "const": "resuming",
+          "description": "Asked to resume, and not yet printing again.",
+          "type": "string"
+        }
+      ]
+    },
+    "PolicyDecision": {
+      "description": "The decision policy took on one request.",
+      "oneOf": [
+        {
+          "const": "accepted",
+          "description": "The request may proceed.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The request may not, for this reason.",
+          "properties": {
+            "rejected": {
+              "$ref": "#/$defs/RejectionReason"
+            }
+          },
+          "required": [
+            "rejected"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PreflightSpool": {
+      "additionalProperties": false,
+      "description": "The spool a check judged, named beside its identifier so a reader need\nnot look it up.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SpoolId",
+          "description": "The spool's identifier."
+        },
+        "name": {
+          "description": "The spool's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "PrintId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one print.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "PrintId",
+      "type": "string"
+    },
+    "PrinterState": {
+      "description": "The state a source reports a printer or a print to be in.\n\nThe `unknown` arm exists so that a state nobody anticipated is recorded\ncarrying the source's own word for it rather than lost.",
+      "oneOf": [
+        {
+          "const": "operational",
+          "description": "Connected and idle.",
+          "type": "string"
+        },
+        {
+          "const": "paused",
+          "description": "Printing, but paused.",
+          "type": "string"
+        },
+        {
+          "const": "printing",
+          "description": "Printing.",
+          "type": "string"
+        },
+        {
+          "const": "cancelling",
+          "description": "Cancelling a print.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "In an error state.",
+          "type": "string"
+        },
+        {
+          "const": "offline",
+          "description": "Not reachable.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A state this vocabulary does not name, in the source's own word for it.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PrinterStopCause": {
+      "description": "Why the printer stopped a print by itself, waiting at its own screen for a\nperson: a stop this program did not ask for and the print's G-code does not\nplan.",
+      "oneOf": [
+        {
+          "const": "extruder_stall",
+          "description": "Its extruder's motor stalled: it parked the head and waits for a person\nto purge and continue.",
+          "type": "string"
+        },
+        {
+          "const": "filament_request",
+          "description": "It asked for a filament change the G-code does not plan.",
+          "type": "string"
+        },
+        {
+          "const": "printer_request",
+          "description": "It paused the print itself, with no pause asked for here and none\nplanned in the file.",
+          "type": "string"
+        }
+      ]
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "An inclusive pair of 64-bit floats.",
+      "properties": {
+        "max": {
+          "description": "The highest value the range admits, inclusive.",
+          "format": "double",
+          "type": "number"
+        },
+        "min": {
+          "description": "The lowest value the range admits, inclusive.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "RejectionReason": {
+      "description": "Why a request was refused.\n\nEach rejection is a distinct variant, so a consumer distinguishes them by\nmatching rather than by reading a message.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The value asked for is outside the range allowed for that adjustable.",
+          "properties": {
+            "out_of_bounds": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The adjustable that was asked for."
+                },
+                "allowed": {
+                  "$ref": "#/$defs/Range",
+                  "description": "The range that was allowed."
+                },
+                "requested": {
+                  "description": "The value that was asked for.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "adjustable",
+                "requested",
+                "allowed"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "out_of_bounds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "This actor class may not request this action at all.",
+          "properties": {
+            "actor_may_not_request": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "$ref": "#/$defs/ActionKind",
+                  "description": "The action they asked for."
+                },
+                "actor_class": {
+                  "$ref": "#/$defs/ActorClass",
+                  "description": "The class of the actor that asked."
+                }
+              },
+              "required": [
+                "actor_class",
+                "action"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "no_active_print",
+          "description": "There is no active print to act on.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The printer is not in a state this action is valid from.",
+          "properties": {
+            "invalid_from_state": {
+              "additionalProperties": false,
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/PrinterState",
+                  "description": "The state the printer is in."
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "invalid_from_state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The agent's minimum interval has not elapsed.",
+          "properties": {
+            "min_interval_not_elapsed": {
+              "additionalProperties": false,
+              "properties": {
+                "interval_s": {
+                  "description": "The minimum interval, in whole seconds.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "since_last_s": {
+                  "description": "How long it has been since the last agent action, in whole seconds.",
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "interval_s",
+                "since_last_s"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "min_interval_not_elapsed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The adjustable is not one this printer has.",
+          "properties": {
+            "unsupported_adjustable": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The adjustable this printer cannot express."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unsupported_adjustable"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the spool on one tool holds less than the\nprint needs and its buffer.",
+          "properties": {
+            "insufficient_filament": {
+              "additionalProperties": false,
+              "properties": {
+                "buffer_g": {
+                  "description": "The margin asked for beyond that, in grams.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "remaining_g": {
+                  "description": "What the spool holds, in grams.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "required_g": {
+                  "description": "What the print needs from it, in grams.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "segment": {
+                  "description": "The stretch of a file with planned changes the spool is short for;\nabsent for a file that plans none.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "spool_id": {
+                  "$ref": "#/$defs/SpoolId",
+                  "description": "The spool loaded on it."
+                },
+                "spool_name": {
+                  "description": "That spool's name.",
+                  "type": "string"
+                },
+                "tool": {
+                  "description": "The tool whose spool is short.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "unverified": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/UnverifiedReason"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The spool's oldest mark, when the short spool is also unverified."
+                }
+              },
+              "required": [
+                "tool",
+                "spool_id",
+                "spool_name",
+                "required_g",
+                "buffer_g",
+                "remaining_g"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "insufficient_filament"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the spool on one tool is unverified.",
+          "properties": {
+            "unverified_spool": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "$ref": "#/$defs/UnverifiedReason",
+                  "description": "The spool's oldest mark."
+                },
+                "segment": {
+                  "description": "The stretch of a file with planned changes the spool is named for;\nabsent for a file that plans none.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "spool_id": {
+                  "$ref": "#/$defs/SpoolId",
+                  "description": "The spool loaded on it."
+                },
+                "spool_name": {
+                  "description": "That spool's name.",
+                  "type": "string"
+                },
+                "tool": {
+                  "description": "The tool whose spool is unverified.",
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "tool",
+                "spool_id",
+                "spool_name",
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unverified_spool"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because `OctoPrint`'s analysis of the file had not\nappeared when the start's wait for it elapsed.",
+          "properties": {
+            "analysis_unavailable": {
+              "additionalProperties": false,
+              "properties": {
+                "file_name": {
+                  "description": "The file that has no analysis.",
+                  "type": "string"
+                },
+                "waited_s": {
+                  "description": "How long the start waited for one, in whole seconds.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "file_name",
+                "waited_s"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "analysis_unavailable"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because its file was sliced for another material\nthan the spool loaded on tool 0, names none, or could not be read.",
+          "properties": {
+            "material_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "objection": {
+                  "$ref": "#/$defs/MaterialObjection",
+                  "description": "What the material check objected to, with what it compared."
+                }
+              },
+              "required": [
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "material_refused"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because its declared build sheet does not suit the\nloaded spool's material by the sheet table.",
+          "properties": {
+            "sheet_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "objection": {
+                  "$ref": "#/$defs/SheetObjection",
+                  "description": "What the sheet check objected to, with what it compared."
+                }
+              },
+              "required": [
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sheet_refused"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "sheet_not_declared",
+          "description": "A start was refused because its manifest declares no `sheet`. No\noverride lets this through.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A start was refused because the camera check its manifest names is not\none recorded `aligned` on the sheet the manifest declares. No override\nlets this through: a start naming no check draws as it always did.",
+          "properties": {
+            "camera_check_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "camera_check": {
+                  "$ref": "#/$defs/CameraCheckId",
+                  "description": "The check the manifest names."
+                },
+                "objection": {
+                  "$ref": "#/$defs/CameraCheckObjection",
+                  "description": "What is wrong with it."
+                }
+              },
+              "required": [
+                "camera_check",
+                "objection"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "camera_check_refused"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "print_already_ended",
+          "description": "A close was refused because the print record has already ended.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A close was refused because the printer shows a job of the record's\nfile printing, paused or cancelling.",
+          "properties": {
+            "print_still_active": {
+              "additionalProperties": false,
+              "properties": {
+                "state": {
+                  "$ref": "#/$defs/PrinterState",
+                  "description": "The state the printer reported that job in."
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "print_still_active"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A close was refused because an intervention for the print has neither\nexpired nor been restored.",
+          "properties": {
+            "intervention_still_active": {
+              "additionalProperties": false,
+              "properties": {
+                "intervention_id": {
+                  "$ref": "#/$defs/InterventionId",
+                  "description": "The intervention still standing."
+                }
+              },
+              "required": [
+                "intervention_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "intervention_still_active"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because a recovery action was executed while the\nprint was paused: the head moved, and `OctoPrint` restores no position\non resume, so the rest of the layer would print at the wrong height.",
+          "properties": {
+            "print_not_resumable": {
+              "additionalProperties": false,
+              "properties": {
+                "recovery_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The `recovery_executed` event that made it so."
+                }
+              },
+              "required": [
+                "recovery_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "print_not_resumable"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause, a resume or an adjustment was refused because the printer is\nwaiting at a change the print's G-code plans, for a person to finish it\non the printer.",
+          "properties": {
+            "planned_change_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "change_index": {
+                  "description": "The index of the change it is waiting at.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "color": {
+                  "description": "The colour to load, as `#RRGGBB`; null when the file names none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "layer": {
+                  "description": "The first layer printed after it.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "z_mm": {
+                  "description": "That layer's height, in millimetres.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "change_index",
+                "layer",
+                "z_mm",
+                "color"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "planned_change_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A pause or an adjustment was refused because the printer stopped the\nprint by itself and waits at its own screen for a person.",
+          "properties": {
+            "printer_stop_waiting": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/PrinterStopCause",
+                  "description": "Why the printer stopped."
+                },
+                "since": {
+                  "$ref": "#/$defs/Timestamp",
+                  "description": "When the stop was recorded."
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "cause",
+                "since"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "printer_stop_waiting"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "pause_already_pending",
+          "description": "A pause was refused because `OctoPrint` already says the job is pausing\nor paused: nothing was sent, whoever asked for the first one.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because the printer's own screen holds the print:\nit waits inside its own command, so a resume or a heat sent now would\nonly queue behind it, and a person continues it there.",
+          "properties": {
+            "continue_at_printer": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to do at the printer's screen, in order, for a person.",
+                  "type": "string"
+                },
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "continue_at_printer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A resume was refused because `OctoPrint` is part-way into or out of a\npause, and nothing was sent.",
+          "properties": {
+            "pause_state_changing": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "What to wait for, for a person.",
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/$defs/PauseTransition",
+                  "description": "Which way it is changing."
+                }
+              },
+              "required": [
+                "state",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pause_state_changing"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the printer stopped the print\nby itself and the resume does not carry the person's approval\n(`user_approved`).",
+          "properties": {
+            "resume_not_approved": {
+              "additionalProperties": false,
+              "properties": {
+                "stop_event_id": {
+                  "$ref": "#/$defs/EventId",
+                  "description": "The stop's `printer_stop_reached` event."
+                }
+              },
+              "required": [
+                "stop_event_id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "resume_not_approved"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An operator's resume was refused because the nozzle is more than 5 \u00b0C\nbelow the target the print starts again with, under a pause the\nfirmware is not known to hold itself: nothing warms it before the head\nmoves, and nothing here heats a nozzle that may rest on the part.",
+          "properties": {
+            "nozzle_not_ready": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Why, and what to do at the printer, in order, for a person.",
+                  "type": "string"
+                },
+                "nozzle_c": {
+                  "description": "What the nozzle reads, in degrees Celsius; null when it gave no\nreading.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "target_c": {
+                  "description": "The target the print starts again with, in degrees Celsius; null\nwhen none is known.",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "nozzle_c",
+                "target_c"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "nozzle_not_ready"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A spool command could not be carried out.",
+          "properties": {
+            "spool_refused": {
+              "additionalProperties": false,
+              "properties": {
+                "cause": {
+                  "$ref": "#/$defs/SpoolRefusalCause",
+                  "description": "Why, in a form a client acts on without reading `message`."
+                },
+                "message": {
+                  "description": "Why, in a sentence naming what to do instead, for a person.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cause",
+                "message"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "spool_refused"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SheetId": {
+      "description": "A build sheet's identifier as the sheet table names it, such as `smooth-pei`: never blank, and trimmed of surrounding space as it is read.",
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "SheetId",
+      "type": "string"
+    },
+    "SheetObjection": {
+      "description": "Why the sheet check objects to a start, with what it compared.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The table lists the material, and not on this sheet.",
+          "properties": {
+            "allowed": {
+              "description": "Every sheet the table allows that material.",
+              "items": {
+                "$ref": "#/$defs/SheetId"
+              },
+              "type": "array"
+            },
+            "cause": {
+              "const": "not_allowed",
+              "type": "string"
+            },
+            "material": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "The material of the spool loaded on tool 0."
+            },
+            "sheet": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The build sheet the manifest declares."
+            }
+          },
+          "required": [
+            "cause",
+            "sheet",
+            "material",
+            "allowed"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The table has no entry for the material.",
+          "properties": {
+            "cause": {
+              "const": "unlisted_material",
+              "type": "string"
+            },
+            "material": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "The material of the spool loaded on tool 0."
+            },
+            "sheet": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The build sheet the manifest declares."
+            }
+          },
+          "required": [
+            "cause",
+            "sheet",
+            "material"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No entry of the table lists the sheet.",
+          "properties": {
+            "cause": {
+              "const": "unknown_sheet",
+              "type": "string"
+            },
+            "known": {
+              "description": "Every sheet some entry lists.",
+              "items": {
+                "$ref": "#/$defs/SheetId"
+              },
+              "type": "array"
+            },
+            "material": {
+              "$ref": "#/$defs/MaterialName",
+              "description": "The material of the spool loaded on tool 0."
+            },
+            "sheet": {
+              "$ref": "#/$defs/SheetId",
+              "description": "The build sheet the manifest declares."
+            }
+          },
+          "required": [
+            "cause",
+            "sheet",
+            "material",
+            "known"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SpoolField": {
+      "description": "One field of a spool command, as the command names it.",
+      "oneOf": [
+        {
+          "const": "name",
+          "description": "The operator's own label for the spool.",
+          "type": "string"
+        },
+        {
+          "const": "material",
+          "description": "The material, such as `PLA`.",
+          "type": "string"
+        },
+        {
+          "const": "diameter_mm",
+          "description": "The filament's diameter, in millimetres.",
+          "type": "string"
+        },
+        {
+          "const": "density_g_cm3",
+          "description": "The material's density, in grams per cubic centimetre.",
+          "type": "string"
+        },
+        {
+          "const": "initial_g",
+          "description": "The net filament on the spool when full, in grams.",
+          "type": "string"
+        },
+        {
+          "const": "remaining_g",
+          "description": "The filament on the spool now, in grams.",
+          "type": "string"
+        },
+        {
+          "const": "tare_g",
+          "description": "The empty spool's own weight, in grams.",
+          "type": "string"
+        },
+        {
+          "const": "gross_g",
+          "description": "A scale reading of the spool, in grams.",
+          "type": "string"
+        }
+      ]
+    },
+    "SpoolId": {
+      "description": "A lowercase hyphenated version 7 UUID identifying one registered spool.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "SpoolId",
+      "type": "string"
+    },
+    "SpoolRefusalCause": {
+      "description": "Why the spool ledger refused a command, each cause carrying what a client\nneeds to choose the next valid request.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "No spool was ever registered under this identifier.",
+          "properties": {
+            "cause": {
+              "const": "unknown_spool",
+              "type": "string"
+            },
+            "spool_id": {
+              "$ref": "#/$defs/SpoolId",
+              "description": "The identifier the command named."
+            }
+          },
+          "required": [
+            "cause",
+            "spool_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The spool is retired, and takes no further command.",
+          "properties": {
+            "cause": {
+              "const": "retired_spool",
+              "type": "string"
+            },
+            "spool_id": {
+              "$ref": "#/$defs/SpoolId",
+              "description": "The retired spool."
+            }
+          },
+          "required": [
+            "cause",
+            "spool_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The spool named is already on the tool, and nothing is pending there or\nmarked on it for a load to confirm.",
+          "properties": {
+            "cause": {
+              "const": "nothing_to_confirm",
+              "type": "string"
+            },
+            "tool": {
+              "description": "The tool the spool is already on.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cause",
+            "tool"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A figure the command gave is not one the field can hold: not a number,\nor out of the field's range.",
+          "properties": {
+            "cause": {
+              "const": "invalid_adjustment_figure",
+              "type": "string"
+            },
+            "field": {
+              "$ref": "#/$defs/SpoolField",
+              "description": "The field the figure was given for."
+            },
+            "value": {
+              "description": "The figure given; always a number, because a figure JSON cannot\ncarry is refused as it would be written rather than written as\n`null`.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "cause",
+            "field",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A scale reading was given for a spool with no tare, so it cannot be\nturned into a figure.",
+          "properties": {
+            "cause": {
+              "const": "tare_required",
+              "type": "string"
+            },
+            "spool_id": {
+              "$ref": "#/$defs/SpoolId",
+              "description": "The spool with no tare."
+            }
+          },
+          "required": [
+            "cause",
+            "spool_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The material has no known density, so the command needs one.",
+          "properties": {
+            "cause": {
+              "const": "density_required",
+              "type": "string"
+            },
+            "material": {
+              "description": "The material, as given and trimmed.",
+              "type": "string"
+            },
+            "spool_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SpoolId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The spool, when the command was about one that exists; absent for\na registration."
+            }
+          },
+          "required": [
+            "cause",
+            "material"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A field the command needs was empty or absent.",
+          "properties": {
+            "cause": {
+              "const": "missing_field",
+              "type": "string"
+            },
+            "field": {
+              "$ref": "#/$defs/SpoolField",
+              "description": "The field; for a correction naming neither figure, `remaining_g`,\nwhich `gross_g` may stand in for."
+            }
+          },
+          "required": [
+            "cause",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The command gave fields only one of which it may carry.",
+          "properties": {
+            "cause": {
+              "const": "conflicting_fields",
+              "type": "string"
+            },
+            "fields": {
+              "description": "Every field given that conflicts, in the command's own order.",
+              "items": {
+                "$ref": "#/$defs/SpoolField"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "cause",
+            "fields"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The command named a tool the printer cannot have.",
+          "properties": {
+            "cause": {
+              "const": "unknown_tool",
+              "type": "string"
+            },
+            "tool": {
+              "description": "The tool named.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cause",
+            "tool"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The spool is loaded on no tool, so there is nothing to unload.",
+          "properties": {
+            "cause": {
+              "const": "not_loaded",
+              "type": "string"
+            },
+            "spool_id": {
+              "$ref": "#/$defs/SpoolId",
+              "description": "The spool."
+            }
+          },
+          "required": [
+            "cause",
+            "spool_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The ledger refused the write the command made, because the spools\nchanged under it; reading them again shows how.",
+          "properties": {
+            "cause": {
+              "const": "ledger_refused",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cause"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "UnverifiedReason": {
+      "description": "Why a spool's figure is in doubt.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A print ran on the spool's tool and nothing could be charged, because\nthe file had no analysis \u2014 an SD-card file, for one.",
+          "properties": {
+            "print_id": {
+              "$ref": "#/$defs/PrintId",
+              "description": "The print nothing could be charged for."
+            },
+            "reason": {
+              "const": "uncharged_print",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "print_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A print this system never saw ran and did not complete.",
+          "properties": {
+            "file_name": {
+              "description": "The file that was printed.",
+              "type": "string"
+            },
+            "printed_at": {
+              "$ref": "#/$defs/Timestamp",
+              "description": "When it was printed."
+            },
+            "reason": {
+              "const": "unaccounted_print",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "file_name",
+            "printed_at"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A filament change was signalled and nobody has said which spool is now\nloaded. The spool was charged up to a position read when the signal was\nhandled.",
+          "properties": {
+            "print_id": {
+              "$ref": "#/$defs/PrintId",
+              "description": "The print the change was signalled during."
+            },
+            "reason": {
+              "const": "filament_change_unconfirmed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "print_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A filament change was signalled, nobody has said which spool is now\nloaded, and no fresh position could be read at the signal: the spool was\ncharged only up to the last recorded position, so its figure may be\noverstated.",
+          "properties": {
+            "print_id": {
+              "$ref": "#/$defs/PrintId",
+              "description": "The print the change was signalled during."
+            },
+            "reason": {
+              "const": "filament_change_unconfirmed_position",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "print_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A file's print tally was reset, and it cannot be told which of the\nprints since the re-upload were already settled.",
+          "properties": {
+            "file_name": {
+              "description": "The file whose tally was reset.",
+              "type": "string"
+            },
+            "origin": {
+              "description": "Where the file lives, in the printer's own vocabulary.",
+              "type": "string"
+            },
+            "reason": {
+              "const": "tally_reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason",
+            "file_name",
+            "origin"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a request to keep or release a setting is answered when it is refused,\nand recorded nowhere.",
+  "properties": {
+    "decision": {
+      "$ref": "#/$defs/PolicyDecision",
+      "description": "The refusal, carrying its reason."
+    },
+    "setting": {
+      "$ref": "#/$defs/Adjustable",
+      "description": "The setting asked about."
+    }
+  },
+  "required": [
+    "setting",
+    "decision"
+  ],
+  "title": "HoldRefusedAnswer",
   "type": "object"
 }
 ```
@@ -20229,6 +22516,11 @@ Declared by `printobserver-core`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -20401,6 +22693,11 @@ Declared by `printobserver-core`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     }
@@ -20526,6 +22823,11 @@ Declared by `printobserver-core`.
         "superseded"
       ],
       "type": "object"
+    },
+    {
+      "const": "held_by_operator",
+      "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+      "type": "string"
     }
   ],
   "title": "InterventionOutcome"
@@ -23269,7 +25571,7 @@ Declared by `printobserver-core`.
         },
         {
           "const": "left_to_person",
-          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "description": "A person set the nozzle's target themselves, or keeps it for the\nprint, and it was left alone.",
           "type": "string"
         },
         {
@@ -23342,7 +25644,7 @@ Declared by `printobserver-core`.
     },
     {
       "const": "left_to_person",
-      "description": "A person set the nozzle's target themselves, and it was left alone.",
+      "description": "A person set the nozzle's target themselves, or keeps it for the\nprint, and it was left alone.",
       "type": "string"
     },
     {
@@ -23382,7 +25684,7 @@ Declared by `printobserver-core`.
         },
         {
           "const": "left_to_person",
-          "description": "A person set the nozzle's target themselves, and it was left alone.",
+          "description": "A person set the nozzle's target themselves, or keeps it for the\nprint, and it was left alone.",
           "type": "string"
         },
         {
@@ -25999,6 +28301,11 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -26478,6 +28785,29 @@ Declared by `printobserver-core`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -34127,6 +36457,69 @@ Declared by `printobserver-core`.
       },
       "type": "object"
     },
+    "HeldSetting": {
+      "additionalProperties": false,
+      "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+      "properties": {
+        "setting": {
+          "$ref": "#/$defs/Adjustable",
+          "description": "The setting."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeldValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+        }
+      },
+      "required": [
+        "setting"
+      ],
+      "type": "object"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ImageId": {
       "description": "A lowercase hyphenated version 7 UUID identifying one image.",
       "format": "uuid",
@@ -34292,6 +36685,11 @@ Declared by `printobserver-core`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -34786,6 +37184,78 @@ Declared by `printobserver-core`.
         "narrowings"
       ],
       "type": "object"
+    },
+    "PrinterFans": {
+      "additionalProperties": false,
+      "description": "The chamber's fans as they were read, on the wire: a fan's two fields come\ntogether, and at least one fan is there.",
+      "properties": {
+        "chamber_1_percent": {
+          "description": "The first visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_1_rpm": {
+          "description": "The first visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_percent": {
+          "description": "The second visible fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chamber_2_rpm": {
+          "description": "The second visible fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_percent": {
+          "description": "The filtration fan's power, in percent of full.",
+          "format": "double",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "filtration_rpm": {
+          "description": "The filtration fan's speed, in turns a minute.",
+          "format": "double",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "read_at": {
+          "$ref": "#/$defs/Timestamp",
+          "description": "When they were read."
+        }
+      },
+      "required": [
+        "read_at"
+      ],
+      "type": "object",
+      "x-fixed-flat-answer": true
     },
     "PrinterSnapshot": {
       "additionalProperties": false,
@@ -35408,6 +37878,14 @@ Declared by `printobserver-core`.
       ],
       "description": "The heatbreak: what it reads and its target. Absent only while the\nprinter has reported none."
     },
+    "held_settings": {
+      "default": [],
+      "description": "The settings the operator keeps for this print, which the agent may not\nchange, each with what it stands at as far as printobserver knows. A\nchange made on the printer's own screen may not be seen.",
+      "items": {
+        "$ref": "#/$defs/HeldSetting"
+      },
+      "type": "array"
+    },
     "interventions": {
       "description": "The interventions still active.",
       "items": {
@@ -35473,6 +37951,17 @@ Declared by `printobserver-core`.
         }
       ],
       "description": "The printer, when a snapshot could be taken."
+    },
+    "printer_fans": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PrinterFans"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The chamber's fans as they were last reported, while that report is\nunder 60 seconds old; absent otherwise, when how they run is not known."
     },
     "printer_stop": {
       "anyOf": [
@@ -37651,6 +40140,95 @@ Declared by `printobserver-core`.
   "title": "PrinterConnectionChangedPayload",
   "type": "object",
   "x-event-kind": "printer_connection_changed"
+}
+```
+
+### PrinterFans
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The chamber's fans as they were read, on the wire: a fan's two fields come\ntogether, and at least one fan is there.",
+  "properties": {
+    "chamber_1_percent": {
+      "description": "The first visible fan's power, in percent of full.",
+      "format": "double",
+      "maximum": 100,
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "chamber_1_rpm": {
+      "description": "The first visible fan's speed, in turns a minute.",
+      "format": "double",
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "chamber_2_percent": {
+      "description": "The second visible fan's power, in percent of full.",
+      "format": "double",
+      "maximum": 100,
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "chamber_2_rpm": {
+      "description": "The second visible fan's speed, in turns a minute.",
+      "format": "double",
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "filtration_percent": {
+      "description": "The filtration fan's power, in percent of full.",
+      "format": "double",
+      "maximum": 100,
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "filtration_rpm": {
+      "description": "The filtration fan's speed, in turns a minute.",
+      "format": "double",
+      "minimum": 0,
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "read_at": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "When they were read."
+    }
+  },
+  "required": [
+    "read_at"
+  ],
+  "title": "PrinterFans",
+  "type": "object",
+  "x-fixed-flat-answer": true
 }
 ```
 
@@ -42890,6 +45468,11 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -43869,6 +46452,29 @@ Declared by `printobserver-core`.
       },
       "required": [
         "actor_may_not_request"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+      "properties": {
+        "held_by_operator": {
+          "additionalProperties": false,
+          "properties": {
+            "adjustable": {
+              "$ref": "#/$defs/Adjustable",
+              "description": "The setting they keep."
+            }
+          },
+          "required": [
+            "adjustable"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "held_by_operator"
       ],
       "type": "object"
     },
@@ -46963,6 +49569,11 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -47175,6 +49786,98 @@ Declared by `printobserver-core`.
   },
   "title": "SetValue",
   "type": "object"
+}
+```
+
+### SettingHeldPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "Adjustable": {
+      "description": "One thing an adjustment may change.",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
+      "title": "Adjustable",
+      "type": "string"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The operator kept one setting for a print, or released it.\n\nIts source is the operator, the one actor who may. While a setting is kept\nthe agent may not change it ([`crate::holds`]).",
+  "properties": {
+    "held": {
+      "description": "Whether it was kept: `false` when it was released.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "reason": {
+      "description": "Why.",
+      "type": "string"
+    },
+    "setting": {
+      "$ref": "#/$defs/Adjustable",
+      "description": "The setting."
+    },
+    "value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What it stood at then, when that was known."
+    }
+  },
+  "required": [
+    "setting",
+    "held",
+    "reason"
+  ],
+  "title": "SettingHeldPayload",
+  "type": "object",
+  "x-event-kind": "setting_held"
 }
 ```
 
@@ -49469,6 +52172,11 @@ Declared by `printobserver-server`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -50079,6 +52787,29 @@ Declared by `printobserver-server`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -51513,6 +54244,11 @@ Declared by `printobserver-core`.
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -52053,6 +54789,29 @@ Declared by `printobserver-core`.
           },
           "required": [
             "actor_may_not_request"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+          "properties": {
+            "held_by_operator": {
+              "additionalProperties": false,
+              "properties": {
+                "adjustable": {
+                  "$ref": "#/$defs/Adjustable",
+                  "description": "The setting they keep."
+                }
+              },
+              "required": [
+                "adjustable"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "held_by_operator"
           ],
           "type": "object"
         },
@@ -56083,6 +58842,11 @@ Declared by `printobserver-server`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     }
@@ -56239,6 +59003,11 @@ Declared by `printobserver-server`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -56704,6 +59473,11 @@ Declared by `printobserver-server`.
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },
@@ -63081,6 +65855,174 @@ Declared by `printobserver-server`.
         {
           "answer": "success",
           "type": "BedClearAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
+      "effect": "hold",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "hold_setting",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "path",
+          "name": "print_id",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        },
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "setting",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Adjustable"
+          }
+        },
+        {
+          "kind": "boolean",
+          "located": "body",
+          "name": "held",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "boolean"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "reason",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/v1/prints/{print_id}/hold_setting",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "SettingHeldPayload"
+        },
+        {
+          "answer": "rejected",
+          "type": "HoldRefusedAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
+      "effect": "report",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "report_fans",
+      "parameters": [
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "read_at",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Timestamp"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_1_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_1_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_2_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_2_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "filtration_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "filtration_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        }
+      ],
+      "path": "/v1/printer/fans",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "PrinterFans"
         }
       ]
     },

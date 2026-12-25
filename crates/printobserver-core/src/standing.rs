@@ -695,6 +695,23 @@ impl Supervisor {
         }
     }
 
+    /// Stand the bounded change `intervention` as the operator's own value,
+    /// no longer timed and no longer owed an ending.
+    pub(crate) fn stand_untimed(&self, print_id: PrintId, intervention: InterventionId) {
+        let mut held = self.standing();
+        if let Some(print) = held.prints.get_mut(&print_id) {
+            for entry in print.sent.values_mut().flatten() {
+                if entry.intervention == Some(intervention) {
+                    entry.intervention = None;
+                    entry.origin = CommandOrigin::Operator;
+                }
+            }
+        }
+        if let Some(lapsed) = held.lapsed.get_mut(&print_id) {
+            lapsed.retain(|held| held.id != intervention);
+        }
+    }
+
     /// Begin every putting back that may run now, each with when its print
     /// carried on. It stays owed until [`Self::end_put_back`].
     pub(crate) fn begin_ready_put_backs(&self) -> Vec<(PrintId, Owed, Timestamp)> {

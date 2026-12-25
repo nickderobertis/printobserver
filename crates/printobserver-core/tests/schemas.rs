@@ -54,6 +54,7 @@ use printobserver_core::{
     RestoredFans, RestoredItem, RestoredPercent, RestoredShaping, RestoredSource, ResumeCheck,
     ResumeHolder, ResumeNextStep, ResumeReason, ResumeRestoredPayload, StoppedBy,
 };
+use printobserver_core::{HeldSetting, HeldValue, PrinterFans, SettingHeldPayload};
 use printobserver_types::contract::{Sample, TypeContract, schema_of};
 use printobserver_types::serde_json::Value;
 use printobserver_types::{
@@ -144,6 +145,7 @@ fn declared_kinds() -> Vec<DeclaredKind> {
         kind_of::<PrintPausedPayload>("PrintPausedPayload"),
         kind_of::<PrintResumedPayload>("PrintResumedPayload"),
         kind_of::<ResumeRestoredPayload>("ResumeRestoredPayload"),
+        kind_of::<SettingHeldPayload>("SettingHeldPayload"),
         kind_of::<PrintStartedPayload>("PrintStartedPayload"),
         kind_of::<PrintEndedPayload>("PrintEndedPayload"),
         kind_of::<FilamentConsumedPayload>("FilamentConsumedPayload"),
@@ -265,6 +267,16 @@ fn resume_restore_schemas() -> [(String, Value); 16] {
     ]
 }
 
+/// The schemas of what the operator keeps of a print's settings and of what
+/// the chamber's fans were read to do.
+fn held_and_fan_schemas() -> [(String, Value); 3] {
+    [
+        ("HeldSetting.json".to_owned(), schema_of::<HeldSetting>()),
+        ("HeldValue.json".to_owned(), schema_of::<HeldValue>()),
+        ("PrinterFans.json".to_owned(), schema_of::<PrinterFans>()),
+    ]
+}
+
 /// The schemas this crate declares, by the file name each is written under.
 fn generated() -> Vec<(String, Value)> {
     let mut entries: Vec<(String, Value)> = declared_kinds()
@@ -351,6 +363,7 @@ fn generated() -> Vec<(String, Value)> {
     entries.extend(printer_stop_schemas());
     entries.extend(chamber_schemas());
     entries.extend(resume_restore_schemas());
+    entries.extend(held_and_fan_schemas());
     let context = print_context();
     entries.push((format!("{}.json", context.name), context.schema()));
     let look = look();
@@ -417,6 +430,7 @@ fn each_kind_is_written_under_its_own_name() {
             ("PrintPausedPayload", "print_paused"),
             ("PrintResumedPayload", "print_resumed"),
             ("ResumeRestoredPayload", "resume_restored"),
+            ("SettingHeldPayload", "setting_held"),
             ("PrintStartedPayload", "print_started"),
             ("PrintEndedPayload", "print_ended"),
             ("FilamentConsumedPayload", "filament_consumed"),
@@ -583,6 +597,7 @@ fn the_print_context_carries_exactly_the_stated_fields() {
             field("detector", "DetectorHealth", false),
             field("heat_warnings", "array:ChamberHeatCause", false),
             field("heatbreak", "HeatbreakFacts", false),
+            field("held_settings", "array:HeldSetting", false),
             field("interventions", "array:Intervention", true),
             field("job", "JobSnapshot", false),
             field("last_resume", "LastResume", false),
@@ -590,6 +605,7 @@ fn the_print_context_carries_exactly_the_stated_fields() {
             field("manifest", "JobManifest", false),
             field("print", "PrintRecord", true),
             field("printer", "PrinterSnapshot", false),
+            field("printer_fans", "PrinterFans", false),
             field("printer_stop", "PrinterStop", false),
             field("recent_events", "array:EventRecord", true),
             field("slicer", "SlicerPlan", false),

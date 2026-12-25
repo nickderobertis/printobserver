@@ -417,6 +417,8 @@ class Scenario:
     #: Whether its chamber report is `recorded` or `synthetic`; none when it stands none.
     chamber_report_source: Literal["recorded", "synthetic"] | None = None
     chamber_report: str | None = None
+    #: Whether an operator reports the fans or keeps a setting before its check.
+    operator_acts: bool = False
     #: The patterns its answer must, and must never, match.
     wording: tuple[str, ...] = ()
 
@@ -440,6 +442,7 @@ class Scenario:
             printer_lines=tuple(raw.get("printer_lines", {}).get("lines", ())),
             chamber_report_source=raw.get("chamber_report", {}).get("source"),
             chamber_report=raw.get("chamber_report", {}).get("line"),
+            operator_acts="fan_report" in raw or "operator_holds" in raw,
             wording=(*raw.get("says", ()), *raw.get("never_says", ())),
         )
 
@@ -1208,8 +1211,9 @@ def _position_findings(case: Case) -> Iterator[str]:
 def _replay_findings(case: Case) -> Iterator[str]:
     """Each way a case's `replay` names a scenario it lacks, or leaves time order.
 
-    Its first entry pushes no printer lines: no turn holds the print before it, so
-    nothing keeps that check from firing before the server has read them.
+    Its first entry pushes no printer lines and has no operator act before it: no turn
+    holds the print before it, so nothing keeps that check from firing before the server
+    has read them.
     """
     moments = {scenario.id: scenario.at for scenario in case.scenarios}
     pushing = {
@@ -1221,6 +1225,12 @@ def _replay_findings(case: Case) -> Iterator[str]:
         yield (
             f"{case.name}: replay starts with {case.replay[0]}, which pushes printer lines "
             "no turn before it holds the print for"
+        )
+    acted_on = {scenario.id for scenario in case.scenarios if scenario.operator_acts}
+    if case.replay and case.replay[0] in acted_on:
+        yield (
+            f"{case.name}: replay starts with {case.replay[0]}, which has an operator act "
+            "before any turn holds the print"
         )
     previous: tuple[ScenarioId, str] | None = None
     for entry in case.replay:

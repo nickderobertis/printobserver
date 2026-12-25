@@ -50,6 +50,8 @@ class Supervisor:
     event_id: str
     spool_id: SpoolId
     file_name: str
+    #: The instant it came up, which a report of the chamber's fans is read at.
+    read_at: str
 
 
 def _pythonpath() -> str:
@@ -128,6 +130,7 @@ class Standing:
             event_id=described["event_id"],
             spool_id=SpoolId(described["spool_id"]),
             file_name=described["file_name"],
+            read_at=described["read_at"],
         )
 
     def __exit__(

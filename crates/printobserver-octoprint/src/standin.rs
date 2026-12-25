@@ -270,6 +270,17 @@ struct HeldFile {
     bytes: Vec<u8>,
     /// The filament its analysis says tool 0 feeds, in millimetres.
     analysed_mm: f64,
+    /// What its own record is answered from.
+    record: FileRecord,
+}
+
+/// What a held file's own record is answered from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FileRecord {
+    /// The file as it stands, its analysis included.
+    Current,
+    /// The instance's cache, from before the analysis.
+    BeforeAnalysis,
 }
 
 /// The endpoints a script has made fail every request they are sent.
@@ -484,7 +495,25 @@ impl ScriptedOctoPrint {
             name,
             bytes,
             analysed_mm,
+            record: FileRecord::Current,
         });
+    }
+
+    /// Answer the held file `name`'s own record as it stood before its
+    /// analysis from now on, while a forced listing shows the analysis: what
+    /// `OctoPrint` 1.11.8 does when an analysis is written while it is reading
+    /// the record into its cache.
+    ///
+    /// # Panics
+    ///
+    /// Panics when it holds no such file.
+    pub fn keeps_a_stale_record_of(&self, name: &str) {
+        self.held()
+            .files
+            .iter_mut()
+            .find(|file| file.name.as_str() == name)
+            .expect("a stale record is one of a held file")
+            .record = FileRecord::BeforeAnalysis;
     }
 
     /// How many bytes of held files' downloads it has written, over every
@@ -1257,6 +1286,9 @@ fn settings_body(held: &Script) -> Value {
 /// Where a file of the instance's own storage is read and selected.
 const LOCAL_FILES: &str = "/api/files/local/";
 
+/// Where the instance's own storage is listed past its caches.
+const LOCAL_FILES_AFRESH: &str = "/api/files/local?force=true";
+
 /// Where a file of the instance's own storage is downloaded from.
 const DOWNLOAD_PATH: &str = "/downloads/files/local/";
 
@@ -1273,10 +1305,21 @@ fn held_files_answer(request: &Request, held: &mut Script, body: &Value) -> Opti
     match (request.method.as_str(), path.strip_prefix(LOCAL_FILES)) {
         ("GET", Some(name)) => {
             let file = holds(held, name)?;
-            Some((
-                200,
-                held_file_body(&file, request.header("host")).to_string(),
-            ))
+            let mut record = held_file_body(&file, request.header("host"));
+            if file.record == FileRecord::BeforeAnalysis
+                && let Some(fields) = record.as_object_mut()
+            {
+                fields.remove("gcodeAnalysis");
+            }
+            Some((200, record.to_string()))
+        }
+        ("GET", None) if path == LOCAL_FILES_AFRESH => {
+            let listed: Vec<Value> = held
+                .files
+                .iter()
+                .map(|file| held_file_body(file, request.header("host")))
+                .collect();
+            Some((200, json!({ "files": listed }).to_string()))
         }
         ("POST", Some(name)) if body["command"] == "select" => {
             held.selected = Some(holds(held, name)?.name);

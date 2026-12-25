@@ -93,6 +93,17 @@ const AIR_GROWING: &str = "frame-144430-p01.4.jpg";
 /// Its parts at Z 5.8, as they were at Z 2.
 const AIR_STOPPED: &str = "frame-162654-p09.8.jpg";
 
+/// The recorded plate of two parts sliced from one model file, which the slice
+/// labels as one object.
+const BUBBLER: &str = "bubbler-guard-and-pad-pla-healthy";
+
+/// Its frame past the first layer, which its alignment is decided on, and the
+/// file position the case records for it.
+const BUBBLER_ALIGNING: (&str, u64) = ("agent-005-obs-165325-p01.7.jpg", 81_152);
+
+/// A later frame of it with both parts standing, and its recorded position.
+const BUBBLER_CHECKED: (&str, u64) = ("agent-016-obs-170731-p13.8.jpg", 663_077);
+
 /// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -854,6 +865,10 @@ async fn scheduled_check_and_look(
         ),
         "{installer}: the check's note names its own frame and when it was captured"
     );
+    assert!(
+        !scheduled.note.contains("separate pieces"),
+        "{installer}: a file of one piece, labelled as one object, says nothing of pieces"
+    );
 
     let look = &operator_look(&started.server, print_id).await;
     assert_eq!(
@@ -1031,6 +1046,74 @@ async fn a_print_whose_alignment_passed_is_shown_the_three_panel_image() {
     }
 }
 
+/// A print whose file stands a second piece on the bed inside its one labelled
+/// object: every check is told how many pieces the plan has and that one the head
+/// covered at the last check is not new. The facts name one object and a later
+/// layer may draw nothing of the second, so without it a check once took the
+/// piece, coming out from under the head, for debris and paused a healthy print.
+/// Once the first layer that count is read from cannot be read back, the check is
+/// shown the whole frame and told so instead.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_of_two_pieces_labelled_as_one_object_is_told_both_are_planned() {
+    let bytes = include_bytes!("../fixtures/real-prints/bubbler-guard-and-pad.gcode");
+    let calibration = committed();
+    let spool = TempDir::new().expect("a spool directory");
+    let index = index_of(bytes, &spool.path().join("index.gcode"));
+    assert_eq!(index.object_outlines().len(), 1, "one labelled object");
+    let journey = Journey::new(INSTALLERS[0], bytes, BUBBLER_ALIGNING.1);
+    let (print_id, verdict) = aligned(
+        &journey,
+        &calibration,
+        frame(BUBBLER, BUBBLER_ALIGNING.0),
+        BUBBLER_ALIGNING.1,
+    )
+    .await;
+    assert!(
+        matches!(verdict, PrintAlignment::Passed { .. }),
+        "{verdict:?}"
+    );
+    journey.at(BUBBLER_CHECKED.1);
+    let camera = async || Camera {
+        host: ScriptedHost::answering(vec![Scripted::frame(frame(BUBBLER, BUBBLER_CHECKED.0))])
+            .await,
+        calibration: Some(calibration.clone()),
+        snapshot: true,
+    };
+    let hold = journey.root.path().join("hold");
+    std::fs::write(&hold, b"").expect("the hold is writable");
+    let watching = camera().await;
+    let started = journey.start(&watching, 1, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+    let checked = read_handed(&journey.runs(1).await[0]);
+    std::fs::remove_file(&hold).expect("the hold is removable");
+    assert!(
+        checked.note.ends_with(
+            "; the plan stands 2 separate pieces on the bed, whatever objects the facts list; \
+             this layer may draw little of one, and one the head covered in panel 3 is not new"
+        ),
+        "{}",
+        checked.note
+    );
+    started.server.stop().await;
+
+    // Letting the held check go lets further ones run until the server stops.
+    let already = journey.runs(1).await.len();
+    spool_unwritable(&journey.root.path().join("state"), print_id);
+    let watching = camera().await;
+    let started = journey.start(&watching, 1, &json!([])).await;
+    assert_eq!(adopted(&started.server).await, print_id);
+    let unread = read_handed(&journey.runs(already + 1).await[already]);
+    assert!(
+        unread
+            .note
+            .contains("the layer's planned toolpath could not be read from the print's spool")
+            && !unread.note.contains("separate pieces"),
+        "{}",
+        unread.note
+    );
+    started.server.stop().await;
+}
+
 /// The detector's picture of an alert: 1280x720 of the camera's 1920x1080
 /// stream, as Obico's is, which no calibration of the stream composes.
 const DETECTOR_PICTURE: (u32, u32) = (1280, 720);
@@ -1061,6 +1144,9 @@ async fn alert_with_detector_picture(
     assert_eq!(alerted.event["kind"], "obico_failure_alert", "{installer}");
     (alerted, url, digest)
 }
+
+/// What every whole frame's line opens with: that no plan is drawn on it.
+const WHOLE_FRAME_SAID: &str = "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on it, because ";
 
 /// A detector's alert on a print whose alignment passed is shown the
 /// three-panel image of the server's own camera frame, taken as the alert
@@ -1155,9 +1241,8 @@ async fn an_alert_is_shown_the_cameras_own_frame_composed_whatever_the_detectors
             &format!("{installer}: an alert the camera gave no frame for"),
         );
         assert!(
-            fallen_back.note.starts_with(
-                "the whole camera frame, scaled to fit 1280x720 and uncropped, because "
-            ) && fallen_back.note.contains("resolution")
+            fallen_back.note.starts_with(WHOLE_FRAME_SAID)
+                && fallen_back.note.contains("resolution")
                 && fallen_back.note.contains(
                     "; the detector's own picture, because the camera gave no frame of its own \
                      as the alert arrived: "

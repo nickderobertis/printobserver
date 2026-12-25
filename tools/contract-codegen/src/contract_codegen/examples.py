@@ -191,7 +191,7 @@ def rejection_of(operation: Operation, contract: Contract) -> object:
     command's answer carries its decision at the top, and its refusal is the
     ledger's, which says why as a tagged cause beside a sentence.
     """
-    answered = answer_of(operation, contract)
+    answered = value_of(Ref(operation.rejection), contract)
     if not isinstance(answered, dict):
         msg = f"`{operation.name}` answers something a refusal cannot be built from"
         raise ExampleError(msg)
@@ -216,6 +216,10 @@ def rejection_of(operation: Operation, contract: Contract) -> object:
             # A recovery's answer names its action and carries its own decision.
             bounds = {"field": "mm", "requested": NUMBER, "allowed": {"min": 0.5, "max": 1.25}}
             return {**answered, "decision": {"rejected": {"out_of_bounds": bounds}}}
+        case {"setting": _, "decision": _}:
+            # Keeping a setting is refused in a shape of its own.
+            forbidden = {"actor_class": "agent", "action": "hold_setting"}
+            return {**answered, "decision": {"rejected": {"actor_may_not_request": forbidden}}}
         case {"decision": _}:
             refusal = {"cause": {"cause": "unknown_spool", "spool_id": TEXT}, "message": TEXT}
             return {**answered, "decision": {"rejected": {"spool_refused": refusal}}}
@@ -229,7 +233,13 @@ def is_ledger_refusal(rejection: object) -> bool:
         isinstance(rejection, dict)
         and "record" not in rejection
         and not is_recovery_refusal(rejection)
+        and not is_hold_refusal(rejection)
     )
+
+
+def is_hold_refusal(rejection: object) -> bool:
+    """Whether one refusal document is of a request to keep a setting."""
+    return isinstance(rejection, dict) and "setting" in rejection
 
 
 def is_recovery_refusal(rejection: object) -> bool:

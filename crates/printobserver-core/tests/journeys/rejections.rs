@@ -17,8 +17,9 @@
 use std::collections::BTreeMap;
 
 use printobserver_core::{
-    AcknowledgementDisposition, ActionKind, Actor, ActorClass, InterventionId, PolicyDecision,
-    PrintAction, PrintOutcome, PrintRecord, RejectionReason, block_on, changes_the_machine,
+    AcknowledgementDisposition, ActionKind, Actor, ActorClass, HoldChange, HoldOutcome,
+    InterventionId, PolicyDecision, PrintAction, PrintOutcome, PrintRecord, RejectionReason,
+    block_on, changes_the_machine,
 };
 use printobserver_core::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,
@@ -87,6 +88,9 @@ fn refuse(reason: &RejectionReason) -> Refused {
             reason: "the agent is not permitted this".to_owned(),
             actor: agent_actor(print.id),
         },
+        RejectionReason::HeldByOperator { adjustable } => {
+            slowed_while_kept(&world, print.id, *adjustable)
+        }
         RejectionReason::NoActivePrint => PrintAction::Pause {
             reason: "against a print nothing holds".to_owned(),
             actor: Actor::Operator,
@@ -99,14 +103,12 @@ fn refuse(reason: &RejectionReason) -> Refused {
             }
         }
         RejectionReason::MinIntervalNotElapsed { .. } => {
+            let first = PrintAction::Pause {
+                reason: "the agent's first action".to_owned(),
+                actor: agent_actor(print.id),
+            };
             let accepted = world
-                .request(
-                    print.id,
-                    PrintAction::Pause {
-                        reason: "the agent's first action".to_owned(),
-                        actor: agent_actor(print.id),
-                    },
-                )
+                .request(print.id, first)
                 .expect("the first request is recorded");
             assert_eq!(accepted.record.decision, PolicyDecision::Accepted);
             world.printer.reports_state(PrinterState::Paused);
@@ -173,6 +175,30 @@ fn refuse(reason: &RejectionReason) -> Refused {
         vision: world.journal.at(Port::Vision),
         supervisor: world.journal.at(Port::Supervisor),
     }
+}
+
+/// The agent slowing the walk's print, its speed kept by the operator first.
+fn slowed_while_kept(world: &World, print_id: PrintId, setting: Adjustable) -> PrintAction {
+    keep(world, print_id, setting);
+    PrintAction::SetFeedrateFactor {
+        factor: 0.8,
+        duration_s: Some(60),
+        reason: "the operator keeps the speed".to_owned(),
+        actor: agent_actor(print_id),
+    }
+}
+
+/// Have the operator keep one setting of the walk's print.
+fn keep(world: &World, print_id: PrintId, setting: Adjustable) {
+    let kept = block_on(world.core.hold_setting(
+        print_id,
+        &Actor::Operator,
+        setting,
+        HoldChange::Keep,
+        "the operator wants it left".to_owned(),
+    ))
+    .expect("the hold is recorded");
+    assert!(matches!(kept, HoldOutcome::Recorded(_)), "{kept:?}");
 }
 
 /// The close one of the three rejections of a close is reached by, with the
@@ -293,6 +319,9 @@ fn stated_rejections() -> Vec<RejectionReason> {
         RejectionReason::ActorMayNotRequest {
             actor_class: ActorClass::Agent,
             action: ActionKind::Pause,
+        },
+        RejectionReason::HeldByOperator {
+            adjustable: Adjustable::Feedrate,
         },
         RejectionReason::NoActivePrint,
         RejectionReason::InvalidFromState {

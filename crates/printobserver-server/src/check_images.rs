@@ -30,10 +30,12 @@
 //! once measured so and its healthy print paused. The core takes a second
 //! frame once the head has moved on, and [`CheckImages::settle_moved`]
 //! measures it against the same earlier frame. Both saying moved is the
-//! finding; a second plainly showing the part in place ([`Place::in_place`]) is
-//! none; and where no second can be had or measured, or it reads between the
-//! two, the turn is told the first is unconfirmed ([`unconfirmed_finding`]) and
-//! judges the picture itself.
+//! finding. Anything else leaves the first unconfirmed, whether no second can be
+//! had or measured, it reads between the two, or it reads as the part in place
+//! ([`Place::in_place`]): the turn is told so ([`unconfirmed_finding`]) and
+//! judges the picture itself. A second reading in place is not left unsaid,
+//! because a jar top that really came loose, lying partly over its place again,
+//! read so too, and an agent told nothing of it watched it.
 //!
 //! A finding is handed apart from the image's line, ahead of it, rather than
 //! at that line's end: said there, the agent read it, judged the frame by eye
@@ -46,8 +48,8 @@ use std::sync::Arc;
 
 use printobserver_core::check_image::PlanPosition;
 use printobserver_core::{
-    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, Measured, MovedAgainst,
-    SecondFrame, Settled, ShownImage,
+    CameraView, CheckImageRequest, CheckImages, GcodeIndex, ImageUse, LayerRef, Measured,
+    MovedAgainst, SecondFrame, Settled, ShownImage,
 };
 use printobserver_panels::growth::MIN_RISE_MM;
 use printobserver_panels::occlusion::QUEUED_MOVES;
@@ -325,6 +327,11 @@ pub const COVERED_CLAUSE: &str = "; the part's planned place is under the head, 
 
 /// The line saying a check was shown the whole frame, and why.
 ///
+/// It says no plan is drawn on it, whatever the reason: the skill calls the
+/// lines on a composed image the plan, and on the first check of a healthy
+/// print the agent took the white marks printed on the sheet for them, and
+/// judged the part's place against lines no plan drew.
+///
 /// A whole frame shown because the camera moved since its calibration, or
 /// because the first layer was not clearly found, carries the bound
 /// [`UNSEEN_RISE_BOUND_MM`] on judging a rise by eye; every other whole frame
@@ -346,7 +353,7 @@ pub fn whole_frame_note(reason: &WholeFrameReason) -> String {
         ""
     };
     format!(
-        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, because {reason}{covered}{bound}"
+        "{WHOLE_FRAME_NOTE}, scaled to fit {WHOLE_FRAME_WIDTH}x{WHOLE_FRAME_HEIGHT} and uncropped, with no plan drawn on it, because {reason}{covered}{bound}"
     )
 }
 
@@ -544,21 +551,27 @@ fn plan_z(plan: &PlanPosition) -> Option<f64> {
 
 /// What a check is handed when its frame was measured as showing the part
 /// moved, against the check frame captured at `since`, and no second frame
-/// settled it, for `why`: that it is unconfirmed, and that the picture
-/// decides.
+/// settled it, for `why`: that it is unconfirmed, that the picture decides,
+/// and what in it does. Left to look again, an agent held the part's edge in
+/// the close-up to the last check's frame, which are drawn at two scales, and
+/// watched a part standing clear of its walls.
 #[must_use]
 pub fn unconfirmed_finding(since: Timestamp, why: &str) -> MeasuredFinding {
     MeasuredFinding {
         kind: MeasuredFindingKind::PartMoved,
         measured_against: since,
         says: format!(
-            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame settled it: {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it: pause if it shows the part off its walls or place, and otherwise carry on by what it shows"
+            "{NOT_CONFIRMED}: on this check's frame, against the check frame captured {since}, this layer's walls in view read as bare sheet where that frame had the part, and no second frame settled it: {why}; a dark part in shadow can read so in its place, so look at the picture again and judge it, by panel 1: where bare sheet shows under any of its drawn walls clear of the head, or the part stands beside them, the part has moved: pause; where plastic, however dark, is under them, it has not: carry on by what else the picture shows"
         ),
     }
 }
 
 /// Why a second frame reading between in place and moved settles nothing.
 pub const BETWEEN: &str = "the second read between in place and moved, as a loose part dragged partly back over its place can";
+
+/// Why a second frame reading as the part in place withdraws the first but
+/// does not settle that nothing moved.
+pub const READ_IN_PLACE: &str = "the second read as the part in its place, as one that never moved does, and as a loose part dragged partly back over its place can";
 
 /// One place measurement, as the log says it.
 fn place_said(place: &Place) -> String {
@@ -684,6 +697,33 @@ pub fn panel_one_clause(text: &[String]) -> String {
         return String::new();
     }
     format!("; panel 1: {}", text.join("; "))
+}
+
+/// What a check's line adds where the file stands more separate pieces on the
+/// bed than it labels objects: that each is planned, whatever this layer draws of
+/// it, and may have been under the head at the last check.
+///
+/// The facts list a file's objects, and parts sliced from one model file are one
+/// object however far apart they stand. An agent told of one object, on a layer
+/// drawing two specks of its second piece, once read that piece as debris fallen
+/// since the last check, whose frame had the head over it, and paused a healthy
+/// print. Empty for every other file.
+///
+/// # Errors
+///
+/// [`WholeFrameReason::ToolpathUnread`] when the first layer cannot be read back,
+/// as for any other layer the check image needs.
+fn pieces_clause(index: &GcodeIndex) -> Result<String, WholeFrameReason> {
+    let pieces = index
+        .layer_toolpath(LayerRef::of_index(0))
+        .map_err(|error| WholeFrameReason::ToolpathUnread(error.to_string()))?
+        .separate_pieces();
+    if pieces <= index.object_outlines().len().max(1) {
+        return Ok(String::new());
+    }
+    Ok(format!(
+        "; the plan stands {pieces} separate pieces on the bed, whatever objects the facts list; this layer may draw little of one, and one the head covered in panel 3 is not new"
+    ))
 }
 
 /// Why a judged frame of a print whose plan places it may not be drawn on.
@@ -1044,6 +1084,10 @@ impl PanelImages {
         if let Err(reason) = refusal_of(judged) {
             return Ok(Err(reason));
         }
+        let pieces = match pieces_clause(at.index) {
+            Ok(pieces) => pieces,
+            Err(reason) => return Ok(Err(reason)),
+        };
         let current = std::fs::read(shown.frame)
             .map_err(|error| format!("{} is unreadable: {error}", shown.frame.display()))?;
         // A previous frame gone from the store, or one that no longer decodes,
@@ -1079,6 +1123,7 @@ impl PanelImages {
             composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
+        note.push_str(&pieces);
         // Both are measured on every check, each said on the log; a part
         // off its place is what is handed when both speak, being the more
         // urgent and the one a growth measurement over an emptied place
@@ -1262,32 +1307,35 @@ impl CheckImages for PanelImages {
         };
         let since = against.earlier_at;
         let (said, settled) = match measured {
-            Ok(place) if place.moved() => (place_said(&place), Ok(Some(moved_finding(since)))),
-            Ok(place) if place.in_place() => (place_said(&place), Ok(against.otherwise.clone())),
+            Ok(place) if place.moved() => (place_said(&place), Ok(moved_finding(since))),
+            Ok(place) if place.in_place() => (place_said(&place), Err(READ_IN_PLACE.to_owned())),
             Ok(place) => (place_said(&place), Err(BETWEEN.to_owned())),
             Err(why) => (format!("not measured, because {why}"), Err(why)),
         };
         let outcome = match &settled {
-            Ok(Some(found)) if found.kind == MeasuredFindingKind::PartMoved => "both say moved",
-            Ok(_) => "the second shows the part in place, so the check says nothing of it",
+            Ok(_) => "both say moved",
+            Err(why) if why == READ_IN_PLACE => {
+                "unconfirmed, the second reading as the part in place"
+            }
             Err(_) => "unconfirmed",
         };
         // Parts that stopped growing are their own measurement, which no second
         // frame of the part's place is owed for.
         let finding = settled.unwrap_or_else(|why| {
-            Some(
-                against
-                    .otherwise
-                    .clone()
-                    // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
-                    .unwrap_or_else(|| unconfirmed_finding(since, &why)),
-            )
+            against
+                .otherwise
+                .clone()
+                // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
+                .unwrap_or_else(|| unconfirmed_finding(since, &why))
         });
         eprintln!(
             "printobserver: print {print_id}: place against the check frame captured {since}, a second frame: {said}; the first frame: {}: {outcome}",
             against.first
         );
-        Settled { finding, records }
+        Settled {
+            finding: Some(finding),
+            records,
+        }
     }
 
     fn composes(&self, print_id: PrintId) -> bool {

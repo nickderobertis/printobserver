@@ -6,7 +6,7 @@ import json
 
 from contract_codegen.banner import banner
 from contract_codegen.doc import wrapped
-from contract_codegen.examples import is_ledger_refusal, is_recovery_refusal
+from contract_codegen.examples import is_hold_refusal, is_ledger_refusal, is_recovery_refusal
 from contract_codegen.model import (
     ACTOR_PARAMETER,
     ENVELOPE,
@@ -472,13 +472,14 @@ def _method(operation: Operation, texts: frozenset[str]) -> list[str]:
     """One operation, as the Rust client's own method."""
     supplied = operation.supplied()
     # A two-valued argument carries its field's directive on the line above
-    # it, which rustfmt keeps where it is written.
+    # it, which rustfmt keeps where it is written; so does a flag an operation's
+    # own body declares and requires, both of whose values are requests.
     arguments = ", ".join(
         [
             "&self",
             *(
                 f"\n        {TWO_VALUED_DIRECTIVE}\n        {_argument(parameter)}"
-                if parameter.two_valued_fact
+                if parameter.two_valued_fact or _argument(parameter).endswith(": bool")
                 else _argument(parameter)
                 for parameter in supplied
             ),
@@ -876,6 +877,13 @@ def emit_walk(contract: Contract) -> str:
                             ]
                             if is_ledger_refusal(step.rejection)
                             else [
+                                "    assert_eq!(rejection.requested, None);",
+                                "    assert_eq!(rejection.allowed, None);",
+                                "    assert!(matches!(rejection.reason, "
+                                "RejectionReason::ActorMayNotRequest { .. }));",
+                            ]
+                            if is_hold_refusal(step.rejection)
+                            else [
                                 "    assert_eq!(rejection.requested, Some(1.5));",
                                 "    assert_eq!(",
                                 ALLOWED_RANGE,
@@ -993,6 +1001,7 @@ LIVE_TOKENS = {
     "bool:false": "false",
     "bool:true": "true",
     "world.spool_id": "&world.spool_id",
+    "world.read_at": "&world.read_at",
 }
 
 #: The same tokens as the value a body field must have carried, where that is

@@ -906,6 +906,7 @@ fn reasonless(operation: &Operation, reason: Option<&str>) -> Value {
     let mut body = match operation.effect {
         Effect::Command(_) => ledger_body(operation.name),
         Effect::Recovery(_) => recovery_body(operation.name),
+        Effect::Hold => json!({ "actor": "operator", "setting": "fan", "held": true }),
         _ => live(operation.name).accepted,
     };
     let object = body.as_object_mut().expect("the body is an object");

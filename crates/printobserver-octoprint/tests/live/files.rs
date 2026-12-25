@@ -79,6 +79,7 @@ pub fn walk(instance: &Scripted) {
         Some(&analysed),
         "lengths and volumes"
     );
+    the_forced_listing_carries_the_same_analysis(instance, &analysed);
     assert_eq!(facts.file_name, FIXTURE);
     assert_eq!(facts.origin, "local");
     assert_eq!(facts.size_bytes, reported["size"].as_i64());
@@ -169,6 +170,23 @@ pub fn walk(instance: &Scripted) {
 
     remove_what_this_walk_uploads(instance);
     put_the_head_back(instance);
+}
+
+/// The instance's own storage, listed past its caches, names the fixture with
+/// its analysis: what `file_facts` reads when the file's record shows none, and
+/// what the scripted `OctoPrint` answers that listing with.
+fn the_forced_listing_carries_the_same_analysis(instance: &Scripted, analysed: &[ToolFilament]) {
+    let listing = raw::get(instance, "/api/files/local?force=true");
+    let entry = listing["files"]
+        .as_array()
+        .and_then(|files| files.iter().find(|entry| entry["name"] == FIXTURE))
+        .unwrap_or_else(|| panic!("the forced listing does not name the fixture: {listing}"));
+    assert_eq!(entry["origin"], "local", "{entry}");
+    assert_eq!(
+        analysed_filament(&entry["gcodeAnalysis"]["filament"]),
+        analysed,
+        "{entry}"
+    );
 }
 
 /// Put the virtual head back at the origin the bring-up left it at.

@@ -75,22 +75,23 @@ use printobserver_core::store::{
     EventStore, HistoryQuery, ImageStore, PrintStore, SessionStore, StoreError,
 };
 use printobserver_core::{
-    ActionKind, Actor, ActorClass, ExecutionOutcome, PolicyDecision, RecoveryActionKind,
-    RecoveryDecision, SheetId, SpoolId,
+    ActionKind, Actor, ActorClass, ExecutionOutcome, HoldChange, HoldOutcome, PolicyDecision,
+    RecoveryActionKind, RecoveryDecision, SheetId, SpoolId,
 };
 use printobserver_core::{CoreError, MAX_LOOK_WAIT_S, Supervisor, effective_bounds};
 use printobserver_types::serde::Deserialize;
 use printobserver_types::serde_json::Value;
 use printobserver_types::{EventBody, EventId, EventKind, FileName, ImageId, PrintId, Timestamp};
 
-use crate::operations::{Effect, Method, OPERATIONS, Operation, VERSION_PREFIX};
+use crate::operations::{Effect, Method, OPERATIONS, Operation, VERSION_PREFIX, command_for};
 use crate::server::{CREDENTIAL_ISSUE, OperatorCredential};
 use crate::turns::{TurnBinding, TurnCredentials};
 use crate::wire::{
     ActionAnswer, ActionBody, BedClearAnswer, BedClearBody, ContextAnswer, ErrorAnswer,
-    HistoryAnswer, ImageAnswer, ManifestAnswer, ManifestBody, PreflightAnswer, PrintsAnswer,
-    RecoveryAnswer, SpoolAnswer, SpoolCommandAnswer, SpoolsAnswer, StatusAnswer, TimelineAnswer,
-    claimed_actor, reason_of, recovery_of, spool_command_of,
+    HistoryAnswer, HoldRefusedAnswer, HoldSettingBody, ImageAnswer, ManifestAnswer, ManifestBody,
+    PreflightAnswer, PrintsAnswer, RecoveryAnswer, SpoolAnswer, SpoolCommandAnswer, SpoolsAnswer,
+    StatusAnswer, TimelineAnswer, claimed_actor, fan_report_of, reason_of, recovery_of,
+    spool_command_of,
 };
 
 /// What every handler is given: the supervisor, and the stores the reads
@@ -518,6 +519,8 @@ fn route_for(operation: &Operation) -> MethodRouter<ApiState> {
         ("preflight", Method::Get) => get(preflight),
         (crate::operations::RECOVERY_STATUS, Method::Get) => get(recover_status),
         (crate::operations::BED_CLEAR, Method::Post) => post(bed_clear),
+        (crate::operations::HOLD_SETTING, Method::Post) => post(hold_setting),
+        (crate::operations::REPORT_FANS, Method::Post) => post(report_fans),
         (crate::operations::RECHECK_CAMERA, Method::Post) => post(recheck_camera),
         (crate::operations::CHECK_CAMERA, Method::Get) => get(check_camera),
         (crate::operations::CHECK_HARNESS, Method::Get) => get(check_harness),
@@ -949,6 +952,112 @@ async fn bed_clear(
             },
         ),
         Err(error) => refusal(core_status(&error), error),
+    }
+}
+
+/// Keep one setting of a print for the operator, or release it. Nothing is
+/// sent to the printer.
+///
+/// The claimed actor is held to the caller before anything is read. The agent
+/// asking as itself is refused as the policy refuses an action it may not ask
+/// for, and so is a hold on a print that has ended, each recorded nowhere.
+///
+/// Carried out off the request's own thread, as a resume check is: what a fan
+/// stands at may be read off the print's index, which the first read builds.
+async fn hold_setting(
+    State(state): State<ApiState>,
+    Extension(caller): Extension<Caller>,
+    PrintPath(print_id): PrintPath,
+    body: Result<Json<Value>, JsonRejection>,
+) -> Response {
+    if let Some(refused) = scope_refused(&caller, print_id) {
+        return refused;
+    }
+    let body = match body {
+        Ok(Json(body)) => body,
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
+    };
+    let asked: HoldSettingBody = match printobserver_types::serde_json::from_value(body) {
+        Ok(asked) => asked,
+        Err(error) => {
+            return refusal(
+                StatusCode::BAD_REQUEST,
+                format!(
+                    "the body is not an `actor`, a `setting`, a `held` and a `reason`: {error}"
+                ),
+            );
+        }
+    };
+    if let Some(refused) = claim_refused(&caller, &asked.actor) {
+        return refused;
+    }
+    let reason = match reason_of(asked.reason.as_deref()) {
+        Ok(reason) => reason,
+        Err(rejected) => return refusal(StatusCode::BAD_REQUEST, rejected),
+    };
+    let supervisor = Arc::clone(&state.supervisor);
+    let change = if asked.held {
+        HoldChange::Keep
+    } else {
+        HoldChange::Release
+    };
+    let held = tokio::task::spawn_blocking(move || {
+        printobserver_core::block_on(supervisor.hold_setting(
+            print_id,
+            &asked.actor,
+            asked.setting,
+            change,
+            reason,
+        ))
+    })
+    .await;
+    match held {
+        Ok(Ok(HoldOutcome::Recorded(recorded))) => answer(StatusCode::OK, &recorded),
+        Ok(Ok(HoldOutcome::Refused(reason))) => answer(
+            StatusCode::CONFLICT,
+            &HoldRefusedAnswer {
+                setting: asked.setting,
+                decision: PolicyDecision::Rejected(reason),
+            },
+        ),
+        Ok(Err(error)) => refusal(core_status(&error), error),
+        Err(error) => refusal(StatusCode::INTERNAL_SERVER_ERROR, error),
+    }
+}
+
+/// Take what the chamber's fans were read to do, answering the newest reading
+/// now held. Kept in memory alone, and the operator's to give.
+async fn report_fans(
+    State(state): State<ApiState>,
+    Extension(caller): Extension<Caller>,
+    body: Result<Json<Value>, JsonRejection>,
+) -> Response {
+    let fields = match body {
+        Ok(Json(Value::Object(fields))) => fields,
+        Ok(Json(_)) => {
+            return refusal(
+                StatusCode::BAD_REQUEST,
+                "the body is not a document carrying an `actor`, a `read_at` and a fan's reading",
+            );
+        }
+        Err(rejected) => return refusal(rejected.status(), rejected.body_text()),
+    };
+    let actor = match claimed_actor(&fields) {
+        Ok(actor) => actor,
+        Err(rejected) => return refusal(StatusCode::BAD_REQUEST, rejected),
+    };
+    if let Some(refused) = claim_refused(&caller, &actor)
+        .or_else(|| operator_refused(&caller, &command_for(crate::operations::REPORT_FANS)))
+    {
+        return refused;
+    }
+    let report = match fan_report_of(fields) {
+        Ok(report) => report,
+        Err(rejected) => return refusal(StatusCode::BAD_REQUEST, rejected),
+    };
+    match state.supervisor.report_fans(report) {
+        Ok(newest) => answer(StatusCode::OK, &newest),
+        Err(why) => refusal(StatusCode::BAD_REQUEST, why),
     }
 }
 

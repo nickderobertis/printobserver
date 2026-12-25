@@ -39,7 +39,7 @@ pub fn both_renderings_carry_the_same_fields(world: &World) {
     for one in walk::walk(world) {
         let arguments = failures::succeeding(&one);
         both_ways(world, &arguments, &one.operation(), Answer::Success, None);
-        if one.operation().granted_as().is_some() || one.operation().recovery_kind().is_some() {
+        if can_be_refused(&one.operation()) {
             let refused = failures::rejected(world, &one);
             both_ways(
                 world,
@@ -53,6 +53,14 @@ pub fn both_renderings_carry_the_same_fields(world: &World) {
     materializing::both_renderings_of_a_path_that_names_no_file(world);
 }
 
+/// Whether this walk runs one operation's refusal: an action's, a spool
+/// command's, a recovery's, and that of a setting kept for a print that ended.
+fn can_be_refused(operation: &printobserver_server::Operation) -> bool {
+    operation.granted_as().is_some()
+        || operation.recovery_kind().is_some()
+        || operation.effect == Effect::Hold
+}
+
 /// Every pair of an operation and an answer this walk runs.
 ///
 /// Written out from what the walk below does rather than read off what the
@@ -63,7 +71,7 @@ fn paths_this_walk_runs() -> BTreeSet<(&'static str, Answer)> {
     let mut found = BTreeSet::new();
     for operation in OPERATIONS {
         found.insert((operation.name, Answer::Success));
-        if operation.granted_as().is_some() || operation.recovery_kind().is_some() {
+        if can_be_refused(&operation) {
             found.insert((operation.name, Answer::Rejected));
         }
     }

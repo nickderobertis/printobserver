@@ -31,7 +31,7 @@ A configuration file's `[client]` table does the same job, as `server` and
 `printobserver/client.toml` under their configuration home is read; the
 supervisor writes none.
 
-Five words in the examples stand for values that are yours rather than
+Six words in the examples stand for values that are yours rather than
 this document's, and three stand for values that differ on every run:
 
 - `PRINT_ID` — the print you are working on.
@@ -39,6 +39,7 @@ this document's, and three stand for values that differ on every run:
 - `EVENT_ID` — an event of it.
 - `FILE` — a file the printer has, as the printer names it.
 - `SPOOL_ID` — a spool the ledger holds; `spools` lists every one.
+- `READ_AT` — when you read the fans, in UTC, such as `2026-01-31T09:30:00Z`.
 - `ID` — an identifier the server minted while answering.
 - `TIMESTAMP` — an instant, in UTC.
 - `STATE_DIR` — the state directory the server was configured with.
@@ -157,6 +158,7 @@ context.bounds.allowed.flowrate.min: 0.9
 context.bounds.allowed.tool_target:0.max: 260.0
 context.bounds.allowed.tool_target:0.min: 0.0
 context.detector: available
+context.held_settings: []
 context.interventions: []
 context.latest_image.id: IMAGE_ID
 context.latest_image.sha256: 106326ff23f8c012db471960fb919d702d7de21f86dd3170d6760b975d2d4674
@@ -488,6 +490,42 @@ record.request.actor: operator
 record.request.requested_at: TIMESTAMP
 ```
 
+### hold_setting
+
+Keep one setting for the rest of the print, as the operator: the agent's
+request to change it is refused as `held_by_operator`, and yours is not. Nothing
+is sent to the printer. `--held false` releases it.
+
+```console
+$ printobserver hold-setting --print-id PRINT_ID --actor operator --setting chamber_fan --held true --reason "the fans are loud at night"
+held: true
+reason: the fans are loud at night
+setting: chamber_fan
+value.percent: 60.0
+$ printobserver hold-setting --print-id PRINT_ID --actor operator --setting chamber_fan --held false --reason "the agent may change them again"
+held: false
+reason: the agent may change them again
+setting: chamber_fan
+value.percent: 60.0
+```
+
+### report_fans
+
+Give printobserver what the chamber's fans were read to do on the printer,
+within 60 seconds of reading them: `OctoPrint` carries no reading of them. Name
+the fans you read, at least one, each with its power and its speed.
+
+```console
+$ printobserver report-fans --actor operator --read-at READ_AT --chamber-1-percent 0 --chamber-1-rpm 0 --chamber-2-percent 0 --chamber-2-rpm 0 --filtration-percent 53 --filtration-rpm 1787
+chamber_1_percent: 0.0
+chamber_1_rpm: 0.0
+chamber_2_percent: 0.0
+chamber_2_rpm: 0.0
+filtration_percent: 53.0
+filtration_rpm: 1787.0
+read_at: READ_AT
+```
+
 ### pause
 
 Pause the print. Valid only while the printer is printing.
@@ -731,7 +769,7 @@ frame.sha256: 4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 image_fallback.code: no_calibration
 image_fallback.message: no camera calibration is configured
 image_kind: whole_frame
-image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, because no camera calibration is configured
+image_note: the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on it, because no camera calibration is configured
 image_path: STATE_DIR/images/4f/4fb7391211aa906944b682445355b3475d85aba2de73df3cb2dca29a13957dc4
 job.completion.out_of_range: false
 job.completion.value: 0.42

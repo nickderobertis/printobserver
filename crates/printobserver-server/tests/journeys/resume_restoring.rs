@@ -2231,6 +2231,55 @@ async fn a_resume_the_detector_earned_is_sent_while_another_still_waits() {
     }
 }
 
+/// The operator keeps the speed while a putting back waits for the nozzle to
+/// heat before it: the hold is answered during the wait, with the speed about
+/// to be put back, and that speed is what the printer is then sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_speed_kept_while_the_nozzle_heats_is_kept_at_what_is_put_back() {
+    let bench = Bench::printing(Setup::petg()).await;
+    for (action, fields) in [
+        (
+            "set_feedrate_factor",
+            json!({ "factor": 0.8, "duration_s": 60 }),
+        ),
+        (
+            "set_tool_target_c",
+            json!({ "tool": 0, "target_c": 240.0, "duration_s": 60 }),
+        ),
+    ] {
+        let set = bench.operator(action, fields).await;
+        assert_eq!(decided(&set), "accepted", "{set}");
+    }
+    bench.octoprint.tools_read(240.0);
+    let (at, to) = places(&bench);
+    stopped(&bench, Route::Octoprint, at).await;
+    bench.clock.step(61);
+    bench.polled(6).await;
+    carried_on(&bench, Route::Printobserver, at).await;
+    let sent = bench.octoprint.heat_and_speed().len();
+    bench.at(to).await;
+    heat_and_speed_reach(&bench, sent + 1).await;
+
+    let kept = bench.hold("feedrate", true).await;
+    assert_eq!(kept["value"], json!({ "percent": 100.0 }), "{kept}");
+    assert!(bench.events("resume_restored").await.is_empty());
+
+    bench.octoprint.tools_read(FILE_C);
+    let restored = bench.until("resume_restored", 1).await;
+    assert!(
+        items(&restored[0]["payload"]["items"]).contains(&expected(
+            "speed",
+            percent(100.0),
+            "file"
+        )),
+        "{restored:?}"
+    );
+    assert_eq!(
+        bench.context().await["held_settings"][0]["value"],
+        json!({ "percent": 100.0 })
+    );
+}
+
 /// A change that runs out over a second stop, while the first resume's putting
 /// back still waits for the nozzle to heat, is left by that putting back as it
 /// ends and is ended by the second resume's, once.

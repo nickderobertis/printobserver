@@ -21,13 +21,16 @@ from typing import Any
 import pytest
 import record
 from cases import REPO, Case, Milestone, Moment, read_case
+from doubles import Heaters
 from mock_turn import ScriptedRun, Seen
 from outside import SESSION_PREFIX
-from replay import OutsidePoint
+from replay import PRINTER_POLL_S, OutsidePoint
 from repo_checks.checks_real_prints import pointer, printed_gcode
 from repo_checks.expect import contains, equal, truth
-from test_replay_wiring import PRINTER_LOOK, mock_replay
+from test_replay_wiring import PAUSE, PRINTER_LOOK, mock_replay
 
+#: The healthy print whose file lowers the nozzle as its first layer ends.
+BUBBLER = "bubbler-guard-and-pad-pla-healthy"
 #: The plain copy of each healthy case's G-code a crate's tests commit.
 PLAIN_GCODE = {
     "bubbler-guard-and-pad-pla-healthy": REPO
@@ -79,6 +82,8 @@ class Layer:
     start: int
     end: int
     types: tuple[str, ...]
+    #: Where the first of its moves to feed filament ends, or its end when none does.
+    laid_from: int
     z_mm: float | None = None
 
 
@@ -94,7 +99,7 @@ def layers_of(gcode: bytes) -> list[Layer]:
     for line in gcode.splitlines(keepends=True):
         text = line.split(b";", 1)[0].strip()
         if line.startswith(b";LAYER_CHANGE"):
-            found.append({"start": offset, "types": [], "z_mm": None})
+            found.append({"start": offset, "types": [], "laid": None, "z_mm": None})
         elif line.startswith(b";Z:") and found:
             found[-1]["z_mm"] = float(line[len(b";Z:") :])
         elif line.startswith(b";TYPE:"):
@@ -111,18 +116,22 @@ def layers_of(gcode: bytes) -> list[Layer]:
                 value = float(given.group(1))
                 extruded = value if relative else value - last_e
                 last_e = last_e if relative else value
+                if extruded > 0 and found[-1]["laid"] is None:
+                    found[-1]["laid"] = offset + len(line)
                 if extruded > 0 and kind.decode() not in found[-1]["types"]:
                     found[-1]["types"].append(kind.decode())
         offset += len(line)
+    ends = [*(layer["start"] for layer in found[1:]), len(gcode)]
     return [
         Layer(
             number=number,
             start=layer["start"],
-            end=found[number]["start"] if number < len(found) else len(gcode),
+            end=end,
             types=tuple(layer["types"]),
+            laid_from=layer["laid"] or end,
             z_mm=layer["z_mm"],
         )
-        for number, layer in enumerate(found, start=1)
+        for number, (layer, end) in enumerate(zip(found, ends, strict=True), start=1)
     ]
 
 
@@ -259,7 +268,9 @@ def test_each_watch_line_stands_in_its_milestones_layer_as_the_servers_index_rea
 
     Its position is where the job stands as the line is handed; the server's index,
     read through the real `context`, names the layer there, which is the milestone's
-    by a reading of the slice apart from that index. Its frame is the one
+    by a reading of the slice apart from that index. The first layer has
+    laid something by then: a supervisor handed a finished brim at a position before the brim's
+    first move rightly paused for a part the job could not have laid. Its frame is the one
     `frame_owed` holds it to, and that is the frame the supervisor's own look is
     answered: at the camera's own size, so the look shows a scaled copy, which is
     what the supervisor opens.
@@ -285,6 +296,10 @@ def test_each_watch_line_stands_in_its_milestones_layer_as_the_servers_index_rea
         truth(
             layer.start <= moment.file_position_bytes < layer.end,
             describing=f"{moment.id} at {moment.file_position_bytes} inside layer {layer}",
+        )
+        truth(
+            layer.number > 1 or moment.file_position_bytes >= layer.laid_from,
+            describing=f"{moment.id} at {moment.file_position_bytes} once {layer} has laid any",
         )
         slicer = json.loads(seen["ran"][0]["out"])["context"]["slicer"]
         equal(slicer["layer"], layer.number, describing=f"the index's layer at {moment.id}")
@@ -432,3 +447,37 @@ def test_the_watch_lines_fold_into_the_record_beside_the_prints_checks(scratch: 
     run_directory = scratch / "run"
     folded = record._test_record(run_directory / f"{written['test']}.json")
     equal(len(folded["decision_points"]), len(case.moments))
+
+
+def test_a_print_paused_on_its_first_layer_stands_there_until_the_person_resumes_it(
+    scratch: Path,
+) -> None:
+    """A pause no accepted answer asks for fails its own check, and never the replay.
+
+    The first check pauses while the file's first-layer nozzle target stands, and the
+    layer after sets a lower one. The person resumes before the job stands anywhere
+    further, so the server reads the nozzle the pause left and takes the resume, the
+    watch's line meets a print that is running, and what is judged is the pause.
+    """
+    case = read_case(
+        BUBBLER, replay=("carry-on-003-other", "outside-first-layer", "carry-on-005-support")
+    )
+    gcode = PLAIN_GCODE[BUBBLER].read_bytes()
+    heaters = Heaters.of(gcode).tool
+    paused_at, later = (case.moments[at].file_position_bytes for at in (0, 2))
+    truth(
+        Heaters.at(heaters, later) < Heaters.at(heaters, paused_at),
+        describing="the file to lower the nozzle between the pause and the next check",
+    )
+    # The turn goes on past one of the server's polls, which reads the pause's nozzle.
+    pausing: ScriptedRun = {
+        "commands": [PAUSE],
+        "disposition": "stop",
+        "stall_s": PRINTER_POLL_S + 1,
+    }
+    done = mock_replay(case, [pausing, LOOKS_AND_OPENS, QUIET], scratch, gcode)
+    first, second = done.replayed.points
+    contains(first.why_not or "", "pause", describing="why the pausing check fails")
+    equal(second.why_not, None)
+    equal([point.why_not for point in done.replayed.outside], [None])
+    contains(done.turns[2]["prompt"], '"resumed_by":"operator"')

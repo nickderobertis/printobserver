@@ -97,6 +97,11 @@ fn described(operation: &Operation) -> Value {
         "effect": match operation.effect {
             Effect::Read => "read".to_owned(),
             Effect::Write => "write".to_owned(),
+            // Carries a reason and an actor and is answered with its rejection,
+            // and names no action of the vocabulary.
+            Effect::Hold => "hold".to_owned(),
+            // Changes no record, so it carries no reason.
+            Effect::Report => "report".to_owned(),
             // A spool command is an action of the same vocabulary of kinds, and
             // is described as one: it carries a reason and an actor, and is
             // answered with its rejection.
@@ -151,6 +156,7 @@ fn answer_schemas() -> Vec<(String, Value)> {
         named::<printobserver_server::EventsAnswer>(),
         named::<printobserver_server::PrintEnded>(),
         named::<printobserver_server::HistoryAnswer>(),
+        named::<printobserver_server::HoldRefusedAnswer>(),
         named::<printobserver_server::ImageAnswer>(),
         named::<printobserver_server::ManifestAnswer>(),
         named::<printobserver_server::PrintsAnswer>(),
@@ -642,13 +648,15 @@ fn every_mutating_operation_is_described_as_answering_a_rejection() {
             })
             .collect();
         match operation.effect {
-            Effect::Mutating(_) | Effect::Command(_) | Effect::Recovery(_) => assert_eq!(
-                answers,
-                vec!["success".to_owned(), "rejected".to_owned()],
-                "`{}`",
-                operation.name
-            ),
-            Effect::Read | Effect::Write => {
+            Effect::Mutating(_) | Effect::Command(_) | Effect::Recovery(_) | Effect::Hold => {
+                assert_eq!(
+                    answers,
+                    vec!["success".to_owned(), "rejected".to_owned()],
+                    "`{}`",
+                    operation.name
+                );
+            }
+            Effect::Read | Effect::Write | Effect::Report => {
                 assert_eq!(answers, vec!["success".to_owned()], "`{}`", operation.name);
             }
         }

@@ -52,7 +52,7 @@ use printobserver_types::serde_json::Value;
 /// Written out here rather than read from the server, and then held against
 /// what the server declares — so a server that grew another read would fail
 /// this rather than quietly grow this program's surface.
-const BESIDE_THE_VOCABULARIES: [&str; 20] = [
+const BESIDE_THE_VOCABULARIES: [&str; 22] = [
     "prints",
     "status",
     "context",
@@ -68,6 +68,8 @@ const BESIDE_THE_VOCABULARIES: [&str; 20] = [
     "printer_history",
     "preflight",
     "bed_clear",
+    "hold_setting",
+    "report_fans",
     "recheck_camera",
     "check_camera",
     "check_harness",

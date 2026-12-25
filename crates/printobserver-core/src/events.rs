@@ -280,7 +280,7 @@ impl Supervisor {
         } = turn;
         let mut next = Some((arrival, earlier));
         while let Some((arrival, earlier)) = next {
-            let supervised = self.supervise(&print, &arrival, earlier).await;
+            let supervised = Box::pin(self.supervise(&print, &arrival, earlier)).await;
             if !matches!(supervised, Ok(Supervised::Ended)) {
                 self.resume_adjusted_detector_pause(print.id).await;
             }
@@ -1286,6 +1286,9 @@ impl Supervisor {
             .slicer_plan(print, job.as_ref(), &interventions)
             .await?;
         let printer_stop = self.printer_stop(print.id, printer.as_ref(), job.as_ref());
+        let held_settings = self
+            .held_settings(print, printer.as_ref(), slicer.as_ref())
+            .await?;
         let (chamber, heatbreak, heat_warnings) = self.chamber_facts(print.id);
         let last_resume = self.last_resume(print, job.as_ref());
         let bed = self.bed_facts(slicer.as_ref().and_then(|plan| plan.z_mm));
@@ -1306,6 +1309,8 @@ impl Supervisor {
             heat_warnings,
             last_resume,
             bed,
+            held_settings,
+            printer_fans: self.printer_fans(),
             camera_view: None,
         })
     }

@@ -182,8 +182,16 @@ impl Supervisor {
             PrintAction::ClosePrint { .. } => (Some(self.resolving().await), print_id),
             _ => (None, print_id),
         };
-        let requested_at = self.clock().now();
         let actor = action.actor().clone();
+        // An agent's adjustment holds the print's holds from its decision until
+        // its own timer is recorded, so a hold comes wholly before or after it.
+        let _holding = if actor.class() == ActorClass::Agent && adjustment(&action).is_some() {
+            Some(self.holding().acquire(print_id).await)
+        } else {
+            None
+        };
+        let kept = self.holds_of(print_id).await?;
+        let requested_at = self.clock().now();
         let print = self.stores().prints.print(print_id).await?;
         let bounds = self.bounds_for(print.as_ref(), print_id).await?;
         let held = self
@@ -209,6 +217,7 @@ impl Supervisor {
             bounds: &held,
             envelope: &self.config().envelope,
             since_last_agent_action,
+            held: &kept,
         });
         let preflight = self
             .check_accepted(&action, print.as_ref(), &mut decision)

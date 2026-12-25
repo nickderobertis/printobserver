@@ -11,6 +11,7 @@
 //! rather than telling its caller to ask again inside a range.
 
 use printobserver::failure::Exit;
+use printobserver_server::Effect;
 
 use crate::machine::Reports;
 use crate::traced::Ran;
@@ -162,7 +163,7 @@ pub fn every_command_owes_its_failures(world: &World) {
             no_credential.said()
         );
 
-        if one.operation().action_kind().is_some() {
+        if one.operation().action_kind().is_some() || one.operation().effect == Effect::Hold {
             the_policy_refuses_it(world, &one);
         }
         if one.operation().command_kind().is_some() {

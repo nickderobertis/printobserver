@@ -19,7 +19,8 @@
 //! buffer and the built index are inside. The facts a turn is handed are then
 //! rendered at the layer naming the most extrusion types, with every chamber
 //! and heatbreak field written and a chamber target warning standing, and the
-//! bed's three heights and the camera's verdict written at their longest, through
+//! bed's two heights and the camera's verdict written at their longest, a held
+//! setting and a reading of the chamber's fans, through
 //! the code that fills a turn's prompt (`printobserver_types::shown`, after
 //! `printobserver_core::context::turn_facts`), and the bytes the counted facts
 //! take there are converted to tokens at the ratio the `spike-check-costs`
@@ -45,10 +46,10 @@ use cpu_time::ThreadTime;
 use peak_alloc::PeakAlloc;
 use printobserver_core::context::turn_facts;
 use printobserver_core::{
-    BedFacts, CameraView, ChamberFacts, ChamberHeatCause, GcodeIndex, HeatbreakFacts, IndexBuilder,
-    PlanMismatch, PrintContext, Rise,
+    BedFacts, CameraView, ChamberFacts, ChamberHeatCause, GcodeIndex, HeatbreakFacts, HeldSetting,
+    HeldValue, IndexBuilder, PlanMismatch, PrintContext, Rise,
 };
-use printobserver_printer_api::{ChamberFanMode, GcodeSink as _};
+use printobserver_printer_api::{Adjustable, ChamberFanMode, GcodeSink as _};
 use printobserver_types::contract::Sample;
 use printobserver_types::serde_json::{self, Value, json};
 
@@ -93,8 +94,9 @@ const LONG_PLATE: [(&str, f64); 6] = [
 /// the flow factor and fan speed in force, the objects with their bed areas,
 /// the height risen since an earlier frame and the settings the plan says are
 /// wrong; every field of the chamber and of the heatbreak; the standing
-/// warnings' causes; the bed's reported height, the plan's height and how far
-/// below it the bed stands; and the camera's verdict.
+/// warnings' causes; the bed's reported height and how far below the plan's it
+/// stands; the camera's verdict; the settings the operator
+/// keeps; and the chamber fans' reading.
 const COUNTED_FACTS: [&str; 22] = [
     "slicer.layer",
     "slicer.z_mm",
@@ -103,7 +105,6 @@ const COUNTED_FACTS: [&str; 22] = [
     "slicer.minutes_left",
     "slicer.flow_factor",
     "slicer.fan_percent",
-    "slicer.object_count",
     "slicer.objects",
     "slicer.rise",
     "slicer.at_odds",
@@ -115,9 +116,10 @@ const COUNTED_FACTS: [&str; 22] = [
     "heatbreak.target_c",
     "heat_warnings",
     "bed.z_mm",
-    "bed.expected_z_mm",
     "bed.lowered_mm",
     "camera_view",
+    "held_settings",
+    "printer_fans",
 ];
 
 /// The facts counted whole: every field of each is counted, so its key and
@@ -313,21 +315,33 @@ fn workload_context(index: &GcodeIndex) -> (PrintContext, Option<usize>, usize, 
         target_c: Some(36.0),
     });
     context.heat_warnings = vec![ChamberHeatCause::TargetNotSent];
-    // The bed parked below the layer measured, every height written to the
+    // The bed parked below the layer measured, its height written to the
     // hundredth, and the longer of the camera's two verdicts.
-    let hundredths = (context
+    let layer_z_mm = context
         .slicer
         .as_ref()
         .and_then(|plan| plan.z_mm)
-        .expect("the layer measured has a height")
-        * 100.0)
-        .round()
-        + 1.0;
+        .expect("the layer measured has a height");
     context.bed = Some(BedFacts::at(
-        (hundredths + 4_999.0) / 100.0,
-        Some(hundredths / 100.0),
+        ((layer_z_mm * 100.0).round() + 4_999.0) / 100.0,
+        Some(layer_z_mm),
     ));
     context.camera_view = Some(CameraView::InPlace);
+    // The chamber's fans kept on automatic by the operator, and a fresh
+    // reading of all three with a fan given power that does not turn.
+    context.held_settings = vec![HeldSetting {
+        setting: Adjustable::ChamberFan,
+        value: Some(HeldValue::Automatic),
+    }];
+    context.printer_fans = Some(
+        serde_json::from_value(json!({
+            "read_at": "2026-10-08T20:48:30Z",
+            "chamber_1_percent": 41.0, "chamber_1_rpm": 0.0,
+            "chamber_2_percent": 41.0, "chamber_2_rpm": 912.0,
+            "filtration_percent": 53.0, "filtration_rpm": 1_787.0,
+        }))
+        .expect("a fan report"),
+    );
     (context, layer, most_types, objects)
 }
 

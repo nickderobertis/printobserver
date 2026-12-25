@@ -89,10 +89,20 @@ The rules the real-print suite is held to, and why.
   printobserver has OctoPrint send shows as `Send: <line>`, as OctoPrint's terminal
   shows one, because the server takes a chamber action as done only once it sees that;
   and a nozzle target the printer was sent holds until the G-code sets another.
+- **A scenario's `fan_report` and `operator_holds` go through the real program,** as
+  the operator, while the turn before holds the print. A reading is taken at the
+  replay's own time, so it expires as the replay moves to the next event, and the
+  replay goes on only once the server's context states exactly the scenario's reading,
+  or none where it names none. A hold stands for the rest of the replay. Neither is
+  allowed on a first entry, where no turn holds the print yet.
 - **A check's `one_correction` is exactly one change to the machine,** of the kinds and
   ranges it names: a correction order is proven one step a check, never two at once.
 - **A person's resume before a check goes through the real program,** as the
   operator, while the turn before holds the print.
+- **A paused job stands where the pause caught it,** and an unnamed resume is made
+  there, before the job passes its first layer, a watch line or the next check. Moved
+  on first, it read another layer's nozzle target and the server refused the resume as
+  `nozzle_not_ready`, which hid the pause that had to be judged.
 - **A case's position and time are data,** in `case.json`; `checks_real_prints` and
   `tests/skilltest-wiring` hold them. `just skilltest-record` folds a run into
   `results/latest.json`.

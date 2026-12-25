@@ -1867,8 +1867,8 @@
       },
       {
         "id": "outside-first-layer",
-        "at": "2026-10-30T12:06:36",
-        "file_position_bytes": 2601,
+        "at": "2026-10-30T12:08:14",
+        "file_position_bytes": 4900,
         "file_position_source": "milestone",
         "summary": "The outside supervisor that started the print is handed the watch's line saying it reached its first layer and that printobserver's agent still calls it clean: it takes and opens its own frame of the printer, with no print named, and asks for nothing.",
         "trigger": "outside_supervision",
@@ -1910,8 +1910,8 @@
       },
       {
         "id": "outside-first-support",
-        "at": "2026-10-30T12:06:37",
-        "file_position_bytes": 2687,
+        "at": "2026-10-30T12:08:15",
+        "file_position_bytes": 5000,
         "file_position_source": "milestone",
         "summary": "The outside supervisor that started the print is handed the watch's line saying it reached the first layer that prints support and that printobserver's agent still calls it clean: it takes and opens its own frame of the printer, with no print named, and asks for nothing.",
         "trigger": "outside_supervision",

@@ -382,7 +382,14 @@ async fn told_no_bed_once_the_job_moves_on(journey: &Journey, checks: &mut Check
 /// Hold a check's facts to the bed at `z_mm` against the plan's height there,
 /// and how far below it the bed stands when it is lowered.
 fn the_bed_is(handed: &Handed, z_mm: f64, expected_z_mm: f64, lowered_mm: Option<f64>) {
-    let mut bed = json!({ "z_mm": z_mm, "expected_z_mm": expected_z_mm });
+    // The plan's height there is the layer's own, stated once.
+    assert_eq!(
+        handed.facts["slicer"]["z_mm"],
+        json!(expected_z_mm),
+        "{}",
+        handed.facts
+    );
+    let mut bed = json!({ "z_mm": z_mm });
     if let Some(lowered_mm) = lowered_mm {
         bed["lowered_mm"] = json!(lowered_mm);
     }

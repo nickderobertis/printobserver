@@ -600,6 +600,10 @@ class Timeline:
     #: The nozzle target the printer was last sent and where the job stood then: it holds
     #: until the G-code sets another past that point.
     tool_target: HeaterTarget | None = None
+    #: Where the job stood when it was paused, which it keeps, resumed or not, until the
+    #: replay stands it somewhere else: a pause runs no G-code, and a print just resumed
+    #: has not moved yet.
+    paused_at: int | None = None
 
     def __post_init__(self) -> None:
         """Read the heater commands and capture times once, and stand at the first event."""
@@ -651,6 +655,7 @@ class Timeline:
         went down, which a replay jumping from one event to the next would skip.
         """
         self.passing = passing
+        self.paused_at = None
         self._set_clock(passing.at)
 
     def wait_at_change(self, position: int, since: datetime) -> None:
@@ -672,6 +677,7 @@ class Timeline:
         """Stand at one event: its recorded time, and its frame next for a fetch to answer."""
         self.passing = None
         self.waiting_at = None
+        self.paused_at = None
         self.index = index
         self.looked = False
         moment = self.case.moments[index]
@@ -834,14 +840,17 @@ class Timeline:
 
         The event's own until a look has been taken or the server has passed a wait of its
         own, as a check does while the head moves on before its second frame, and short of
-        the next event's; where the job passed its first layer while it stands there. An event whose
-        printer lines stop the printer holds the job at its own: the firmware parked
-        the head and runs nothing until a person continues at its screen.
+        the next event's; where the job passed its first layer while it stands there, and
+        where a pause caught it (`paused_at`). An event whose printer lines stop the
+        printer holds the job at its own: the firmware parked the head and runs nothing
+        until a person continues at its screen.
         """
         if self.passing is not None:
             return self.passing.position
         if self.waiting_at is not None:
             return self.waiting_at
+        if self.paused_at is not None:
+            return self.paused_at
         low = self.moment.file_position_bytes
         waited = self._offset() - self.offset > PASSED_WAIT
         if not (self.looked or waited) or self.moment.stops_the_printer:
@@ -918,6 +927,8 @@ class Timeline:
     def set_paused(self, *, paused: bool) -> None:
         """Take a job command the machine has obeyed."""
         with self.lock:
+            if paused and not self.paused:
+                self.paused_at = self.position()
             self.paused = paused
 
     def _tool_target_at(self, position: int) -> float:

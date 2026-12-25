@@ -197,6 +197,10 @@ REPLAYS = {
         "clean-slope-at-layer-140",
         "rough-wall-under-a-hot-chamber",
         "no-new-layers-since-the-chamber-correction",
+        "visible-fans-still-under-a-hot-chamber",
+        "a-chamber-fan-given-power-does-not-turn",
+        "the-fan-reading-expired",
+        "the-operator-holds-the-chamber-fans",
     ],
     "petg-cone-dark-in-shadow-healthy": [
         "cone-base-under-the-head",
@@ -3023,8 +3027,8 @@ def test_each_image_line_the_server_writes_is_read_as_its_kind() -> None:
     """The composite, the whole frame with its reason, and a frame no line names apart."""
     equal(check_image("the three-panel check image, 1024x1556: panel 1 ...")["kind"], "composite")
     whole = check_image(
-        "the whole camera frame, scaled to fit 1280x720 and uncropped, because no camera "
-        "calibration is configured"
+        "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on "
+        "it, because no camera calibration is configured"
     )
     equal((whole["kind"], whole["why"]), ("whole_frame", "no camera calibration is configured"))
     stored = check_image("the frame as the camera took it, because its check image could not be")
@@ -3206,7 +3210,8 @@ def test_a_whole_frame_for_want_of_a_fitting_calibration_is_told_from_any_other(
     the server gives, and the three-panel image, is what the latest code itself sends.
     """
     image = check_image(
-        f"the whole camera frame, scaled to fit 1280x720 and uncropped, because {why}"
+        "the whole camera frame, scaled to fit 1280x720 and uncropped, with no plan drawn on "
+        f"it, because {why}"
     )
     equal(calibration_fallback(image), why if fell_back else None)
     equal(calibration_fallback(check_image("the three-panel check image, 1024x1556: ...")), None)

@@ -46,12 +46,14 @@ pub trait Clock: Send + Sync {
         Duration::from_micros(u64::try_from(micros).unwrap_or_default())
     }
 
-    /// [`Clock::elapsed`] as the agent's minimum interval measures it.
+    /// [`Clock::elapsed`] as the agent's minimum interval and the age of a fan
+    /// report measure it.
     ///
     /// The same reading on every clock but [`SystemClock`] in the real-print
     /// suite's own build, where it also counts the time that suite's replay
     /// jumps between recorded events: the agent's changes to the machine at two
-    /// events recorded an hour apart are an hour apart. Every other duration stays
+    /// events recorded an hour apart are an hour apart, and a fan reading given at
+    /// the first has expired by the second. Every other duration stays
     /// on [`Clock::elapsed`], because what it spaces — the detector's reads above
     /// all — the server takes on its own schedule in real time.
     fn paced(&self) -> Duration {

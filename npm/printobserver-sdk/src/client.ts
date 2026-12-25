@@ -16,6 +16,7 @@
 import type {
   ActionAnswer,
   Actor,
+  HoldRefusedAnswer,
   Range,
   RecoveryAnswer,
   RecoveryRejection,
@@ -173,7 +174,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 /**
  * The answer type a refused document declares itself as by its members: an
  * action's answer carries its record, a recovery's names its action beside its
- * decision, and a spool command's carries its decision at the top.
+ * decision, that of keeping a setting names the setting beside it, and a spool
+ * command's carries its decision at the top.
  */
 function answerType(document: unknown): string {
   if (isObject(document) && "record" in document) {
@@ -181,6 +183,9 @@ function answerType(document: unknown): string {
   }
   if (isObject(document) && "action" in document) {
     return "RecoveryAnswer";
+  }
+  if (isObject(document) && "setting" in document) {
+    return "HoldRefusedAnswer";
   }
   return "SpoolCommandAnswer";
 }
@@ -226,7 +231,7 @@ function rejection(status: number, said: string): Error {
     bounds.requested,
     bounds.allowed,
     // Held above to the answer type it declares itself as.
-    answer as unknown as ActionAnswer | SpoolCommandAnswer | RecoveryAnswer,
+    answer as unknown as ActionAnswer | SpoolCommandAnswer | RecoveryAnswer | HoldRefusedAnswer,
   );
 }
 
@@ -241,7 +246,12 @@ function rejection(status: number, said: string): Error {
 function machineRefusal(status: number, said: string): Error {
   const answered: unknown = document<unknown>(status, said);
   const declared = answerType(answered);
-  if (declared === "SpoolCommandAnswer" || !isObject(answered) || !conforms(answered, declared)) {
+  if (
+    declared === "SpoolCommandAnswer" ||
+    declared === "HoldRefusedAnswer" ||
+    !isObject(answered) ||
+    !conforms(answered, declared)
+  ) {
     return new Unreadable(
       status,
       "the supervisor answered a refusal carrying neither a record nor words",

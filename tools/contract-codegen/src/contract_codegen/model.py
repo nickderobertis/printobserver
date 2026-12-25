@@ -229,7 +229,7 @@ class Operation:
     name: str
     method: str
     path: str
-    #: `read`, `write`, or the action of the vocabulary it asks for.
+    #: `read`, `write`, `hold`, `report`, or the action of the vocabulary it asks for.
     effect: str
     #: The shape a successful answer carries.
     answer: str
@@ -242,7 +242,7 @@ class Operation:
     @property
     def mutating(self) -> bool:
         """Whether this operation changes something, so it carries a reason."""
-        return self.effect != "read"
+        return self.effect not in ("read", "report")
 
     @property
     def rejectable(self) -> bool:
