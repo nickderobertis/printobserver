@@ -39,6 +39,7 @@ import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import NewType, cast
 
 from onebudgetspec_sdk import OnebudgetspecError, check, report
@@ -698,12 +699,22 @@ def measure_job_count(environ: Mapping[str, str] | None = None) -> int:
     return 0
 
 
-def check_budgets(repo: Repo, environ: Mapping[str, str] | None = None) -> int:
-    """The `budgets` job's step: both lines checked, enforced on a pull request alone."""
+def check_budgets(
+    repo: Repo, environ: Mapping[str, str] | None = None, save_results: Path | None = None
+) -> int:
+    """The `budgets` job's step: both lines checked, enforced on a pull request alone.
+
+    The check's report is saved to `save_results` whatever the verdict, where one is named.
+    """
     environment = os.environ if environ is None else environ
     enforced = environment.get("GITHUB_EVENT_NAME", "") == PULL_REQUEST
     try:
-        results = check(paths=[BUDGETS], ids=[CHECK_TIME, JOB_COUNT], cwd=repo.root).results
+        results = check(
+            paths=[BUDGETS],
+            ids=[CHECK_TIME, JOB_COUNT],
+            cwd=repo.root,
+            save_results=save_results,
+        ).results
     except OnebudgetspecError as error:
         print(f"ci-budgets: refused: {error}", file=sys.stderr)
         return REFUSED

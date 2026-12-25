@@ -18,6 +18,9 @@ __pycache__/
 # The Python coverage data a CI job keeps for the `budgets` job's combined report.
 /coverage-data/
 
+# The report each budget check saves, for its CI job to upload.
+/budget-reports/
+
 # Node / Nx
 node_modules/
 .nx/

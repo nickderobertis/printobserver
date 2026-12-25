@@ -7,8 +7,15 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { condition, loadWorkflows, plan, Unresolved } from "../lib/graph.mjs";
+import { parse } from "yaml";
+import { condition, loadWorkflows, plan, template, Unresolved } from "../lib/graph.mjs";
 import { isObject } from "../lib/util.mjs";
+import {
+  collectingFindings,
+  collector,
+  committedTree,
+  resultFindings,
+} from "./support/budget-results.mjs";
 import { fixture, ROOT } from "./support/histories.mjs";
 import { dispatchRunner, pullRequestPayload, runsFor, WORKFLOWS } from "./support/lifecycle.mjs";
 
@@ -210,18 +217,23 @@ function shapeFindings(graph) {
 }
 
 /**
- * The shape findings over the committed workflows with one passage of `ci.yml` replaced.
+ * The committed workflows with one passage of `ci.yml` replaced.
  *
  * @param {string} old
  * @param {string} replacement
  */
-function brokenShape(old, replacement) {
+function edited(old, replacement) {
   const text = readFileSync(join(WORKFLOWS, "ci.yml"), "utf8");
   assert.ok(text.includes(old), `the committed ci.yml carries ${JSON.stringify(old)}`);
   const directory = mkdtempSync(join(tmpdir(), "graph-"));
   cpSync(WORKFLOWS, directory, { recursive: true });
   writeFileSync(join(directory, "ci.yml"), text.replace(old, replacement));
-  return shapeFindings(loadWorkflows(directory)).join("\n");
+  return loadWorkflows(directory);
+}
+
+/** The shape findings over `edited`'s workflows. */
+function brokenShape(old, replacement) {
+  return shapeFindings(edited(old, replacement)).join("\n");
 }
 
 describe("the jobs each event starts", () => {
@@ -305,6 +317,12 @@ describe("a graph off the eight-job shape is refused", () => {
       `    name: test (${expression("matrix.platform.id")})\n    needs: [lint]\n`,
       "ci.yml:test needs lint: only `budgets` waits on a job",
     ],
+    [
+      "a measuring job `budgets` does not wait on",
+      "needs: [lint, test, test-macos, skilltest]",
+      "needs: [lint, test, skilltest]",
+      "ci.yml:budgets does not need every other job",
+    ],
   ];
   for (const [name, old, replacement, naming] of cases) {
     test(name, () => {
@@ -312,6 +330,195 @@ describe("a graph off the eight-job shape is refused", () => {
       assert.ok(found.includes(naming), `expected a finding naming ${naming}; got:\n${found}`);
     });
   }
+});
+
+describe("where each budget's history comes from", () => {
+  const tree = committedTree(PLATFORMS);
+  const INDEX = "crates/printobserver-core/tests/index_budget/budgets.yaml";
+  const RESULTS = expression(
+    "matrix.platform.id == 'linux-x86_64' && 'budget-check-results-test' || format('budget-check-other-{0}', matrix.platform.id)",
+  );
+
+  test("the list, the budgets files, the workflows, the recipes and the Nx targets agree", () => {
+    assert.deepEqual(resultFindings(tree), []);
+  });
+
+  /** @type {[string, (planted: typeof tree) => void, string][]} */
+  const planted = [
+    [
+      "a budgets file the list has no entry for",
+      ({ budgets }) => budgets.set("tools/new/budgets.yaml", ["new-budget"]),
+      "tools/new/budgets.yaml is a budgets file the list has no entry for",
+    ],
+    [
+      "a budget the list does not name",
+      ({ budgets }) => budgets.get(INDEX).push("new-budget"),
+      `${INDEX}: new-budget is in 0 checks of the list, not one`,
+    ],
+    [
+      "a budget with no system",
+      ({ listed }) => delete listed[INDEX][0].system,
+      "names undefined as its system, not one platform",
+    ],
+    [
+      "a budget with two systems",
+      ({ listed }) => {
+        listed[INDEX][0].system = ["linux-x86_64", "macos-aarch64"];
+      },
+      'names ["linux-x86_64","macos-aarch64"] as its system, not one platform',
+    ],
+    [
+      "an unmeasured budget with no reason",
+      ({ listed }) => {
+        listed[INDEX] = [{ budgets: listed[INDEX][0].budgets, not_measured: "" }];
+      },
+      "is not measured, which takes a reason and nothing beside it",
+    ],
+    [
+      "an Nx target that no longer saves its report",
+      ({ projects }) => delete projects.skilltest.targets.budgets.options.args,
+      "its command does not save budget-reports/skilltest.json",
+    ],
+    [
+      "a recipe that no longer saves its report",
+      ({ recipes }) =>
+        recipes.set("ci-budgets", recipes.get("ci-budgets").replace(/ --save-results \S+/, "")),
+      "its command does not save budget-reports/ci-run.json",
+    ],
+    [
+      "a cached Nx target whose outputs leave its report out",
+      ({ projects }) =>
+        Object.assign(projects.skilltest.targets.budgets, {
+          cache: true,
+          outputs: ["{projectRoot}/telemetry"],
+        }),
+      "Nx caches skilltest:budgets, whose outputs do not name budget-reports/skilltest.json",
+    ],
+    [
+      "an Nx target checking budgets that the list does not name",
+      ({ projects }) => {
+        projects["camera-calibration"].targets.extra = {
+          options: { command: "bunx onebudgetspec check tools/new/budgets.yaml" },
+        };
+      },
+      "camera-calibration:extra checks budgets, and no check of the list names it",
+    ],
+  ];
+  for (const [name, plant, naming] of planted) {
+    test(`${name} is refused`, () => {
+      const { workflows: graph, ...rest } = tree;
+      const copy = { ...structuredClone(rest), workflows: graph };
+      plant(copy);
+      const found = resultFindings(copy).join("\n");
+      assert.ok(found.includes(naming), `expected a finding naming ${naming}; got:\n${found}`);
+    });
+  }
+
+  /** One upload step, as `ci.yml` writes it. */
+  const upload = (name, always = "if: always()\n        ") =>
+    `      - ${always}uses: actions/upload-artifact@v4\n        with:\n          name: ${name}\n          path: budget-reports/\n`;
+  const collecting = "        uses: nickderobertis/onebudgetspec-github-action@v1\n";
+  const unfailing = "        continue-on-error: true\n        timeout-minutes: 3\n";
+
+  /** @type {[string, string, string, string][]} */
+  const brokenWorkflows = [
+    [
+      "a missing upload",
+      upload("budget-check-results-lint"),
+      upload("unrelated"),
+      "ci.yml:lint does not upload budget-reports/ once, after its last budget check",
+    ],
+    [
+      "an upload skipped after a failure",
+      upload("budget-check-results-lint"),
+      upload("budget-check-results-lint", ""),
+      "ci.yml:lint skips its report upload after a failure",
+    ],
+    [
+      "a report another system uploaded, under the name the history reads",
+      "name: budget-check-other-macos-aarch64",
+      "name: budget-check-results-macos",
+      "the history reads budget-check-results-test from test on linux-x86_64 and budget-check-results-macos from test-macos on macos-aarch64",
+    ],
+    [
+      "every leg's report under the name the history reads",
+      `name: ${RESULTS}`,
+      "name: budget-check-results-test",
+      "and budget-check-results-test from test on windows-aarch64",
+    ],
+    [
+      "an upload the collecting step does not read",
+      "saved-results-artifacts: budget-check-results-*",
+      "saved-results-artifacts: budget-check-results-lint",
+      "the history reads nothing, not budget-check-results-test from test on linux-x86_64",
+    ],
+    [
+      "a collecting step that can fail the job",
+      unfailing,
+      unfailing.replace("true", "false"),
+      "ci.yml:budgets can fail on nickderobertis/onebudgetspec-github-action@v1",
+    ],
+    [
+      "a collecting step skipped after a failure",
+      `      - if: always()\n${unfailing}`,
+      `      - if: success()\n${unfailing}`,
+      "does not run nickderobertis/onebudgetspec-github-action@v1 on a pull_request whatever came before",
+    ],
+    [
+      "a collecting step that runs the budgets itself",
+      "collect-only: true",
+      "collect-only: false",
+      "ci.yml:budgets' collecting step would run the budgets itself",
+    ],
+    [
+      "a collecting step off the action's moving tag",
+      collecting,
+      collecting.replace("@v1", "@v1.0.0"),
+      "ci.yml:budgets does not end with its report upload and then the collecting step",
+    ],
+    [
+      "a step after the collecting one",
+      "          saved-results-artifacts: budget-check-results-*\n",
+      "          saved-results-artifacts: budget-check-results-*\n      - run: just coverage-combine coverage-data\n",
+      "ci.yml:budgets does not end with its report upload and then the collecting step",
+    ],
+  ];
+  for (const [name, old, replacement, naming] of brokenWorkflows) {
+    test(`${name} is refused`, () => {
+      const found = resultFindings({ ...tree, workflows: edited(old, replacement) }).join("\n");
+      assert.ok(found.includes(naming), `expected a finding naming ${naming}; got:\n${found}`);
+    });
+  }
+
+  test("`budgets` collects whichever measuring job failed or was skipped, and on a push to main", () => {
+    const payload = pullRequestPayload("opened", "ordinary", "same-repository", COMMITS);
+    const event = { name: "pull_request", action: "opened", payload };
+    const runs = [
+      pullRequest(workflows, "release").find(({ file }) => file === "ci.yml").run,
+      pushToMain(workflows).find(({ file }) => file === "ci.yml").run,
+      ...["lint", "test", "test-macos", "skilltest"].map((failed) =>
+        plan(workflows, "ci.yml", { event, results: { [failed]: "failure" } }),
+      ),
+    ];
+    assert.deepEqual(runs[0].skipped, ["test-macos"]);
+    for (const run of runs) {
+      assert.ok(run.jobs.some(({ job }) => job === "budgets"));
+    }
+    assert.ok(collector(workflows).step);
+    assert.deepEqual(collectingFindings(workflows), []);
+  });
+
+  test("two pushes to one pull request share a concurrency group, and two to main do not", () => {
+    const { group } = parse(readFileSync(join(WORKFLOWS, "ci.yml"), "utf8")).concurrency;
+    const of = (event_name, sha, event, ref) =>
+      template(group, { github: { workflow: "ci", event_name, sha, event, ref } }, "ci.yml");
+    const pushed = (sha, number) =>
+      of("pull_request", sha, { pull_request: { number } }, `refs/pull/${number}/merge`);
+    const landed = (sha) => of("push", sha, {}, "refs/heads/main");
+    assert.equal(pushed(COMMITS.base, 7), pushed(COMMITS.head, 7));
+    assert.notEqual(pushed(COMMITS.base, 7), pushed(COMMITS.base, 8));
+    assert.notEqual(landed(COMMITS.base), landed(COMMITS.head));
+  });
 });
 
 describe("the macOS job", () => {

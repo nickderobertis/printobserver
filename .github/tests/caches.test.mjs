@@ -66,6 +66,7 @@ const CACHELESS = new Set([
   "actions/upload-artifact",
   "extractions/setup-just",
   "nickderobertis/notignored",
+  "nickderobertis/onebudgetspec-github-action",
   "nrwl/nx-set-shas",
   "taiki-e/install-action",
 ]);
