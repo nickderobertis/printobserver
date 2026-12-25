@@ -18,14 +18,16 @@ const REASON: &str = "a turn adjusting between two context reads";
 
 /// The context answer's own fields: the print once, as it is now, and the
 /// events. Nothing beside them is a field the agent decides anything by.
-const CONTEXT_FIELDS: [&str; 10] = [
+const CONTEXT_FIELDS: [&str; 12] = [
     "bounds",
     "detector",
+    "held_settings",
     "interventions",
     "latest_image",
     "newest_event",
     "print",
     "printer",
+    "printer_fans",
     "recent_events",
     "slicer",
     "job_error",

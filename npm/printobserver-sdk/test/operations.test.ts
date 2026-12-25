@@ -27,11 +27,13 @@ import { EVENT_KINDS, payloadOf } from "../src/contract.ts";
 import type {
   AcknowledgementDisposition,
   Actor,
+  Adjustable,
   EventId,
   FileName,
   JobManifest,
   PrintOutcome,
   SheetId,
+  Timestamp,
 } from "../src/contract.ts";
 import { NoReason, Rejected } from "../src/surface.ts";
 import { Host } from "./host.ts";
@@ -75,7 +77,7 @@ test("status sends what it declares and answers what the server sent", async () 
 
 test("context sends what it declares and answers what the server sent", async () => {
   const answer = JSON.parse(
-    '{"context": {"bed": {"expected_z_mm": 1.5, "lowered_mm": 1.5, "z_mm": 1.5}, "bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "camera_view": "in_place", "chamber": {"actual_c": 1.5, "fan": {"mode": "automatic"}, "target_c": 1.5, "target_sent": true}, "detector": "scoring_nothing_flagged", "heat_warnings": ["target_not_sent"], "heatbreak": {"actual_c": 1.5, "target_c": 1.5}, "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "last_resume": {"ago_s": 7, "file_position_advanced": true, "resumed_by": "operator", "resumed_over": {"event_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+    '{"context": {"bed": {"expected_z_mm": 1.5, "lowered_mm": 1.5, "z_mm": 1.5}, "bounds": {"allowed": {"feedrate": {"max": 1.5, "min": 1.5}}}, "camera_view": "in_place", "chamber": {"actual_c": 1.5, "fan": {"mode": "automatic"}, "target_c": 1.5, "target_sent": true}, "detector": "scoring_nothing_flagged", "heat_warnings": ["target_not_sent"], "heatbreak": {"actual_c": 1.5, "target_c": 1.5}, "held_settings": [{"setting": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "value": "automatic"}], "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"source": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "last_resume": {"ago_s": 7, "file_position_advanced": true, "resumed_by": "operator", "resumed_over": {"event_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_fans": {"chamber_1_percent": 1.5, "chamber_1_rpm": 1.5, "chamber_2_percent": 1.5, "chamber_2_rpm": 1.5, "filtration_percent": 1.5, "filtration_rpm": 1.5, "read_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "printer_stop": {"cause": "extruder_stall", "held_by": "printer_screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_to_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "layer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
   );
   await using host = Host.answering(200, answer);
   const client = new Client({ server: host.address, actor: ACTOR });
@@ -2445,6 +2447,126 @@ test("bed_clear makes no request when the reason is empty", async () => {
     expect(refused).toBeInstanceOf(NoReason);
     expect(host.requests()).toBe(0);
   }
+});
+
+test("hold_setting sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"held": true, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "setting": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "value": "automatic"}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.holdSetting(
+    "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+    JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as Adjustable,
+    true,
+    "a generated walk is asking",
+  );
+
+  const received = host.received();
+  expect(received.method).toBe("POST");
+  expect(received.target).toBe("/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/hold_setting");
+  expect(JSON.parse(received.body)).toEqual(
+    JSON.parse(
+      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "held": true, "reason": "a generated walk is asking", "setting": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+    ),
+  );
+  expect(answered).toEqual(answer);
+});
+
+test("hold_setting surfaces the policy's own refusal", async () => {
+  const refusal = JSON.parse(
+    '{"decision": {"rejected": {"actor_may_not_request": {"action": "hold_setting", "actor_class": "agent"}}}, "setting": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+  );
+  await using host = Host.answering(409, refusal);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  let refused: unknown;
+  try {
+    await client.holdSetting(
+      "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+      JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as Adjustable,
+      true,
+      "a generated walk is asking",
+    );
+  } catch (raised) {
+    refused = raised;
+  }
+
+  expect(refused).toBeInstanceOf(Rejected);
+  if (!(refused instanceof Rejected)) {
+    throw new Error("`hold_setting`: the refusal did not arrive as a rejection");
+  }
+  const rejection = refused;
+  expect(rejection.requested).toBeUndefined();
+  expect(rejection.allowed).toBeUndefined();
+  expect(rejection.reason).toHaveProperty("actor_may_not_request");
+  expect(rejection.answer).toEqual(refusal);
+});
+
+test("hold_setting makes no request when the reason is empty", async () => {
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.holdSetting(
+        "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+        JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as Adjustable,
+        true,
+        "",
+      );
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+  {
+    await using host = Host.answering(200, {});
+    const client = new Client({ server: host.address, actor: ACTOR });
+    let refused: unknown;
+    try {
+      await client.holdSetting(
+        "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+        JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as Adjustable,
+        true,
+        "   ",
+      );
+    } catch (raised) {
+      refused = raised;
+    }
+    expect(refused).toBeInstanceOf(NoReason);
+    expect(host.requests()).toBe(0);
+  }
+});
+
+test("report_fans sends what it declares and answers what the server sent", async () => {
+  const answer = JSON.parse(
+    '{"chamber_1_percent": 1.5, "chamber_1_rpm": 1.5, "chamber_2_percent": 1.5, "chamber_2_rpm": 1.5, "filtration_percent": 1.5, "filtration_rpm": 1.5, "read_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+  );
+  await using host = Host.answering(200, answer);
+  const client = new Client({ server: host.address, actor: ACTOR });
+
+  const answered = await client.reportFans(
+    JSON.parse('"0198f0a1-2b3c-7d4e-8f90-123456789abc"') as Timestamp,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+  );
+
+  const received = host.received();
+  expect(received.method).toBe("POST");
+  expect(received.target).toBe("/v1/printer/fans");
+  expect(JSON.parse(received.body)).toEqual(
+    JSON.parse(
+      '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "chamber_1_percent": 1.5, "chamber_1_rpm": 1.5, "chamber_2_percent": 1.5, "chamber_2_rpm": 1.5, "filtration_percent": 1.5, "filtration_rpm": 1.5, "read_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}',
+    ),
+  );
+  expect(answered).toEqual(answer);
 });
 
 test("recheck_camera sends what it declares and answers what the server sent", async () => {

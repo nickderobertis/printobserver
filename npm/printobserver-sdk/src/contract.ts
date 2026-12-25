@@ -109,6 +109,8 @@ export const OPERATION_NAMES = [
   "recover_home_xy",
   "recover_home_z",
   "bed_clear",
+  "hold_setting",
+  "report_fans",
   "recheck_camera",
   "check_camera",
   "check_harness",
@@ -195,6 +197,7 @@ export type ActionKind =
   | "set_chamber_fan"
   | "acknowledge_failure"
   | "close_print"
+  | "hold_setting"
   | "register_spool"
   | "load_spool"
   | "unload_spool"
@@ -367,6 +370,12 @@ export interface AgentContext {
    * none.
    */
   heatbreak?: HeatbreakFacts | null;
+  /**
+   * The settings the operator keeps for this print, which the agent may not
+   * change, each with what it stands at as far as printobserver knows. A
+   * change made on the printer's own screen may not be seen.
+   */
+  held_settings?: Array<HeldSetting>;
   /** The interventions still active. */
   interventions: Array<Intervention>;
   /** The error the job stopped on, when it stopped on one. */
@@ -391,6 +400,11 @@ export interface AgentContext {
   print: AgentPrint;
   /** The printer's heaters now, when they could be read. */
   printer?: AgentPrinter | null;
+  /**
+   * The chamber's fans as they were last reported, while that report is
+   * under 60 seconds old; absent otherwise, when how they run is not known.
+   */
+  printer_fans?: PrinterFans | null;
   /**
    * The stop the printer made by itself and waits at now, for a person at
    * its screen: while it waits, nothing pauses or adjusts the print, and
@@ -1509,10 +1523,40 @@ export interface HeaterSnapshot {
   target_c?: Reported | null;
 }
 
+/**
+ * One setting the operator keeps for a print, as the print's context states
+ * it.
+ */
+export interface HeldSetting {
+  /** The setting. */
+  setting: Adjustable;
+  /**
+   * What it stands at now, as far as printobserver knows; absent when it
+   * does not know. A change made on the printer's own screen may not be
+   * seen.
+   */
+  value?: HeldValue | null;
+}
+
+/** What a kept setting stands at. */
+export type HeldValue = "automatic" | { percent: number } | { celsius: number };
+
 /** What a history read answers. */
 export interface HistoryAnswer {
   /** The print's events, newest first. */
   events: Array<EventRecord>;
+}
+
+/**
+ * What a request to keep or release a setting is answered when it is
+ * refused,
+ * and recorded nowhere.
+ */
+export interface HoldRefusedAnswer {
+  /** The refusal, carrying its reason. */
+  decision: PolicyDecision;
+  /** The setting asked about. */
+  setting: Adjustable;
 }
 
 /**
@@ -1652,7 +1696,8 @@ export type InterventionOutcome =
   | "restored"
   | "restore_unavailable"
   | { restore_failed: { reason: string } }
-  | { superseded: { by: InterventionId } };
+  | { superseded: { by: InterventionId } }
+  | "held_by_operator";
 
 /** A job's error, and whose it is. */
 export interface JobError {
@@ -2756,6 +2801,27 @@ export interface PrinterConnectionChangedPayload {
 }
 
 /**
+ * The chamber's fans as they were read, on the wire: a fan's two fields come
+ * together, and at least one fan is there.
+ */
+export interface PrinterFans {
+  /** The first visible fan's power, in percent of full. */
+  chamber_1_percent?: number | null;
+  /** The first visible fan's speed, in turns a minute. */
+  chamber_1_rpm?: number | null;
+  /** The second visible fan's power, in percent of full. */
+  chamber_2_percent?: number | null;
+  /** The second visible fan's speed, in turns a minute. */
+  chamber_2_rpm?: number | null;
+  /** The filtration fan's power, in percent of full. */
+  filtration_percent?: number | null;
+  /** The filtration fan's speed, in turns a minute. */
+  filtration_rpm?: number | null;
+  /** When they were read. */
+  read_at: Timestamp;
+}
+
+/**
  * The printer reset: its firmware restarted, and whatever it held is gone.
  *
  * Recorded on each reset the printer pushed, one while idle included, which
@@ -3179,6 +3245,7 @@ export interface ReferenceLandmark {
 export type RejectionReason =
   | { out_of_bounds: { adjustable: Adjustable; allowed: Range; requested: number } }
   | { actor_may_not_request: { action: ActionKind; actor_class: ActorClass } }
+  | { held_by_operator: { adjustable: Adjustable } }
   | "no_active_print"
   | { invalid_from_state: { state: PrinterState } }
   | { min_interval_not_elapsed: { interval_s: number; since_last_s: number } }
@@ -3429,6 +3496,23 @@ export interface SetValue {
   changed?: number | null;
   /** What the file's own commands set it to, by the current position. */
   file?: number | null;
+}
+
+/**
+ * The operator kept one setting for a print, or released it.
+ *
+ * Its source is the operator, the one actor who may. While a setting is kept
+ * the agent may not change it (`crate::holds`).
+ */
+export interface SettingHeldPayload {
+  /** Whether it was kept: `false` when it was released. */
+  held: boolean;
+  /** Why. */
+  reason: string;
+  /** The setting. */
+  setting: Adjustable;
+  /** What it stood at then, when that was known. */
+  value?: HeldValue | null;
 }
 
 /** The axis an input shaping command shapes. */
@@ -4099,6 +4183,7 @@ export interface EventPayloads {
   recovery_rejected: RecoveryRejectedPayload;
   recovery_requested: RecoveryRequestedPayload;
   resume_restored: ResumeRestoredPayload;
+  setting_held: SettingHeldPayload;
   spool_adjusted: SpoolAdjustedPayload;
   spool_command_rejected: SpoolCommandRejectedPayload;
   spool_loaded: SpoolLoadedPayload;
@@ -4161,6 +4246,7 @@ export const EVENT_KINDS = [
   "recovery_rejected",
   "recovery_requested",
   "resume_restored",
+  "setting_held",
   "spool_adjusted",
   "spool_command_rejected",
   "spool_loaded",
@@ -4338,6 +4424,7 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "set_chamber_fan",
    "acknowledge_failure",
    "close_print",
+   "hold_setting",
    "register_spool",
    "load_spool",
    "unload_spool",
@@ -4672,6 +4759,16 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
       }
      }
     },
+    "held_settings": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "HeldSetting"
+      },
+      "non_empty": false
+     }
+    },
     "interventions": {
      "paired_with": "",
      "required": true,
@@ -4731,6 +4828,15 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "ref": "AgentPrinter"
+      }
+     }
+    },
+    "printer_fans": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterFans"
       }
      }
     },
@@ -7138,6 +7244,56 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "HeldSetting": {
+  "struct": {
+   "fields": {
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeldValue"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HeldValue": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "celsius": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
  "HistoryAnswer": {
   "struct": {
    "fields": {
@@ -7149,6 +7305,28 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
        "ref": "EventRecord"
       },
       "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HoldRefusedAnswer": {
+  "struct": {
+   "fields": {
+    "decision": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PolicyDecision"
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
      }
     }
    },
@@ -7474,6 +7652,11 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
   "union": {
    "tag_field": "",
    "variants": {
+    "held_by_operator": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
     "restore_failed": {
      "fields": {
       "reason": {
@@ -10381,6 +10564,75 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
    "variants": {}
   }
  },
+ "PrinterFans": {
+  "struct": {
+   "fields": {
+    "chamber_1_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_1_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_2_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_2_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "filtration_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "filtration_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "read_at": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrinterResetPayload": {
   "struct": {
    "fields": {
@@ -11514,6 +11766,19 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "payload": null,
      "unit": false
     },
+    "held_by_operator": {
+     "fields": {
+      "adjustable": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Adjustable"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "insufficient_filament": {
      "fields": {
       "buffer_g": {
@@ -12518,6 +12783,44 @@ export const SHAPES: Readonly<Record<string, unknown>> = JSON.parse(`
      "shape": {
       "nullable": {
        "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "SettingHeldPayload": {
+  "struct": {
+   "fields": {
+    "held": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeldValue"
       }
      }
     }
@@ -15438,6 +15741,80 @@ export class GeneratedClient extends GeneratedSurface {
     sending.actor = this.actor;
     sending.reason = reason;
     return await this.call<BedClearAnswer>("POST", target, asked, sending, "BedClearAnswer");
+  }
+
+  /**
+   * Call `hold_setting` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no. A call whose reason is empty is refused here, before a request
+   * is made, and the policy's own refusal arrives as `Rejected`, carrying
+   * the reason, the value asked for and the range allowed.
+   */
+  async holdSetting(
+    printId: string,
+    setting: Adjustable,
+    held: boolean,
+    reason: string,
+  ): Promise<SettingHeldPayload> {
+    reasonGiven(reason);
+    const target = `/v1/prints/${printId}/hold_setting`;
+    const asked: Array<[string, string]> = [];
+    const sending: Record<string, unknown> = {};
+    sending.actor = this.actor;
+    sending.setting = setting;
+    sending.held = held;
+    sending.reason = reason;
+    return await this.call<SettingHeldPayload>(
+      "POST",
+      target,
+      asked,
+      sending,
+      "SettingHeldPayload",
+    );
+  }
+
+  /**
+   * Call `report_fans` on the configured supervisor.
+   *
+   * Rejects with `Unreachable` when nothing answered, with `Unreadable` when
+   * the answer could not be read, and with `Refused` when the supervisor
+   * said no.
+   */
+  async reportFans(
+    readAt: Timestamp,
+    chamber1Percent?: number,
+    chamber1Rpm?: number,
+    chamber2Percent?: number,
+    chamber2Rpm?: number,
+    filtrationPercent?: number,
+    filtrationRpm?: number,
+  ): Promise<PrinterFans> {
+    const target = `/v1/printer/fans`;
+    const asked: Array<[string, string]> = [];
+    const sending: Record<string, unknown> = {};
+    sending.actor = this.actor;
+    sending.read_at = readAt;
+    if (chamber1Percent !== undefined) {
+      sending.chamber_1_percent = chamber1Percent;
+    }
+    if (chamber1Rpm !== undefined) {
+      sending.chamber_1_rpm = chamber1Rpm;
+    }
+    if (chamber2Percent !== undefined) {
+      sending.chamber_2_percent = chamber2Percent;
+    }
+    if (chamber2Rpm !== undefined) {
+      sending.chamber_2_rpm = chamber2Rpm;
+    }
+    if (filtrationPercent !== undefined) {
+      sending.filtration_percent = filtrationPercent;
+    }
+    if (filtrationRpm !== undefined) {
+      sending.filtration_rpm = filtrationRpm;
+    }
+    return await this.call<PrinterFans>("POST", target, asked, sending, "PrinterFans");
   }
 
   /**

@@ -83,10 +83,11 @@ pub use judgements::{
 };
 pub use operations::{
     Answer, BED_CLEAR, BESIDE_THE_ACTIONS, CAMERA_CHECK_IMAGE_FIELD, CHECK_CAMERA, CHECK_DETECTOR,
-    CHECK_HARNESS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect, IMAGE_PATH_FIELD,
-    INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS, Operation, PRINTER_LOOK, Parameter,
-    RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS, RecoveryActionKind,
-    SpoolCommandKind, VERSION_PREFIX, ValueKind, command_for, operation, printer_wide_of,
+    CHECK_HARNESS, COMMAND_TAG, CONTEXT_IMAGE_PATH_FIELD, Declared, Effect, HOLD_SETTING,
+    IMAGE_PATH_FIELD, INGRESS_PATH, Located, MEDIA_TYPE, Method, OPERATIONS, Operation,
+    PRINTER_LOOK, Parameter, RECHECK_CAMERA, RECHECK_FRAME_PATH_FIELD, RECOVERY_STATUS,
+    REPORT_FANS, RecoveryActionKind, SpoolCommandKind, VERSION_PREFIX, ValueKind, command_for,
+    operation, printer_wide_of,
 };
 /// The longest wait one look takes, which a refusal's advice is held to.
 pub use printobserver_core::MAX_LOOK_WAIT_S;
@@ -111,9 +112,9 @@ pub use server::{
 pub use turns::{GENERATED_TURN_CREDENTIAL_BYTES, TurnBinding, TurnCredentials};
 pub use wire::{
     ActionAnswer, ActionBody, BedClearAnswer, BedClearBody, BodyRefusal, ContextAnswer,
-    ErrorAnswer, EventsAnswer, HistoryAnswer, ImageAnswer, IngressAnswer, LookAnswer,
-    ManifestAnswer, ManifestBody, PreflightAnswer, PrintEnded, PrintsAnswer, RecheckCameraAnswer,
-    RecoveryAnswer, RecoveryStatusAnswer, SpoolAnswer, SpoolCommandAnswer, SpoolsAnswer,
-    StatusAnswer, TimelineAnswer, at_a_glance, claimed_actor, reason_of, recovery_of,
-    spool_command_of,
+    ErrorAnswer, EventsAnswer, HistoryAnswer, HoldRefusedAnswer, HoldSettingBody, ImageAnswer,
+    IngressAnswer, LookAnswer, ManifestAnswer, ManifestBody, PreflightAnswer, PrintEnded,
+    PrintsAnswer, RecheckCameraAnswer, RecoveryAnswer, RecoveryStatusAnswer, SpoolAnswer,
+    SpoolCommandAnswer, SpoolsAnswer, StatusAnswer, TimelineAnswer, at_a_glance, claimed_actor,
+    fan_report_of, reason_of, recovery_of, spool_command_of,
 };

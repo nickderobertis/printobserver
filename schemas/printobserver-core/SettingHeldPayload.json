@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "Adjustable": {
+      "description": "One thing an adjustment may change.",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
+      "title": "Adjustable",
+      "type": "string"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The operator kept one setting for a print, or released it.\n\nIts source is the operator, the one actor who may. While a setting is kept\nthe agent may not change it ([`crate::holds`]).",
+  "properties": {
+    "held": {
+      "description": "Whether it was kept: `false` when it was released.",
+      "type": "boolean",
+      "x-two-valued-fact": true
+    },
+    "reason": {
+      "description": "Why.",
+      "type": "string"
+    },
+    "setting": {
+      "$ref": "#/$defs/Adjustable",
+      "description": "The setting."
+    },
+    "value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What it stood at then, when that was known."
+    }
+  },
+  "required": [
+    "setting",
+    "held",
+    "reason"
+  ],
+  "title": "SettingHeldPayload",
+  "type": "object",
+  "x-event-kind": "setting_held"
+}

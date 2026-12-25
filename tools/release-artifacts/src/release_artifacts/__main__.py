@@ -675,6 +675,7 @@ def _world(repo: Repo, arguments: argparse.Namespace) -> int:
                     "spool_id": running.spool_id,
                     "state": str(running.state),
                     "file_name": running.file_name,
+                    "read_at": running.read_at,
                 }
             ),
             flush=True,

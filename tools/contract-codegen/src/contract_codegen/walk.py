@@ -254,6 +254,8 @@ NO_CAMERA_TO_CHECK = "no camera is configured to check: set the server's `[camer
 #: generator, which is what keeps a new operation from arriving with nothing
 #: driving it.
 LIVE_ORDER: tuple[Ordered, ...] = (
+    # First, while the instant the world came up at is still a fresh reading's.
+    Ordered("report_fans", ""),
     Ordered("status", ""),
     Ordered("context", ""),
     Ordered("image", ""),
@@ -289,6 +291,10 @@ LIVE_ORDER: tuple[Ordered, ...] = (
     # is: it asks nothing of the machine. The print is printing here, so the
     # answer is that there is nothing to resume — an answer, as a check's is.
     Ordered("check_resume", ""),
+    # A setting the operator keeps for the print the bring-up left, answered
+    # from wherever the machine is: it asks nothing of the machine and binds the
+    # agent alone, so it holds back nothing the walk asks for.
+    Ordered("hold_setting", ""),
     # The bring-up left a print running, so the walk sets it down and starts
     # one — which is also the only order in which both are answered.
     Ordered("cancel", "printing"),
@@ -406,6 +412,15 @@ LIVE_VALUES: dict[tuple[str, str], str] = {
     # the wire from all three clients.
     ("check_camera", "bed_z_mm"): "30.5",
     ("*", "spool_id"): "world.spool_id",
+    ("hold_setting", "setting"): "text:setting",
+    ("hold_setting", "held"): "bool:true",
+    ("report_fans", "read_at"): "world.read_at",
+    ("report_fans", "chamber_1_percent"): ABSENT,
+    ("report_fans", "chamber_1_rpm"): ABSENT,
+    ("report_fans", "chamber_2_percent"): ABSENT,
+    ("report_fans", "chamber_2_rpm"): ABSENT,
+    ("report_fans", "filtration_percent"): "55.0",
+    ("report_fans", "filtration_rpm"): "1800.0",
     ("spools", "include_retired"): "bool:true",
     ("printer_history", "kinds"): "kinds:spool_registered",
     ("printer_history", "since"): "text:since",
@@ -443,6 +458,7 @@ LIVE_TEXT: dict[str, str] = {
     "material": "PLA",
     "color": "black",
     "sheet": "smooth-pei",
+    "setting": "fan",
 }
 
 
@@ -539,8 +555,14 @@ def rejected_live(contract: Contract) -> tuple[LiveStep, ...]:
     the grant: the policy takes that decision before it looks at the state, the
     interval or the bounds, so one client acting as an actor class granted
     nothing is refused every action from wherever the machine happens to be.
+    Keeping a setting is not among them: it is the operator's whatever they are
+    granted, and refused to the agent alone, whom no credential of this walk is.
     """
-    return tuple(step for step in plan_live(contract) if step.operation.rejectable)
+    return tuple(
+        step
+        for step in plan_live(contract)
+        if step.operation.rejectable and step.operation.effect != "hold"
+    )
 
 
 #: The prefix of a token naming a value the world the walk runs in carries.

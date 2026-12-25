@@ -101,6 +101,9 @@ pub(crate) fn action_for(kind: ActionKind, actor: Actor) -> PrintAction {
                 "{kind:?} is a spool command, which this walk over print actions never drives"
             )
         }
+        ActionKind::HoldSetting => {
+            unreachable!("keeping a setting is no print action, so this walk never drives it")
+        }
     }
 }
 
@@ -131,7 +134,8 @@ pub(crate) fn ready_for(world: &World, kind: ActionKind) {
 /// Acknowledging a failure makes none, whatever its disposition: it is a
 /// decision written into the print's record. Nor does closing a record, which
 /// writes that record and nothing else. No spool
-/// command makes one either, since none asks anything of the machine. Stopping a
+/// command makes one either, since none asks anything of the machine, and nor does
+/// keeping a setting. Stopping a
 /// print is cancelling it, which the policy grants each actor on its own, so an
 /// acknowledgement asking for `stop` cancels nothing.
 pub(crate) fn expected_call(kind: ActionKind) -> Option<Call> {
@@ -145,7 +149,8 @@ pub(crate) fn expected_call(kind: ActionKind) -> Option<Call> {
         | ActionKind::LoadSpool
         | ActionKind::UnloadSpool
         | ActionKind::AdjustSpool
-        | ActionKind::RetireSpool => return None,
+        | ActionKind::RetireSpool
+        | ActionKind::HoldSetting => return None,
         ActionKind::StartPrint => Call::Start("benchy.gcode".to_owned()),
         ActionKind::SetFeedrateFactor => Call::SetFeedrateFactor(1.5),
         ActionKind::SetFlowrateFactor => Call::SetFlowrateFactor(1.1),

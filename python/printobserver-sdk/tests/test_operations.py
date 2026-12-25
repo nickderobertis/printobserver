@@ -32,11 +32,13 @@ from printobserver_sdk.contract import (
     AcknowledgementDisposition,
     ActionExecutedPayload,
     Actor,
+    Adjustable,
     EventId,
     FileName,
     JobManifest,
     PrintOutcome,
     SheetId,
+    Timestamp,
     payload_of,
 )
 from repo_checks.expect import equal, truth
@@ -161,47 +163,52 @@ def test_context_sends_what_it_declares_and_answers_what_was_sent() -> None:
         'ctual_c": 1.5, "fan": {"mode": "automatic"}, "target_c": 1.5'
         ', "target_sent": true}, "detector": "scoring_nothing_flagged'
         '", "heat_warnings": ["target_not_sent"], "heatbreak": {"actu'
-        'al_c": 1.5, "target_c": 1.5}, "interventions": [{"action_id"'
-        ': "0198f0a1-2b3c-7d4e-8f90-123456789abc", "adjustable": "019'
-        '8f0a1-2b3c-7d4e-8f90-123456789abc", "applied_at": "0198f0a1-'
-        '2b3c-7d4e-8f90-123456789abc", "applied_value": 1.5, "expires'
-        '_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "0198f0a'
-        '1-2b3c-7d4e-8f90-123456789abc", "outcome": "still_active", "'
-        'print_id": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "prior_va'
-        'lue": 1.5, "restored_at": "0198f0a1-2b3c-7d4e-8f90-123456789'
-        'abc"}], "job_error": {"source": "printer", "text": "0198f0a1'
-        '-2b3c-7d4e-8f90-123456789abc"}, "last_resume": {"ago_s": 7, '
-        '"file_position_advanced": true, "resumed_by": "operator", "r'
-        'esumed_over": {"event_id": "0198f0a1-2b3c-7d4e-8f90-12345678'
-        '9abc", "reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}}, "'
-        'latest_image": {"id": "0198f0a1-2b3c-7d4e-8f90-123456789abc"'
-        ', "sha256": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "newest'
-        '_event": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "print": {"'
-        'end_reason": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "id": "'
-        '0198f0a1-2b3c-7d4e-8f90-123456789abc", "state": "operational'
-        '"}, "printer": {"bed": {"actual_c": 1.5, "target_c": 1.5}, "'
-        'tools": [{"actual_c": 1.5, "target_c": 1.5}]}, "printer_stop'
-        '": {"cause": "extruder_stall", "held_by": "printer_screen", '
-        '"nozzle_heater_off": true, "since": "0198f0a1-2b3c-7d4e-8f90'
-        '-123456789abc"}, "recent_events": [{"id": "0198f0a1-2b3c-7d4'
-        'e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8f90-12345'
-        '6789abc", "payload": {"anything": "0198f0a1-2b3c-7d4e-8f90-1'
-        '23456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8f90-12345'
-        '6789abc"}], "slicer": {"at_odds": ["fan_off_over_bridges"], '
-        '"change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f90-1234567'
-        '89abc", "kind": "color_change", "layer": 7, "number": 7, "of'
-        'fset_bytes": 7, "z_mm": 1.5}, "expected_color": "0198f0a1-2b'
-        '3c-7d4e-8f90-123456789abc", "fan_percent": {"changed": 1.5, '
-        '"file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"changed": '
-        '1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "minutes_t'
-        'o_next_change": 7, "next_change": {"color": "0198f0a1-2b3c-7'
-        'd4e-8f90-123456789abc", "kind": "color_change", "layer": 7, '
-        '"number": 7, "offset_bytes": 7, "z_mm": 1.5}, "object_count"'
-        ': 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5, 1.5], "'
-        'since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "types": ["'
-        '0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": ["layer"]'
-        ', "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-8f90-1234'
-        '56789abc"}'
+        'al_c": 1.5, "target_c": 1.5}, "held_settings": [{"setting": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc", "value": "automatic"'
+        '}], "interventions": [{"action_id": "0198f0a1-2b3c-7d4e-8f90'
+        '-123456789abc", "adjustable": "0198f0a1-2b3c-7d4e-8f90-12345'
+        '6789abc", "applied_at": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
+        'c", "applied_value": 1.5, "expires_at": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-123456789'
+        'abc", "outcome": "still_active", "print_id": "0198f0a1-2b3c-'
+        '7d4e-8f90-123456789abc", "prior_value": 1.5, "restored_at": '
+        '"0198f0a1-2b3c-7d4e-8f90-123456789abc"}], "job_error": {"sou'
+        'rce": "printer", "text": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc"}, "last_resume": {"ago_s": 7, "file_position_advanced": '
+        'true, "resumed_by": "operator", "resumed_over": {"event_id":'
+        ' "0198f0a1-2b3c-7d4e-8f90-123456789abc", "reason": "0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc"}}, "latest_image": {"id": "019'
+        '8f0a1-2b3c-7d4e-8f90-123456789abc", "sha256": "0198f0a1-2b3c'
+        '-7d4e-8f90-123456789abc"}, "newest_event": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc", "print": {"end_reason": "0198f0a1-2b3'
+        'c-7d4e-8f90-123456789abc", "id": "0198f0a1-2b3c-7d4e-8f90-12'
+        '3456789abc", "state": "operational"}, "printer": {"bed": {"a'
+        'ctual_c": 1.5, "target_c": 1.5}, "tools": [{"actual_c": 1.5,'
+        ' "target_c": 1.5}]}, "printer_fans": {"chamber_1_percent": 1'
+        '.5, "chamber_1_rpm": 1.5, "chamber_2_percent": 1.5, "chamber'
+        '_2_rpm": 1.5, "filtration_percent": 1.5, "filtration_rpm": 1'
+        '.5, "read_at": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "pri'
+        'nter_stop": {"cause": "extruder_stall", "held_by": "printer_'
+        'screen", "nozzle_heater_off": true, "since": "0198f0a1-2b3c-'
+        '7d4e-8f90-123456789abc"}, "recent_events": [{"id": "0198f0a1'
+        '-2b3c-7d4e-8f90-123456789abc", "kind": "0198f0a1-2b3c-7d4e-8'
+        'f90-123456789abc", "payload": {"anything": "0198f0a1-2b3c-7d'
+        '4e-8f90-123456789abc"}, "received_at": "0198f0a1-2b3c-7d4e-8'
+        'f90-123456789abc"}], "slicer": {"at_odds": ["fan_off_over_br'
+        'idges"], "change_waiting": {"color": "0198f0a1-2b3c-7d4e-8f9'
+        '0-123456789abc", "kind": "color_change", "layer": 7, "number'
+        '": 7, "offset_bytes": 7, "z_mm": 1.5}, "expected_color": "01'
+        '98f0a1-2b3c-7d4e-8f90-123456789abc", "fan_percent": {"change'
+        'd": 1.5, "file": 1.5}, "final_z_mm": 1.5, "flow_factor": {"c'
+        'hanged": 1.5, "file": 1.5}, "layer": 7, "minutes_left": 7, "'
+        'minutes_to_next_change": 7, "next_change": {"color": "0198f0'
+        'a1-2b3c-7d4e-8f90-123456789abc", "kind": "color_change", "la'
+        'yer": 7, "number": 7, "offset_bytes": 7, "z_mm": 1.5}, "obje'
+        'ct_count": 7, "objects": [[7, 7, 7, 7]], "rise": {"mm": [1.5'
+        ', 1.5], "since": "0198f0a1-2b3c-7d4e-8f90-123456789abc"}, "t'
+        'ypes": ["0198f0a1-2b3c-7d4e-8f90-123456789abc"], "unknown": '
+        '["layer"], "z_mm": 1.5}}, "image_path": "0198f0a1-2b3c-7d4e-'
+        '8f90-123456789abc"}'
     )
 
     with Host(200, answer) as host:
@@ -3989,6 +3996,143 @@ def test_bed_clear_makes_no_request_when_the_reason_is_empty() -> None:
             truth(False, describing="a blank reason to be refused")
 
         equal(host.requests(), 0, describing="what a blank reason sent")
+
+
+def test_hold_setting_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`hold_setting` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"held": true, "reason": "0198f0a1-2b3c-7d4e-8f90-123456789a'
+        'bc", "setting": "0198f0a1-2b3c-7d4e-8f90-123456789abc", "val'
+        'ue": "automatic"}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.hold_setting(
+            "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+            cast(Adjustable, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')),
+            True,
+            "a generated walk is asking",
+        )
+        received = host.received()
+
+    equal(received.method, "POST")
+    equal(received.target, "/v1/prints/0198f0a1-2b3c-7d4e-8f90-123456789abc/hold_setting")
+    equal(
+        json.loads(received.body),
+        json.loads(
+            '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
+            '0-123456789abc"}}, "held": true, "reason": "a generated walk'
+            ' is asking", "setting": "0198f0a1-2b3c-7d4e-8f90-123456789ab'
+            'c"}'
+        ),
+        describing="what this call sent",
+    )
+    equal(answered, answer, describing="what this call answered")
+
+
+def test_hold_setting_surfaces_the_policys_own_refusal() -> None:
+    """`hold_setting` surfaces the policy's own refusal, typed."""
+    refusal = json.loads(
+        '{"decision": {"rejected": {"actor_may_not_request": {"action'
+        '": "hold_setting", "actor_class": "agent"}}}, "setting": "01'
+        '98f0a1-2b3c-7d4e-8f90-123456789abc"}'
+    )
+
+    with Host(409, refusal) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+            client.hold_setting(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+                cast(Adjustable, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')),
+                True,
+                "a generated walk is asking",
+            )
+        except RejectedError as refused:
+            equal(refused.requested, None)
+            equal(refused.allowed, None)
+            truth(
+                isinstance(refused.reason, dict) and "actor_may_not_request" in refused.reason,
+                describing="the refusal itself to be carried",
+            )
+            equal(refused.answer, refusal)
+        else:
+            truth(False, describing="the policy's refusal to arrive as one")
+
+
+def test_hold_setting_makes_no_request_when_the_reason_is_empty() -> None:
+    """`hold_setting` refuses a call with no reason before it is made."""
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.hold_setting(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+                cast(Adjustable, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')),
+                True,
+                "",
+            )
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="an absent reason to be refused")
+
+        equal(host.requests(), 0, describing="what an absent reason sent")
+    with Host(200, {}) as host:
+        client = Client(host.address, ACTOR)
+        try:
+            client.hold_setting(
+                "0198f0a1-2b3c-7d4e-8f90-123456789abc",
+                cast(Adjustable, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')),
+                True,
+                "   ",
+            )
+        except NoReasonError:
+            pass
+        else:
+            truth(False, describing="a blank reason to be refused")
+
+        equal(host.requests(), 0, describing="what a blank reason sent")
+
+
+def test_report_fans_sends_what_it_declares_and_answers_what_was_sent() -> None:
+    """`report_fans` sends what it declares and answers what the server sent."""
+    answer = json.loads(
+        '{"chamber_1_percent": 1.5, "chamber_1_rpm": 1.5, "chamber_2_'
+        'percent": 1.5, "chamber_2_rpm": 1.5, "filtration_percent": 1'
+        '.5, "filtration_rpm": 1.5, "read_at": "0198f0a1-2b3c-7d4e-8f'
+        '90-123456789abc"}'
+    )
+
+    with Host(200, answer) as host:
+        client = Client(host.address, ACTOR)
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = client.report_fans(
+            cast(Timestamp, json.loads('"0198f0a1-2b3c-7d4e-8f90-123456789abc"')),
+            1.5,
+            1.5,
+            1.5,
+            1.5,
+            1.5,
+            1.5,
+        )
+        received = host.received()
+
+    equal(received.method, "POST")
+    equal(received.target, "/v1/printer/fans")
+    equal(
+        json.loads(received.body),
+        json.loads(
+            '{"actor": {"agent": {"session_name": "0198f0a1-2b3c-7d4e-8f9'
+            '0-123456789abc"}}, "chamber_1_percent": 1.5, "chamber_1_rpm"'
+            ': 1.5, "chamber_2_percent": 1.5, "chamber_2_rpm": 1.5, "filt'
+            'ration_percent": 1.5, "filtration_rpm": 1.5, "read_at": "019'
+            '8f0a1-2b3c-7d4e-8f90-123456789abc"}'
+        ),
+        describing="what this call sent",
+    )
+    equal(answered, answer, describing="what this call answered")
 
 
 def test_recheck_camera_sends_what_it_declares_and_answers_what_was_sent() -> None:

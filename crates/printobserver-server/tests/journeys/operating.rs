@@ -631,6 +631,9 @@ fn reasonless_body(operation: &Operation, reason: Option<&str>) -> Value {
         {
             json!({ "actor": "operator", "reason": "the bed is clear" })
         }
+        (None, None, None) if operation.name == printobserver_server::HOLD_SETTING => {
+            json!({ "actor": "operator", "setting": "fan", "held": true })
+        }
         (None, None, None) => crate::world::manifest_write(&wider_than_the_envelope()),
     };
     let object = body.as_object_mut().expect("the body is an object");
@@ -736,6 +739,8 @@ fn every_operation_beside_the_vocabulary_is_driven_somewhere() {
     covered.extend(crate::aligning::DRIVEN_THERE);
     covered.extend(crate::checking::DRIVEN_THERE);
     covered.extend(crate::detector::DRIVEN_THERE);
+    covered.extend(crate::holding::DRIVEN_THERE);
+    covered.extend(crate::chamber::DRIVEN_THERE);
     covered.extend(crate::resume_restoring::DRIVEN_THERE);
     covered.sort_unstable();
     let mut declared: Vec<&str> = printobserver_server::BESIDE_THE_ACTIONS.to_vec();

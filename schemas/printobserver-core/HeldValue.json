@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a kept setting stands at.",
+  "oneOf": [
+    {
+      "const": "automatic",
+      "description": "The chamber's fans, on their own.",
+      "type": "string"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A speed, a flow or a fan, in percent.",
+      "properties": {
+        "percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "percent"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "A heater's target, in degrees Celsius.",
+      "properties": {
+        "celsius": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "celsius"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "HeldValue"
+}

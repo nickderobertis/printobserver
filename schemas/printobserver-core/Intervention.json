@@ -83,6 +83,11 @@
             "superseded"
           ],
           "type": "object"
+        },
+        {
+          "const": "held_by_operator",
+          "description": "The operator kept the setting before it expired, so it stopped being\ntimed and nothing was sent.",
+          "type": "string"
         }
       ]
     },

@@ -8,8 +8,8 @@
 use serde::de::DeserializeOwned;
 
 use crate::contract::{
-    ActionAnswer, Actor, ErrorAnswer, ExecutionOutcome, RecoveryAnswer, RecoveryDecision,
-    SpoolCommandAnswer,
+    ActionAnswer, Actor, ErrorAnswer, ExecutionOutcome, HoldRefusedAnswer, RecoveryAnswer,
+    RecoveryDecision, SpoolCommandAnswer,
 };
 use crate::error::{ClientError, RecoveryRejected, RejectedAnswer, Rejection};
 use crate::transport::send;
@@ -149,11 +149,14 @@ fn rejection(body: &str, status: u16) -> ClientError {
         };
     }
     // An action's answer carries its decision in its record; a spool command's
-    // carries it at the top.
+    // carries it at the top, and that of keeping a setting beside the setting.
     let answered = serde_json::from_str::<serde_json::Value>(body).and_then(|document| {
         if document.get("record").is_some() {
             serde_json::from_value::<ActionAnswer>(document)
                 .map(|answer| RejectedAnswer::Action(Box::new(answer)))
+        } else if document.get("setting").is_some() {
+            serde_json::from_value::<HoldRefusedAnswer>(document)
+                .map(|answer| RejectedAnswer::Hold(Box::new(answer)))
         } else {
             serde_json::from_value::<SpoolCommandAnswer>(document)
                 .map(|answer| RejectedAnswer::SpoolCommand(Box::new(answer)))

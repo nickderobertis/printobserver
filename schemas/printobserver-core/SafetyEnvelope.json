@@ -69,6 +69,11 @@
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"

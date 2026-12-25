@@ -31,6 +31,7 @@ from printobserver_sdk.contract import (
     ActionAnswer,
     Actor,
     GeneratedClient,
+    HoldRefusedAnswer,
     Range,
     RecoveryAnswer,
     RecoveryRejection,
@@ -177,13 +178,16 @@ def _answer_type(document: object) -> str:
     """The answer type a refused document declares itself as by its members.
 
     An action's answer carries its record; a recovery's names its action beside
-    its decision; a spool command's carries its decision at the top.
+    its decision; that of keeping a setting names the setting beside it; a spool
+    command's carries its decision at the top.
     """
     match document:
         case {"record": _}:
             return "ActionAnswer"
         case {"action": _}:
             return "RecoveryAnswer"
+        case {"setting": _}:
+            return "HoldRefusedAnswer"
         case _:
             return "SpoolCommandAnswer"
 
@@ -211,7 +215,7 @@ def _rejection(status: int, said: str) -> Exception:
                 "is not a refusal",
             )
     # Each `cast` names the type the document was just held to.
-    answer = cast(ActionAnswer | SpoolCommandAnswer | RecoveryAnswer, document)
+    answer = cast(ActionAnswer | SpoolCommandAnswer | RecoveryAnswer | HoldRefusedAnswer, document)
     reason = cast(RejectionReason | RecoveryRejection, refused)
     requested: float | None = None
     allowed: Range | None = None
@@ -236,7 +240,7 @@ def _machine_refusal(status: int, said: str) -> Exception:
     """
     document = _document(status, said)
     declared = _answer_type(document)
-    if declared == "SpoolCommandAnswer" or not conforms(document, declared):
+    if declared in ("SpoolCommandAnswer", "HoldRefusedAnswer") or not conforms(document, declared):
         return UnreadableError(
             status, "the supervisor answered a refusal carrying neither a record nor words"
         )

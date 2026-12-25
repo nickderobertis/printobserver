@@ -19,7 +19,7 @@ pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Every operation this client exposes a method for, which is every operation
 /// the server declares and no other.
-pub const OPERATION_NAMES: [&str; 46] = [
+pub const OPERATION_NAMES: [&str; 48] = [
     "prints",
     "status",
     "context",
@@ -61,6 +61,8 @@ pub const OPERATION_NAMES: [&str; 46] = [
     "recover_home_xy",
     "recover_home_z",
     "bed_clear",
+    "hold_setting",
+    "report_fans",
     "recheck_camera",
     "check_camera",
     "check_harness",
@@ -253,6 +255,10 @@ pub enum ActionKind {
     /// Close a print record printobserver left open.
     #[serde(rename = "close_print")]
     ClosePrint,
+    /// Keep one setting for a print, or release it: the operator's alone,
+    /// whatever the envelope grants.
+    #[serde(rename = "hold_setting")]
+    HoldSetting,
     /// Register a spool.
     #[serde(rename = "register_spool")]
     RegisterSpool,
@@ -459,6 +465,12 @@ pub struct AgentContext {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heatbreak: Option<HeatbreakFacts>,
+    /// The settings the operator keeps for this print, which the agent may
+    /// not
+    /// change, each with what it stands at as far as printobserver knows. A
+    /// change made on the printer's own screen may not be seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_settings: Option<Vec<HeldSetting>>,
     /// The interventions still active.
     pub interventions: Vec<Intervention>,
     /// The error the job stopped on, when it stopped on one.
@@ -482,6 +494,11 @@ pub struct AgentContext {
     /// The printer's heaters now, when they could be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub printer: Option<AgentPrinter>,
+    /// The chamber's fans as they were last reported, while that report is
+    /// under 60 seconds old; absent otherwise, when how they run is not
+    /// known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub printer_fans: Option<PrinterFans>,
     /// The stop the printer made by itself and waits at now, for a person at
     /// its screen: while it waits, nothing pauses or adjusts the print, and
     /// the print is given no scheduled check. Absent when none waits.
@@ -1840,11 +1857,49 @@ pub struct HeaterSnapshot {
     pub target_c: Option<Reported>,
 }
 
+/// One setting the operator keeps for a print, as the print's context states
+/// it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeldSetting {
+    /// The setting.
+    pub setting: Adjustable,
+    /// What it stands at now, as far as printobserver knows; absent when it
+    /// does not know. A change made on the printer's own screen may not be
+    /// seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<HeldValue>,
+}
+
+/// What a kept setting stands at.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum HeldValue {
+    /// The chamber's fans, on their own.
+    #[serde(rename = "automatic")]
+    Automatic,
+    /// A speed, a flow or a fan, in percent.
+    #[serde(rename = "percent")]
+    Percent(f64),
+    /// A heater's target, in degrees Celsius.
+    #[serde(rename = "celsius")]
+    Celsius(f64),
+}
+
 /// What a history read answers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HistoryAnswer {
     /// The print's events, newest first.
     pub events: Vec<EventRecord>,
+}
+
+/// What a request to keep or release a setting is answered when it is
+/// refused,
+/// and recorded nowhere.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HoldRefusedAnswer {
+    /// The refusal, carrying its reason.
+    pub decision: PolicyDecision,
+    /// The setting asked about.
+    pub setting: Adjustable,
 }
 
 /// What an image read answers.
@@ -2017,6 +2072,10 @@ pub enum InterventionOutcome {
         /// The intervention that replaced it.
         by: InterventionId,
     },
+    /// The operator kept the setting before it expired, so it stopped being
+    /// timed and nothing was sent.
+    #[serde(rename = "held_by_operator")]
+    HeldByOperator,
 }
 
 /// A job's error, and whose it is.
@@ -2397,7 +2456,8 @@ pub enum NozzleFollowOutcome {
     /// the nozzle was not changed.
     #[serde(rename = "no_entry")]
     NoEntry,
-    /// A person set the nozzle's target themselves, and it was left alone.
+    /// A person set the nozzle's target themselves, or keeps it for the
+    /// print, and it was left alone.
     #[serde(rename = "left_to_person")]
     LeftToPerson,
     /// The speed was set outside printobserver, so the rule never saw it and
@@ -3542,6 +3602,33 @@ pub struct PrinterConnectionChangedPayload {
     pub to: PrinterState,
 }
 
+/// The chamber's fans as they were read, on the wire: a fan's two fields come
+/// together, and at least one fan is there.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+pub struct PrinterFans {
+    /// The first visible fan's power, in percent of full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber_1_percent: Option<f64>,
+    /// The first visible fan's speed, in turns a minute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber_1_rpm: Option<f64>,
+    /// The second visible fan's power, in percent of full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber_2_percent: Option<f64>,
+    /// The second visible fan's speed, in turns a minute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber_2_rpm: Option<f64>,
+    /// The filtration fan's power, in percent of full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filtration_percent: Option<f64>,
+    /// The filtration fan's speed, in turns a minute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filtration_rpm: Option<f64>,
+    /// When they were read.
+    pub read_at: Timestamp,
+}
+
 /// The printer reset: its firmware restarted, and whatever it held is gone.
 ///
 /// Recorded on each reset the printer pushed, one while idle included, which
@@ -4138,6 +4225,13 @@ pub enum RejectionReason {
         /// The class of the actor that asked.
         actor_class: ActorClass,
     },
+    /// The operator keeps this setting for the print, so the agent may not
+    /// change it until they release it.
+    #[serde(rename = "held_by_operator")]
+    HeldByOperator {
+        /// The setting they keep.
+        adjustable: Adjustable,
+    },
     /// There is no active print to act on.
     #[serde(rename = "no_active_print")]
     NoActivePrint,
@@ -4692,6 +4786,24 @@ pub struct SetValue {
     /// What the file's own commands set it to, by the current position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<f64>,
+}
+
+/// The operator kept one setting for a print, or released it.
+///
+/// Its source is the operator, the one actor who may. While a setting is kept
+/// the agent may not change it (`crate::holds`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SettingHeldPayload {
+    /// Whether it was kept: `false` when it was released.
+    // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
+    pub held: bool,
+    /// Why.
+    pub reason: String,
+    /// The setting.
+    pub setting: Adjustable,
+    /// What it stood at then, when that was known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<HeldValue>,
 }
 
 /// The axis an input shaping command shapes.
@@ -5927,6 +6039,10 @@ impl EventPayloadKind for ResumeRestoredPayload {
     const KIND: &'static str = "resume_restored";
 }
 
+impl EventPayloadKind for SettingHeldPayload {
+    const KIND: &'static str = "setting_held";
+}
+
 impl EventPayloadKind for SpoolAdjustedPayload {
     const KIND: &'static str = "spool_adjusted";
 }
@@ -5976,7 +6092,7 @@ impl EventPayloadKind for UnattendedPrinterActivityPayload {
 }
 
 /// Every kind the server declares a payload type for, in name order.
-pub const EVENT_KINDS: [&str; 58] = [
+pub const EVENT_KINDS: [&str; 59] = [
     "action_executed",
     "action_rejected",
     "action_requested",
@@ -6023,6 +6139,7 @@ pub const EVENT_KINDS: [&str; 58] = [
     "recovery_rejected",
     "recovery_requested",
     "resume_restored",
+    "setting_held",
     "spool_adjusted",
     "spool_command_rejected",
     "spool_loaded",
@@ -7097,6 +7214,80 @@ impl Client {
         let mut sending = serde_json::Map::new();
         sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
         sending.insert("reason".to_owned(), crate::as_value(&reason)?);
+        let sending = Some(serde_json::Value::Object(sending));
+        self.call("POST", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `hold_setting` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read, when this client
+    /// refuses the call before making it because the reason is empty, and
+    /// when the policy refused the action — which arrives as
+    /// `ClientError::Rejected`, carrying the reason, the value asked for and
+    /// the range allowed.
+    pub fn hold_setting(
+        &self,
+        print_id: &str,
+        setting: &Adjustable,
+        held: bool,
+        reason: &str,
+    ) -> Result<SettingHeldPayload, ClientError> {
+        crate::reason_given(reason)?;
+        let target = format!("/v1/prints/{print_id}/hold_setting");
+        let asked: Vec<(String, String)> = Vec::new();
+        let mut sending = serde_json::Map::new();
+        sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
+        sending.insert("setting".to_owned(), crate::as_value(&setting)?);
+        sending.insert("held".to_owned(), crate::as_value(&held)?);
+        sending.insert("reason".to_owned(), crate::as_value(&reason)?);
+        let sending = Some(serde_json::Value::Object(sending));
+        self.call("POST", &target, &asked, sending.as_ref())
+    }
+
+    /// Call `report_fans` on the configured supervisor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ClientError` when the supervisor could not be reached, when
+    /// it answered something this client cannot read.
+    // One argument per value the operation declares, as every client takes them; suppressions.toml has the reason.
+    #[expect(clippy::too_many_arguments)]
+    pub fn report_fans(
+        &self,
+        read_at: &Timestamp,
+        chamber_1_percent: Option<f64>,
+        chamber_1_rpm: Option<f64>,
+        chamber_2_percent: Option<f64>,
+        chamber_2_rpm: Option<f64>,
+        filtration_percent: Option<f64>,
+        filtration_rpm: Option<f64>,
+    ) -> Result<PrinterFans, ClientError> {
+        let target = String::from("/v1/printer/fans");
+        let asked: Vec<(String, String)> = Vec::new();
+        let mut sending = serde_json::Map::new();
+        sending.insert("actor".to_owned(), crate::as_value(&self.actor())?);
+        sending.insert("read_at".to_owned(), crate::as_value(&read_at)?);
+        if let Some(value) = chamber_1_percent {
+            sending.insert("chamber_1_percent".to_owned(), crate::as_value(&value)?);
+        }
+        if let Some(value) = chamber_1_rpm {
+            sending.insert("chamber_1_rpm".to_owned(), crate::as_value(&value)?);
+        }
+        if let Some(value) = chamber_2_percent {
+            sending.insert("chamber_2_percent".to_owned(), crate::as_value(&value)?);
+        }
+        if let Some(value) = chamber_2_rpm {
+            sending.insert("chamber_2_rpm".to_owned(), crate::as_value(&value)?);
+        }
+        if let Some(value) = filtration_percent {
+            sending.insert("filtration_percent".to_owned(), crate::as_value(&value)?);
+        }
+        if let Some(value) = filtration_rpm {
+            sending.insert("filtration_rpm".to_owned(), crate::as_value(&value)?);
+        }
         let sending = Some(serde_json::Value::Object(sending));
         self.call("POST", &target, &asked, sending.as_ref())
     }

@@ -130,6 +130,9 @@ pub enum ActionKind {
     AcknowledgeFailure,
     /// Close a print record printobserver left open.
     ClosePrint,
+    /// Keep one setting for a print, or release it: the operator's alone,
+    /// whatever the envelope grants.
+    HoldSetting,
     /// Register a spool.
     RegisterSpool,
     /// Load a spool onto a tool.

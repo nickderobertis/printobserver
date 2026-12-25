@@ -2272,6 +2272,51 @@ pub struct BedClearAssertedPayload {
     pub reason: String,
 }
 
+/// The operator kept one setting for a print, or released it.
+///
+/// Its source is the operator, the one actor who may. While a setting is kept
+/// the agent may not change it ([`crate::holds`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct SettingHeldPayload {
+    /// The setting.
+    pub setting: printobserver_printer_api::Adjustable,
+    /// Whether it was kept: `false` when it was released.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
+    #[schemars(extend("x-two-valued-fact" = true))]
+    pub held: bool,
+    /// Why.
+    pub reason: String,
+    /// What it stood at then, when that was known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<crate::holds::HeldValue>,
+}
+
+impl EventPayload for SettingHeldPayload {
+    const KIND: &'static str = "setting_held";
+}
+
+impl Sample for SettingHeldPayload {
+    fn sample_full() -> Self {
+        Self {
+            setting: printobserver_printer_api::Adjustable::ChamberFan,
+            held: true,
+            reason: "the filtration fan cools this print and the others stay still".to_owned(),
+            value: Some(crate::holds::HeldValue::sample_full()),
+        }
+    }
+
+    fn sample_minimal() -> Self {
+        Self {
+            held: false,
+            reason: "the agent may set them again".to_owned(),
+            value: None,
+            ..Self::sample_full()
+        }
+    }
+}
+
 /// Who may say the bed is clear: the operator, and no other actor.
 ///
 /// Its own type rather than [`Actor`], so that a record of the agent's or the

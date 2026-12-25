@@ -252,6 +252,7 @@ fn counted(count: usize) -> &'static str {
         "Fifty-six",
         "Fifty-seven",
         "Fifty-eight",
+        "Fifty-nine",
     ];
     WORDS.get(count).copied().unwrap_or_else(|| {
         panic!("{count} kinds: spell the count here and in the architecture reference")

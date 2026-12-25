@@ -8,13 +8,14 @@
 //! allowed can ask again for something inside it.
 
 use crate::contract::{
-    ActionAnswer, PolicyDecision, Range, RecoveryAnswer, RecoveryDecision, RecoveryRejection,
-    RejectionReason, SpoolCommandAnswer,
+    ActionAnswer, HoldRefusedAnswer, PolicyDecision, Range, RecoveryAnswer, RecoveryDecision,
+    RecoveryRejection, RejectionReason, SpoolCommandAnswer,
 };
 
 /// The whole answer a refusal arrived in: an action's, whose record carries
-/// the request and the decision, or a spool command's, carrying the decision
-/// and the events its refusal wrote.
+/// the request and the decision; a spool command's, carrying the decision
+/// and the events its refusal wrote; or that of keeping a setting, carrying the
+/// setting and the decision.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(untagged)]
 pub enum RejectedAnswer {
@@ -22,6 +23,8 @@ pub enum RejectedAnswer {
     Action(Box<ActionAnswer>),
     /// A spool command's answer.
     SpoolCommand(Box<SpoolCommandAnswer>),
+    /// The answer to keeping a setting, or releasing it.
+    Hold(Box<HoldRefusedAnswer>),
 }
 
 /// The policy's own refusal of one action, as a caller reads it.
@@ -49,6 +52,7 @@ impl Rejection {
         let decision = match &answer {
             RejectedAnswer::Action(action) => &action.record.decision,
             RejectedAnswer::SpoolCommand(command) => &command.decision,
+            RejectedAnswer::Hold(hold) => &hold.decision,
         };
         let PolicyDecision::Rejected(reason) = decision else {
             return None;

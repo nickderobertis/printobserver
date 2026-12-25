@@ -105,6 +105,8 @@ OPERATION_NAMES: tuple[str, ...] = (
     "recover_home_xy",
     "recover_home_z",
     "bed_clear",
+    "hold_setting",
+    "report_fans",
     "recheck_camera",
     "check_camera",
     "check_harness",
@@ -195,6 +197,7 @@ ActionKind: TypeAlias = Literal[
     "set_chamber_fan",
     "acknowledge_failure",
     "close_print",
+    "hold_setting",
     "register_spool",
     "load_spool",
     "unload_spool",
@@ -411,6 +414,11 @@ class AgentContext(TypedDict):
     # minute) and its target. Absent only while the printer has reported
     # none.
     heatbreak: NotRequired[HeatbreakFacts | None]
+    # The settings the operator keeps for this print, which the agent may
+    # not
+    # change, each with what it stands at as far as printobserver knows. A
+    # change made on the printer's own screen may not be seen.
+    held_settings: NotRequired[list[HeldSetting]]
     # The interventions still active.
     interventions: list[Intervention]
     # The error the job stopped on, when it stopped on one.
@@ -429,6 +437,10 @@ class AgentContext(TypedDict):
     print: AgentPrint
     # The printer's heaters now, when they could be read.
     printer: NotRequired[AgentPrinter | None]
+    # The chamber's fans as they were last reported, while that report is
+    # under 60 seconds old; absent otherwise, when how they run is not
+    # known.
+    printer_fans: NotRequired[PrinterFans | None]
     # The stop the printer made by itself and waits at now, for a person at
     # its screen: while it waits, nothing pauses or adjusts the print, and
     # the print is given no scheduled check. Absent when none waits.
@@ -1792,6 +1804,44 @@ class HeaterSnapshot(TypedDict):
     target_c: NotRequired[Reported | None]
 
 
+class HeldSetting(TypedDict):
+    """`HeldSetting`, as the contracts declare it.
+
+    One setting the operator keeps for a print, as the print's context
+    states
+    it.
+    """
+
+    # The setting.
+    setting: Adjustable
+    # What it stands at now, as far as printobserver knows; absent when it
+    # does not know. A change made on the printer's own screen may not be
+    # seen.
+    value: NotRequired[HeldValue | None]
+
+
+class HeldValuePercent(TypedDict):
+    """The `percent` arm of `HeldValue`.
+
+    A speed, a flow or a fan, in percent.
+    """
+
+    percent: float
+
+
+class HeldValueCelsius(TypedDict):
+    """The `celsius` arm of `HeldValue`.
+
+    A heater's target, in degrees Celsius.
+    """
+
+    celsius: float
+
+
+# What a kept setting stands at.
+HeldValue: TypeAlias = HeldValuePercent | HeldValueCelsius | Literal["automatic"]
+
+
 class HistoryAnswer(TypedDict):
     """`HistoryAnswer`, as the contracts declare it.
 
@@ -1800,6 +1850,20 @@ class HistoryAnswer(TypedDict):
 
     # The print's events, newest first.
     events: list[EventRecord]
+
+
+class HoldRefusedAnswer(TypedDict):
+    """`HoldRefusedAnswer`, as the contracts declare it.
+
+    What a request to keep or release a setting is answered when it is
+    refused,
+    and recorded nowhere.
+    """
+
+    # The refusal, carrying its reason.
+    decision: PolicyDecision
+    # The setting asked about.
+    setting: Adjustable
 
 
 class ImageAnswer(TypedDict):
@@ -1999,7 +2063,7 @@ class InterventionOutcomeSuperseded(TypedDict):
 InterventionOutcome: TypeAlias = (
     InterventionOutcomeRestoreFailed
     | InterventionOutcomeSuperseded
-    | Literal["still_active", "restored", "restore_unavailable"]
+    | Literal["still_active", "restored", "restore_unavailable", "held_by_operator"]
 )
 
 
@@ -3623,6 +3687,30 @@ PrinterConnectionChangedPayload = TypedDict(
 )
 
 
+class PrinterFans(TypedDict):
+    """`PrinterFans`, as the contracts declare it.
+
+    The chamber's fans as they were read, on the wire: a fan's two fields
+    come
+    together, and at least one fan is there.
+    """
+
+    # The first visible fan's power, in percent of full.
+    chamber_1_percent: NotRequired[float | None]
+    # The first visible fan's speed, in turns a minute.
+    chamber_1_rpm: NotRequired[float | None]
+    # The second visible fan's power, in percent of full.
+    chamber_2_percent: NotRequired[float | None]
+    # The second visible fan's speed, in turns a minute.
+    chamber_2_rpm: NotRequired[float | None]
+    # The filtration fan's power, in percent of full.
+    filtration_percent: NotRequired[float | None]
+    # The filtration fan's speed, in turns a minute.
+    filtration_rpm: NotRequired[float | None]
+    # When they were read.
+    read_at: Timestamp
+
+
 class PrinterResetPayload(TypedDict):
     """`PrinterResetPayload`, as the contracts declare it.
 
@@ -4331,6 +4419,27 @@ class RejectionReasonActorMayNotRequest(TypedDict):
     actor_may_not_request: RejectionReasonActorMayNotRequestPayload
 
 
+class RejectionReasonHeldByOperatorPayload(TypedDict):
+    """What the `held_by_operator` arm of `RejectionReason` carries.
+
+    The operator keeps this setting for the print, so the agent may not
+    change it until they release it.
+    """
+
+    # The setting they keep.
+    adjustable: Adjustable
+
+
+class RejectionReasonHeldByOperator(TypedDict):
+    """The `held_by_operator` arm of `RejectionReason`.
+
+    The operator keeps this setting for the print, so the agent may not
+    change it until they release it.
+    """
+
+    held_by_operator: RejectionReasonHeldByOperatorPayload
+
+
 class RejectionReasonInvalidFromStatePayload(TypedDict):
     """What the `invalid_from_state` arm of `RejectionReason` carries.
 
@@ -4795,6 +4904,7 @@ class RejectionReasonSpoolRefused(TypedDict):
 RejectionReason: TypeAlias = (
     RejectionReasonOutOfBounds
     | RejectionReasonActorMayNotRequest
+    | RejectionReasonHeldByOperator
     | RejectionReasonInvalidFromState
     | RejectionReasonMinIntervalNotElapsed
     | RejectionReasonUnsupportedAdjustable
@@ -5223,6 +5333,26 @@ class SetValue(TypedDict):
     changed: NotRequired[float | None]
     # What the file's own commands set it to, by the current position.
     file: NotRequired[float | None]
+
+
+class SettingHeldPayload(TypedDict):
+    """`SettingHeldPayload`, as the contracts declare it.
+
+    The operator kept one setting for a print, or released it.
+
+    Its source is the operator, the one actor who may. While a setting is
+    kept
+    the agent may not change it (`crate::holds`).
+    """
+
+    # Whether it was kept: `false` when it was released.
+    held: bool
+    # Why.
+    reason: str
+    # The setting.
+    setting: Adjustable
+    # What it stood at then, when that was known.
+    value: NotRequired[HeldValue | None]
 
 
 # The axis an input shaping command shapes.
@@ -6403,6 +6533,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "recovery_rejected": RecoveryRejectedPayload,
     "recovery_requested": RecoveryRequestedPayload,
     "resume_restored": ResumeRestoredPayload,
+    "setting_held": SettingHeldPayload,
     "spool_adjusted": SpoolAdjustedPayload,
     "spool_command_rejected": SpoolCommandRejectedPayload,
     "spool_loaded": SpoolLoadedPayload,
@@ -6687,6 +6818,10 @@ def payload_of(
 
 
 @overload
+def payload_of(event: EventRecord, kind: Literal["setting_held"]) -> SettingHeldPayload | None: ...
+
+
+@overload
 def payload_of(
     event: EventRecord, kind: Literal["spool_adjusted"]
 ) -> SpoolAdjustedPayload | None: ...
@@ -6918,6 +7053,7 @@ SHAPES: dict[str, object] = json.loads(
    "set_chamber_fan",
    "acknowledge_failure",
    "close_print",
+   "hold_setting",
    "register_spool",
    "load_spool",
    "unload_spool",
@@ -7252,6 +7388,16 @@ SHAPES: dict[str, object] = json.loads(
       }
      }
     },
+    "held_settings": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "list": {
+       "ref": "HeldSetting"
+      },
+      "non_empty": false
+     }
+    },
     "interventions": {
      "paired_with": "",
      "required": true,
@@ -7311,6 +7457,15 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "ref": "AgentPrinter"
+      }
+     }
+    },
+    "printer_fans": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "PrinterFans"
       }
      }
     },
@@ -9718,6 +9873,56 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "HeldSetting": {
+  "struct": {
+   "fields": {
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeldValue"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HeldValue": {
+  "union": {
+   "tag_field": "",
+   "variants": {
+    "automatic": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
+    "celsius": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    },
+    "percent": {
+     "fields": {},
+     "payload": {
+      "scalar": "number"
+     },
+     "unit": false
+    }
+   }
+  }
+ },
  "HistoryAnswer": {
   "struct": {
    "fields": {
@@ -9729,6 +9934,28 @@ SHAPES: dict[str, object] = json.loads(
        "ref": "EventRecord"
       },
       "non_empty": false
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "HoldRefusedAnswer": {
+  "struct": {
+   "fields": {
+    "decision": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "PolicyDecision"
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
      }
     }
    },
@@ -10054,6 +10281,11 @@ SHAPES: dict[str, object] = json.loads(
   "union": {
    "tag_field": "",
    "variants": {
+    "held_by_operator": {
+     "fields": {},
+     "payload": null,
+     "unit": true
+    },
     "restore_failed": {
      "fields": {
       "reason": {
@@ -12961,6 +13193,75 @@ SHAPES: dict[str, object] = json.loads(
    "variants": {}
   }
  },
+ "PrinterFans": {
+  "struct": {
+   "fields": {
+    "chamber_1_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_1_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_2_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "chamber_2_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "filtration_percent": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "filtration_rpm": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "scalar": "number"
+      }
+     }
+    },
+    "read_at": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Timestamp"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrinterResetPayload": {
   "struct": {
    "fields": {
@@ -14094,6 +14395,19 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": false
     },
+    "held_by_operator": {
+     "fields": {
+      "adjustable": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "ref": "Adjustable"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "insufficient_filament": {
      "fields": {
       "buffer_g": {
@@ -15098,6 +15412,44 @@ SHAPES: dict[str, object] = json.loads(
      "shape": {
       "nullable": {
        "scalar": "number"
+      }
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
+ "SettingHeldPayload": {
+  "struct": {
+   "fields": {
+    "held": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "boolean"
+     }
+    },
+    "reason": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "setting": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "Adjustable"
+     }
+    },
+    "value": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "HeldValue"
       }
      }
     }
@@ -18197,6 +18549,78 @@ class GeneratedClient(GeneratedSurface):
         # `call` has held the answer to the type `operations.json` declares
         # for it, so this cast names that type.
         return cast(BedClearAnswer, answered)
+
+    def hold_setting(
+        self, print_id: PrintId, setting: Adjustable, held: bool, reason: str
+    ) -> SettingHeldPayload:
+        """Call `hold_setting` on the configured supervisor.
+
+        Raises:
+            NoReasonError: If the reason is absent or is nothing but
+                whitespace.
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+            RejectedError: If the policy refused the action. It carries
+                the reason, the value asked for and the range allowed.
+        """
+        reason_given(reason)
+        target = f"/v1/prints/{print_id}/hold_setting"
+        asked: list[tuple[str, str]] = []
+        sending: dict[str, object] = {}
+        sending["actor"] = self.actor
+        sending["setting"] = setting
+        sending["held"] = held
+        sending["reason"] = reason
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("POST", target, asked, sending, "SettingHeldPayload")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(SettingHeldPayload, answered)
+
+    def report_fans(
+        self,
+        read_at: Timestamp,
+        chamber_1_percent: float | None = None,
+        chamber_1_rpm: float | None = None,
+        chamber_2_percent: float | None = None,
+        chamber_2_rpm: float | None = None,
+        filtration_percent: float | None = None,
+        filtration_rpm: float | None = None,
+    ) -> PrinterFans:
+        """Call `report_fans` on the configured supervisor.
+
+        Raises:
+            UnreachableError: If nothing answered at the configured
+                address.
+            UnreadableError: If the supervisor answered something this
+                client cannot read.
+            RefusedError: If the supervisor will not do what it was asked.
+        """
+        target = "/v1/printer/fans"
+        asked: list[tuple[str, str]] = []
+        sending: dict[str, object] = {}
+        sending["actor"] = self.actor
+        sending["read_at"] = read_at
+        if chamber_1_percent is not None:
+            sending["chamber_1_percent"] = chamber_1_percent
+        if chamber_1_rpm is not None:
+            sending["chamber_1_rpm"] = chamber_1_rpm
+        if chamber_2_percent is not None:
+            sending["chamber_2_percent"] = chamber_2_percent
+        if chamber_2_rpm is not None:
+            sending["chamber_2_rpm"] = chamber_2_rpm
+        if filtration_percent is not None:
+            sending["filtration_percent"] = filtration_percent
+        if filtration_rpm is not None:
+            sending["filtration_rpm"] = filtration_rpm
+        # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+        answered = self.call("POST", target, asked, sending, "PrinterFans")
+        # `call` has held the answer to the type `operations.json` declares
+        # for it, so this cast names that type.
+        return cast(PrinterFans, answered)
 
     def recheck_camera(self, print_id: PrintId, reason: str) -> RecheckCameraAnswer:
         """Call `recheck_camera` on the configured supervisor.

@@ -2365,6 +2365,174 @@
     {
       "accepts": "application/json",
       "answers": "application/json",
+      "effect": "hold",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "hold_setting",
+      "parameters": [
+        {
+          "kind": "text",
+          "located": "path",
+          "name": "print_id",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        },
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "setting",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Adjustable"
+          }
+        },
+        {
+          "kind": "boolean",
+          "located": "body",
+          "name": "held",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "boolean"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "reason",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/v1/prints/{print_id}/hold_setting",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "SettingHeldPayload"
+        },
+        {
+          "answer": "rejected",
+          "type": "HoldRefusedAnswer"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
+      "effect": "report",
+      "image_path_field": null,
+      "method": "POST",
+      "name": "report_fans",
+      "parameters": [
+        {
+          "kind": "structured",
+          "located": "body",
+          "name": "actor",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Actor"
+          }
+        },
+        {
+          "kind": "text",
+          "located": "body",
+          "name": "read_at",
+          "repeated": false,
+          "required": true,
+          "shape": {
+            "$ref": "#/$defs/Timestamp"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_1_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_1_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_2_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "chamber_2_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "filtration_percent",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        },
+        {
+          "kind": "number",
+          "located": "body",
+          "name": "filtration_rpm",
+          "repeated": false,
+          "required": false,
+          "shape": {
+            "type": "number"
+          }
+        }
+      ],
+      "path": "/v1/printer/fans",
+      "responses": [
+        {
+          "answer": "success",
+          "type": "PrinterFans"
+        }
+      ]
+    },
+    {
+      "accepts": "application/json",
+      "answers": "application/json",
       "effect": "write",
       "image_path_field": "frame_path",
       "method": "POST",

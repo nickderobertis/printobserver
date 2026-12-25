@@ -46,6 +46,9 @@ fn every_rejection() -> Vec<RejectionReason> {
         RejectionReason::UnsupportedAdjustable {
             adjustable: Adjustable::ToolTarget { tool: 1 },
         },
+        RejectionReason::HeldByOperator {
+            adjustable: Adjustable::ChamberFan,
+        },
     ]
 }
 
@@ -115,7 +118,11 @@ fn every_rejection_reads_back_in_words_a_caller_can_act_on() {
     }
     said.sort();
     said.dedup();
-    assert_eq!(said.len(), 6, "two rejections read the same");
+    assert_eq!(
+        said.len(),
+        every_rejection().len(),
+        "two rejections read the same"
+    );
 }
 
 /// A restoring request is built for every adjustable, bounded by no duration.

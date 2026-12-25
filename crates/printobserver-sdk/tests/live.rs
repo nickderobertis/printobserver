@@ -110,6 +110,51 @@ fn warmed(client: &Client, print_id: &str) {
     panic!("the nozzle read {last}, and a resume needs it warm");
 }
 
+/// `report_fans`, answered by a real supervisor.
+fn step_report_fans(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let answered = client
+        .report_fans(
+            &world.read_at,
+            None,
+            None,
+            None,
+            None,
+            Some(55.0),
+            Some(1800.0),
+        )
+        .expect("`report_fans` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "POST", "`report_fans`");
+    assert_eq!(seen.target, "/v1/printer/fans", "`report_fans`");
+    assert_eq!(seen.status, 200, "`report_fans`");
+    let sent: serde_json::Value =
+        serde_json::from_str(&seen.body).expect("the supervisor received a document");
+    assert_eq!(
+        sent["actor"],
+        serde_json::json!("operator"),
+        "`report_fans`"
+    );
+    assert_eq!(
+        sent["read_at"],
+        serde_json::to_value(&world.read_at).expect("a value renders"),
+        "`report_fans` sent another `read_at`"
+    );
+    assert_eq!(
+        sent["filtration_percent"],
+        serde_json::to_value(55.0).expect("a value renders"),
+        "`report_fans` sent another `filtration_percent`"
+    );
+    assert_eq!(
+        sent["filtration_rpm"],
+        serde_json::to_value(1800.0).expect("a value renders"),
+        "`report_fans` sent another `filtration_rpm`"
+    );
+    live::same("report_fans", &answered, &seen.answer);
+}
+
 /// `status`, answered by a real supervisor.
 fn step_status(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
     ready(client, &world.print_id, "");
@@ -460,6 +505,50 @@ fn step_check_resume(client: &Client, world: &supervisor::Supervisor, proxy: &li
     assert_eq!(seen.status, 200, "`check_resume`");
     assert_eq!(seen.body, "", "`check_resume` sends no body");
     live::same("check_resume", &answered, &seen.answer);
+}
+
+/// `hold_setting`, answered by a real supervisor.
+fn step_hold_setting(client: &Client, world: &supervisor::Supervisor, proxy: &live::Proxy) {
+    ready(client, &world.print_id, "");
+
+    let answered = client
+        .hold_setting(&world.print_id, &"fan".to_owned(), true, REASON)
+        .expect("`hold_setting` is answered by a real supervisor");
+
+    let seen = proxy.last();
+    assert_eq!(seen.method, "POST", "`hold_setting`");
+    assert_eq!(
+        seen.target,
+        format!(
+            "/v1/prints/{print_id}/hold_setting",
+            print_id = world.print_id
+        ),
+        "`hold_setting`"
+    );
+    assert_eq!(seen.status, 200, "`hold_setting`");
+    let sent: serde_json::Value =
+        serde_json::from_str(&seen.body).expect("the supervisor received a document");
+    assert_eq!(
+        sent["actor"],
+        serde_json::json!("operator"),
+        "`hold_setting`"
+    );
+    assert_eq!(
+        sent["setting"],
+        serde_json::to_value("fan").expect("a value renders"),
+        "`hold_setting` sent another `setting`"
+    );
+    assert_eq!(
+        sent["held"],
+        serde_json::to_value(true).expect("a value renders"),
+        "`hold_setting` sent another `held`"
+    );
+    assert_eq!(
+        sent["reason"],
+        serde_json::to_value(REASON).expect("a value renders"),
+        "`hold_setting` sent another `reason`"
+    );
+    live::same("hold_setting", &answered, &seen.answer);
 }
 
 /// `cancel`, answered by a real supervisor.
@@ -2220,6 +2309,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     let client = Client::new(proxy.url(), Actor::Operator).with_credential(&*world.credential);
     let manifest = manifest(&world.file_name);
 
+    step_report_fans(&client, &world, &proxy);
     step_status(&client, &world, &proxy);
     step_context(&client, &world, &proxy);
     step_image(&client, &world, &proxy);
@@ -2234,6 +2324,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_check_harness(&client, &world, &proxy);
     step_check_detector(&client, &world, &proxy);
     step_check_resume(&client, &world, &proxy);
+    step_hold_setting(&client, &world, &proxy);
     step_cancel(&client, &world, &proxy);
     step_recover_status(&client, &world, &proxy);
     step_bed_clear(&client, &world, &proxy);
@@ -2267,7 +2358,7 @@ fn every_method_is_answered_by_a_real_supervisor() {
     step_retire_spool(&client, &world, &proxy);
     step_prints(&client, &world, &proxy);
 
-    assert!(proxy.calls() >= 46, "every call went through the proxy");
+    assert!(proxy.calls() >= 48, "every call went through the proxy");
     standing.stop();
 }
 

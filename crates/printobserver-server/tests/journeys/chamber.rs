@@ -42,6 +42,9 @@ use crate::printer_stop_fixture::{
 };
 use crate::world::{OPERATOR, document, presenting, set, write};
 
+/// The operations beside the action vocabulary these journeys drive.
+pub const DRIVEN_THERE: [&str; 1] = [printobserver_server::REPORT_FANS];
+
 /// How often these journeys' watch reads the machine.
 const POLL: Duration = Duration::from_millis(200);
 
@@ -407,6 +410,44 @@ impl Bench {
             .await
             .expect("the server answers");
         response.json().await.expect("a JSON answer")
+    }
+
+    /// Report the chamber's fans as the operator, read `ago_s` seconds ago by
+    /// the server's clock, answering the status and the answer.
+    async fn reports_fans(&self, ago_s: i64, fans: &Value) -> (reqwest::StatusCode, Value) {
+        let read_at = self.clock.now().plus_seconds(-ago_s);
+        let mut body = json!({
+            "actor": "operator",
+            "read_at": read_at.expect("an instant in range"),
+        });
+        for (name, value) in fans.as_object().expect("the fans are named") {
+            body[name] = value.clone();
+        }
+        let response = self
+            .client
+            .post(format!("{}/printer/fans", self.server.base_url()))
+            .json(&body)
+            .send()
+            .await
+            .expect("the server answers");
+        let status = response.status();
+        (status, response.json().await.expect("a JSON answer"))
+    }
+
+    /// The facts the next turn from now on is handed.
+    async fn next_facts(&self) -> Value {
+        let handed = self.agent.turns().len();
+        let deadline = tokio::time::Instant::now() + PATIENCE;
+        loop {
+            if let Some(turn) = self.agent.turns().get(handed) {
+                return json!(turn.facts.as_ref().expect("a turn is handed its facts"));
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "the agent was handed no turn"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     /// Run one `printobserver restore-chamber` command as a message hands it
@@ -1083,4 +1124,105 @@ async fn a_configuration_written_before_this_change_loads_and_refuses_both() {
         .await;
     assert_eq!(decided(&fan), "actor_may_not_request", "{fan}");
     assert!(bench.octoprint.printer_received().is_empty());
+}
+
+/// What the chamber's fans read while the filtration fan cools alone.
+fn filtration_alone() -> Value {
+    json!({
+        "chamber_1_percent": 0.0, "chamber_1_rpm": 0.0,
+        "chamber_2_percent": 0.0, "chamber_2_rpm": 0.0,
+        "filtration_percent": 55.0, "filtration_rpm": 1800.0,
+    })
+}
+
+/// A report of the chamber's fans is in the context, field for field, and in
+/// the facts a turn is handed, in short. Once it is over a minute old it is
+/// gone from both. It writes no event.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fan_report_is_shown_while_it_is_fresh_and_gone_once_it_is_not() {
+    let bench = Bench::printing(Setup {
+        interval: OFTEN,
+        ..Setup::heated()
+    })
+    .await;
+    assert!(bench.context().await.get("printer_fans").is_none());
+
+    let (status, answer) = bench.reports_fans(5, &filtration_alone()).await;
+    assert_eq!(status, reqwest::StatusCode::OK, "{answer}");
+    assert_eq!(bench.context().await["printer_fans"], answer);
+    for (field, value) in filtration_alone().as_object().expect("the fans") {
+        assert_eq!(answer[field], *value, "{answer}");
+    }
+    assert_eq!(
+        bench.next_facts().await["printer_fans"],
+        json!("chamber_1 off, chamber_2 off, filtration 1800 rpm")
+    );
+    let events = bench.get("/history?limit=500").await.to_string();
+    assert!(!events.contains("filtration"), "{events}");
+
+    // An older reading handed over late replaces nothing.
+    let late = json!({ "filtration_percent": 10.0, "filtration_rpm": 300.0 });
+    let (status, newest) = bench.reports_fans(40, &late).await;
+    assert_eq!((status, &newest), (reqwest::StatusCode::OK, &answer));
+
+    bench.at_second(61);
+    assert!(bench.context().await.get("printer_fans").is_none());
+    // The turn being handed over as the clock stepped may still carry it.
+    bench.next_facts().await;
+    let facts = bench.next_facts().await;
+    assert!(facts.get("printer_fans").is_none(), "{facts}");
+}
+
+/// A fan given power that reports no speed is named as not turning in the
+/// facts a turn is handed, and a fan given none is not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fan_given_power_that_does_not_turn_is_named_in_the_facts() {
+    let bench = Bench::printing(Setup {
+        interval: OFTEN,
+        ..Setup::heated()
+    })
+    .await;
+    let read = json!({
+        "chamber_1_percent": 40.0, "chamber_1_rpm": 0.0,
+        "chamber_2_percent": 0.0, "chamber_2_rpm": 0.0,
+    });
+    let (status, answer) = bench.reports_fans(0, &read).await;
+    assert_eq!(status, reqwest::StatusCode::OK, "{answer}");
+    assert_eq!(
+        bench.next_facts().await["printer_fans"],
+        json!("chamber_1 40% NOT TURNING, chamber_2 off")
+    );
+}
+
+/// A report read over a minute ago or in the future, one giving half a fan's
+/// reading, one out of range, one naming no fan and one with a field that is
+/// not a fan's are each refused saying why, and none is shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fan_report_that_cannot_be_shown_is_refused_saying_why() {
+    let bench = Bench::printing(Setup::heated()).await;
+    let whole = json!({ "filtration_percent": 55.0, "filtration_rpm": 1800.0 });
+    for (ago_s, fans, said) in [
+        (62, whole.clone(), "over 60 seconds old"),
+        (-30, whole, "later than this server's clock"),
+        (0, json!({ "chamber_1_percent": 40.0 }), "`chamber_1_rpm`"),
+        (0, json!({ "chamber_2_rpm": 900.0 }), "`chamber_2_percent`"),
+        (
+            0,
+            json!({ "chamber_1_percent": 101.0, "chamber_1_rpm": 900.0 }),
+            "0 to 100",
+        ),
+        (
+            0,
+            json!({ "filtration_percent": 55.0, "filtration_rpm": -1.0 }),
+            "0 or more",
+        ),
+        (0, json!({}), "at least one fan"),
+        (0, json!({ "chamber_3_percent": 40.0 }), "chamber_3_percent"),
+    ] {
+        let (status, answer) = bench.reports_fans(ago_s, &fans).await;
+        assert_eq!(status, reqwest::StatusCode::BAD_REQUEST, "{fans}: {answer}");
+        let error = answer["error"].as_str().unwrap_or_default();
+        assert!(error.contains(said), "{fans}: {error}");
+        assert!(bench.context().await.get("printer_fans").is_none());
+    }
 }

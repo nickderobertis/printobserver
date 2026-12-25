@@ -69,6 +69,11 @@
           "type": "string"
         },
         {
+          "const": "hold_setting",
+          "description": "Keep one setting for a print, or release it: the operator's alone,\nwhatever the envelope grants.",
+          "type": "string"
+        },
+        {
           "const": "register_spool",
           "description": "Register a spool.",
           "type": "string"
@@ -1048,6 +1053,29 @@
       },
       "required": [
         "actor_may_not_request"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "The operator keeps this setting for the print, so the agent may not\nchange it until they release it.",
+      "properties": {
+        "held_by_operator": {
+          "additionalProperties": false,
+          "properties": {
+            "adjustable": {
+              "$ref": "#/$defs/Adjustable",
+              "description": "The setting they keep."
+            }
+          },
+          "required": [
+            "adjustable"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "held_by_operator"
       ],
       "type": "object"
     },

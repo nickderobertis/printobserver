@@ -17,8 +17,10 @@ use printobserver_core::{
     PrintRecord, RecoveryAction, RecoveryActionKind, RecoveryDecision, SpoolCommand, SpoolId,
     SpoolRecord, SpoolTrust,
 };
-use printobserver_core::{AgentContext, DetectorHealth, NozzleAnswer, PlannedChanges, ResumeCheck};
-use printobserver_printer_api::{JobSnapshot, PrinterSnapshot};
+use printobserver_core::{
+    AgentContext, DetectorHealth, NozzleAnswer, PlannedChanges, PrinterFans, ResumeCheck,
+};
+use printobserver_printer_api::{Adjustable, JobSnapshot, PrinterSnapshot};
 use printobserver_supervisor_api::SupervisionSession;
 use printobserver_types::schemars::JsonSchema;
 use printobserver_types::serde::{Deserialize, Serialize};
@@ -162,6 +164,53 @@ pub struct BedClearAnswer {
     pub event: EventRecord,
     /// What it means from now on, in a sentence for a person.
     pub detail: String,
+}
+
+/// One request to keep a setting for a print, or to release it.
+///
+/// It names its actor as every request does, and the one actor it is carried
+/// out for is the operator.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(crate = "printobserver_types::serde", deny_unknown_fields)]
+pub struct HoldSettingBody {
+    /// Who asks.
+    pub actor: Actor,
+    /// The setting.
+    pub setting: Adjustable,
+    /// Whether to keep it; `false` releases it.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
+    pub held: bool,
+    /// Why.
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+/// What a request to keep or release a setting is answered when it is refused,
+/// and recorded nowhere.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[serde(crate = "printobserver_types::serde")]
+#[schemars(crate = "printobserver_types::schemars")]
+pub struct HoldRefusedAnswer {
+    /// The setting asked about.
+    pub setting: Adjustable,
+    /// The refusal, carrying its reason.
+    pub decision: PolicyDecision,
+}
+
+/// The report of the chamber's fans one request carries: its body less the
+/// actor, which [`claimed_actor`] reads.
+///
+/// # Errors
+///
+/// Returns [`BodyRefusal`] naming what is wrong with it: a field that is not a
+/// fan's, half a fan's reading, a value out of range, or no fan at all.
+pub fn fan_report_of(mut fields: Map<String, Value>) -> Result<PrinterFans, BodyRefusal> {
+    fields.remove("actor");
+    printobserver_types::serde_json::from_value(Value::Object(fields)).map_err(|error| {
+        BodyRefusal {
+            detail: format!("this is not a report of the chamber's fans: {error}"),
+        }
+    })
 }
 
 /// What judging a print's camera again on a fresh frame answers.
@@ -310,6 +359,13 @@ impl ActionBody {
                 reason,
                 actor,
             },
+            ActionKind::HoldSetting => {
+                return Err(BodyRefusal {
+                    detail: "keeping a setting is an operation of its own, and no print-action \
+                             operation carries it"
+                        .to_owned(),
+                });
+            }
             ActionKind::RegisterSpool
             | ActionKind::LoadSpool
             | ActionKind::UnloadSpool

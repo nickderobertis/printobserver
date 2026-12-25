@@ -19,7 +19,7 @@
     },
     {
       "const": "left_to_person",
-      "description": "A person set the nozzle's target themselves, and it was left alone.",
+      "description": "A person set the nozzle's target themselves, or keeps it for the\nprint, and it was left alone.",
       "type": "string"
     },
     {

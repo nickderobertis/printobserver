@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use printobserver_core::store::Stores;
 use printobserver_obico::{ObicoVision, ObicoVisionConfig};
+use printobserver_server::operations::{HOLD_SETTING, REPORT_FANS};
 use printobserver_server::{Method, OPERATIONS, Ports, Running, Server, ServerConfig, StartError};
 use printobserver_types::PrintId;
 use printobserver_types::serde_json::{Value, json};
@@ -99,7 +100,17 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
             Method::Post => match (operation.command_kind(), operation.recovery_kind()) {
                 (Some(kind), _) => client.post(&url).json(&crate::world::spool_body(kind)),
                 (None, Some(kind)) => client.post(&url).json(&crate::world::recovery_body(kind)),
-                (None, None) => client.post(&url).json(&body(operation.action_kind())),
+                (None, None) => client.post(&url).json(&match operation.name {
+                    HOLD_SETTING => json!({
+                        "actor": "operator", "setting": "fan", "held": true,
+                        "reason": "a journey is asking",
+                    }),
+                    REPORT_FANS => json!({
+                        "actor": "operator", "read_at": printobserver_types::Timestamp::now(),
+                        "filtration_percent": 53.0, "filtration_rpm": 1787.0,
+                    }),
+                    _ => body(operation.action_kind()),
+                }),
             },
             Method::Put => client.put(&url).json(&manifest_write(&manifest())),
         };
@@ -130,6 +141,12 @@ async fn every_operation_answers_this_servers_own_failure_when_the_store_has() {
                 "`{}` did not answer a readiness: {answer}",
                 operation.name
             );
+            continue;
+        }
+        // A report of the chamber's fans is kept in memory alone.
+        if operation.name == REPORT_FANS {
+            assert_eq!(status, reqwest::StatusCode::OK, "{answer}");
+            assert_eq!(answer["filtration_rpm"], json!(1787.0), "{answer}");
             continue;
         }
         assert_eq!(

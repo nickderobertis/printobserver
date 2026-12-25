@@ -16,7 +16,7 @@
 //! host whose time synchronisation steps the wall clock therefore neither cuts
 //! a bounded change short nor draws it out.
 //!
-//! Expiry has exactly three outcomes and this module is the one place they are
+//! Expiry has three outcomes and this module is the one place they are
 //! decided, so that the sweep and a print's terminal cleanup cannot drift into
 //! handling different sets of them:
 //!
@@ -32,6 +32,10 @@
 //!   returned to: a reason string alone would not say what the machine is
 //!   holding now, which is the whole point of recording it.
 //!
+//! The agent's bounded change of a setting the operator keeps does not expire at
+//! all: it is settled as **held by the operator**, sending nothing
+//! ([`crate::holds`]).
+//!
 //! A bounded change that runs out while its print stands still — stopped,
 //! paused, or resumed and not yet moving — is none of the three yet: it sends
 //! nothing, and is ended by the resume's putting back once the print moves on
@@ -42,7 +46,7 @@
 //! port rather than here.
 
 use core::time::Duration;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -286,6 +290,7 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
             actor_class,
             action,
         } => format!("{actor_class:?} may not request {action:?}"),
+        RejectionReason::HeldByOperator { adjustable } => held_detail(*adjustable),
         RejectionReason::NoActivePrint => "there is no active print to act on".to_owned(),
         RejectionReason::InvalidFromState { state } => {
             format!("this is not valid from {state:?}")
@@ -293,14 +298,7 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
         RejectionReason::MinIntervalNotElapsed {
             interval_s,
             since_last_s,
-        } => {
-            let left_s = interval_left_s(*interval_s, *since_last_s);
-            format!(
-                "the agent last acted {since_last_s}s ago and its minimum interval is \
-                 {interval_s}s, so {left_s}s of it are left: send the same request again after \
-                 a look that waits at least {left_s}s"
-            )
-        }
+        } => interval_detail(*interval_s, *since_last_s),
         RejectionReason::UnsupportedAdjustable { adjustable } => {
             format!("this printer has no {adjustable}")
         }
@@ -373,6 +371,24 @@ pub fn rejection_detail(reason: &RejectionReason) -> String {
              while it waits is sent only when it says a person approved it (`user_approved`)"
         ),
     }
+}
+
+/// Why a setting the operator keeps is not the agent's to change.
+fn held_detail(adjustable: Adjustable) -> String {
+    format!(
+        "the operator keeps {adjustable} for this print, so the agent may not change it until \
+         they release it"
+    )
+}
+
+/// How much of the agent's minimum interval is left, and what to do about it.
+fn interval_detail(interval_s: i64, since_last_s: i64) -> String {
+    let left_s = interval_left_s(interval_s, since_last_s);
+    format!(
+        "the agent last acted {since_last_s}s ago and its minimum interval is {interval_s}s, so \
+         {left_s}s of it are left: send the same request again after a look that waits at least \
+         {left_s}s"
+    )
 }
 
 /// Why a print waiting at a planned change refused a request.
@@ -527,6 +543,19 @@ impl Supervisor {
                 .settle(intervention, InterventionOutcome::RestoreUnavailable)
                 .await;
         }
+        // The agent's change of a setting the operator keeps is no longer timed
+        // ([`crate::holds`]); one still active here is one the hold could not
+        // settle itself.
+        if self
+            .holds_of(intervention.print_id)
+            .await?
+            .contains(&intervention.adjustable)
+            && self.asked_by_agent(intervention).await?
+        {
+            return self
+                .settle(intervention, InterventionOutcome::HeldByOperator)
+                .await;
+        }
         let Some(prior_value) = intervention.prior_value else {
             // Chamber fans with no prior speed ran on their own before it, and
             // are handed back to the firmware.
@@ -575,6 +604,8 @@ impl Supervisor {
             bounds: &bounds.effective,
             envelope: &self.config().envelope,
             since_last_agent_action: None,
+            // What the operator keeps binds the agent alone.
+            held: &BTreeSet::new(),
         });
         let request = crate::records::ActionRequest {
             action,
@@ -660,8 +691,9 @@ impl Supervisor {
         settled
     }
 
-    /// Settle one intervention, answering the outcome that won.
-    async fn settle(
+    /// Settle one intervention, answering the outcome that won. The caller
+    /// holds the print's expiries.
+    pub(crate) async fn settle(
         &self,
         intervention: &Intervention,
         outcome: InterventionOutcome,

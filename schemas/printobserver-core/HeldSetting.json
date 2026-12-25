@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "Adjustable": {
+      "description": "One thing an adjustment may change.",
+      "pattern": "^(feedrate|flowrate|bed_target|fan|chamber_fan|tool_target:-?[0-9]+)$",
+      "title": "Adjustable",
+      "type": "string"
+    },
+    "HeldValue": {
+      "description": "What a kept setting stands at.",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "The chamber's fans, on their own.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A speed, a flow or a fan, in percent.",
+          "properties": {
+            "percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A heater's target, in degrees Celsius.",
+          "properties": {
+            "celsius": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "celsius"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One setting the operator keeps for a print, as the print's context states\nit.",
+  "properties": {
+    "setting": {
+      "$ref": "#/$defs/Adjustable",
+      "description": "The setting."
+    },
+    "value": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HeldValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What it stands at now, as far as printobserver knows; absent when it\ndoes not know. A change made on the printer's own screen may not be\nseen."
+    }
+  },
+  "required": [
+    "setting"
+  ],
+  "title": "HeldSetting",
+  "type": "object"
+}

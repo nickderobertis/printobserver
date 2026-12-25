@@ -1713,6 +1713,19 @@ fn check_envelope(envelope: &SafetyEnvelope) -> Result<(), ConfigError> {
              operator's judgement that the print is over",
         ));
     }
+    // Keeping a setting is what the operator holds against the agent, so no
+    // configuration may hand it to the agent either.
+    if envelope
+        .actions
+        .get(&ActorClass::Agent)
+        .is_some_and(|granted| granted.contains(&ActionKind::HoldSetting))
+    {
+        return Err(ConfigError::about(
+            ConfigField::SafetyEnvelope,
+            "it grants `hold_setting` to the agent, and only the operator keeps a setting for \
+             a print or releases it",
+        ));
+    }
     let limits = envelope.agent_correction();
     if !limits.nozzle_below_file_c.is_finite() || limits.nozzle_below_file_c < 0.0 {
         return Err(ConfigError::about(

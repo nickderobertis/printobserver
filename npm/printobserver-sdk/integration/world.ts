@@ -22,6 +22,8 @@ export interface Supervisor {
   event_id: string;
   spool_id: string;
   file_name: string;
+  /** The instant it came up, which a report of the chamber's fans is read at. */
+  read_at: string;
 }
 
 /** The repository this package is in. */

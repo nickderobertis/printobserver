@@ -62,6 +62,32 @@ function manifest(at: Supervisor): JobManifest {
   };
 }
 
+/** `report_fans`, answered by a real supervisor. */
+async function stepReportFans(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "");
+
+  const answered = await client.reportFans(
+    world.read_at,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    55.0,
+    1800.0,
+  );
+
+  const seen = proxy.last();
+  expect(seen.method).toBe("POST");
+  expect(seen.target).toBe(`/v1/printer/fans`);
+  expect(seen.status).toBe(200);
+  const sent = JSON.parse(seen.body);
+  expect(sent.actor).toBe("operator");
+  expect(sent.read_at).toEqual(world.read_at);
+  expect(sent.filtration_percent).toEqual(55.0);
+  expect(sent.filtration_rpm).toEqual(1800.0);
+  same("report_fans", answered, seen.answer);
+}
+
 /** `status`, answered by a real supervisor. */
 async function stepStatus(client: Client, proxy: Recording) {
   await ready(client, world.print_id, "");
@@ -276,6 +302,24 @@ async function stepCheckResume(client: Client, proxy: Recording) {
   expect(seen.status).toBe(200);
   expect(seen.body).toBe("");
   same("check_resume", answered, seen.answer);
+}
+
+/** `hold_setting`, answered by a real supervisor. */
+async function stepHoldSetting(client: Client, proxy: Recording) {
+  await ready(client, world.print_id, "");
+
+  const answered = await client.holdSetting(world.print_id, "fan", true, REASON);
+
+  const seen = proxy.last();
+  expect(seen.method).toBe("POST");
+  expect(seen.target).toBe(`/v1/prints/${world.print_id}/hold_setting`);
+  expect(seen.status).toBe(200);
+  const sent = JSON.parse(seen.body);
+  expect(sent.actor).toBe("operator");
+  expect(sent.setting).toEqual("fan");
+  expect(sent.held).toEqual(true);
+  expect(sent.reason).toEqual(REASON);
+  same("hold_setting", answered, seen.answer);
 }
 
 /** `cancel`, answered by a real supervisor. */
@@ -869,6 +913,7 @@ test("every method is answered by a real supervisor", async () => {
     credential: world.credential,
   });
 
+  await stepReportFans(client, proxy);
   await stepStatus(client, proxy);
   await stepContext(client, proxy);
   await stepImage(client, proxy);
@@ -883,6 +928,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepCheckHarness(client, proxy);
   await stepCheckDetector(client, proxy);
   await stepCheckResume(client, proxy);
+  await stepHoldSetting(client, proxy);
   await stepCancel(client, proxy);
   await stepRecoverStatus(client, proxy);
   await stepBedClear(client, proxy);
@@ -916,7 +962,7 @@ test("every method is answered by a real supervisor", async () => {
   await stepRetireSpool(client, proxy);
   await stepPrints(client, proxy);
 
-  expect(proxy.calls()).toBeGreaterThanOrEqual(46);
+  expect(proxy.calls()).toBeGreaterThanOrEqual(48);
 }, 900_000);
 
 /** `cancel`, refused by a real supervisor's own policy. */

@@ -15,6 +15,8 @@ use crate::records::{
     RejectionReason, SafetyEnvelope,
 };
 use core::time::Duration;
+use std::collections::BTreeSet;
+
 use printobserver_printer_api::{Adjustable, PrinterState};
 
 use printobserver_types::Timestamp;
@@ -49,6 +51,9 @@ pub struct DecisionInput<'a> {
     /// synchronisation stepping the wall clock neither lets the agent act again
     /// early nor holds it back longer than the interval.
     pub since_last_agent_action: Option<Duration>,
+    /// The settings the operator keeps for this print, which no request of the
+    /// agent's may change ([`crate::holds`]).
+    pub held: &'a BTreeSet<Adjustable>,
 }
 
 /// What an adjustment asks to change, and the value it asks for.
@@ -102,6 +107,7 @@ pub fn valid_from(kind: ActionKind, state: &PrinterState) -> bool {
         }
         ActionKind::AcknowledgeFailure
         | ActionKind::ClosePrint
+        | ActionKind::HoldSetting
         | ActionKind::RegisterSpool
         | ActionKind::LoadSpool
         | ActionKind::UnloadSpool
@@ -126,6 +132,7 @@ pub const fn changes_the_machine(kind: ActionKind) -> bool {
         kind,
         ActionKind::AcknowledgeFailure
             | ActionKind::ClosePrint
+            | ActionKind::HoldSetting
             | ActionKind::RegisterSpool
             | ActionKind::LoadSpool
             | ActionKind::UnloadSpool
@@ -165,6 +172,13 @@ pub fn decide(input: &DecisionInput<'_>) -> PolicyDecision {
             actor_class,
             action: kind,
         });
+    }
+
+    if actor_class == ActorClass::Agent
+        && let Some((adjustable, _)) = adjustment(input.action)
+        && input.held.contains(&adjustable)
+    {
+        return PolicyDecision::Rejected(RejectionReason::HeldByOperator { adjustable });
     }
 
     // Nothing an adjustment does can show while the print is paused, so the

@@ -118,6 +118,37 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Supervisor]:
         yield supervisor
 
 
+def step_report_fans(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`report_fans`, answered by a real supervisor."""
+    ready(client, world.print_id, "")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.report_fans(world.read_at, None, None, None, None, 55.0, 1800.0)
+
+    seen = proxy.last()
+    equal(seen.method, "POST", describing="`report_fans`")
+    equal(seen.target, "/v1/printer/fans", describing="`report_fans`")
+    equal(seen.status, 200, describing="`report_fans`")
+    sent = json.loads(seen.body)
+    equal(sent["actor"], "operator", describing="who `report_fans` acted as")
+    equal(
+        sent["read_at"],
+        world.read_at,
+        describing="the `read_at` `report_fans` sent",
+    )
+    equal(
+        sent["filtration_percent"],
+        55.0,
+        describing="the `filtration_percent` `report_fans` sent",
+    )
+    equal(
+        sent["filtration_rpm"],
+        1800.0,
+        describing="the `filtration_rpm` `report_fans` sent",
+    )
+    same("report_fans", answered, seen.answer)
+
+
 def step_status(client: Client, world: Supervisor, proxy: Proxy) -> None:
     """`status`, answered by a real supervisor."""
     ready(client, world.print_id, "")
@@ -374,6 +405,37 @@ def step_check_resume(client: Client, world: Supervisor, proxy: Proxy) -> None:
     equal(seen.status, 200, describing="`check_resume`")
     equal(seen.body, "", describing="what `check_resume` sent")
     same("check_resume", answered, seen.answer)
+
+
+def step_hold_setting(client: Client, world: Supervisor, proxy: Proxy) -> None:
+    """`hold_setting`, answered by a real supervisor."""
+    ready(client, world.print_id, "")
+
+    # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
+    answered = client.hold_setting(world.print_id, "fan", True, REASON)
+
+    seen = proxy.last()
+    equal(seen.method, "POST", describing="`hold_setting`")
+    equal(seen.target, f"/v1/prints/{world.print_id}/hold_setting", describing="`hold_setting`")
+    equal(seen.status, 200, describing="`hold_setting`")
+    sent = json.loads(seen.body)
+    equal(sent["actor"], "operator", describing="who `hold_setting` acted as")
+    equal(
+        sent["setting"],
+        "fan",
+        describing="the `setting` `hold_setting` sent",
+    )
+    equal(
+        sent["held"],
+        True,
+        describing="the `held` `hold_setting` sent",
+    )
+    equal(
+        sent["reason"],
+        REASON,
+        describing="the `reason` `hold_setting` sent",
+    )
+    same("hold_setting", answered, seen.answer)
 
 
 def step_cancel(client: Client, world: Supervisor, proxy: Proxy) -> None:
@@ -1307,6 +1369,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
     with Proxy(world.server) as proxy:
         # llmlint: ignore[async_typed_clients_at_boundaries] See suppressions.toml.
         client = Client(proxy.url, "operator", world.credential)
+        step_report_fans(client, world, proxy)
         step_status(client, world, proxy)
         step_context(client, world, proxy)
         step_image(client, world, proxy)
@@ -1321,6 +1384,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_check_harness(client, world, proxy)
         step_check_detector(client, world, proxy)
         step_check_resume(client, world, proxy)
+        step_hold_setting(client, world, proxy)
         step_cancel(client, world, proxy)
         step_recover_status(client, world, proxy)
         step_bed_clear(client, world, proxy)
@@ -1355,7 +1419,7 @@ def test_every_method_is_answered_by_a_real_supervisor(
         step_prints(client, world, proxy)
 
         truth(
-            proxy.calls() >= 46,
+            proxy.calls() >= 48,
             describing="every call to have gone through the proxy",
         )
 

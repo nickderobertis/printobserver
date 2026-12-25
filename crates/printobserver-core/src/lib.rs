@@ -65,8 +65,10 @@ pub mod detector;
 pub mod error;
 pub mod events;
 pub mod expiry;
+pub mod fans;
 pub mod filament;
 pub mod gcode_index;
+pub mod holds;
 pub mod inbox;
 pub mod kinds;
 pub mod listing;
@@ -121,6 +123,7 @@ pub use decision::{DecisionInput, adjustment, changes_the_machine, decide, valid
 pub use error::CoreError;
 pub use events::{PendingTurn, Received, TERMINAL_STATES};
 pub use expiry::{rejection_detail, restoring_action};
+pub use fans::{FanReading, PrinterFans};
 pub use filament::{
     DEFAULT_DIAMETER_MM, MATERIAL_DENSITIES, MarkClearing, buffer_g, density_for, grams_for_length,
     marks_cleared_by,
@@ -130,6 +133,7 @@ pub use gcode_index::{
     PlannedChange, PlannedChangeKind, PlannedChanges, PlannedHeads, PlannedSegment, Rise, SetValue,
     SlicerPlan,
 };
+pub use holds::{HeldSetting, HeldValue, HoldOutcome};
 pub use inbox::{AlertCameraFrame, Arrival, Inboxes};
 pub use kinds::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,
@@ -145,10 +149,10 @@ pub use kinds::{
     PrinterStopEndedPayload, PrinterStopHolder, PrinterStopReachedPayload,
     PrinterStopWaitingPayload, RebaselineDisposition, RecoveryExecutedPayload,
     RecoveryRejectedPayload, RecoveryRequestedPayload, ResumeRoute, ResumedBy, ResumedOver,
-    SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload, SpoolLoadedPayload,
-    SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload, SpoolUnverifiedPayload,
-    TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload, UnattendedPrinterActivityPayload,
-    agent_source, operator_source, system_source,
+    SettingHeldPayload, SignalPosition, SpoolAdjustedPayload, SpoolCommandRejectedPayload,
+    SpoolLoadedPayload, SpoolRegisteredPayload, SpoolRetiredPayload, SpoolUnloadedPayload,
+    SpoolUnverifiedPayload, TIMELINE_KINDS, TurnCheckImage, UnaccountedPrintPayload,
+    UnattendedPrinterActivityPayload, agent_source, operator_source, system_source,
 };
 pub use look::{
     CameraRetry, CheckLook, DEFAULT_CAMERA_RETRIES, DEFAULT_CAMERA_RETRY_BACKOFF, Look,

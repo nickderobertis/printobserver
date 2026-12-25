@@ -1682,6 +1682,9 @@ impl Supervisor {
         reason = "one putting back: what stands, sent in order, settled and written down"
     )]
     async fn put_back(&self, print_id: PrintId, owed: Owed) -> Result<(), CoreError> {
+        // What the operator keeps does not change while this puts back.
+        let _holding = self.holding().acquire(print_id).await;
+        self.holds_of(print_id).await?;
         let Some(print) = self.stores().prints.print(print_id).await? else {
             return Ok(());
         };

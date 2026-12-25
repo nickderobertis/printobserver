@@ -850,5 +850,6 @@ impl Supervisor {
             .remove(&print_id);
         self.forget_pauses(print_id);
         self.forget_standing(print_id);
+        self.forget_holds(print_id);
     }
 }

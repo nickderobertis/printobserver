@@ -287,6 +287,8 @@ pub struct Bench {
     client: reqwest::Client,
     /// The print, once it has started.
     pub print_id: String,
+    /// The detector's own identifier of that print.
+    obico_print: i64,
     /// The file it prints.
     pub gcode: Gcode,
     /// The agent's turn, once one has been opened: its client and session.
@@ -373,6 +375,7 @@ impl Bench {
             server: Some(server),
             client: presenting(OPERATOR),
             print_id: String::new(),
+            obico_print: OBICO_PRINT,
             gcode,
             turn: tokio::sync::Mutex::new(None),
             refused: None,
@@ -512,6 +515,19 @@ impl Bench {
         .await;
     }
 
+    /// End the print at the printer and start the same file again through
+    /// printobserver, as [`Bench::printing`] starts it; the bench's print is
+    /// the new one from then on. The agent's turn ends first: a print a turn
+    /// holds does not close.
+    pub async fn starts_the_next_print(&mut self, material: &str, sheet: &str) {
+        self.agent.release_turns();
+        *self.turn.lock().await = None;
+        self.obico_print += 1;
+        self.octoprint.reports("Operational", JobScript::idle());
+        self.until("print_ended", 1).await;
+        self.started(material, sheet).await;
+    }
+
     /// Have the job stand at one file position, and wait until the watch has
     /// read it.
     pub async fn at(&self, position: i64) {
@@ -562,7 +578,7 @@ impl Bench {
     }
 
     /// The print's context, as the operator reads it.
-    async fn context(&self) -> Value {
+    pub async fn context(&self) -> Value {
         self.get(&format!("/prints/{}/context", self.print_id))
             .await
             .get("context")
@@ -571,7 +587,7 @@ impl Bench {
     }
 
     /// Wait until the context reads as `wanted` says.
-    async fn until_context(&self, waiting: &str, wanted: impl Fn(&Value) -> bool) {
+    pub async fn until_context(&self, waiting: &str, wanted: impl Fn(&Value) -> bool) {
         let deadline = tokio::time::Instant::now() + PATIENCE;
         loop {
             let context = self.context().await;
@@ -621,6 +637,44 @@ impl Bench {
             .expect("a JSON answer")
     }
 
+    /// Keep one setting of the print as the operator, or release it, answering
+    /// the answer.
+    pub async fn hold(&self, setting: &str, held: bool) -> Value {
+        self.post_to(
+            &format!("/prints/{}/hold_setting", self.print_id),
+            &json!({
+                "reason": "the operator wants it left",
+                "actor": "operator",
+                "setting": setting,
+                "held": held,
+            }),
+        )
+        .await
+    }
+
+    /// Ask to keep one setting, or to release it, as the agent, from inside its
+    /// turn, answering the status and the answer.
+    pub async fn agent_holds(&self, setting: &str, held: bool) -> (reqwest::StatusCode, Value) {
+        let (client, session) = self.turn().await;
+        let response = client
+            .post(format!(
+                "{}/prints/{}/hold_setting",
+                self.server().base_url(),
+                self.print_id
+            ))
+            .json(&json!({
+                "reason": "the agent wants it left",
+                "actor": { "agent": { "session_name": session } },
+                "setting": setting,
+                "held": held,
+            }))
+            .send()
+            .await
+            .expect("the server answers");
+        let status = response.status();
+        (status, response.json().await.expect("a JSON answer"))
+    }
+
     /// The bounds the agent reads in its own context, from inside its turn.
     pub async fn agents_bounds(&self) -> Value {
         let (client, _) = self.turn().await;
@@ -648,7 +702,7 @@ impl Bench {
         }
         self.agent.hold_turns();
         let issued = self.agent.passes().len();
-        let mut alert = failure_alert(OBICO_PRINT, "http://127.0.0.1:1/frame.jpg");
+        let mut alert = failure_alert(self.obico_print, "http://127.0.0.1:1/frame.jpg");
         alert["event"]["print_paused"] = json!(false);
         alert["print"]["filename"] = json!(FILE);
         alert["print"]["started_at"] =

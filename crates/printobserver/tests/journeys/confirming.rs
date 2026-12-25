@@ -302,6 +302,8 @@ pub fn the_effect_is_confirmed_by_reading_it_back(
             assert_eq!(at(&said, "actions.0.action"), "recover_lift", "{said:#?}");
             assert_eq!(at(&said, "z_home.x"), "100.0", "{said:#?}");
         }
+        "hold-setting" => the_setting_is_kept(world, one, &said),
+        "report-fans" => the_reading_is_shown(world, one, &said),
         "bed-clear" => the_word_was_recorded(world, one, &said),
         "recheck-camera" => the_fresh_frame_was_kept(world, &said),
         "check-camera" => the_camera_check_was_recorded(world, one, &said),
@@ -438,6 +440,43 @@ fn the_camera_check_was_recorded(world: &World, one: &Driven, said: &BTreeMap<St
         Some(at(said, "id").as_str()),
         "the printer history does not read the check back: {read}"
     );
+}
+
+/// The setting was kept with the caller's own reason, and the print's context
+/// names it as kept.
+fn the_setting_is_kept(world: &World, one: &Driven, said: &BTreeMap<String, String>) {
+    for field in ["setting", "held", "reason"] {
+        assert_eq!(at(said, field), one.text(field), "{said:#?}");
+    }
+    let read = running::read(world, &["context", "--print-id", &world.print_id()]);
+    assert_eq!(
+        read.pointer("/context/held_settings/0/setting")
+            .and_then(Value::as_str),
+        Some(one.text("setting").as_str()),
+        "the context does not name the setting kept: {read}"
+    );
+}
+
+/// The reading was taken as it was given, and the print's context shows it.
+fn the_reading_is_shown(world: &World, one: &Driven, said: &BTreeMap<String, String>) {
+    let read = running::read(world, &["context", "--print-id", &world.print_id()]);
+    for field in [
+        "chamber_1_percent",
+        "chamber_1_rpm",
+        "chamber_2_percent",
+        "chamber_2_rpm",
+        "filtration_percent",
+        "filtration_rpm",
+    ] {
+        let given = one.text(field).parse::<f64>().ok();
+        assert_eq!(at(said, field).parse::<f64>().ok(), given, "{said:#?}");
+        assert_eq!(
+            read.pointer(&format!("/context/printer_fans/{field}"))
+                .and_then(Value::as_f64),
+            given,
+            "the context does not show `{field}` as it was read: {read}"
+        );
+    }
 }
 
 /// The operator's word that the bed is clear was recorded with the caller's
