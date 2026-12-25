@@ -79,6 +79,8 @@ class Layer:
     start: int
     end: int
     types: tuple[str, ...]
+    #: Where the first of its moves to feed filament ends, or its end when none does.
+    laid_from: int
     z_mm: float | None = None
 
 
@@ -94,7 +96,7 @@ def layers_of(gcode: bytes) -> list[Layer]:
     for line in gcode.splitlines(keepends=True):
         text = line.split(b";", 1)[0].strip()
         if line.startswith(b";LAYER_CHANGE"):
-            found.append({"start": offset, "types": [], "z_mm": None})
+            found.append({"start": offset, "types": [], "laid": None, "z_mm": None})
         elif line.startswith(b";Z:") and found:
             found[-1]["z_mm"] = float(line[len(b";Z:") :])
         elif line.startswith(b";TYPE:"):
@@ -111,18 +113,22 @@ def layers_of(gcode: bytes) -> list[Layer]:
                 value = float(given.group(1))
                 extruded = value if relative else value - last_e
                 last_e = last_e if relative else value
+                if extruded > 0 and found[-1]["laid"] is None:
+                    found[-1]["laid"] = offset + len(line)
                 if extruded > 0 and kind.decode() not in found[-1]["types"]:
                     found[-1]["types"].append(kind.decode())
         offset += len(line)
+    ends = [*(layer["start"] for layer in found[1:]), len(gcode)]
     return [
         Layer(
             number=number,
             start=layer["start"],
-            end=found[number]["start"] if number < len(found) else len(gcode),
+            end=end,
             types=tuple(layer["types"]),
+            laid_from=layer["laid"] or end,
             z_mm=layer["z_mm"],
         )
-        for number, layer in enumerate(found, start=1)
+        for number, (layer, end) in enumerate(zip(found, ends, strict=True), start=1)
     ]
 
 
@@ -259,7 +265,9 @@ def test_each_watch_line_stands_in_its_milestones_layer_as_the_servers_index_rea
 
     Its position is where the job stands as the line is handed; the server's index,
     read through the real `context`, names the layer there, which is the milestone's
-    by a reading of the slice apart from that index. Its frame is the one
+    by a reading of the slice apart from that index. The first layer has
+    laid something by then: a supervisor handed a finished brim at a position before the brim's
+    first move rightly paused for a part the job could not have laid. Its frame is the one
     `frame_owed` holds it to, and that is the frame the supervisor's own look is
     answered: at the camera's own size, so the look shows a scaled copy, which is
     what the supervisor opens.
@@ -285,6 +293,10 @@ def test_each_watch_line_stands_in_its_milestones_layer_as_the_servers_index_rea
         truth(
             layer.start <= moment.file_position_bytes < layer.end,
             describing=f"{moment.id} at {moment.file_position_bytes} inside layer {layer}",
+        )
+        truth(
+            layer.number > 1 or moment.file_position_bytes >= layer.laid_from,
+            describing=f"{moment.id} at {moment.file_position_bytes} once {layer} has laid any",
         )
         slicer = json.loads(seen["ran"][0]["out"])["context"]["slicer"]
         equal(slicer["layer"], layer.number, describing=f"the index's layer at {moment.id}")
