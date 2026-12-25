@@ -1303,6 +1303,18 @@ below names for that job. What matters is that the record spells each context
 the way the job actually reports it, because a context named here that nothing
 reports blocks every pull request forever.
 
+**Every budget's history is read from one system's upload.**
+`.github/budget-results.yaml` lists, for each budgets file, the command that
+checks it, the report that saves, the job, its one system — Linux x86_64 for
+all of them — and the one `budget-check-results-*` artifact the history reads;
+every other leg uploads under `budget-check-other-*`, which nothing reads. A
+new budgets file, budget or measuring job lands with its entry, and
+`github-workflows:test` refuses one without. `nx.json`'s target defaults save
+every `budgets` target's report under `budget-reports/`. `budgets` ends by
+collecting those reports with `onebudgetspec-github-action`, which runs no
+budget and cannot fail that required job; on a push to `main` it takes the
+merged pull request's figures, so each push has a concurrency group of its own.
+
 **Every job of a pull-request run is held to one hour, and the run to eight
 jobs.** The root `budgets.yaml` registers `ci-check-time` — the run's longest
 job, from its start to its end, over every job but `budgets` — and

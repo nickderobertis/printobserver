@@ -169,10 +169,15 @@ def measure(environ: Mapping[str, str] | None = None) -> int:
     return 0
 
 
-def check_budget(repo: Repo) -> int:
-    """The `budgets` job's step: the line checked, and enforced on every event."""
+def check_budget(repo: Repo, save_results: Path | None = None) -> int:
+    """The `budgets` job's step: the line checked, and enforced on every event.
+
+    The check's report is saved to `save_results` whatever the verdict, where one is named.
+    """
     try:
-        results = check(paths=[BUDGETS], ids=[PACKAGE_BYTES], cwd=repo.root).results
+        results = check(
+            paths=[BUDGETS], ids=[PACKAGE_BYTES], cwd=repo.root, save_results=save_results
+        ).results
     except OnebudgetspecError as error:
         print(f"{PACKAGE_BYTES}: refused: {error}", file=sys.stderr)
         return REFUSED

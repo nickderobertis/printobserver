@@ -1100,7 +1100,8 @@ install = "uv run -q python -m repo_checks install-git-lfs {version}"
 # onebudgetspec, which checks the root `budgets.yaml`'s `ci-check-time` and
 # `ci-job-count` in `ci.yml`'s `budgets` job, and which `repo_checks
 # ci_budgets` reports those figures through. Held at the
-# release the budget was registered on, 2026-10-25. The `dev` dependency group
+# release `@v1` of onebudgetspec-github-action reads the saved reports with,
+# as of 2026-12-25. The `dev` dependency group
 # pins `onebudgetspec-sdk` at this same release — `test_ci_budgets.py`
 # holds the two together — and that SDK requires `onebudgetspec-cli` at its
 # own release, whose wheel puts this binary in the environment `uv run` gives
@@ -1108,7 +1109,7 @@ install = "uv run -q python -m repo_checks install-git-lfs {version}"
 # release on it.
 [[toolchain.tool]]
 command = "onebudgetspec"
-version = "0.1.5"
+version = "0.4.3"
 install = "uv tool install onebudgetspec-cli=={version}"
 
 # PowerShell, for the three end-to-end journeys that drive the committed

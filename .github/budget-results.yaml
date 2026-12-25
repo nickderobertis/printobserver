@@ -1,0 +1,122 @@
+# Where every budget's history comes from: one entry for each budgets file of
+# this repository, with one check for each command that measures budgets of it.
+#
+# * `budgets`: the budgets that check measures.
+# * `command`: the step that runs it in `ci.yml`, and `job` the job it is in.
+# * `target`: the Nx target that step runs, where it reaches the check through
+#   the graph.
+# * `report`: the file the check saves, whatever its verdict.
+# * `system`: the one system the history reads the budget from, and `upload` the
+#   one artifact it reads. The other systems check the same limit and upload
+#   under `budget-check-other-<leg>`, which nothing reads.
+#
+# A budgets file, or one budget of it, that this CI does not measure is a check
+# holding `budgets` and `not_measured`, the reason, alone.
+#
+# `.github/tests/graph.test.mjs` holds this list to the budgets files, the
+# workflows, the recipes and the Nx targets.
+
+.github/budgets.yaml:
+  - budgets: [printobserver-macos-jobs-per-run, printobserver-macos-runs-per-change]
+    command: just ci-lint
+    target: github-workflows:budgets
+    report: budget-reports/github-workflows.json
+    job: lint
+    system: linux-x86_64
+    upload: budget-check-results-lint
+
+budgets.yaml:
+  - budgets: [ci-check-time, ci-job-count]
+    command: just ci-budgets
+    report: budget-reports/ci-run.json
+    job: budgets
+    system: linux-x86_64
+    upload: budget-check-results-budgets
+  - budgets: [crate-package-bytes]
+    command: just crate-package-budget
+    report: budget-reports/crate-package.json
+    job: budgets
+    system: linux-x86_64
+    upload: budget-check-results-budgets
+
+# The rest are measured only where a change reaches their project.
+
+crates/printobserver-core/tests/index_budget/budgets.yaml:
+  - budgets: [agent-context-added-tokens, gcode-index-seconds, gcode-index-peak-memory-mb]
+    command: just ci-test
+    target: printobserver-core-index-budget:budgets
+    report: budget-reports/printobserver-core-index-budget.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+crates/printobserver-server/budgets.yaml:
+  - budgets: [obico-reads-per-print-hour]
+    command: just ci-test
+    target: printobserver-server:budgets
+    report: budget-reports/printobserver-server.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+crates/printobserver-server/tests/check_delay_budget/budgets.yaml:
+  - budgets: [scheduled-check-worst-delay-seconds]
+    command: just ci-test
+    target: printobserver-server-check-delay-budget:budgets
+    report: budget-reports/printobserver-server-check-delay-budget.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+# Measured on the release pull request alone.
+pool-maintenance/budgets.yaml:
+  - budgets: [printobserver-pool-maintenance-seconds]
+    command: just budgets-release-pr
+    target: pool-maintenance:budgets-host
+    report: budget-reports/pool-maintenance.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+tests/real-prints-lfs/budgets.yaml:
+  - budgets:
+      - lfs-bytes-per-ci-run-cache-hit
+      - lfs-bytes-per-ci-run-cache-miss
+      - lfs-bytes-per-new-checkout
+      - lfs-bandwidth-gib-per-month
+    command: just ci-test
+    target: real-prints-lfs:budgets
+    report: budget-reports/real-prints-lfs.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+# Checked by the `test` jobs over the committed record of the last suite run;
+# the `skilltest` job runs the suite and checks no budget.
+tests/skilltest/budgets.yaml:
+  - budgets:
+      - skilltest-turns-per-run
+      - quiet-check-model-calls
+      - acting-check-model-calls
+      - quiet-check-input-tokens
+      - acting-check-input-tokens
+      - supervisor-base-context-tokens
+      - agent-frame-image-tokens
+      - supervisor-tokens-per-print
+      - supervisor-tokens-per-long-plate
+      - compaction-delayed-checks
+    command: just ci-test
+    target: skilltest:budgets
+    report: budget-reports/skilltest.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test
+
+tools/camera-calibration/budgets.yaml:
+  - budgets: [calibration-plate-filament-grams]
+    command: just ci-test
+    target: camera-calibration:budgets
+    report: budget-reports/camera-calibration.json
+    job: test
+    system: linux-x86_64
+    upload: budget-check-results-test

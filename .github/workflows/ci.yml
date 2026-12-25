@@ -16,7 +16,12 @@
 #   owes it.
 # * `budgets`: this run's own two lines, `ci-check-time` and `ci-job-count` in
 #   the root `budgets.yaml`, measured once every other job has ended, and that
-#   file's `crate-package-bytes`, every publishable crate packaged.
+#   file's `crate-package-bytes`, every publishable crate packaged. Its last
+#   step collects the report every other budget check of the run saved, and
+#   keeps the budget history: it runs no budget and fails nothing.
+#
+# `.github/budget-results.yaml` lists each budget, the job that measures it and
+# the one upload its history is read from.
 #
 # No job is sharded, and only `budgets` waits on another. `just ci-lint` and
 # `just ci-test` are the two halves of `just check`'s work, and the release pull
@@ -68,7 +73,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A pull request's pushes share a group; each push to `main` has its own, so
+  # no push cancels the run that saves another's budget results.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -134,6 +141,15 @@ jobs:
       - if: github.event.pull_request.head.repo.full_name == github.repository
         uses: nickderobertis/notignored@v0
       - run: just ci-lint
+      # What this job's budget checks measured, whatever they answered. A change
+      # reaching no budget here saves none, and `budgets` then says so.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-check-results-lint
+          path: budget-reports/
+          if-no-files-found: ignore
+          retention-days: 1
       # This half's Python coverage data, which `budgets` combines with each
       # platform's and rules on: a source and the tests measuring it can sit
       # on the two sides of the `platform:independent` tag.
@@ -265,6 +281,15 @@ jobs:
       # Only the release pull request pays for the two-build maintenance
       # workload, and only on `linux-x86_64`: everywhere else it does nothing.
       - run: just budgets-release-pr
+      # What this leg's budget checks measured, whatever they answered. The
+      # history reads Linux x86_64's alone, so a budget has one system.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform.id == 'linux-x86_64' && 'budget-check-results-test' || format('budget-check-other-{0}', matrix.platform.id) }}
+          path: budget-reports/
+          if-no-files-found: ignore
+          retention-days: 1
       # Both teardowns run after failure: stop the printer environment, then
       # restore usable temp for post-job actions before removing owned scratch.
       - if: always()
@@ -344,6 +369,14 @@ jobs:
           name: coverage-python-macos-aarch64
           path: coverage-data/macos-aarch64*
           if-no-files-found: error
+          retention-days: 1
+      # No history reads this leg's: `test (linux-x86_64)` measures the same budgets.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-check-other-macos-aarch64
+          path: budget-reports/
+          if-no-files-found: ignore
           retention-days: 1
       - if: always()
         run: just octoprint-down
@@ -457,12 +490,17 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # The two budgets read this run's jobs off the jobs API.
+      # The two budgets read this run's jobs off the jobs API, and the
+      # collecting step reads this run's and `main`'s artifacts.
       actions: read
+      # The collecting step's one standing comment.
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
         with:
           lfs: false
+          # The collecting step proves each saved commit's ancestry from it.
+          fetch-depth: 0
       - uses: extractions/setup-just@v3
       - uses: astral-sh/setup-uv@v7
         with:
@@ -486,3 +524,26 @@ jobs:
           merge-multiple: true
       - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: just coverage-combine coverage-data
+      # The collecting steps, last. This job is a required check, so neither can
+      # fail it, and each is bounded well inside the job's own timeout.
+      # llmlint: ignore[diagnostics_error_or_absent] suppressions.toml has the reason.
+      - if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: budget-check-results-budgets
+          path: budget-reports/
+          if-no-files-found: warn
+          retention-days: 1
+      # Every report this run's jobs saved for the history, against `main`'s; on
+      # a push to `main`, the merged pull request's figures. It runs no budget.
+      # llmlint: ignore[diagnostics_error_or_absent] suppressions.toml has the reason.
+      - if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: nickderobertis/onebudgetspec-github-action@v1
+        with:
+          token: ${{ github.token }}
+          collect-only: true
+          saved-results-artifacts: budget-check-results-*

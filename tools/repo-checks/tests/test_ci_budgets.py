@@ -609,9 +609,11 @@ def test_the_token_goes_to_the_forge_alone(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.fixture
 def check_run(
-    served: Callable[[Forge], str], monkeypatch: pytest.MonkeyPatch
+    served: Callable[[Forge], str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> Callable[[dict[str, Any], str], int]:
     """Run the `budgets` job's step over one served run, under one event, as the job runs it.
+
+    Whatever it answers, it saves the report of both lines, which this holds it to.
 
     The real `onebudgetspec check` of the committed `budgets.yaml` runs each
     budget's registered command in a subprocess, which reads the stand-in.
@@ -623,7 +625,11 @@ def check_run(
             monkeypatch.setenv(name, value)
         monkeypatch.setenv("PYTHONPATH", PACKAGES)
         monkeypatch.delenv("ONEBUDGETSPEC_RESULT", raising=False)
-        return check_budgets(Repo(REPO_ROOT))
+        saved = tmp_path / "budget-reports" / "ci-run.json"
+        status = check_budgets(Repo(REPO_ROOT), save_results=saved)
+        results = json.loads(saved.read_text(encoding="utf-8"))["results"]
+        equal([one["id"] for one in results], [CHECK_TIME, JOB_COUNT])
+        return status
 
     return run
 

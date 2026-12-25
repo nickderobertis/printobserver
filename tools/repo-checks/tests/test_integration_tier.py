@@ -428,7 +428,7 @@ def test_job_scratch_cleanup_may_run_after_a_failed_tier(tree: Callable[[], Tree
 
 
 def test_an_upload_skipped_on_some_changes_is_refused(tree: Callable[[], Tree]) -> None:
-    """Only `failure()` admits an upload: any other condition is a narrowing."""
+    """Only `failure()` and `always()` admit an upload: any other condition is a narrowing."""
     broken = tree()
     broken.edit(
         CI,
@@ -464,6 +464,24 @@ def test_a_cache_save_taken_only_on_main_is_accepted(tree: Callable[[], Tree]) -
     )
 
     accepted(integration_tier(allowed.repo), describing="a main-only release-program save")
+
+
+def test_an_upload_that_always_runs_is_admitted_and_no_other_step_is(
+    tree: Callable[[], Tree],
+) -> None:
+    """`always()` skips no upload, so it is admitted there and still refused elsewhere."""
+    upload = "      - if: failure()\n        uses: actions/upload-artifact@v4\n"
+    admitted = tree()
+    admitted.edit(CI, upload, upload.replace("failure()", "always()"))
+    accepted(integration_tier(admitted.repo), describing="an upload under `always()`")
+
+    broken = tree()
+    broken.edit(
+        CI,
+        upload,
+        upload.replace("failure()", "always()").replace("upload-artifact", "download-artifact"),
+    )
+    refused(integration_tier(broken.repo), "actions/download-artifact@v4` under the condition")
 
 
 def test_a_conditional_cache_restore_is_still_refused(tree: Callable[[], Tree]) -> None:

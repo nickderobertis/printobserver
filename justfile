@@ -237,15 +237,17 @@ coverage-combine directory:
 
 # The `budgets` job: the onebudgetspec check of this run's `ci-check-time` and
 # `ci-job-count`, the root `budgets.yaml`'s two lines over a pull-request run,
-# read off the run's recorded jobs. Over either it fails, on a pull request.
+# read off the run's recorded jobs. Over either it fails, on a pull request. The
+# report is saved whatever the verdict, for the job to upload.
 ci-budgets:
-    uv run -q python -m repo_checks ci_budgets
+    uv run -q python -m repo_checks ci_budgets --save-results budget-reports/ci-run.json
 
 # The `budgets` job's other line: the root `budgets.yaml`'s `crate-package-bytes`,
 # every publishable crate packaged and the largest held under crates.io's upload
 # limit. Over it fails on every event, because the registry refuses the release.
+# The report is saved whatever the verdict, for the job to upload.
 crate-package-budget:
-    uv run -q python -m repo_checks crate_package_budget
+    uv run -q python -m repo_checks crate_package_budget --save-results budget-reports/crate-package.json
 
 # `all` on the release pull request, `affected` on any other pull request and
 # on a push to the base branch, off the event the forge started the run with:

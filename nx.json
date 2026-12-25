@@ -29,6 +29,8 @@
     "test-skill-install": { "cache": false },
     "budgets": {
       "cache": true,
+      "options": { "args": "--save-results budget-reports/{projectName}.json" },
+      "outputs": ["{workspaceRoot}/budget-reports/{projectName}.json"],
       "inputs": [
         "{projectRoot}/**/*",
         "^production",
@@ -36,7 +38,11 @@
         { "externalDependencies": ["@onebudgetspec/cli"] }
       ]
     },
-    "budgets-host": { "cache": false }
+    "budgets-host": {
+      "cache": false,
+      "options": { "args": "--save-results budget-reports/{projectName}.json" },
+      "outputs": ["{workspaceRoot}/budget-reports/{projectName}.json"]
+    }
   },
   "defaultBase": "origin/main"
 }

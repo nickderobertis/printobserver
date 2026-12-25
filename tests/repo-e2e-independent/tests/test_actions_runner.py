@@ -10,7 +10,7 @@ and what a step reads as `GITHUB_EVENT_NAME` whatever its caller ran under;
 a `uses:` boundary is recorded with the inputs it was given; the two artifact
 actions move files through a store keyed by run id, and a download of what
 nothing uploaded fails the step; a caller's set of jobs to run skips the rest
-by name; `always()` in a job's condition replaces the implicit `success()`;
+by name; `always()` in a job's or a step's condition replaces the implicit `success()`;
 and a construct outside the modelled set is refused by name rather than run as
 something else.
 """
@@ -287,6 +287,9 @@ jobs:
     runs-on: x
     steps:
       - run: exit 3
+      - run: echo passed over
+      - if: always()
+        run: echo cleaned up
   stands:
     runs-on: x
     steps:
@@ -341,6 +344,11 @@ def test_always_in_a_job_condition_replaces_the_implicit_success(tmp_path: Path)
         ["reported failure in run 7"],
         describing="the steps the job ran, reading what it needed",
     )
+    equal(
+        [step.output.strip() for step in run.jobs["falls"].steps],
+        ["", "cleaned up"],
+        describing="the steps the failed job ran after its failure",
+    )
 
 
 #: One job of one step, with a condition at the job or at the step.
@@ -359,7 +367,7 @@ jobs:
 @pytest.mark.parametrize(
     ("condition", "where", "called"),
     [
-        ("always()", "step", "always()"),
+        ("failure()", "step", "failure()"),
         ("failure()", "job", "failure()"),
         ("success()", "job", "success()"),
         ("cancelled()", "job", "cancelled()"),
@@ -368,7 +376,7 @@ jobs:
 def test_a_status_function_outside_the_modelled_one_is_refused_by_name(
     tmp_path: Path, condition: str, where: str, called: str
 ) -> None:
-    """`always()` in a step, and every other status function anywhere, are not guessed at."""
+    """Every status function but `always()` is not guessed at, in a job or in a step."""
     workflow = tmp_path / "status.yml"
     job_if, step_if = (f"if: {condition}", "") if where == "job" else ("", f"if: {condition}")
     workflow.write_text(STATUS_CALLED.format(job_if=job_if, step_if=step_if), encoding="utf-8")
@@ -457,8 +465,8 @@ def test_a_step_construct_outside_the_modelled_set_is_refused_by_name(tmp_path: 
 @pytest.mark.parametrize(
     ("step", "named"),
     [
-        # A step condition calling a status function is not guessed at.
-        ("      - uses: actions/checkout@v5\n        if: always()\n", "always"),
+        # A step condition calling any status function but `always()` is not guessed at.
+        ("      - uses: actions/checkout@v5\n        if: failure()\n", "failure"),
         # An expression inside a step's text is the injection the forge documents.
         ('      - run: echo "${{ secrets.WORD }}"\n', "expression in its text"),
     ],

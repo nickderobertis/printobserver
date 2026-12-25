@@ -73,14 +73,21 @@ def workspace(directory: Path, crates: list[str]) -> Path:
 
 
 @pytest.fixture
-def checked(monkeypatch: pytest.MonkeyPatch) -> Callable[[Path], int]:
-    """The `budgets` job's step over one workspace, as the job runs it."""
+def checked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[[Path], int]:
+    """The `budgets` job's step over one workspace, as the job runs it.
+
+    Whatever it answers, it saves the line's report, which this holds it to.
+    """
 
     def run(measured: Path) -> int:
         monkeypatch.setenv(WORKSPACE, str(measured))
         monkeypatch.setenv("PYTHONPATH", PACKAGES)
         monkeypatch.delenv("ONEBUDGETSPEC_RESULT", raising=False)
-        return check_budget(Repo(REPO_ROOT))
+        saved = tmp_path / "budget-reports" / "crate-package.json"
+        status = check_budget(Repo(REPO_ROOT), saved)
+        results = json.loads(saved.read_text(encoding="utf-8"))["results"]
+        equal([one["id"] for one in results], [PACKAGE_BYTES])
+        return status
 
     return run
 
