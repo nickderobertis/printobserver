@@ -455,40 +455,68 @@ class Work:
         return [unit for unit, _ in self.units if _task(unit)]
 
 
+class Leaf(NamedTuple):
+    """One run of a doubled program, as its double recorded it."""
+
+    argv: tuple[str, ...]
+    #: The job and the index of the step that ran it, `<job>:<index>`.
+    step: str
+    side: str
+    rustflags: str
+    #: The value of `ASSERTIONS` it ran under, empty where unset.
+    assertions: str
+    begun: float
+    ended: float
+
+
+def leaves(record: Path) -> list[Leaf]:
+    """Every run recorded in `record`, the markers two held runs leave each other left out."""
+    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
+    return [
+        Leaf(
+            argv=tuple(str(word) for word in entry["argv"]),
+            step=str(entry["step"]),
+            side=str(entry["side"]),
+            rustflags=str(entry["rustflags"]),
+            assertions=str(entry["assertions"]),
+            begun=float(entry["begun"]),
+            ended=float(entry["ended"]),
+        )
+        for entry in map(json.loads, lines)
+        if "marker" not in entry
+    ]
+
+
 def work(record: Path, graph: Mapping[str, set[str]]) -> Work:
     """What the leaves recorded in `record` stand for, preparation left out."""
     units: list[Unit] = []
     own: list[str] = []
     integration: list[str] = []
     invocations: list[Invocation] = []
-    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
-    for line in lines:
-        entry = json.loads(line)
-        if "marker" in entry:
-            continue
-        argv: list[str] = entry["argv"]
+    for leaf in leaves(record):
+        argv = list(leaf.argv)
         if any(tuple(argv[: len(one)]) == one for one in PREPARATION):
             continue
         if argv[:2] == ["bunx", "nx"]:
             tasks = planned(argv, graph)
-            invocations.append(Invocation(tuple(tasks), entry["begun"], entry["ended"]))
+            invocations.append(Invocation(tuple(tasks), leaf.begun, leaf.ended))
             if any(task.startswith("test-skill-install:") for task in tasks):
                 own.append("nx test-skill-install")
                 continue
             if any(task.startswith("test-integration:") for task in tasks):
                 integration.extend(tasks)
-            units.extend(Unit(task, entry["side"]) for task in tasks)
+            units.extend(Unit(task, leaf.side) for task in tasks)
             continue
         named = next((" ".join(one) for one in LINT_OWN if tuple(argv[: len(one)]) == one), None)
         if named is not None:
             own.append(named)
             continue
-        if tuple(argv) == WORKSPACE_BUILD and entry["rustflags"] == WARNINGS_FAIL:
-            own.append(workspace_build(entry["assertions"]))
+        if leaf.argv == WORKSPACE_BUILD and leaf.rustflags == WARNINGS_FAIL:
+            own.append(workspace_build(leaf.assertions))
             continue
         if "octoprint_env.py" in " ".join(argv):
             integration.append(_tier_free(argv))
-        units.append(Unit(_tier_free(argv), entry["side"]))
+        units.append(Unit(_tier_free(argv), leaf.side))
     return Work(tuple(units), tuple(own), tuple(integration), tuple(invocations))
 
 
@@ -704,12 +732,8 @@ def workspace_build_findings(copy: Copy) -> list[str]:
     record = copy.root.parent / "records" / "lint.jsonl"
     record.parent.mkdir(exist_ok=True)
     copy.run_job(workflow, cell, record)
-    builds = [
-        entry
-        for entry in map(json.loads, record.read_text(encoding="utf-8").splitlines())
-        if entry.get("argv", [])[:3] == list(WORKSPACE_BUILD[:3])
-    ]
-    ran = Counter(build["assertions"] for build in builds)
+    builds = [leaf for leaf in leaves(record) if leaf.argv[:3] == WORKSPACE_BUILD[:3]]
+    ran = Counter(build.assertions for build in builds)
     found = [
         f"`lint` builds the tests with {ASSERTIONS}={one!r} {ran[one]} times"
         for one in sorted({*CONFIGURATIONS, *ran})
@@ -717,13 +741,13 @@ def workspace_build_findings(copy: Copy) -> list[str]:
     ]
     job = jobs_of(workflow)[LINT_JOB]
     for build in builds:
-        if tuple(build["argv"]) != WORKSPACE_BUILD:
-            found.append(f"`lint` builds another set of tests: {build['argv']}")
-        if build["rustflags"] != WARNINGS_FAIL:
-            found.append(f"a warning passes the build, under {build['rustflags']!r}")
-        step = steps_of(job)[int(build["step"].split(":")[1])]
+        if build.argv != WORKSPACE_BUILD:
+            found.append(f"`lint` builds another set of tests: {build.argv}")
+        if build.rustflags != WARNINGS_FAIL:
+            found.append(f"a warning passes the build, under {build.rustflags!r}")
+        step = steps_of(job)[int(build.step.split(":")[1])]
         if job.get("continue-on-error") or step.get("continue-on-error"):
-            found.append(f"a failure with {ASSERTIONS}={build['assertions']!r} passes `lint`")
+            found.append(f"a failure with {ASSERTIONS}={build.assertions!r} passes `lint`")
     return found
 
 
