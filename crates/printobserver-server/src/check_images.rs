@@ -644,17 +644,23 @@ pub fn panel_one_clause(text: &[String]) -> String {
 /// object however far apart they stand. An agent told of one object, on a layer
 /// drawing two specks of its second piece, once read that piece as debris fallen
 /// since the last check, whose frame had the head over it, and paused a healthy
-/// print. Empty for every other file, and for one whose first layer cannot be read.
-fn pieces_clause(index: &GcodeIndex) -> String {
+/// print. Empty for every other file.
+///
+/// # Errors
+///
+/// [`WholeFrameReason::ToolpathUnread`] when the first layer cannot be read back,
+/// as for any other layer the check image needs.
+fn pieces_clause(index: &GcodeIndex) -> Result<String, WholeFrameReason> {
     let pieces = index
         .layer_toolpath(LayerRef::of_index(0))
-        .map_or(0, |first| first.separate_pieces());
+        .map_err(|error| WholeFrameReason::ToolpathUnread(error.to_string()))?
+        .separate_pieces();
     if pieces <= index.object_outlines().len().max(1) {
-        return String::new();
+        return Ok(String::new());
     }
-    format!(
+    Ok(format!(
         "; the plan stands {pieces} separate pieces on the bed, whatever objects the facts list; this layer may draw little of one, and one the head covered in panel 3 is not new"
-    )
+    ))
 }
 
 /// Why a judged frame of a print whose plan places it may not be drawn on.
@@ -1015,6 +1021,10 @@ impl PanelImages {
         if let Err(reason) = refusal_of(judged) {
             return Ok(Err(reason));
         }
+        let pieces = match pieces_clause(at.index) {
+            Ok(pieces) => pieces,
+            Err(reason) => return Ok(Err(reason)),
+        };
         let current = std::fs::read(shown.frame)
             .map_err(|error| format!("{} is unreadable: {error}", shown.frame.display()))?;
         // A previous frame gone from the store, or one that no longer decodes,
@@ -1054,7 +1064,7 @@ impl PanelImages {
             composed.hidden_percent,
         );
         note.push_str(&panel_one_clause(&composed.text));
-        note.push_str(&pieces_clause(at.index));
+        note.push_str(&pieces);
         // Both are measured on every check, each said on the log; a part
         // off its place is what is handed when both speak, being the more
         // urgent and the one a growth measurement over an emptied place
