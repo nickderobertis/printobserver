@@ -577,7 +577,7 @@ async fn start(
             .expect("the adapter is built")
             .with_api(config.obico_api.clone()),
     );
-    let server = Server::start_with_clock(
+    let server = Box::pin(Server::start_with_clock(
         config.clone(),
         Ports {
             printer: Arc::clone(printer) as Arc<dyn printobserver_printer_api::PrinterPort>,
@@ -586,7 +586,7 @@ async fn start(
             agent: Arc::clone(agent) as Arc<dyn printobserver_supervisor_api::SupervisorPort>,
         },
         clock,
-    )
+    ))
     .await
     .expect("the server starts");
     (server, stores)
