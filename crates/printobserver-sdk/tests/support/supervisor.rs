@@ -163,7 +163,7 @@ pub fn standing(into: &Path, refusing: bool) -> Standing {
     );
     // A report of the fans is read at an instant the server can parse.
     assert!(
-        at.read_at.ends_with('Z') && at.read_at.contains('T'),
+        at.read_at.contains('T') && (at.read_at.ends_with('Z') || at.read_at.ends_with("+00:00")),
         "the world described when the fans are read by no UTC instant: {:?}",
         at.read_at
     );
