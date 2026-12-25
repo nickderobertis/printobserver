@@ -12,7 +12,7 @@ contracts do not declare.
 
 ## The schema set
 
-301 types. The set is every type any crate declares under
+302 types. The set is every type any crate declares under
 `schemas/<crate>/`, keyed by type name across every declaring crate: the
 contract crate's shared vocabulary, the request and answer shapes the port
 crates own, each domain's event payloads — marked with `x-event-kind`, the
@@ -11012,7 +11012,7 @@ Declared by `printobserver-core`.
           "type": "integer"
         },
         "file_position_advanced": {
-          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "description": "Whether the print counts as moving since it was resumed: the printer\nsaid it carried on, or the job's file position advanced as far as shows\nit. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -16255,7 +16255,7 @@ Declared by `printobserver-server`.
           "type": "integer"
         },
         "file_position_advanced": {
-          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "description": "Whether the print counts as moving since it was resumed: the printer\nsaid it carried on, or the job's file position advanced as far as shows\nit. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -23653,7 +23653,7 @@ Declared by `printobserver-core`.
       "type": "integer"
     },
     "file_position_advanced": {
-      "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+      "description": "Whether the print counts as moving since it was resumed: the printer\nsaid it carried on, or the job's file position advanced as far as shows\nit. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
       "type": "boolean"
     },
     "resumed_by": {
@@ -36905,7 +36905,7 @@ Declared by `printobserver-core`.
           "type": "integer"
         },
         "file_position_advanced": {
-          "description": "Whether the job's file position has advanced past where it stood as\nthe print was resumed: the print running on, and nothing about where a\npart is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
+          "description": "Whether the print counts as moving since it was resumed: the printer\nsaid it carried on, or the job's file position advanced as far as shows\nit. That is the print running on, and nothing about where a part is. Until it has, the print has not caught up: the file position,\nthe layer and the frame may all still be from before.",
           "type": "boolean"
         },
         "resumed_by": {
@@ -38279,6 +38279,87 @@ Declared by `printobserver-core`.
 }
 ```
 
+### PrintPausedPayload
+
+Declared by `printobserver-core`.
+
+```json
+{
+  "$defs": {
+    "ResumeRoute": {
+      "description": "Where a resume was made, claimed only as far as the evidence shows it.",
+      "oneOf": [
+        {
+          "const": "printobserver",
+          "description": "Through printobserver: it sent the resume.",
+          "type": "string"
+        },
+        {
+          "const": "octoprint",
+          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its\nterminal showed it sending the printer's own resume, and printobserver\nsent no resume.",
+          "type": "string"
+        },
+        {
+          "const": "printer",
+          "description": "At the printer: its terminal asked its host to resume, or it carried\non from a stop held at its own screen.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Nothing shows where.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResumedBy": {
+      "description": "Who resumed a print. Any resume printobserver did not make itself is the\noperator's.",
+      "oneOf": [
+        {
+          "const": "operator",
+          "description": "A person: through printobserver as the operator, in `OctoPrint`, at\nthe printer's screen, or anywhere else printobserver did not resume it.",
+          "type": "string"
+        },
+        {
+          "const": "agent",
+          "description": "The supervising agent, through printobserver.",
+          "type": "string"
+        },
+        {
+          "const": "system",
+          "description": "printobserver itself, such as the resume an adjustment under the\ndetector's pause earns.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A print paused with no pause asked for through printobserver. Recorded once\nfor each such pause; a planned filament change and a stop the printer is\nknown to have made itself, for a stall or for filament, keep their own events\nand are never one of these. A pause the printer asks its host for is one of\nthese beside its `printer_stop_reached`, because the printer sends the same\nline whether somebody paused it at its screen or it paused by itself.",
+  "properties": {
+    "message": {
+      "description": "What paused the print, and where when that is known, in one plain\nsentence for a person.",
+      "type": "string"
+    },
+    "paused_by": {
+      "$ref": "#/$defs/ResumedBy",
+      "description": "Who paused it, by the rule a resume's `resumed_by` is given by: any\npause printobserver did not make itself is the operator's."
+    },
+    "route": {
+      "$ref": "#/$defs/ResumeRoute",
+      "description": "Where it was paused: `printer` when the printer asked its host to\npause, `octoprint` when the printer's terminal was read throughout and\nshowed it asking for none, and `unknown` when nothing shows where."
+    }
+  },
+  "required": [
+    "paused_by",
+    "route",
+    "message"
+  ],
+  "title": "PrintPausedPayload",
+  "type": "object",
+  "x-event-kind": "print_paused"
+}
+```
+
 ### PrintRecord
 
 Declared by `printobserver-core`.
@@ -38510,7 +38591,7 @@ Declared by `printobserver-core`.
         },
         {
           "const": "octoprint",
-          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its\nterminal showed it sending the printer's own resume, and printobserver\nsent no resume.",
           "type": "string"
         },
         {
@@ -47060,12 +47141,12 @@ Declared by `printobserver-core`.
     },
     {
       "additionalProperties": false,
-      "description": "`OctoPrint` did not pass it on.",
+      "description": "`OctoPrint`'s terminal showed it dropping the command.",
       "properties": {
         "dropped": {
           "properties": {
             "reason": {
-              "description": "Why, as far as `OctoPrint` said.",
+              "description": "Why, as `OctoPrint` said it.",
               "type": "string"
             }
           },
@@ -47082,7 +47163,29 @@ Declared by `printobserver-core`.
     },
     {
       "additionalProperties": false,
-      "description": "`OctoPrint` refused it otherwise, or did not answer.",
+      "description": "`OctoPrint` took the command, and its terminal showed it neither going\nout nor dropped, or could not be read: whether it reached the printer\nis not known.",
+      "properties": {
+        "not_seen": {
+          "properties": {
+            "reason": {
+              "description": "Why nothing was seen of it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "not_seen"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "description": "`OctoPrint` refused it, or did not answer.",
       "properties": {
         "failed": {
           "properties": {
@@ -47470,12 +47573,12 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` did not pass it on.",
+          "description": "`OctoPrint`'s terminal showed it dropping the command.",
           "properties": {
             "dropped": {
               "properties": {
                 "reason": {
-                  "description": "Why, as far as `OctoPrint` said.",
+                  "description": "Why, as `OctoPrint` said it.",
                   "type": "string"
                 }
               },
@@ -47492,7 +47595,29 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "description": "`OctoPrint` took the command, and its terminal showed it neither going\nout nor dropped, or could not be read: whether it reached the printer\nis not known.",
+          "properties": {
+            "not_seen": {
+              "properties": {
+                "reason": {
+                  "description": "Why nothing was seen of it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it, or did not answer.",
           "properties": {
             "failed": {
               "properties": {
@@ -48853,12 +48978,12 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` did not pass it on.",
+          "description": "`OctoPrint`'s terminal showed it dropping the command.",
           "properties": {
             "dropped": {
               "properties": {
                 "reason": {
-                  "description": "Why, as far as `OctoPrint` said.",
+                  "description": "Why, as `OctoPrint` said it.",
                   "type": "string"
                 }
               },
@@ -48875,7 +49000,29 @@ Declared by `printobserver-core`.
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "description": "`OctoPrint` took the command, and its terminal showed it neither going\nout nor dropped, or could not be read: whether it reached the printer\nis not known.",
+          "properties": {
+            "not_seen": {
+              "properties": {
+                "reason": {
+                  "description": "Why nothing was seen of it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it, or did not answer.",
           "properties": {
             "failed": {
               "properties": {
@@ -49133,6 +49280,12 @@ Declared by `printobserver-core`.
           "type": "string"
         }
       ]
+    },
+    "Timestamp": {
+      "description": "An instant in UTC, as an RFC 3339 string with a zero offset.",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -49151,12 +49304,34 @@ Declared by `printobserver-core`.
       "type": "array"
     },
     "message": {
-      "description": "What was put back, what did not reach the printer and what was not at\nits target, in one line for a person.",
+      "description": "What was put back, what was not seen reaching the printer and what was\nnot at its target, in one line for a person.",
       "type": "string"
+    },
+    "moved_on_at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the print counted as moving after the resume; absent when it was\nnever seen to."
     },
     "nozzle": {
       "$ref": "#/$defs/HeaterReadiness",
       "description": "The nozzle as the print moved on, against the target it started again\nwith."
+    },
+    "nozzle_ready_at": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the nozzle was first read ready after the resume, by the rule the\ncheck before a resume uses; absent when it was not read ready."
     },
     "resumed_event_id": {
       "$ref": "#/$defs/EventId",
@@ -49192,7 +49367,7 @@ Declared by `printobserver-core`.
     },
     {
       "const": "octoprint",
-      "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+      "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its\nterminal showed it sending the printer's own resume, and printobserver\nsent no resume.",
       "type": "string"
     },
     {

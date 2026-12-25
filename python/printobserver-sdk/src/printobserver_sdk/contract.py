@@ -2228,9 +2228,11 @@ class LastResume(TypedDict):
 
     # How long ago, in whole seconds.
     ago_s: int
-    # Whether the job's file position has advanced past where it stood as
-    # the print was resumed: the print running on, and nothing about where a
-    # part is. Until it has, the print has not caught up: the file position,
+    # Whether the print counts as moving since it was resumed: the printer
+    # said it carried on, or the job's file position advanced as far as
+    # shows
+    # it. That is the print running on, and nothing about where a part is.
+    # Until it has, the print has not caught up: the file position,
     # the layer and the frame may all still be from before.
     file_position_advanced: bool
     # Who resumed it.
@@ -3544,6 +3546,34 @@ PrintId: TypeAlias = str
 
 # How a print ended.
 PrintOutcome: TypeAlias = Literal["completed", "cancelled", "failed", "interrupted"]
+
+
+class PrintPausedPayload(TypedDict):
+    """`PrintPausedPayload`, as the contracts declare it.
+
+    A print paused with no pause asked for through printobserver. Recorded
+    once
+    for each such pause; a planned filament change and a stop the printer
+    is
+    known to have made itself, for a stall or for filament, keep their own
+    events
+    and are never one of these. A pause the printer asks its host for is
+    one of
+    these beside its `printer_stop_reached`, because the printer sends the
+    same
+    line whether somebody paused it at its screen or it paused by itself.
+    """
+
+    # What paused the print, and where when that is known, in one plain
+    # sentence for a person.
+    message: str
+    # Who paused it, by the rule a resume's `resumed_by` is given by: any
+    # pause printobserver did not make itself is the operator's.
+    paused_by: ResumedBy
+    # Where it was paused: `printer` when the printer asked its host to
+    # pause, `octoprint` when the printer's terminal was read throughout and
+    # showed it asking for none, and `unknown` when nothing shows where.
+    route: ResumeRoute
 
 
 class PrintRecord(TypedDict):
@@ -4946,26 +4976,49 @@ class Reported(TypedDict):
 class RestoreOutcomeDroppedPayload(TypedDict):
     """What the `dropped` arm of `RestoreOutcome` carries.
 
-    `OctoPrint` did not pass it on.
+    `OctoPrint`'s terminal showed it dropping the command.
     """
 
-    # Why, as far as `OctoPrint` said.
+    # Why, as `OctoPrint` said it.
     reason: str
 
 
 class RestoreOutcomeDropped(TypedDict):
     """The `dropped` arm of `RestoreOutcome`.
 
-    `OctoPrint` did not pass it on.
+    `OctoPrint`'s terminal showed it dropping the command.
     """
 
     dropped: RestoreOutcomeDroppedPayload
 
 
+class RestoreOutcomeNotSeenPayload(TypedDict):
+    """What the `not_seen` arm of `RestoreOutcome` carries.
+
+    `OctoPrint` took the command, and its terminal showed it neither going
+    out nor dropped, or could not be read: whether it reached the printer
+    is not known.
+    """
+
+    # Why nothing was seen of it.
+    reason: str
+
+
+class RestoreOutcomeNotSeen(TypedDict):
+    """The `not_seen` arm of `RestoreOutcome`.
+
+    `OctoPrint` took the command, and its terminal showed it neither going
+    out nor dropped, or could not be read: whether it reached the printer
+    is not known.
+    """
+
+    not_seen: RestoreOutcomeNotSeenPayload
+
+
 class RestoreOutcomeFailedPayload(TypedDict):
     """What the `failed` arm of `RestoreOutcome` carries.
 
-    `OctoPrint` refused it otherwise, or did not answer.
+    `OctoPrint` refused it, or did not answer.
     """
 
     # Why.
@@ -4975,14 +5028,16 @@ class RestoreOutcomeFailedPayload(TypedDict):
 class RestoreOutcomeFailed(TypedDict):
     """The `failed` arm of `RestoreOutcome`.
 
-    `OctoPrint` refused it otherwise, or did not answer.
+    `OctoPrint` refused it, or did not answer.
     """
 
     failed: RestoreOutcomeFailedPayload
 
 
 # What became of one item a resume put back.
-RestoreOutcome: TypeAlias = RestoreOutcomeDropped | RestoreOutcomeFailed | Literal["sent"]
+RestoreOutcome: TypeAlias = (
+    RestoreOutcomeDropped | RestoreOutcomeNotSeen | RestoreOutcomeFailed | Literal["sent"]
+)
 
 
 class RestoredCelsius(TypedDict):
@@ -5252,12 +5307,18 @@ class ResumeRestoredPayload(TypedDict):
     chamber: HeaterReadiness
     # Each item put back, in the order it was sent.
     items: list[RestoredItem]
-    # What was put back, what did not reach the printer and what was not at
-    # its target, in one line for a person.
+    # What was put back, what was not seen reaching the printer and what was
+    # not at its target, in one line for a person.
     message: str
+    # When the print counted as moving after the resume; absent when it was
+    # never seen to.
+    moved_on_at: NotRequired[Timestamp | None]
     # The nozzle as the print moved on, against the target it started again
     # with.
     nozzle: HeaterReadiness
+    # When the nozzle was first read ready after the resume, by the rule the
+    # check before a resume uses; absent when it was not read ready.
+    nozzle_ready_at: NotRequired[Timestamp | None]
     # The resume's `print_resumed`.
     resumed_event_id: EventId
 
@@ -6521,6 +6582,7 @@ EVENT_PAYLOAD_TYPES: dict[str, type] = {
     "port_failure": PortFailurePayload,
     "preflight_checked": PreflightCheckedPayload,
     "print_ended": PrintEndedPayload,
+    "print_paused": PrintPausedPayload,
     "print_resumed": PrintResumedPayload,
     "print_started": PrintStartedPayload,
     "print_untracked": PrintUntrackedPayload,
@@ -6743,6 +6805,10 @@ def payload_of(
 
 @overload
 def payload_of(event: EventRecord, kind: Literal["print_ended"]) -> PrintEndedPayload | None: ...
+
+
+@overload
+def payload_of(event: EventRecord, kind: Literal["print_paused"]) -> PrintPausedPayload | None: ...
 
 
 @overload
@@ -12928,6 +12994,35 @@ SHAPES: dict[str, object] = json.loads(
    "interrupted"
   ]
  },
+ "PrintPausedPayload": {
+  "struct": {
+   "fields": {
+    "message": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "scalar": "string"
+     }
+    },
+    "paused_by": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumedBy"
+     }
+    },
+    "route": {
+     "paired_with": "",
+     "required": true,
+     "shape": {
+      "ref": "ResumeRoute"
+     }
+    }
+   },
+   "tag_field": "",
+   "variants": {}
+  }
+ },
  "PrintRecord": {
   "struct": {
    "fields": {
@@ -14877,6 +14972,19 @@ SHAPES: dict[str, object] = json.loads(
      "payload": null,
      "unit": false
     },
+    "not_seen": {
+     "fields": {
+      "reason": {
+       "paired_with": "",
+       "required": true,
+       "shape": {
+        "scalar": "string"
+       }
+      }
+     },
+     "payload": null,
+     "unit": false
+    },
     "sent": {
      "fields": {},
      "payload": null,
@@ -15291,11 +15399,29 @@ SHAPES: dict[str, object] = json.loads(
       "scalar": "string"
      }
     },
+    "moved_on_at": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Timestamp"
+      }
+     }
+    },
     "nozzle": {
      "paired_with": "",
      "required": true,
      "shape": {
       "ref": "HeaterReadiness"
+     }
+    },
+    "nozzle_ready_at": {
+     "paired_with": "",
+     "required": false,
+     "shape": {
+      "nullable": {
+       "ref": "Timestamp"
+      }
      }
     },
     "resumed_event_id": {

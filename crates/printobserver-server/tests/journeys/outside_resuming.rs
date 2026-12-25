@@ -1,5 +1,5 @@
-//! Every resume of a print, however it was made, through the real server and
-//! the real `OctoPrint` adapter.
+//! Every resume of a print, however it was made, and every pause made outside
+//! printobserver, through the real server and the real `OctoPrint` adapter.
 //!
 //! The printer is the scripted `OctoPrint` of [`Bench`]: a real HTTP server
 //! and a real push socket on a loopback socket, printing the generated file of
@@ -19,8 +19,11 @@ use std::time::Duration;
 use printobserver_supervisor_api::TurnRequest;
 use printobserver_types::serde_json::{Value, json};
 
-use crate::printer_stop_fixture::{NOZZLE_C, RECORDED_CONTINUE, RECORDED_STALL};
-use crate::printer_stopping::{Bench, decided, stall_position};
+use crate::printer_stop_fixture::{
+    HOST_PAUSE, HOST_PAUSED, HOST_RESUME, NOZZLE_C, RECORDED_CONTINUE, RECORDED_STALL,
+    SENT_OWN_PAUSE, SENT_OWN_RESUME,
+};
+use crate::printer_stopping::{Bench, approved, decided, stall_position};
 use crate::stalling_firmware::MOVE_BYTES;
 use crate::world::{failure_alert, presenting, set};
 
@@ -708,5 +711,293 @@ async fn an_alert_just_after_a_resume_is_answered_and_its_pause_sent() {
             .as_i64()
             .is_some_and(|ago| (10..SETTLE_S).contains(&ago)),
         "{last}"
+    );
+}
+
+/// Longer than a pause made outside printobserver stands before it is recorded,
+/// in seconds.
+const NAMED_S: i64 = 11;
+
+/// Let any pause standing now be recorded, with a few more reads for a second.
+async fn a_pause_would_be_recorded(bench: &Bench) {
+    bench.polled(2).await;
+    bench.clock.to_seconds(bench.clock.stepped_s() + NAMED_S);
+    bench.polled(4).await;
+}
+
+/// The print's one `print_paused`, once a second would have been recorded too.
+async fn the_one_pause(bench: &Bench) -> Value {
+    a_pause_would_be_recorded(bench).await;
+    let paused = bench.events("print_paused").await;
+    assert_eq!(paused.len(), 1, "{paused:#?}");
+    paused[0].clone()
+}
+
+/// Assert the print's history holds no `print_paused`, once one would have been
+/// recorded.
+async fn no_pause_is_recorded(bench: &Bench, over: &str) {
+    a_pause_would_be_recorded(bench).await;
+    let paused = bench.events("print_paused").await;
+    assert_eq!(paused, Vec::<Value>::new(), "{over}");
+}
+
+/// The printer saying it is printing again is the answer to its own resume, and
+/// neither a second resume nor one made at the printer: resumed through
+/// printobserver or in `OctoPrint`, the print has one `print_resumed` by that
+/// route, whether the printer answers before the watch reads the job printing
+/// or long after. Said with no resume sent to it, it is one resume, made at the
+/// printer.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_printers_own_answer_to_a_resume_is_no_second_resume() {
+    for (route, answers_first) in [
+        ("printobserver", false),
+        ("printobserver", true),
+        ("octoprint", false),
+        ("octoprint", true),
+        ("printer", true),
+    ] {
+        let bench = Bench::printing(UNREACHED).await;
+        bench.octoprint.pause_scripts(&["M601"], &["M602"]);
+        the_operator_pauses(&bench).await;
+        bench.octoprint.pushes_logs(&[HOST_PAUSE, HOST_PAUSED]);
+        bench.state("Paused");
+        the_watch_found_it_paused(&bench).await;
+        match route {
+            "printobserver" => {
+                let answer = bench.operator("resume", approved()).await;
+                assert_eq!(decided(&answer), "accepted", "{answer}");
+            }
+            "octoprint" => bench.octoprint.pushes_logs(&[SENT_OWN_RESUME]),
+            _ => {
+                // Pressed at the printer: it says so, and OctoPrint follows,
+                // its own script and all.
+                bench.octoprint.pushes_logs(&[HOST_RESUME]);
+                bench.octoprint.pushes_logs(&[SENT_OWN_RESUME]);
+            }
+        }
+        if answers_first {
+            if route != "printer" {
+                bench.octoprint.pushes_logs(&[HOST_RESUME]);
+            }
+            bench.polled(3).await;
+        }
+        let at = bench.position();
+        bench.state("Printing");
+        bench.polled(2).await;
+        bench.at(at + 11);
+        bench.until("print_resumed", 1).await;
+        if !answers_first {
+            bench.clock.to_seconds(bench.clock.stepped_s() + 120);
+            bench.polled(2).await;
+            bench.octoprint.pushes_logs(&[HOST_RESUME]);
+        }
+        bench.at(at + MOVE_BYTES);
+        bench.until("resume_restored", 1).await;
+
+        let resumed = the_one_resume(&bench).await;
+        let payload = &resumed["payload"];
+        assert_eq!(payload["route"], json!(route), "{answers_first}: {resumed}");
+        assert_eq!(payload["resumed_by"], json!("operator"), "{resumed}");
+        assert_eq!(bench.events("resume_restored").await.len(), 1);
+        no_pause_is_recorded(&bench, route).await;
+    }
+}
+
+/// A pause made in `OctoPrint` is one `print_paused`, by `OctoPrint` and
+/// recorded before the resume that ends it — one resumed at once, before the
+/// pause had stood long, included. Its message claims no other route.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_made_in_octoprint_is_recorded_once() {
+    for resumed_at_once in [false, true] {
+        let bench = Bench::printing(UNREACHED).await;
+        bench.octoprint.pushes_logs(&[SENT_OWN_PAUSE]);
+        bench.state("Pausing");
+        bench.polled(2).await;
+        bench.octoprint.pushes_logs(&[HOST_PAUSE, HOST_PAUSED]);
+        bench.state("Paused");
+        bench.polled(3).await;
+        if !resumed_at_once {
+            the_one_pause(&bench).await;
+        }
+        bench.octoprint.pushes_logs(&[SENT_OWN_RESUME]);
+        resumed_in_octoprint(&bench).await;
+        let resumed = the_one_resume(&bench).await;
+        assert_eq!(resumed["payload"]["route"], json!("octoprint"));
+
+        let paused = the_one_pause(&bench).await;
+        let payload = &paused["payload"];
+        assert_eq!(payload["paused_by"], json!("operator"), "{paused}");
+        assert_eq!(payload["route"], json!("octoprint"), "{paused}");
+        let message = message_of(&paused);
+        assert!(message.contains("in OctoPrint"), "{message}");
+        claims_none_of(&message, &["at the printer", "at its screen"]);
+        assert!(
+            paused["received_at"].as_str() <= resumed["received_at"].as_str(),
+            "{paused} after {resumed}"
+        );
+        assert_eq!(bench.stop_counts().await, [0, 0, 0]);
+    }
+}
+
+/// A pause made at the printer is one `print_paused` by the route `printer`,
+/// beside the `printer_stop_reached` the printer's request opens. The printer
+/// sends the same line for a pause it makes itself, so the message says the
+/// printer paused and claims nobody pressed anything.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_made_at_the_printer_is_recorded_once() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.octoprint.pushes_logs(&[HOST_PAUSE]);
+    bench.until("print_paused", 1).await;
+    bench.state("Pausing");
+    bench.polled(2).await;
+    // OctoPrint follows it, its own script and all, and the printer says it
+    // paused.
+    bench.octoprint.pushes_logs(&[SENT_OWN_PAUSE, HOST_PAUSED]);
+    bench.state("Paused");
+    let paused = the_one_pause(&bench).await;
+    let payload = &paused["payload"];
+    assert_eq!(payload["paused_by"], json!("operator"), "{paused}");
+    assert_eq!(payload["route"], json!("printer"), "{paused}");
+    let message = message_of(&paused);
+    assert!(
+        message.starts_with("The printer paused the print"),
+        "{message}"
+    );
+    assert!(message.contains("whether somebody"), "{message}");
+    claims_none_of(&message, &["in OctoPrint"]);
+    let stops = bench.events("printer_stop_reached").await;
+    assert_eq!(stops.len(), 1, "{stops:#?}");
+    assert_eq!(stops[0]["payload"]["cause"], json!("printer_request"));
+}
+
+/// With the terminal unreadable nothing shows where a pause was made, and its
+/// record says so.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_with_no_terminal_claims_no_route() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.octoprint.refuses_sockets(true);
+    bench.octoprint.drops_sockets();
+    bench.polled(3).await;
+    bench.state("Paused");
+    let paused = the_one_pause(&bench).await;
+    assert_eq!(paused["payload"]["route"], json!("unknown"), "{paused}");
+    claims_none_of(&message_of(&paused), &["in OctoPrint", "at the printer"]);
+}
+
+/// The failure detector's own pause is one printobserver did not make, so it is
+/// one `print_paused`, whose message names the detector — as soon as its alert
+/// arrives, however long the alert's picture takes to fetch.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_detectors_pause_is_recorded_naming_it() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.state("Paused");
+    bench.polled(2).await;
+    // A host that takes the connection and never answers it.
+    let unanswering = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let at = unanswering.local_addr().expect("the address it bound");
+    let mut alert = failure_alert(4211, &format!("http://{at}/frame.jpg"));
+    alert["event"]["print_paused"] = json!(true);
+    alert["print"]["filename"] = json!(crate::printer_stop_fixture::FILE);
+    alert["print"]["started_at"] = json!(bench.job_started());
+    bench.post(&alert).await;
+    bench.until("obico_failure_alert", 1).await;
+    let paused = the_one_pause(&bench).await;
+    assert_eq!(paused["payload"]["paused_by"], json!("operator"));
+    assert!(
+        message_of(&paused).starts_with("The failure detector paused the print"),
+        "{paused}"
+    );
+}
+
+/// A pause through printobserver, by the operator or the agent, a planned
+/// filament change and a stop the printer made itself — a stall, or its asking
+/// for filament — are recorded as what they are, and add no `print_paused`,
+/// while each stands or after it is carried on from. Nor does a server started
+/// again over a pause printobserver sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_recorded_as_something_else_adds_no_pause() {
+    for by in ["operator", "agent"] {
+        let mut bench = Bench::printing(UNREACHED).await;
+        bench.octoprint.pause_scripts(&["M601"], &["M602"]);
+        if by == "operator" {
+            the_operator_pauses(&bench).await;
+            bench.state("Pausing");
+            bench.polled(2).await;
+            bench.state("Paused");
+        } else {
+            the_agent_pauses(&bench).await;
+        }
+        bench.octoprint.pushes_logs(&[HOST_PAUSE, HOST_PAUSED]);
+        no_pause_is_recorded(&bench, by).await;
+        bench.restart().await;
+        no_pause_is_recorded(&bench, "after a restart").await;
+        resumed_in_octoprint(&bench).await;
+        no_pause_is_recorded(&bench, "after its resume").await;
+    }
+
+    let bench = Bench::printing(UNREACHED).await;
+    bench.reports("Pausing", bench.gcode.change_at);
+    bench.polled(3).await;
+    bench.reports("Paused", bench.gcode.change_at);
+    bench.octoprint.pushes_logs(&[HOST_PAUSE, HOST_PAUSED]);
+    bench.polled(3).await;
+    bench.filament_change().await;
+    bench.until("filament_change_planned_reached", 1).await;
+    no_pause_is_recorded(&bench, "a planned change").await;
+    bench.reports("Printing", bench.gcode.change_at + 5_000);
+    bench.until("filament_change_planned_resumed", 1).await;
+    no_pause_is_recorded(&bench, "after a planned change").await;
+    assert_eq!(bench.events("print_resumed").await, Vec::<Value>::new());
+
+    let bench = Bench::printing(UNREACHED).await;
+    bench.octoprint.pushes_logs(&RECORDED_STALL);
+    bench.until("printer_stop_reached", 1).await;
+    no_pause_is_recorded(&bench, "a stall").await;
+
+    let bench = Bench::printing(UNREACHED).await;
+    bench.state("Paused");
+    bench.polled(2).await;
+    bench.filament_change().await;
+    let reached = bench.until("printer_stop_reached", 1).await;
+    assert_eq!(reached[0]["payload"]["cause"], json!("filament_request"));
+    no_pause_is_recorded(&bench, "a filament request").await;
+}
+
+/// A pause the store failed to write down is written by a later read, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_the_store_refused_is_written_by_a_later_read() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.held.refusing_kind("print_paused", true);
+    bench.state("Paused");
+    no_pause_is_recorded(&bench, "while the store refuses it").await;
+    bench.held.refusing_kind("print_paused", false);
+    bench.until("print_paused", 1).await;
+    the_one_pause(&bench).await;
+}
+
+/// A pause the print ends in is recorded before the print closes, however soon
+/// it ends; a store that refuses the pause leaves the print open, to the watch
+/// and to an operator's own close, until it takes both.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_the_print_ends_in_is_recorded_before_it_closes() {
+    let bench = Bench::printing(UNREACHED).await;
+    bench.held.refusing_kind("print_paused", true);
+    bench.state("Paused");
+    bench.polled(2).await;
+    bench.state("Operational");
+    bench.polled(4).await;
+    bench
+        .operator("close_print", json!({ "outcome": "cancelled" }))
+        .await;
+    assert!(bench.events("print_ended").await.is_empty());
+
+    bench.held.refusing_kind("print_paused", false);
+    bench.until("print_ended", 1).await;
+    let paused = the_one_pause(&bench).await;
+    let ended = bench.events("print_ended").await;
+    assert_eq!(ended.len(), 1, "{ended:#?}");
+    assert!(
+        paused["received_at"].as_str() <= ended[0]["received_at"].as_str(),
+        "{paused} after {ended:#?}"
     );
 }

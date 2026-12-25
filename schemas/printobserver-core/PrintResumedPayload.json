@@ -17,7 +17,7 @@
         },
         {
           "const": "octoprint",
-          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, and\nprintobserver sent no resume.",
+          "description": "In `OctoPrint`: a read found `OctoPrint` itself resuming the job, or its\nterminal showed it sending the printer's own resume, and printobserver\nsent no resume.",
           "type": "string"
         },
         {

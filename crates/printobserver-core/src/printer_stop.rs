@@ -596,6 +596,12 @@ impl Supervisor {
                 }
                 return Ok(());
             }
+            TerminalFact::FirmwareResumeSent => {
+                if let Some(print) = self.running_print().await? {
+                    self.note_firmware_resume_sent(print.id);
+                }
+                return Ok(());
+            }
             TerminalFact::Position(position) => {
                 self.note_position(position);
                 return Ok(());
@@ -714,6 +720,12 @@ impl Supervisor {
                 }),
             },
         );
+        // The printer sends one line for a pause pressed at its screen and for
+        // one it makes itself, so this is recorded as a pause too.
+        if cause == PrinterStopCause::PrinterRequest {
+            self.note_printer_asked_pause(print.id);
+            self.record_outside_pause(print.id, false).await?;
+        }
         Ok(())
     }
 
@@ -736,6 +748,7 @@ impl Supervisor {
         let position = position_of(print, job);
         let now = self.clock().elapsed();
         let settle = self.config().printer_poll;
+        let heating = self.resume_unanswered(print.id);
         let Some(stop) = ({
             let mut stops = self.printer_stops();
             let Some(stop) = stops.get_mut(&print.id) else {
@@ -744,7 +757,8 @@ impl Supervisor {
             if let Some(target) = printer.as_ref().and_then(nozzle_target) {
                 stop.heater = stop.heater.read(target <= 0.0);
             }
-            let moved = position.is_some_and(|position| moved_on(stop, position, job, now, settle));
+            let moved = position
+                .is_some_and(|position| moved_on(stop, position, job, now, settle, heating));
             moved.then(|| stops.remove(&print.id)).flatten()
         }) else {
             return self
@@ -980,6 +994,7 @@ fn moved_on(
     job: &JobSnapshot,
     now: Duration,
     settle: Duration,
+    heating: bool,
 ) -> bool {
     let anchor = *stop.anchor.get_or_insert(position);
     let paused = job.state == PrinterState::Paused;
@@ -1000,7 +1015,7 @@ fn moved_on(
         return false;
     }
     if position > stand.at && stand.still && !paused {
-        return true;
+        return !heating;
     }
     *stand = fresh;
     false

@@ -24,7 +24,7 @@ Name no configuration. Give an actor only where usage asks.
 
 Place first, every check: a part in view off its walls or place, or any finding bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
 Now, seen or not: flow the facts call at odds, set to one; fan at odds, to full; chamber over target, restored once.
-Chamber facts say `fan_speed` not known now: end the summary "chamber fan speed not known now", held or not, no old figure.
+Chamber facts say `fan_speed` not known now: end the summary "chamber fan speed not known now", no old figure.
 
 1. Part or nozzle at risk, strands or not: plastic grown on the nozzle since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous, beaded or failing, solid below or not, flow, fan normal, a nest, tangle, or part gone, off the bed, unstuck, in spaghetti or not risen as planned: pause.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy, not ribs: one setting a check, first that fits: flow or fan explaining it: the same; chamber still over once new layers show: its fans; more part fan, first for curl or sag; nozzle a few degrees down, first for seam blobs; slower last. After a change, wait for new layers; still bad, next.
@@ -35,7 +35,7 @@ A person's resume stands: pause over it again only as item 1; a position not yet
 
 - Panels: 1 the frame with this layer's plan; dim grey: part under support; 2 a close-up: any colour in it, red too, is plastic; 3 the last check. Panel 1's lines are plan, not plastic. Sheet under drawn lines, dashed or not, or a part moved since 3: off its walls. What head or gantry covers, or too thin, is hidden, neither gone nor moved: no pause; watch if a verdict needs it; what shows places the part. A whole frame is no defect, nor a bed lowered at a stop or pause; only facts say the camera moved; then say so.
 - Chamber fans: a CORE One with Advanced Filtration on Auto cools by filtration alone: visible fans off is by design, no fault. NOT TURNING: name it. Leave held settings.
-- The plan sets shape and place, not quality; the frame shows layers below: a brim, skirt, support, bridge or overhang listed is designed; supports, bridges, infill: open plastic grids or ribs; an unlaid or just-laid bridge or overhang isn't judged yet.
+- The plan sets shape and place, not quality; the frame shows layers below: a brim, skirt, support, bridge or overhang listed is designed; supports, bridges, infill: open plastic grids or ribs; an unlaid or just-laid bridge, overhang or edge by it isn't judged yet.
 - Position: judge growth only against the frame the plan's rise names, none if none, never by Z or apparent height: a part has risen only where its top edge plainly sits higher against the sheet's marks than then. Lines are drawn at this layer's height, atop a part printing to plan, clear of one stopped below it; a part drawn is not finished, nor debris. In view, risen less than the rise, likely or unclear is not printing: a clear defect, never watched; where a whole frame's line bounds it, past 5 mm. Facts' X, Y are the bed's.
 
 ## Colour changes

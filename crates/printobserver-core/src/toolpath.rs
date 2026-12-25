@@ -303,7 +303,9 @@ impl LayerProgress {
     /// What this layer lays that is not judged by its look yet, as a clause
     /// for the line naming what is still to print: each bridge or overhang the
     /// layer lays, said to be not laid yet when nothing of it is sent, and
-    /// just laid otherwise. Empty when the layer lays neither.
+    /// just laid otherwise. A just-laid one's ragged edge runs along the wall
+    /// and infill beside it, so those edges are not judged either. Empty when
+    /// the layer lays neither.
     fn unjudged(&self) -> String {
         let said: Vec<String> = [ExtrusionKind::Bridge, ExtrusionKind::Overhang]
             .into_iter()
@@ -318,10 +320,18 @@ impl LayerProgress {
             })
             .collect();
         if said.is_empty() {
-            String::new()
-        } else {
-            format!("; {}: not judged by look yet", said.join(", "))
+            return String::new();
         }
+        let laid = self
+            .kinds_sent
+            .iter()
+            .any(|kind| matches!(kind, ExtrusionKind::Bridge | ExtrusionKind::Overhang));
+        let beside = if laid {
+            ", nor wall or infill edges touching it"
+        } else {
+            ""
+        };
+        format!("; {}: not judged by look yet{beside}", said.join(", "))
     }
 
     /// The share of the layer's path length sent, in whole percent; 0 for a

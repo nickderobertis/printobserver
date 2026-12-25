@@ -54,12 +54,12 @@
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` did not pass it on.",
+          "description": "`OctoPrint`'s terminal showed it dropping the command.",
           "properties": {
             "dropped": {
               "properties": {
                 "reason": {
-                  "description": "Why, as far as `OctoPrint` said.",
+                  "description": "Why, as `OctoPrint` said it.",
                   "type": "string"
                 }
               },
@@ -76,7 +76,29 @@
         },
         {
           "additionalProperties": false,
-          "description": "`OctoPrint` refused it otherwise, or did not answer.",
+          "description": "`OctoPrint` took the command, and its terminal showed it neither going\nout nor dropped, or could not be read: whether it reached the printer\nis not known.",
+          "properties": {
+            "not_seen": {
+              "properties": {
+                "reason": {
+                  "description": "Why nothing was seen of it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`OctoPrint` refused it, or did not answer.",
           "properties": {
             "failed": {
               "properties": {

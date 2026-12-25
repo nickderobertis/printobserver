@@ -763,6 +763,7 @@ impl Supervisor {
             memo.resumed_at
                 .insert(waiting.reached.change.index, event.received_at);
         }
+        self.forget_own_pause(print.id);
         if let Some(images) = self.check_images.get() {
             images.restart_growth(print.id);
         }
