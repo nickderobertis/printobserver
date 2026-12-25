@@ -653,7 +653,9 @@ async fn temperature_reports_reach_the_status_read_the_observation_and_the_facts
     assert_eq!(printer["tools"][0]["target_c"]["value"], json!(NOZZLE_C));
     assert_eq!(printer["bed"]["target_c"]["value"], json!(BED_C));
 
-    let read = chamber_facts(Some(37.25), Some(35.0), true, &automatic());
+    // Over its target with no report of its fans, which the facts say.
+    let mut read = chamber_facts(Some(37.25), Some(35.0), true, &automatic());
+    read["fan_speed"] = json!("not known now");
     let heatbreak = json!({ "actual_c": 41.5, "target_c": HEATBREAK_TARGET_C });
     let observed = loop {
         let observed = bench.until(
@@ -1171,6 +1173,42 @@ async fn a_fan_report_is_shown_while_it_is_fresh_and_gone_once_it_is_not() {
     bench.next_facts().await;
     let facts = bench.next_facts().await;
     assert!(facts.get("printer_fans").is_none(), "{facts}");
+}
+
+/// The facts a turn is handed say the fans' speed is not known while the
+/// chamber reads over its target and no fresh report of them stands: before
+/// any, and again once one has expired. A fresh report, or a chamber at its
+/// target, leaves it unsaid, and the context never says it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_facts_say_a_hot_chambers_fan_speed_is_not_known_without_a_fresh_report() {
+    let bench = Bench::printing(Setup {
+        interval: OFTEN,
+        ..Setup::heated()
+    })
+    .await;
+    bench.file_target_stands().await;
+    // The turn being handed over as a reading lands may still carry the last.
+    let said = async || {
+        bench.next_facts().await;
+        let facts = bench.next_facts().await;
+        assert!(facts["chamber"].is_object(), "{facts}");
+        facts["chamber"].get("fan_speed").cloned()
+    };
+    bench.reports(35.0, 45.0).await;
+    assert_eq!(said().await, None);
+
+    bench.reports(41.5, 45.0).await;
+    assert_eq!(said().await, Some(json!("not known now")));
+    let context = bench.context().await;
+    assert!(context["chamber"].get("fan_speed").is_none(), "{context}");
+
+    let (status, answer) = bench.reports_fans(0, &filtration_alone()).await;
+    assert_eq!(status, reqwest::StatusCode::OK, "{answer}");
+    assert_eq!(said().await, None);
+
+    bench.at_second(61);
+    bench.reports(41.0, 45.0).await;
+    assert_eq!(said().await, Some(json!("not known now")));
 }
 
 /// A fan given power that reports no speed is named as not turning in the

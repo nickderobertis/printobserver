@@ -24,7 +24,7 @@ Name no configuration. Give an actor only where usage asks.
 
 Place first, every check: a part in view off its walls or place, or any finding bar unconfirmed, no other fact saying so: pause now, whatever was resumed.
 Now, seen or not: flow the facts call at odds, set to one; fan at odds, to full; chamber over target, restored once.
-Chamber over: the summary ends "chamber fan speed not known now", held or not, unless these facts read it; no old figure.
+Chamber facts say `fan_speed` not known now: end the summary "chamber fan speed not known now", held or not, no old figure.
 
 1. Part or nozzle at risk, strands or not: plastic grown on the nozzle since panel 3, an edge high enough to catch it, a wall's newest layers lacy, porous, beaded or failing, solid below or not, flow, fan normal, a nest, tangle, or part gone, off the bed, unstuck, in spaghetti or not risen as planned: pause.
 2. Quality lost: rough surface, curling edges, sagging bridge, seam blobs, walls thin or gappy, not ribs: one setting a check, first that fits: flow or fan explaining it: the same; chamber still over once new layers show: its fans; more part fan, first for curl or sag; nozzle a few degrees down, first for seam blobs; slower last. After a change, wait for new layers; still bad, next.

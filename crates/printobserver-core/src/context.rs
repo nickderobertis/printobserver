@@ -592,6 +592,7 @@ pub fn turn_facts(
         .map(HeldSetting::to_string)
         .collect();
     let fans = facts.printer_fans.as_ref().map(PrinterFans::in_short);
+    let unread_over_target = fans.is_none() && facts.chamber.as_ref().is_some_and(over_target);
     match printobserver_types::serde_json::to_value(facts) {
         Ok(Value::Object(mut fields)) => {
             if held.is_empty() {
@@ -602,11 +603,27 @@ pub fn turn_facts(
             if let Some(fans) = fans {
                 fields.insert("printer_fans".to_owned(), Value::from(fans));
             }
+            if unread_over_target
+                && let Some(chamber) = fields.get_mut("chamber").and_then(Value::as_object_mut)
+            {
+                chamber.insert("fan_speed".to_owned(), Value::from(FAN_SPEED_UNKNOWN));
+            }
             without_repeats(&mut fields);
             Some(fields)
         }
         _ => None,
     }
+}
+
+/// What a turn's facts say of the speed of the fans of a chamber over its
+/// target while no fresh report of them stands. Said, because an agent left to
+/// notice that a reading is missing answered as if it had one, or said a speed
+/// it was given was unknown.
+const FAN_SPEED_UNKNOWN: &str = "not known now";
+
+/// Whether a chamber reads over its standing target.
+fn over_target(chamber: &ChamberFacts) -> bool {
+    matches!((chamber.actual_c, chamber.target_c), (Some(actual), Some(target)) if actual > target)
 }
 
 /// Drop from a turn's facts each value another of them already states: the

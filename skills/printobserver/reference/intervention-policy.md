@@ -715,8 +715,9 @@ its target. `OctoPrint` 1.11.8 parses neither, so printobserver reads both off
   gives one with `report_fans`. The newest is kept in memory and is the
   context's `printer_fans`, and in the agent's facts, only while it is under 60
   seconds old. With no reading there, how fast the fans turn is not known, and
-  an earlier reading is not the present one. The facts name a fan that is given
-  power and does not turn.
+  an earlier reading is not the present one: while the chamber reads over its
+  target, the turn's facts say so, as the chamber's `fan_speed`. The facts name a
+  fan that is given power and does not turn.
 
 Heat that nobody can see is heat nobody can fix. A hot chamber or heatbreak
 may explain stringing, curled overhang edges or a scuffed surface; when one
