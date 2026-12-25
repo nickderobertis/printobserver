@@ -5184,6 +5184,12 @@ reason = "Generated from core's `SettingHeldPayload`, whose `held` field the sch
 [[suppression]]
 rule = "invalid_states_unrepresentable"
 file = "crates/printobserver-sdk/src/contract.rs"
+site = "held: bool,"
+reason = "Generated: the task states the body of `hold_setting` as a flag `held`, and a client's method takes each value its operation declares as one argument of that value's own type. Both values are requests the operator makes, to keep the setting and to release it, so neither is an invalid state; the server's own entry for the body says so, and core takes a named `HoldChange`."
+
+[[suppression]]
+rule = "invalid_states_unrepresentable"
+file = "crates/printobserver-sdk/src/contract.rs"
 site = "pub struct PrinterFans {"
 reason = "Generated: the task states a fan report as flat optional fields, a `_percent` and an `_rpm` for each fan, so the client struct carries them as independent public fields. The server alone holds a fan's two to each other, through core's `PrinterFans`, and refuses a report that breaks it saying why, which `a_fan_report_that_cannot_be_shown_is_refused_saying_why` drives. The schema marks it `x-fixed-flat-answer`, which is what makes `tools/contract-codegen` write this directive."
 

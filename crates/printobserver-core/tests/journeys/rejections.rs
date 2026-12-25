@@ -17,9 +17,9 @@
 use std::collections::BTreeMap;
 
 use printobserver_core::{
-    AcknowledgementDisposition, ActionKind, Actor, ActorClass, HoldOutcome, InterventionId,
-    PolicyDecision, PrintAction, PrintOutcome, PrintRecord, RejectionReason, block_on,
-    changes_the_machine,
+    AcknowledgementDisposition, ActionKind, Actor, ActorClass, HoldChange, HoldOutcome,
+    InterventionId, PolicyDecision, PrintAction, PrintOutcome, PrintRecord, RejectionReason,
+    block_on, changes_the_machine,
 };
 use printobserver_core::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,
@@ -194,7 +194,7 @@ fn keep(world: &World, print_id: PrintId, setting: Adjustable) {
         print_id,
         &Actor::Operator,
         setting,
-        true,
+        HoldChange::Keep,
         "the operator wants it left".to_owned(),
     ))
     .expect("the hold is recorded");

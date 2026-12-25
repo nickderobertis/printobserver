@@ -134,7 +134,7 @@ pub use gcode_index::{
     PlannedChange, PlannedChangeKind, PlannedChanges, PlannedHeads, PlannedSegment, Rise, SetValue,
     SlicerPlan,
 };
-pub use holds::{HeldSetting, HeldValue, HoldOutcome};
+pub use holds::{HeldSetting, HeldValue, HoldChange, HoldOutcome};
 pub use inbox::{AlertCameraFrame, Arrival, Inboxes};
 pub use kinds::{
     ActionExecutedPayload, ActionRejectedPayload, ActionRequestedPayload, AgentAssessmentPayload,

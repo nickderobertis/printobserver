@@ -153,6 +153,15 @@ impl Sample for HeldSetting {
     }
 }
 
+/// What the operator asks of one setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldChange {
+    /// To keep it as it stands.
+    Keep,
+    /// To let it go again.
+    Release,
+}
+
 /// What asking to keep or release a setting came to.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HoldOutcome {
@@ -476,7 +485,7 @@ impl Supervisor {
         print_id: PrintId,
         actor: &Actor,
         setting: Adjustable,
-        held: bool,
+        change: HoldChange,
         reason: String,
     ) -> Result<HoldOutcome, CoreError> {
         if actor.class() != ActorClass::Operator {
@@ -485,6 +494,7 @@ impl Supervisor {
                 action: ActionKind::HoldSetting,
             }));
         }
+        let held = change == HoldChange::Keep;
         let _holding = self.holding().acquire(print_id).await;
         let _expiring = self.expiring().acquire(print_id).await;
         let Some(print) = self.stores().prints.print(print_id).await? else {

@@ -75,7 +75,7 @@ use printobserver_core::store::{
     EventStore, HistoryQuery, ImageStore, PrintStore, SessionStore, StoreError,
 };
 use printobserver_core::{
-    ActionKind, Actor, ActorClass, ExecutionOutcome, HoldOutcome, PolicyDecision,
+    ActionKind, Actor, ActorClass, ExecutionOutcome, HoldChange, HoldOutcome, PolicyDecision,
     RecoveryActionKind, RecoveryDecision, SheetId, SpoolId,
 };
 use printobserver_core::{CoreError, MAX_LOOK_WAIT_S, Supervisor, effective_bounds};
@@ -996,12 +996,17 @@ async fn hold_setting(
         Err(rejected) => return refusal(StatusCode::BAD_REQUEST, rejected),
     };
     let supervisor = Arc::clone(&state.supervisor);
+    let change = if asked.held {
+        HoldChange::Keep
+    } else {
+        HoldChange::Release
+    };
     let held = tokio::task::spawn_blocking(move || {
         printobserver_core::block_on(supervisor.hold_setting(
             print_id,
             &asked.actor,
             asked.setting,
-            asked.held,
+            change,
             reason,
         ))
     })

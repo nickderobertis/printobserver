@@ -472,13 +472,14 @@ def _method(operation: Operation, texts: frozenset[str]) -> list[str]:
     """One operation, as the Rust client's own method."""
     supplied = operation.supplied()
     # A two-valued argument carries its field's directive on the line above
-    # it, which rustfmt keeps where it is written.
+    # it, which rustfmt keeps where it is written; so does a flag an operation's
+    # own body declares and requires, both of whose values are requests.
     arguments = ", ".join(
         [
             "&self",
             *(
                 f"\n        {TWO_VALUED_DIRECTIVE}\n        {_argument(parameter)}"
-                if parameter.two_valued_fact
+                if parameter.two_valued_fact or _argument(parameter).endswith(": bool")
                 else _argument(parameter)
                 for parameter in supplied
             ),

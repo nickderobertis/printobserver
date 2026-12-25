@@ -7281,6 +7281,7 @@ impl Client {
         &self,
         print_id: &str,
         setting: &Adjustable,
+        // llmlint: ignore[invalid_states_unrepresentable] See suppressions.toml.
         held: bool,
         reason: &str,
     ) -> Result<SettingHeldPayload, ClientError> {

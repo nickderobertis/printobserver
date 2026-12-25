@@ -312,6 +312,35 @@ async fn a_timed_change_of_the_agents_stops_being_timed_when_its_setting_is_kept
     }
 }
 
+/// A timed change the operator asked for is still timed while they keep its
+/// setting: it ends when it was asked to, putting back what it replaced, and
+/// the hold then stands at that.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_timed_change_of_the_operators_still_ends_while_its_setting_is_kept() {
+    let bench = printing().await;
+    for (percent, duration_s) in [(json!(40.0), Value::Null), (json!(60.0), json!(60))] {
+        let mut fields = json!({ "percent": percent });
+        if !duration_s.is_null() {
+            fields["duration_s"] = duration_s;
+        }
+        carried_out(&bench.operator("set_chamber_fan", fields).await);
+    }
+    let kept = hold(&bench, "chamber_fan", true).await;
+    assert_eq!(kept["value"], json!({ "percent": 60.0 }), "{kept}");
+
+    bench.clock.step(61);
+    let settled = bench.until("intervention_expired", 1).await;
+    assert_eq!(settled[0]["payload"]["outcome"], json!("restored"));
+    assert_eq!(
+        bench.octoprint.printer_received().last(),
+        Some(&"M106 P3 S102".to_owned())
+    );
+    assert_eq!(
+        held_settings(&bench).await,
+        json!([{ "setting": "chamber_fan", "value": { "percent": 40.0 } }])
+    );
+}
+
 /// While the operator keeps the nozzle, the agent's speed goes through, the
 /// nozzle stays where it was, and the answer says why.
 #[tokio::test(flavor = "multi_thread")]

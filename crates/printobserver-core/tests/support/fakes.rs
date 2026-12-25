@@ -676,6 +676,8 @@ pub enum StoreMethod {
     History,
     /// `due_interventions`, which the interventions left active are read by.
     DueInterventions,
+    /// `settle_intervention`, which ends a bounded change.
+    SettleIntervention,
 }
 
 /// Everything the fake store holds.
@@ -904,6 +906,14 @@ impl FakeStore {
             .lock()
             .expect("the store holds")
             .insert(method, error);
+    }
+
+    /// Answer one method again, after [`FakeStore::fails`] had it fail.
+    pub fn recovers(&self, method: StoreMethod) {
+        self.failures
+            .lock()
+            .expect("the store holds")
+            .remove(&method);
     }
 
     /// Refuse every append for one print with one error from now on, and
@@ -1680,6 +1690,9 @@ impl ActionStore for FakeStore {
     ) -> printobserver_core::store::BoxFuture<'_, Result<SettleOutcome, StoreError>> {
         self.journal
             .record(Call::SettleIntervention(outcome.clone()));
+        if let Some(error) = self.induced(StoreMethod::SettleIntervention) {
+            return ready(Err(error));
+        }
         let restored_at = self.clock.now();
         let mut held = self.held.lock().expect("the store holds");
         let answer = held.interventions.get_mut(&intervention_id).map_or_else(
