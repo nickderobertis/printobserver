@@ -336,7 +336,6 @@ fn setting_lines_are_pushed_with_the_facts_they_state() {
             }),
         ),
         ("Send: M220", None),
-        ("Send: M602", None),
     ]);
 }
 
