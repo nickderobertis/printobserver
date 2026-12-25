@@ -412,7 +412,8 @@ async fn part_place_is_measured_again_in_the_next_layer() {
     let bytes = slice(LOOSE.slice);
     let spool = TempDir::new().expect("a spool directory");
     let index = index_of(&bytes, &spool.path().join("index.gcode"));
-    let next = (MOVED_AT..)
+    let end = u64::try_from(bytes.len()).expect("a size");
+    let next = (MOVED_AT..end)
         .find(|position| index.layer_at(*position) != index.layer_at(MOVED_AT))
         .expect("a layer above");
     let doubted = Doubted::with(Scripted::frame(frame(DETACHED, MOVED))).await;
