@@ -2231,6 +2231,68 @@ async fn a_resume_the_detector_earned_is_sent_while_another_still_waits() {
     }
 }
 
+/// A change that runs out over a second stop, while the first resume's putting
+/// back still waits for the nozzle to heat, is left by that putting back as it
+/// ends and is ended by the second resume's, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_that_runs_out_over_a_second_stop_ends_after_that_stops_resume() {
+    let bench = Bench::printing(petg(&[FILE_FLOW])).await;
+    file_starts(&bench, &[FILE_FLOW]).await;
+    for (action, fields) in [
+        (
+            "set_feedrate_factor",
+            json!({ "factor": 0.8, "duration_s": 60 }),
+        ),
+        (
+            "set_tool_target_c",
+            json!({ "tool": 0, "target_c": 240.0, "duration_s": 60 }),
+        ),
+        (
+            "set_flowrate_factor",
+            json!({ "factor": 0.95, "duration_s": 90 }),
+        ),
+    ] {
+        let set = bench.operator(action, fields).await;
+        assert_eq!(decided(&set), "accepted", "{set}");
+    }
+    bench.octoprint.tools_read(240.0);
+    let (at, to) = places(&bench);
+    stopped(&bench, Route::Octoprint, at).await;
+    bench.clock.step(61);
+    bench.polled(6).await;
+    carried_on(&bench, Route::Printobserver, at).await;
+    let sent = bench.octoprint.heat_and_speed().len();
+    bench.at(to).await;
+    heat_and_speed_reach(&bench, sent + 1).await;
+
+    // Stopped again with the nozzle still cold, and the flow runs out.
+    stopped(&bench, Route::Octoprint, to).await;
+    bench.clock.step(30);
+    bench.polled(6).await;
+    assert!(bench.events("resume_restored").await.is_empty());
+    bench.octoprint.tools_read(FILE_C);
+    bench.until("resume_restored", 1).await;
+    bench.polled(4).await;
+    let ended = |events: Vec<Value>| {
+        events
+            .iter()
+            .filter(|event| event["payload"]["adjustable"] == "flowrate")
+            .count()
+    };
+    assert_eq!(ended(bench.events("intervention_expired").await), 0);
+
+    let received = bench.octoprint.printer_received().len();
+    carried_on(&bench, Route::Octoprint, to).await;
+    let (restored, _) = moved_on(&bench, to + FIRST_ADVANCE).await;
+    assert!(
+        items(&restored["items"]).contains(&expected("flow", percent(100.0), "file")),
+        "{restored}"
+    );
+    bench.polled(4).await;
+    assert_eq!(ended(bench.events("intervention_expired").await), 1);
+    assert_eq!(count(&received_since(&bench, received), FILE_FLOW), 1);
+}
+
 /// A command `OctoPrint`'s terminal showed it dropping is `dropped`, with the
 /// words it gave, and one it showed neither going out nor dropped is `not_seen`.
 /// Only a chamber target `OctoPrint` itself says it dropped for want of a heated

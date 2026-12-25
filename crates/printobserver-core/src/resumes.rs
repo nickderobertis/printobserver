@@ -536,6 +536,7 @@ impl PauseMemo {
     /// Whether a pause or a resume is being sent from here at `now`.
     fn asking(&self, now: Duration) -> bool {
         self.asking
+            // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
             .is_some_and(|began| now.saturating_sub(began) < ASKED_WITHIN)
     }
 

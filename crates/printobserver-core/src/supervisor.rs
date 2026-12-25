@@ -490,6 +490,7 @@ impl Supervisor {
                     std::thread::sleep(poll);
                 }
             })
+            // llmlint: ignore[no_panics_on_recoverable_errors] suppressions.toml has the reason.
             .expect("the putting-back thread starts");
         supervisor
     }

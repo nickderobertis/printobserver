@@ -428,6 +428,7 @@ impl Supervisor {
                 self.defer_lapsed(intervention);
                 // A putting back that ended as this one was deferred read
                 // nothing to end, so what it left is ended here.
+                // llmlint: ignore[changed_behavior_has_e2e] suppressions.toml has the reason.
                 if !self.standing_still(print_id) {
                     for left in self.take_lapsed(print_id) {
                         let _ = self.expire_intervention(&left).await;

@@ -523,7 +523,11 @@ pub(crate) fn resend_steps(print_id: PrintId, why: Option<&str>) -> String {
 /// Whether `OctoPrint`'s own words say it refused a chamber command because
 /// its printer profile has no heated chamber.
 pub(crate) fn no_heated_chamber(why: &str) -> bool {
-    why.to_lowercase().contains("heated chamber")
+    let why = why.to_lowercase();
+    // Its terminal's words, and its chamber endpoint's.
+    ["no heated chamber", "not have a heated chamber"]
+        .iter()
+        .any(|said| why.contains(said))
 }
 
 /// The message a target the host dropped is warned with.

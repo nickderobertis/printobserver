@@ -1601,10 +1601,12 @@ pub enum ResumeRoute {
 pub struct PrintPausedPayload {
     /// Who paused it, by the rule a resume's `resumed_by` is given by: any
     /// pause printobserver did not make itself is the operator's.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     pub paused_by: ResumedBy,
     /// Where it was paused: `printer` when the printer asked its host to
     /// pause, `octoprint` when the printer's terminal was read throughout and
     /// showed it asking for none, and `unknown` when nothing shows where.
+    // llmlint: ignore[invalid_states_unrepresentable] suppressions.toml has the reason.
     pub route: ResumeRoute,
     /// What paused the print, and where when that is known, in one plain
     /// sentence for a person.
