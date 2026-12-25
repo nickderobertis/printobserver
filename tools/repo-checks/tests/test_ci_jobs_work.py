@@ -22,7 +22,7 @@ What is held:
 * the projects tagged `platform:independent` have their `test` and `test-e2e`
   run in `lint` alone, and every other project's in each `test` job alone;
 * no Nx task runs twice in one job, and `lint`'s own steps — the title, the
-  build of every test target as the release budget builds them, the supply
+  builds of every test target the release budget makes, the supply
   chain, the skill install and the judged lint — run there once and in no
   `test` job;
 * no timing budget's project (the justfile's `TIMED` tag) is tested beside other
@@ -108,7 +108,7 @@ LINT_OWN = (
     ("llmlint", "validate"),
     ("llmlint", "--diff"),
 )
-#: The other step of `lint`'s own: every test target, built as the release pull
+#: The other steps of `lint`'s own: every test target, built as the release pull
 #: request's maintenance budget builds them. The whole workspace and no feature
 #: named, so nothing may be added to it or left out, and warnings fail it.
 WORKSPACE_BUILD = (
@@ -123,6 +123,17 @@ WORKSPACE_BUILD = (
     "none()",
 )
 WARNINGS_FAIL = "-D warnings"
+#: The variable that budget's two builds differ by, and its value in each: unset,
+#: which is the profile's own debug assertions, and off.
+ASSERTIONS = "CARGO_PROFILE_DEV_DEBUG_ASSERTIONS"
+CONFIGURATIONS = ("", "false")
+
+
+def workspace_build(assertions: str) -> str:
+    """What `work` calls the workspace build of one of the budget's configurations."""
+    return " ".join((*WORKSPACE_BUILD, f"[{ASSERTIONS}={assertions}]"))
+
+
 #: The integration tier's own recipes, as the reference runs them.
 INTEGRATION = ("octoprint-up", "test-integration", "octoprint-down")
 
@@ -178,6 +189,7 @@ with open(os.environ[{RECORD!r}], "a", encoding="utf-8") as record:
         "step": os.environ.get({STEP!r}, ""),
         "side": os.environ.get({SIDE!r}, ""),
         "rustflags": os.environ.get("RUSTFLAGS", ""),
+        "assertions": os.environ.get({ASSERTIONS!r}, ""),
         "begun": begun,
         "ended": time.monotonic(),
     }}) + "\\n")
@@ -472,7 +484,7 @@ def work(record: Path, graph: Mapping[str, set[str]]) -> Work:
             own.append(named)
             continue
         if tuple(argv) == WORKSPACE_BUILD and entry["rustflags"] == WARNINGS_FAIL:
-            own.append(" ".join(argv))
+            own.append(workspace_build(entry["assertions"]))
             continue
         if "octoprint_env.py" in " ".join(argv):
             integration.append(_tier_free(argv))
@@ -670,10 +682,10 @@ def test_tagged_projects_are_tested_in_lint_alone_and_every_other_in_each_test_j
 def test_lints_own_steps_run_there_once_and_the_integration_tier_in_each_test_job(
     committed: Ran,
 ) -> None:
-    """The title, workspace build, supply chain, skill install and judged lint in `lint`."""
+    """The title, workspace builds, supply chain, skill install and judged lint in `lint`."""
     equal(
         sorted(committed.lint.own),
-        sorted(" ".join(one) for one in (*LINT_OWN, WORKSPACE_BUILD)),
+        sorted((*(" ".join(one) for one in LINT_OWN), *map(workspace_build, CONFIGURATIONS))),
     )
     equal(committed.lint.integration, (), describing="the integration tier in `lint`")
     for platform, test in sorted(committed.tested.items()):
@@ -697,17 +709,21 @@ def workspace_build_findings(copy: Copy) -> list[str]:
         for entry in map(json.loads, record.read_text(encoding="utf-8").splitlines())
         if entry.get("argv", [])[:3] == list(WORKSPACE_BUILD[:3])
     ]
-    if len(builds) != 1:
-        return [f"`lint` builds the workspace's tests {len(builds)} times"]
-    found: list[str] = []
-    if tuple(builds[0]["argv"]) != WORKSPACE_BUILD:
-        found.append(f"`lint` builds another set of tests: {builds[0]['argv']}")
-    if builds[0]["rustflags"] != WARNINGS_FAIL:
-        found.append(f"a warning passes the build, under {builds[0]['rustflags']!r}")
+    ran = Counter(build["assertions"] for build in builds)
+    found = [
+        f"`lint` builds the tests with {ASSERTIONS}={one!r} {ran[one]} times"
+        for one in sorted({*CONFIGURATIONS, *ran})
+        if ran[one] != (one in CONFIGURATIONS)
+    ]
     job = jobs_of(workflow)[LINT_JOB]
-    step = steps_of(job)[int(builds[0]["step"].split(":")[1])]
-    if job.get("continue-on-error") or step.get("continue-on-error"):
-        found.append("the build's failure does not fail `lint`")
+    for build in builds:
+        if tuple(build["argv"]) != WORKSPACE_BUILD:
+            found.append(f"`lint` builds another set of tests: {build['argv']}")
+        if build["rustflags"] != WARNINGS_FAIL:
+            found.append(f"a warning passes the build, under {build['rustflags']!r}")
+        step = steps_of(job)[int(build["step"].split(":")[1])]
+        if job.get("continue-on-error") or step.get("continue-on-error"):
+            found.append(f"a failure with {ASSERTIONS}={build['assertions']!r} passes `lint`")
     return found
 
 
@@ -719,18 +735,34 @@ def test_lint_builds_every_test_target_as_the_release_budget_does(
 
 
 BUILD_STEP = "      - run: just build-workspace-tests\n"
+OTHER_STEP = "      - run: just build-workspace-tests-without-debug-assertions\n"
 
 
 @pytest.mark.parametrize(
     ("path", "old", "new", "naming"),
     [
-        pytest.param(CI, BUILD_STEP, "", "tests 0 times", id="removed"),
+        pytest.param(CI, BUILD_STEP, "", f"{ASSERTIONS}='' 0 times", id="ordinary-removed"),
+        pytest.param(CI, OTHER_STEP, "", f"{ASSERTIONS}='false' 0 times", id="other-removed"),
+        pytest.param(
+            "justfile",
+            f"{ASSERTIONS}=false just build-workspace-tests",
+            "just build-workspace-tests",
+            f"{ASSERTIONS}='false' 0 times",
+            id="other-built-as-the-ordinary",
+        ),
         pytest.param(
             CI,
             BUILD_STEP,
             f"{BUILD_STEP}        continue-on-error: true\n",
-            "does not fail `lint`",
-            id="allowed-to-fail",
+            f"{ASSERTIONS}='' passes `lint`",
+            id="ordinary-allowed-to-fail",
+        ),
+        pytest.param(
+            CI,
+            OTHER_STEP,
+            f"{OTHER_STEP}        continue-on-error: true\n",
+            f"{ASSERTIONS}='false' passes `lint`",
+            id="other-allowed-to-fail",
         ),
         pytest.param(
             "justfile",
@@ -764,7 +796,8 @@ def test_the_workspace_build_removed_or_narrowed_is_found(
     naming: str,
 ) -> None:
     """Each way of building less than the release budget does is a finding naming it."""
-    monkeypatch.delenv("RUSTFLAGS", raising=False)
+    for name in ("RUSTFLAGS", ASSERTIONS):
+        monkeypatch.delenv(name, raising=False)
     copy = doubled()
     text = (copy.root / path).read_text(encoding="utf-8")
     truth(old in text, describing=f"the committed {path} carrying {old!r}")
@@ -1054,8 +1087,8 @@ def test_each_warm_leg_compiles_what_its_platforms_jobs_compile(
         lints = compiled(committed.lint, ("lint",)) if platform == "linux-x86_64" else set()
         equal(compiled(leg, ("lint",)), lints, describing=f"the lints `warm ({platform})` runs")
         equal(
-            " ".join(WORKSPACE_BUILD) in leg.own,
-            platform == "linux-x86_64",
+            sorted(leg.own),
+            sorted(map(workspace_build, CONFIGURATIONS)) if platform == "linux-x86_64" else [],
             describing=f"`warm ({platform})` building the tests as the `lint` job does",
         )
         truth(

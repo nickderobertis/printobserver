@@ -218,11 +218,17 @@ CLIENT_WORLDS := "printobserver-sdk,printobserver-sdk-python-integration,printob
 # own `test` and `lint` targets name the features its tests need, so this is the
 # one build of a pull request that sees what those features hide, such as a
 # support helper only a feature-gated journey calls. `pool-maintenance/measure.py`
-# builds through this recipe, so the `lint` job's step and that budget cannot
-# come to build different things. The flags are the ones CI's toolchain action
-# exports, spelled alike so both share one build of the dependencies.
+# builds through this recipe and the next, so the `lint` job's steps and that
+# budget cannot come to build different things. The flags are the ones CI's
+# toolchain action exports, spelled alike so both share one build of the
+# dependencies.
 build-workspace-tests $RUSTFLAGS="-D warnings":
     cargo llvm-cov nextest --workspace --locked --no-report --no-tests=pass -E 'none()'
+
+# The same build in the budget's other configuration, whose test targets compile
+# with `cfg(debug_assertions)` off and so can fail where the first build passes.
+build-workspace-tests-without-debug-assertions:
+    CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=false just build-workspace-tests
 
 # What one `warm.yml` leg compiles into the cache its platform's `test` job
 # restores: every project's tests not tagged `platform:independent` and its
@@ -230,7 +236,7 @@ build-workspace-tests $RUSTFLAGS="-D warnings":
 # its `compile-integration` target, the tier's own build with `--no-run`, so no
 # printer is needed and no test runs — the release build of the program the
 # end-to-end tier's install journeys make, and on `linux-x86_64` the lints and
-# the workspace test build the `lint` job runs, which restores that platform's
+# the workspace test builds the `lint` job runs, which restores that platform's
 # cache too.
 ci-warm:
     PRINTOBSERVER_GATE_PROJECTS={{quote(PLATFORM_DEPENDENT)}} just test all
@@ -239,7 +245,8 @@ ci-warm:
     bunx nx run-many -t compile-integration --output-style=stream
     cargo build --release --locked -p printobserver
     if [ "${PRINTOBSERVER_PLATFORM:-}" = linux-x86_64 ]; then \
-    just lint all; just build-workspace-tests; fi
+    just lint all; just build-workspace-tests; \
+    just build-workspace-tests-without-debug-assertions; fi
 
 # The Python floor over each platform's whole gate, from the halves the `lint`
 # and `test` jobs kept: under DIRECTORY, `lint`'s data and each platform's, which

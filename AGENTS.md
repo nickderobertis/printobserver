@@ -156,7 +156,8 @@ not one that passed.
 runs none: the build the release pull request's maintenance budget makes, which
 every crate's own targets, naming their features, never see. The `lint` job runs
 it on every pull request, so a support helper only a feature-gated journey calls
-carries that journey's `cfg`.
+carries that journey's `cfg`. `just build-workspace-tests-without-debug-assertions`
+is that budget's other configuration, and the job runs it too.
 
 Every Python project's `typecheck` target type-checks for this host and for
 each platform `repo-policy.toml`'s `toolchain.python_typecheck` declares, for

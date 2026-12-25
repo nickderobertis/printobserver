@@ -6,8 +6,8 @@
 #   and the end-to-end tier over the affected projects tagged
 #   `platform:independent` (`repo-policy.toml`'s `[gate]
 #   platform_independent_tag`), whose suites exercise nothing a platform
-#   changes; and, as steps, the build of every test target as the release
-#   pull request's maintenance budget builds them, the pull-request title, the suppressions comment,
+#   changes; and, as steps, the builds of every test target the release
+#   pull request's maintenance budget makes, the pull-request title, the suppressions comment,
 #   the Rust supply chain, the Agent Skill install and the judged lint.
 # * `test (<platform>)`, one per supported platform: the `test` tier with its
 #   coverage, the `build` tier and the end-to-end tier over every other affected
@@ -162,8 +162,10 @@ jobs:
           retention-days: 1
       # Every test target, built and not run, exactly as `just
       # budgets-release-pr` builds them on the release pull request: with no
-      # feature named, which no other build of a pull request does.
+      # feature named, which no other build of a pull request does, and in both
+      # of that budget's configurations: debug assertions on, then off.
       - run: just build-workspace-tests
+      - run: just build-workspace-tests-without-debug-assertions
       # A real `gh skill install` of the Agent Skill from a copy of the tree,
       # with no GitHub credentials, under the release `repo-policy.toml` holds
       # gh at, installed from that release's own archive ahead of the runner's.

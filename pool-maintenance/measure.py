@@ -120,17 +120,15 @@ def main() -> None:
     # executing tests. The gate compiles per package, so this ordinary build can
     # supersede the gate's coverage output of dependencies whose features unify
     # differently; that is backlog, so it is built before the backlog pass.
-    # Every pull request runs the same recipe, so code it cannot build fails
-    # there rather than here. Disabling overflow checks changes metadata in this
-    # same profile, giving the alternative build units the ordinary configuration
-    # supersedes; unlike debug assertions it sets no `cfg` stable code can read,
-    # so the alternative compiles exactly the code the ordinary build does.
-    build = ["just", "build-workspace-tests"]
-    command(build, environment, evidence, "ordinary")
+    # Disabling debug assertions changes metadata in this same profile, giving
+    # the alternative build units the ordinary configuration supersedes. Every
+    # pull request runs both recipes, so code either cannot build fails there
+    # rather than here.
+    command(["just", "build-workspace-tests"], environment, evidence, "ordinary")
     before = snapshot(target)
     command(
-        build,
-        {**environment, "CARGO_PROFILE_DEV_OVERFLOW_CHECKS": "false"},
+        ["just", "build-workspace-tests-without-debug-assertions"],
+        environment,
         evidence,
         "alternative",
     )

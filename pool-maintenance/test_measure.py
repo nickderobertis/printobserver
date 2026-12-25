@@ -42,6 +42,11 @@ FIXTURE = {
     ),
     "y/src/lib.rs": "pub fn y() -> u8 {\n    shared::b()\n}\n",
 }
+# The recipe each of the measurement's builds runs, by the log it leaves.
+BUILDS = {
+    "ordinary": "build-workspace-tests",
+    "alternative": "build-workspace-tests-without-debug-assertions",
+}
 # Variables that would point the fixture's builds, profiles or toolchain somewhere else.
 FOREIGN = (
     "CARGO_TARGET_DIR",
@@ -149,10 +154,14 @@ def fixture(root: Path, keep_within: str) -> dict[str, str]:
     recipe = run(["just", "--show", "pool-maintenance"], cwd=ROOT, check=True).stdout
     declared = "--keep-within 2d"
     expect.contains(recipe, declared, describing="the declared pool-maintenance recipe")
-    build = run(["just", "--show", "build-workspace-tests"], cwd=ROOT, check=True).stdout
+    builds = "\n".join(
+        run(["just", "--show", name], cwd=ROOT, check=True).stdout for name in BUILDS.values()
+    )
     tools = (ROOT / "tools" / "repo-checks" / "src").as_posix()
     (root / "justfile").write_text(
-        f"export PYTHONPATH := '{tools}'\n\n" + recipe.replace(declared, keep_within) + f"\n{build}"
+        f"export PYTHONPATH := '{tools}'\n\n"
+        + recipe.replace(declared, keep_within)
+        + f"\n{builds}"
     )
     environment = {
         name: value for name, value in os.environ.items() if not name.startswith(FOREIGN)
@@ -200,9 +209,9 @@ def test_measures_beside_the_gates_kept_coverage_output(tmp_path: Path) -> None:
         describing=f"a figure in seconds, not {report['value']!r}",
     )
     expect.contains(report["detail"], "audited alternative entries removed")
-    # `just` echoes the line it runs: both builds are the recipe's own.
-    line = run(["just", "--show", "build-workspace-tests"], cwd=root, check=True).stdout
-    for name in ("ordinary", "alternative"):
+    # `just` echoes the line it runs: each build is its own recipe's.
+    for name, recipe in BUILDS.items():
+        line = run(["just", "--show", recipe], cwd=root, check=True).stdout
         expect.contains(
             (root / "dist" / "pool-maintenance" / f"{name}.log").read_text(),
             line.strip().splitlines()[-1].strip(),

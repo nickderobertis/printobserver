@@ -6,7 +6,7 @@
 # compiles what that platform's `test` job compiles — `just ci-warm` — and the
 # release program its integration tier runs, under the keys that job looks up,
 # and saves each where its key missed. The `linux-x86_64` leg compiles the
-# `lint` job's lints and workspace test build too, which restores the same cache.
+# `lint` job's lints and workspace test builds too, which restores the same cache.
 #
 # `macos-aarch64` has no leg: the account's few macOS slots are shared with
 # other repositories, and `.github/budgets.yaml` holds one change to two runs
