@@ -21,13 +21,16 @@ from typing import Any
 import pytest
 import record
 from cases import REPO, Case, Milestone, Moment, read_case
+from doubles import Heaters
 from mock_turn import ScriptedRun, Seen
 from outside import SESSION_PREFIX
-from replay import OutsidePoint
+from replay import PRINTER_POLL_S, OutsidePoint
 from repo_checks.checks_real_prints import pointer, printed_gcode
 from repo_checks.expect import contains, equal, truth
-from test_replay_wiring import PRINTER_LOOK, mock_replay
+from test_replay_wiring import PAUSE, PRINTER_LOOK, mock_replay
 
+#: The healthy print whose file lowers the nozzle as its first layer ends.
+BUBBLER = "bubbler-guard-and-pad-pla-healthy"
 #: The plain copy of each healthy case's G-code a crate's tests commit.
 PLAIN_GCODE = {
     "bubbler-guard-and-pad-pla-healthy": REPO
@@ -444,3 +447,37 @@ def test_the_watch_lines_fold_into_the_record_beside_the_prints_checks(scratch: 
     run_directory = scratch / "run"
     folded = record._test_record(run_directory / f"{written['test']}.json")
     equal(len(folded["decision_points"]), len(case.moments))
+
+
+def test_a_print_paused_on_its_first_layer_stands_there_until_the_person_resumes_it(
+    scratch: Path,
+) -> None:
+    """A pause no accepted answer asks for fails its own check, and never the replay.
+
+    The first check pauses while the file's first-layer nozzle target stands, and the
+    layer after sets a lower one. The person resumes before the job stands anywhere
+    further, so the server reads the nozzle the pause left and takes the resume, the
+    watch's line meets a print that is running, and what is judged is the pause.
+    """
+    case = read_case(
+        BUBBLER, replay=("carry-on-003-other", "outside-first-layer", "carry-on-005-support")
+    )
+    gcode = PLAIN_GCODE[BUBBLER].read_bytes()
+    heaters = Heaters.of(gcode).tool
+    paused_at, later = (case.moments[at].file_position_bytes for at in (0, 2))
+    truth(
+        Heaters.at(heaters, later) < Heaters.at(heaters, paused_at),
+        describing="the file to lower the nozzle between the pause and the next check",
+    )
+    # The turn goes on past one of the server's polls, which reads the pause's nozzle.
+    pausing: ScriptedRun = {
+        "commands": [PAUSE],
+        "disposition": "stop",
+        "stall_s": PRINTER_POLL_S + 1,
+    }
+    done = mock_replay(case, [pausing, LOOKS_AND_OPENS, QUIET], scratch, gcode)
+    first, second = done.replayed.points
+    contains(first.why_not or "", "pause", describing="why the pausing check fails")
+    equal(second.why_not, None)
+    equal([point.why_not for point in done.replayed.outside], [None])
+    contains(done.turns[2]["prompt"], '"resumed_by":"operator"')

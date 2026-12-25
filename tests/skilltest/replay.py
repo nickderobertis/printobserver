@@ -1984,6 +1984,7 @@ class Replay:
         exited_from = timeline.index
         following = timeline.index + 1
         while following < len(self.case.moments) and self.case.moments[following].is_outside:
+            self._resume_before_it_moves_on(self.case.moments[following])
             self._pass_the_first_layer(self.case.moments[following])
             with timeline.lock:
                 timeline.stand_at(following)
@@ -1994,15 +1995,11 @@ class Replay:
                 timeline.finished = True
             return
         upcoming = self.case.moments[following]
+        resumed = self._resume_before_it_moves_on(upcoming)
         self._pass_the_first_layer(upcoming)
         self._carry_on_from_the_printers_stop(upcoming)
-        resumed = timeline.paused and upcoming.printer_state == "printing"
         if upcoming.person_resumed_over is not None:
             self._person_resumes_over(upcoming.person_resumed_over)
-        elif resumed and upcoming.resumed_before_s is None:
-            # A resume the recording places just before the alert is made there,
-            # by `_operator_resumed_before`, rather than here at the pause.
-            self._operator_resumes()
         ended = instant(timeline.moment.at)
         with timeline.lock:
             timeline.stand_at(following)
@@ -2021,6 +2018,22 @@ class Replay:
             if resumed:
                 self._let_the_watch_read_it_moved()
             self._deliver_alert(upcoming)
+
+    def _resume_before_it_moves_on(self, upcoming: Moment) -> bool:
+        """Whether a paused print is printing by the next entry, resumed here if nothing else is to.
+
+        The person resumes where the pause left the job, before it stands anywhere
+        further: a paused print passes no layer, reaches no milestone and no later
+        nozzle target, so a job moved on first is one the server reads cold against the
+        target it paused at, or never reads moving on from its resume. A resume the
+        entry names for itself is made there, by `_person_resumes_over` or, just before
+        an alert, `_operator_resumed_before`.
+        """
+        resumed = self.timeline.paused and upcoming.printer_state == "printing"
+        named = upcoming.person_resumed_over is not None or upcoming.resumed_before_s is not None
+        if resumed and not named:
+            self._operator_resumes()
+        return resumed
 
     def _carry_on_from_the_printers_stop(self, upcoming: Moment) -> None:
         """Let the printer carry on from its own stop before the event after it, as it did.
