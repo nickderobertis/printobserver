@@ -578,6 +578,9 @@ describe("the macOS job", () => {
   });
 });
 
+/** The one step output a `test` job's conditions read, under a key that missed. */
+const PINNED_FILES_MISSED = { "pinned-files-cache": { outputs: { "cache-hit": "false" } } };
+
 describe("the real-print suite's job", () => {
   const job = workflows.get("ci.yml").jobs.skilltest;
   const at = job.steps.findIndex((step) => step.id === "classify");
@@ -656,7 +659,7 @@ describe("a failed integration tier", () => {
    * beside its end-to-end tier — ends as `tier`
    * and every other step that runs succeeds — each step's `if` evaluated by the
    * forge's own rule over the results of the steps before it, under the contexts
-   * a pull request gives it and no `steps` outputs at all.
+   * a pull request gives it and no `steps` outputs but the pinned files' cache miss.
    */
   function walked(key, tier) {
     const contexts = {
@@ -665,7 +668,7 @@ describe("a failed integration tier", () => {
       needs: {},
       vars: {},
       matrix: { platform: PLATFORMS[0] },
-      steps: {},
+      steps: PINNED_FILES_MISSED,
     };
     const results = [];
     const ran = [];
@@ -1087,7 +1090,7 @@ describe("the test jobs' own steps, walked as the forge runs them", () => {
         inputs: null,
         needs: {},
         vars: {},
-        steps: {},
+        steps: PINNED_FILES_MISSED,
       };
       const runs = condition(
         step.if,

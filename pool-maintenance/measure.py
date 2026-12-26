@@ -121,23 +121,14 @@ def main() -> None:
     # supersede the gate's coverage output of dependencies whose features unify
     # differently; that is backlog, so it is built before the backlog pass.
     # Disabling debug assertions changes metadata in this same profile, giving
-    # the alternative build units the ordinary configuration supersedes.
-    build = [
-        "cargo",
-        "llvm-cov",
-        "nextest",
-        "--workspace",
-        "--locked",
-        "--no-report",
-        "--no-tests=pass",
-        "-E",
-        "none()",
-    ]
-    command(build, environment, evidence, "ordinary")
+    # the alternative build units the ordinary configuration supersedes. Every
+    # pull request runs both recipes, so code either cannot build fails there
+    # rather than here.
+    command(["just", "build-workspace-tests"], environment, evidence, "ordinary")
     before = snapshot(target)
     command(
-        build,
-        {**environment, "CARGO_PROFILE_DEV_DEBUG_ASSERTIONS": "false"},
+        ["just", "build-workspace-tests-without-debug-assertions"],
+        environment,
         evidence,
         "alternative",
     )

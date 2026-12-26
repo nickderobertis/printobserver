@@ -712,6 +712,8 @@ def test_the_test_job_runs_exactly_its_own_commands(
         [
             "just runner-temp",
             "just bootstrap",
+            "just pinned-files-key",
+            "just pinned-files",
             "just release-program-key",
             "just octoprint-up",
             "just ci-test",
@@ -745,6 +747,8 @@ def test_a_teardown_runs_after_a_failure_and_the_exit_is_the_failures(
         [
             "just runner-temp",
             "just bootstrap",
+            "just pinned-files-key",
+            "just pinned-files",
             "just release-program-key",
             "just octoprint-up",
             "just ci-test",
@@ -775,6 +779,8 @@ def test_a_failure_stops_the_steps_after_it_that_are_not_always(
         [
             "just runner-temp",
             "just bootstrap",
+            "just pinned-files-key",
+            "just pinned-files",
             "just release-program-key",
             "just octoprint-up",
             "just octoprint-down",
@@ -1069,6 +1075,8 @@ def test_what_a_step_exports_reaches_every_later_step_with_the_platform_resolved
         [
             "just runner-temp platform=linux-aarch64 scratch=unset owner=unset",
             f"just bootstrap {exported}",
+            f"just pinned-files-key {exported}",
+            f"just pinned-files {exported}",
             f"just release-program-key {exported}",
             f"just octoprint-up {exported}",
             f"just ci-test {exported}",

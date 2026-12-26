@@ -7,9 +7,10 @@ and to `AGENTS.md`'s supported platforms.
 producer publishes a release, and what reconciles them with it is the gate
 itself: `just test-e2e` runs `install-tools release-plz` first, and bootstrap
 installs no release-plz, so a gate cell whose host does not already carry the
-held release — every freshly provisioned runner — downloads the held archive
-from the producer by those names, hashes it against `DIGESTS` and extracts the
-program it names. A host that does carry it installs nothing and reconciles
+held release — every freshly provisioned runner — takes the held archive by
+those names, from the copy `verified_download.kept` keeps or from the producer
+where none is kept, hashes it against `DIGESTS` and extracts the program it
+names. A host that does carry it installs nothing and reconciles
 nothing, which is why the proof is the runners' rather than a developer's. A
 release published under any other address, archive or program name fails that
 install closed, naming what it could not fetch or find, and fails the gate with
@@ -28,8 +29,10 @@ from repo_checks.model import RELEASE
 from repo_checks.verified_download import (
     ARCHITECTURES,
     InstallerError,
+    Pinned,
     announce,
     held_to_producer,
+    kept,
     member_of,
     place,
     verified,
@@ -123,6 +126,20 @@ class Archive:
             raise InstallerError(msg)
         return recorded[self.target]
 
+    @property
+    def pinned(self) -> Pinned:
+        """The archive as the producer serves it, held to the committed digest."""
+        return self.at(RELEASES)
+
+    def at(self, releases: str) -> Pinned:
+        """The archive as `releases` serves it, held to the committed digest."""
+        return Pinned(
+            url=f"{releases}/release-plz-v{self.version}/{self.name}",
+            name=self.name,
+            sha256=self.digest,
+            source=f"the digest this repository commits for {self.target}",
+        )
+
 
 def archive_for(version: str, system: str, machine: str) -> Archive:
     """The archive of `version` built for one host.
@@ -160,7 +177,8 @@ def cargo_bin() -> Path:
 def install(archive: Archive, into: Path, *, releases: str = RELEASES) -> Path:
     """Download, verify and install one archive's release program into a directory.
 
-    Nothing is written into `into` until the archive has matched the SHA-256
+    The producer's archive is read from its kept copy where there is one, and a
+    stand-in's never is. Nothing is written into `into` until the archive has matched the SHA-256
     this repository commits for that release and that target.
 
     Raises:
@@ -168,12 +186,13 @@ def install(archive: Archive, into: Path, *, releases: str = RELEASES) -> Path:
             disagree, or the archive carries no program.
     """
     held_to_producer(releases, RELEASES)
-    payload = verified(
-        f"{releases}/release-plz-v{archive.version}/{archive.name}",
-        name=archive.name,
-        expected=archive.digest,
-        source=f"the digest this repository commits for {archive.target}",
-    )
+    if releases == RELEASES:
+        payload = kept(archive.pinned)
+    else:
+        served = archive.at(releases)
+        payload = verified(
+            served.url, name=served.name, expected=served.sha256, source=served.source
+        )
     return place(
         member_of(payload, name=archive.name, member=archive.program), into, archive.program
     )

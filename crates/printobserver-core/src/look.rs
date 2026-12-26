@@ -62,8 +62,7 @@
 //! camera that will not answer at all is a port failure recorded against the
 //! look, as it always was.
 
-use core::future::{Future as _, poll_fn};
-use core::pin::pin;
+use core::future::poll_fn;
 use core::task::Poll;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -720,7 +719,7 @@ impl Supervisor {
             // The wait starts at the answer, before the record is written: a
             // first poll starts its timer, so the write runs inside the
             // backoff rather than ahead of it.
-            let mut wait = pin!(crate::delay::Delay::new(retry.backoff));
+            let mut wait = self.clock().wait(retry.backoff);
             let started = poll_fn(|context| Poll::Ready(wait.as_mut().poll(context))).await;
             // A record that will not render, or that the store refuses, costs
             // the fetch nothing: the retry is made whether or not it was

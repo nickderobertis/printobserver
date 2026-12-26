@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use printobserver_core::store::Stores;
+use printobserver_core::{Clock, SystemClock};
 use printobserver_obico::{ObicoVision, ObicoVisionConfig};
 use printobserver_server::{Ports, Running, Server, ServerConfig};
 use printobserver_store_sqlite::SqliteStore;
@@ -243,13 +244,30 @@ impl World {
         tune: impl FnOnce(&mut ServerConfig),
         between: impl FnOnce(Stores) -> Stores,
     ) -> Self {
+        Self::tuned_on(Arc::new(SystemClock), printer, agent, edit, tune, between).await
+    }
+
+    /// The same, on the clock one journey reads the server's own waits from.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the journey's root cannot be made, the configuration is
+    /// refused, or the server does not start.
+    pub async fn tuned_on(
+        clock: Arc<dyn Clock>,
+        printer: Arc<RecordingPrinter>,
+        agent: Arc<StandInAgent>,
+        edit: impl FnOnce(&mut toml::Value),
+        tune: impl FnOnce(&mut ServerConfig),
+        between: impl FnOnce(Stores) -> Stores,
+    ) -> Self {
         let root = TempDir::new().expect("a journey's own root");
         let mut configured = document(root.path(), "http://127.0.0.1:1");
         edit(&mut configured);
         let path = write(root.path(), &configured);
         let mut config = ServerConfig::load(&path).expect("the base configuration is accepted");
         tune(&mut config);
-        let (server, stores) = start(&config, &printer, &agent, between).await;
+        let (server, stores) = start(clock, &config, &printer, &agent, between).await;
         let credential = OPERATOR.to_owned();
         Self {
             root,
@@ -284,7 +302,8 @@ impl World {
         } = self;
         let config = server.config().clone();
         server.stop().await;
-        let (server, stores) = start(&config, &printer, &agent, between).await;
+        let (server, stores) =
+            start(Arc::new(SystemClock), &config, &printer, &agent, between).await;
         Self {
             root,
             server,
@@ -339,7 +358,10 @@ impl World {
         )
         .await
         .expect_err("the start was refused");
-        let (server, stores) = start(&config, &printer, &agent, |stores| stores).await;
+        let (server, stores) = start(Arc::new(SystemClock), &config, &printer, &agent, |stores| {
+            stores
+        })
+        .await;
         (
             Self {
                 root,
@@ -541,6 +563,7 @@ async fn read(response: reqwest::Response) -> (reqwest::StatusCode, serde_json::
 /// Start one server over the ports a journey supplies, with whatever it
 /// stands between the durable stores and the server.
 async fn start(
+    clock: Arc<dyn Clock>,
     config: &ServerConfig,
     printer: &Arc<RecordingPrinter>,
     agent: &Arc<StandInAgent>,
@@ -554,7 +577,7 @@ async fn start(
             .expect("the adapter is built")
             .with_api(config.obico_api.clone()),
     );
-    let server = Server::start_with(
+    let server = Box::pin(Server::start_with_clock(
         config.clone(),
         Ports {
             printer: Arc::clone(printer) as Arc<dyn printobserver_printer_api::PrinterPort>,
@@ -562,7 +585,8 @@ async fn start(
             vision,
             agent: Arc::clone(agent) as Arc<dyn printobserver_supervisor_api::SupervisorPort>,
         },
-    )
+        clock,
+    ))
     .await
     .expect("the server starts");
     (server, stores)

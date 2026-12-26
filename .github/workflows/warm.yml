@@ -1,17 +1,20 @@
 # The caches every pull request's `ci.yml` jobs restore, saved from `main`.
 #
 # A cache a pull request saves is scoped to its merge ref, which no other run
-# restores, so `ci.yml` saves none; this workflow is the only saver of the caches
+# restores, so `ci.yml` saves none but the two its header names; this workflow is the only saver of the caches
 # its `test` jobs restore. One leg per platform of `ci.yml`'s `test` matrix
 # compiles what that platform's `test` job compiles — `just ci-warm` — and the
 # release program its integration tier runs, under the keys that job looks up,
 # and saves each where its key missed. The `linux-x86_64` leg compiles the
-# `lint` job's lints too, which restores the same cache.
+# `lint` job's lints and workspace test builds too, which restores the same cache.
 #
 # `macos-aarch64` has no leg: the account's few macOS slots are shared with
 # other repositories, and `.github/budgets.yaml` holds one change to two runs
 # that start a macOS job, which a leg on every push to `main` would exceed. Its
 # `test` job compiles cold.
+#
+# Every leg also keeps the pinned forge files the test tiers read. Their key names
+# no platform, so the macOS job restores the entry a Linux leg saved.
 #
 # The `linux-x86_64` leg also keeps the real-print suite's LFS store: it
 # restores it on every push to `main`, which keeps the entry from the forge's
@@ -85,6 +88,21 @@ jobs:
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
       - run: just runner-temp
       - run: just bootstrap
+      # The pinned forge files the test tiers read, restored from the cache kept
+      # under their addresses and digests: one is downloaded only on a miss.
+      - id: pinned-files
+        run: just pinned-files-key >> "$GITHUB_OUTPUT"
+      - id: pinned-files-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
+      - run: just pinned-files
+      - if: steps.pinned-files-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .just-tmp/pinned-files
+          key: pinned-files-${{ steps.pinned-files.outputs.key }}
       # llmlint: ignore[no_second_broader_sweep_over_an_already_gated_commit] suppressions.toml has the reason.
       - run: just ci-warm
       # What the test tier's budget checks measured, whatever they answered. No

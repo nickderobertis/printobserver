@@ -152,6 +152,13 @@ every host that is not Windows; where it is absent the pass fails naming the
 `rustup target add`, because a lint that ran over none of the Windows code is
 not one that passed.
 
+`just build-workspace-tests` builds every test target with no feature named and
+runs none: the build the release pull request's maintenance budget makes, which
+every crate's own targets, naming their features, never see. The `lint` job runs
+it on every pull request, so a support helper only a feature-gated journey calls
+carries that journey's `cfg`. `just build-workspace-tests-without-debug-assertions`
+is that budget's other configuration, and the job runs it too.
+
 Every Python project's `typecheck` target type-checks for this host and for
 each platform `repo-policy.toml`'s `toolchain.python_typecheck` declares, for
 the same reason: a type checker reads `sys.platform` to decide which members a
@@ -393,6 +400,14 @@ taking a runner, and a job its condition skips reports its context as a
 success. `repo-policy.toml`'s `[[workflows.carried]]` records the cell and the
 job carrying it, and `.github/budgets.yaml` holds both bounds against the graph
 `github-workflows:test` evaluates.
+
+### Pinned files of the forge
+
+A test never fetches from the forge what CI could have kept. A file a test tier
+reads at a pinned address and digest is a `verified_download.Pinned` read through
+`kept`, and is listed in `release_artifacts.pinned_files`. Every job running those
+tiers restores the kept copies under `just pinned-files-key` and saves them on a
+miss, which `tools/release-artifacts/tests/test_pinned_files.py` holds.
 
 ## The scripted OctoPrint environment
 

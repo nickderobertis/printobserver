@@ -212,20 +212,41 @@ ci-integration:
 # program, through `release_artifacts world`: the three clients.
 CLIENT_WORLDS := "printobserver-sdk,printobserver-sdk-python-integration,printobserver-sdk-node-integration"
 
+# Every test target of the workspace, built as the release pull request's
+# maintenance budget builds them, and none of it run: every crate at once and
+# with no feature named, instrumented, a warning failing the build. Each crate's
+# own `test` and `lint` targets name the features its tests need, so this is the
+# one build of a pull request that sees what those features hide, such as a
+# support helper only a feature-gated journey calls. `pool-maintenance/measure.py`
+# builds through this recipe and the next, so the `lint` job's steps and that
+# budget cannot come to build different things. The flags are the ones CI's
+# toolchain action exports, spelled alike so both share one build of the
+# dependencies.
+build-workspace-tests $RUSTFLAGS="-D warnings":
+    cargo llvm-cov nextest --workspace --locked --no-report --no-tests=pass -E 'none()'
+
+# The same build in the budget's other configuration, whose test targets compile
+# with `cfg(debug_assertions)` off and so can fail where the first build passes.
+build-workspace-tests-without-debug-assertions:
+    CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=false just build-workspace-tests
+
 # What one `warm.yml` leg compiles into the cache its platform's `test` job
 # restores: every project's tests not tagged `platform:independent` and its
 # build, the test binaries of every Rust project's printer integration tier —
 # its `compile-integration` target, the tier's own build with `--no-run`, so no
 # printer is needed and no test runs — the release build of the program the
-# end-to-end tier's install journeys make, and on `linux-x86_64` the lints the
-# `lint` job runs, which restores that platform's cache too.
+# end-to-end tier's install journeys make, and on `linux-x86_64` the lints and
+# the workspace test builds the `lint` job runs, which restores that platform's
+# cache too.
 ci-warm:
     PRINTOBSERVER_GATE_PROJECTS={{quote(PLATFORM_DEPENDENT)}} just test all
     PRINTOBSERVER_GATE_PROJECTS={{quote(PLATFORM_DEPENDENT)}} just build all
     just node-modules
     bunx nx run-many -t compile-integration --output-style=stream
     cargo build --release --locked -p printobserver
-    if [ "${PRINTOBSERVER_PLATFORM:-}" = linux-x86_64 ]; then just lint all; fi
+    if [ "${PRINTOBSERVER_PLATFORM:-}" = linux-x86_64 ]; then \
+    just lint all && just build-workspace-tests && \
+    just build-workspace-tests-without-debug-assertions; fi
 
 # The Python floor over each platform's whole gate, from the halves the `lint`
 # and `test` jobs kept: under DIRECTORY, `lint`'s data and each platform's, which
@@ -684,6 +705,18 @@ release-program:
 # `GITHUB_OUTPUT`: the integration job caches its directory under that key.
 release-program-key:
     @uv run -q python -m release_artifacts release-program-key
+
+# Keep a verified copy of every pinned file of the forge the test tiers read —
+# `release_artifacts.pinned_files` lists them — downloading only what
+# `.just-tmp/pinned-files` does not already hold. Each continuous-integration job
+# that runs those tiers restores that directory from its cache first.
+pinned-files:
+    uv run -q python -m release_artifacts pinned-files
+
+# The key those copies are cached under, as the line a workflow step appends to
+# `GITHUB_OUTPUT`: a digest of every pinned address and SHA-256.
+pinned-files-key:
+    @uv run -q python -m release_artifacts pinned-files-key
 
 # Bring up the scripted OctoPrint environment the integration tier drives.
 #

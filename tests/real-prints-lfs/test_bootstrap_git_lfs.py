@@ -3,9 +3,9 @@
 The step is the repository's own — `just install-tools git-lfs`, then the
 `install-hooks` that configures a clone's LFS filter — run with `HOME`, and so
 the user install directory `~/.local/bin`, in a sandbox, and a PATH on which no
-git-lfs is found. It downloads the real release `repo-policy.toml` holds from
-the forge and verifies it against that release's own checksums, so this is the
-one test here that reaches the network. Nothing it does needs, or asks for,
+git-lfs is found. It installs the real release `repo-policy.toml` holds, from
+the verified copy kept between runs, or from the forge where none is kept, so
+this is the one test here that may reach the network. Nothing it does needs, or asks for,
 administrator rights: everything it writes is under the sandbox's home.
 """
 

@@ -21,12 +21,14 @@ import os
 import ssl
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
 import zlib
+from dataclasses import dataclass
 from http.client import HTTPException, HTTPMessage, InvalidURL
 from pathlib import Path
 from typing import IO
@@ -53,6 +55,11 @@ LOOPBACK = frozenset({"127.0.0.1", "::1"})
 #: archive, so an arbitrary origin could serve both bytes and their approval.
 #: `test_verified_download.py` holds each installer's own address to it.
 FORGE = "github.com"
+
+#: Where a verified copy of each pinned file is kept between runs, in the
+#: recipes' own scratch space, which git ignores. Continuous integration keeps
+#: this directory in its cache under `just pinned-files-key`.
+KEPT = Path(__file__).resolve().parents[4] / ".just-tmp" / "pinned-files"
 
 
 #: `platform.machine()` spells one processor differently per host — Linux
@@ -244,6 +251,56 @@ def verified(url: str, *, name: str, expected: str, source: str) -> bytes:
     if actual != expected:
         msg = f"{name} hashes to {actual}, and {source} lists {expected}: nothing was installed"
         raise InstallerError(msg)
+    return payload
+
+
+@dataclass(frozen=True, slots=True)
+class Pinned:
+    """One file of the forge whose address and digest this repository both commits."""
+
+    #: Where the forge serves it.
+    url: str
+    #: What it is called, in a refusal.
+    name: str
+    #: The committed SHA-256 its bytes hash to.
+    sha256: str
+    #: What states that digest, in a refusal.
+    source: str
+
+    @property
+    def file(self) -> str:
+        """The name its copy is kept under: a moved pin is another file."""
+        return f"{self.sha256}-{self.name.rsplit('/', 1)[-1]}"
+
+
+def held(pinned: Pinned, *, into: Path = KEPT) -> bytes | None:
+    """A pinned file's bytes from its kept copy, or none where no copy hashes to its digest."""
+    copy = into / pinned.file
+    if not copy.is_file():
+        return None
+    payload = copy.read_bytes()
+    return payload if hashlib.sha256(payload).hexdigest() == pinned.sha256 else None
+
+
+def kept(pinned: Pinned, *, into: Path = KEPT) -> bytes:
+    """A pinned file's verified bytes: the copy kept in `into`, or a download kept there.
+
+    A pinned file never changes, so a copy that hashes to its digest is read and
+    the forge is asked nothing. One that is missing, or hashes to anything else,
+    is downloaded, verified and kept over it, whole or not at all.
+
+    Raises:
+        InstallerError: If the download fails, or the digests disagree.
+    """
+    copy = held(pinned, into=into)
+    if copy is not None:
+        return copy
+    payload = verified(pinned.url, name=pinned.name, expected=pinned.sha256, source=pinned.source)
+    into.mkdir(parents=True, exist_ok=True)
+    # A name of its own, because suites running beside each other keep one file.
+    with tempfile.NamedTemporaryFile(dir=into, delete=False) as staged:
+        staged.write(payload)
+    Path(staged.name).replace(into / pinned.file)
     return payload
 
 

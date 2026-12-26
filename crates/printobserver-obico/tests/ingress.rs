@@ -676,6 +676,35 @@ async fn a_snapshot_served_too_late_times_out() {
     );
 }
 
+/// Under the defaults, a host that takes the request and never answers is
+/// abandoned at the five-second timeout and no later.
+///
+/// Time here is the runtime's own paused clock, which moves only to the next
+/// timer once nothing is left to run, so how long the client meant to wait is
+/// read exactly however loaded the host is.
+#[tokio::test(start_paused = true)]
+async fn a_silent_host_is_abandoned_at_exactly_the_default_timeout() {
+    assert_eq!(DEFAULT_FETCH_TIMEOUT, Duration::from_secs(5));
+    let host = ImageHost::serving(Answer {
+        delay: Duration::from_secs(3600),
+        ..Answer::image(snapshot())
+    })
+    .await;
+    let vision = ObicoVision::new(ObicoVisionConfig::default()).expect("the adapter is built");
+
+    let started = tokio::time::Instant::now();
+    let fetched = vision.fetch_image(host.snapshot_url()).await;
+    let waited = started.elapsed();
+
+    assert_eq!(fetched.err(), Some(VisionError::TimedOut));
+    // The runtime's timers are kept in whole milliseconds, rounded up.
+    assert!(
+        waited >= DEFAULT_FETCH_TIMEOUT
+            && waited <= DEFAULT_FETCH_TIMEOUT + Duration::from_millis(2),
+        "the fetch was abandoned {waited:?} after it was made"
+    );
+}
+
 /// A snapshot over the maximum is refused, whether or not it declares itself.
 #[tokio::test]
 async fn a_snapshot_over_the_maximum_is_refused() {

@@ -22,7 +22,8 @@ What is held:
 * the projects tagged `platform:independent` have their `test` and `test-e2e`
   run in `lint` alone, and every other project's in each `test` job alone;
 * no Nx task runs twice in one job, and `lint`'s own steps — the title, the
-  supply chain, the skill install and the judged lint — run there once and in no
+  builds of every test target the release budget makes, the supply
+  chain, the skill install and the judged lint — run there once and in no
   `test` job;
 * no timing budget's project (the justfile's `TIMED` tag) is tested beside other
   work: those projects run in an Nx invocation of their own, before the
@@ -87,6 +88,8 @@ PREPARATION = (
     ("uv", "run", "-q", "python", "-m", "repo_checks", "check-justfile"),
     ("uv", "run", "-q", "python", "-m", "repo_checks", "install-tools"),
     ("uv", "run", "-q", "python", "-m", "repo_checks", "install-hooks"),
+    ("uv", "run", "-q", "python", "-m", "release_artifacts", "pinned-files-key"),
+    ("uv", "run", "-q", "python", "-m", "release_artifacts", "pinned-files"),
     ("uv", "run", "-q", "python", "-m", "release_artifacts", "release-program-key"),
     ("uv", "run", "-q", "python", "-m", "release_artifacts", "release-program"),
     ("pwsh",),
@@ -107,6 +110,32 @@ LINT_OWN = (
     ("llmlint", "validate"),
     ("llmlint", "--diff"),
 )
+#: The other steps of `lint`'s own: every test target, built as the release pull
+#: request's maintenance budget builds them. The whole workspace and no feature
+#: named, so nothing may be added to it or left out, and warnings fail it.
+WORKSPACE_BUILD = (
+    "cargo",
+    "llvm-cov",
+    "nextest",
+    "--workspace",
+    "--locked",
+    "--no-report",
+    "--no-tests=pass",
+    "-E",
+    "none()",
+)
+WARNINGS_FAIL = "-D warnings"
+#: The variable that budget's two builds differ by, and its value in each: unset,
+#: which is the profile's own debug assertions, and off.
+ASSERTIONS = "CARGO_PROFILE_DEV_DEBUG_ASSERTIONS"
+CONFIGURATIONS = ("", "false")
+
+
+def workspace_build(assertions: str) -> str:
+    """What `work` calls the workspace build of one of the budget's configurations."""
+    return " ".join((*WORKSPACE_BUILD, f"[{ASSERTIONS}={assertions}]"))
+
+
 #: The integration tier's own recipes, as the reference runs them.
 INTEGRATION = ("octoprint-up", "test-integration", "octoprint-down")
 
@@ -161,6 +190,8 @@ with open(os.environ[{RECORD!r}], "a", encoding="utf-8") as record:
         "argv": [name, *argv],
         "step": os.environ.get({STEP!r}, ""),
         "side": os.environ.get({SIDE!r}, ""),
+        "rustflags": os.environ.get("RUSTFLAGS", ""),
+        "assertions": os.environ.get({ASSERTIONS!r}, ""),
         "begun": begun,
         "ended": time.monotonic(),
     }}) + "\\n")
@@ -426,37 +457,68 @@ class Work:
         return [unit for unit, _ in self.units if _task(unit)]
 
 
+class Leaf(NamedTuple):
+    """One run of a doubled program, as its double recorded it."""
+
+    argv: tuple[str, ...]
+    #: The job and the index of the step that ran it, `<job>:<index>`.
+    step: str
+    side: str
+    rustflags: str
+    #: The value of `ASSERTIONS` it ran under, empty where unset.
+    assertions: str
+    begun: float
+    ended: float
+
+
+def leaves(record: Path) -> list[Leaf]:
+    """Every run recorded in `record`, the markers two held runs leave each other left out."""
+    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
+    return [
+        Leaf(
+            argv=tuple(str(word) for word in entry["argv"]),
+            step=str(entry["step"]),
+            side=str(entry["side"]),
+            rustflags=str(entry["rustflags"]),
+            assertions=str(entry["assertions"]),
+            begun=float(entry["begun"]),
+            ended=float(entry["ended"]),
+        )
+        for entry in map(json.loads, lines)
+        if "marker" not in entry
+    ]
+
+
 def work(record: Path, graph: Mapping[str, set[str]]) -> Work:
     """What the leaves recorded in `record` stand for, preparation left out."""
     units: list[Unit] = []
     own: list[str] = []
     integration: list[str] = []
     invocations: list[Invocation] = []
-    lines = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
-    for line in lines:
-        entry = json.loads(line)
-        if "marker" in entry:
-            continue
-        argv: list[str] = entry["argv"]
+    for leaf in leaves(record):
+        argv = list(leaf.argv)
         if any(tuple(argv[: len(one)]) == one for one in PREPARATION):
             continue
         if argv[:2] == ["bunx", "nx"]:
             tasks = planned(argv, graph)
-            invocations.append(Invocation(tuple(tasks), entry["begun"], entry["ended"]))
+            invocations.append(Invocation(tuple(tasks), leaf.begun, leaf.ended))
             if any(task.startswith("test-skill-install:") for task in tasks):
                 own.append("nx test-skill-install")
                 continue
             if any(task.startswith("test-integration:") for task in tasks):
                 integration.extend(tasks)
-            units.extend(Unit(task, entry["side"]) for task in tasks)
+            units.extend(Unit(task, leaf.side) for task in tasks)
             continue
         named = next((" ".join(one) for one in LINT_OWN if tuple(argv[: len(one)]) == one), None)
         if named is not None:
             own.append(named)
             continue
+        if leaf.argv == WORKSPACE_BUILD and leaf.rustflags == WARNINGS_FAIL:
+            own.append(workspace_build(leaf.assertions))
+            continue
         if "octoprint_env.py" in " ".join(argv):
             integration.append(_tier_free(argv))
-        units.append(Unit(_tier_free(argv), entry["side"]))
+        units.append(Unit(_tier_free(argv), leaf.side))
     return Work(tuple(units), tuple(own), tuple(integration), tuple(invocations))
 
 
@@ -650,8 +712,11 @@ def test_tagged_projects_are_tested_in_lint_alone_and_every_other_in_each_test_j
 def test_lints_own_steps_run_there_once_and_the_integration_tier_in_each_test_job(
     committed: Ran,
 ) -> None:
-    """The title, supply chain, skill install and judged lint in `lint`; the tier in `test`."""
-    equal(sorted(committed.lint.own), sorted(" ".join(one) for one in LINT_OWN))
+    """The title, workspace builds, supply chain, skill install and judged lint in `lint`."""
+    equal(
+        sorted(committed.lint.own),
+        sorted((*(" ".join(one) for one in LINT_OWN), *map(workspace_build, CONFIGURATIONS))),
+    )
     equal(committed.lint.integration, (), describing="the integration tier in `lint`")
     for platform, test in sorted(committed.tested.items()):
         equal(test.own, (), describing=f"`lint`'s own steps in `test ({platform})`")
@@ -660,6 +725,112 @@ def test_lints_own_steps_run_there_once_and_the_integration_tier_in_each_test_jo
             sorted(committed.whole.integration),
             describing=f"the integration tier in `test ({platform})`",
         )
+
+
+def workspace_build_findings(copy: Copy) -> list[str]:
+    """How the copy's `lint` job fails to build every test target as the release budget does."""
+    workflow = load_workflow(copy.root / CI)
+    cell = next(cell for cell in cells(workflow) if cell.job == LINT_JOB)
+    record = copy.root.parent / "records" / "lint.jsonl"
+    record.parent.mkdir(exist_ok=True)
+    copy.run_job(workflow, cell, record)
+    builds = [leaf for leaf in leaves(record) if leaf.argv[:3] == WORKSPACE_BUILD[:3]]
+    ran = Counter(build.assertions for build in builds)
+    found = [
+        f"`lint` builds the tests with {ASSERTIONS}={one!r} {ran[one]} times"
+        for one in sorted({*CONFIGURATIONS, *ran})
+        if ran[one] != (one in CONFIGURATIONS)
+    ]
+    job = jobs_of(workflow)[LINT_JOB]
+    for build in builds:
+        if build.argv != WORKSPACE_BUILD:
+            found.append(f"`lint` builds another set of tests: {build.argv}")
+        if build.rustflags != WARNINGS_FAIL:
+            found.append(f"a warning passes the build, under {build.rustflags!r}")
+        step = steps_of(job)[int(build.step.split(":")[1])]
+        if job.get("continue-on-error") or step.get("continue-on-error"):
+            found.append(f"a failure with {ASSERTIONS}={build.assertions!r} passes `lint`")
+    return found
+
+
+def test_lint_builds_every_test_target_as_the_release_budget_does(
+    doubled: Callable[[], Copy],
+) -> None:
+    """What only the release pull request built is built, warnings refused, on every one."""
+    equal(workspace_build_findings(doubled()), [])
+
+
+BUILD_STEP = "      - run: just build-workspace-tests\n"
+OTHER_STEP = "      - run: just build-workspace-tests-without-debug-assertions\n"
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "naming"),
+    [
+        pytest.param(CI, BUILD_STEP, "", f"{ASSERTIONS}='' 0 times", id="ordinary-removed"),
+        pytest.param(CI, OTHER_STEP, "", f"{ASSERTIONS}='false' 0 times", id="other-removed"),
+        pytest.param(
+            "justfile",
+            f"{ASSERTIONS}=false just build-workspace-tests",
+            "just build-workspace-tests",
+            f"{ASSERTIONS}='false' 0 times",
+            id="other-built-as-the-ordinary",
+        ),
+        pytest.param(
+            CI,
+            BUILD_STEP,
+            f"{BUILD_STEP}        continue-on-error: true\n",
+            f"{ASSERTIONS}='' passes `lint`",
+            id="ordinary-allowed-to-fail",
+        ),
+        pytest.param(
+            CI,
+            OTHER_STEP,
+            f"{OTHER_STEP}        continue-on-error: true\n",
+            f"{ASSERTIONS}='false' passes `lint`",
+            id="other-allowed-to-fail",
+        ),
+        pytest.param(
+            "justfile",
+            "nextest --workspace --locked",
+            "nextest -p printobserver-server --locked",
+            "another set of tests",
+            id="narrowed-to-one-crate",
+        ),
+        pytest.param(
+            "justfile",
+            "nextest --workspace --locked",
+            "nextest --workspace --all-features --locked",
+            "another set of tests",
+            id="given-features",
+        ),
+        pytest.param(
+            "justfile",
+            'build-workspace-tests $RUSTFLAGS="-D warnings":',
+            "build-workspace-tests:",
+            "a warning passes",
+            id="passing-warnings",
+        ),
+    ],
+)
+def test_the_workspace_build_removed_or_narrowed_is_found(
+    doubled: Callable[[], Copy],
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    old: str,
+    new: str,
+    naming: str,
+) -> None:
+    """Each way of building less than the release budget does is a finding naming it."""
+    for name in ("RUSTFLAGS", ASSERTIONS):
+        monkeypatch.delenv(name, raising=False)
+    copy = doubled()
+    text = (copy.root / path).read_text(encoding="utf-8")
+    truth(old in text, describing=f"the committed {path} carrying {old!r}")
+    (copy.root / path).write_text(text.replace(old, new, 1), encoding="utf-8")
+    said = "\n".join(workspace_build_findings(copy))
+
+    truth(naming in said, describing=f"a finding naming {naming!r} in:\n{said}")
 
 
 def test_no_timing_budget_is_measured_beside_other_work(committed: Ran) -> None:
@@ -941,6 +1112,11 @@ def test_each_warm_leg_compiles_what_its_platforms_jobs_compile(
         )
         lints = compiled(committed.lint, ("lint",)) if platform == "linux-x86_64" else set()
         equal(compiled(leg, ("lint",)), lints, describing=f"the lints `warm ({platform})` runs")
+        equal(
+            sorted(leg.own),
+            sorted(map(workspace_build, CONFIGURATIONS)) if platform == "linux-x86_64" else [],
+            describing=f"`warm ({platform})` building the tests as the `lint` job does",
+        )
         truth(
             "cargo build --release --locked -p printobserver" in {unit.name for unit in leg.units},
             describing=f"`warm ({platform})` building the install journeys' release program",
