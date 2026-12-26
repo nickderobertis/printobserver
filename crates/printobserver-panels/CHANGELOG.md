@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.25.0](https://github.com/nickderobertis/printobserver/compare/v0.23.1...v0.25.0) - 2026-12-26
+
+### Added
+
+- *(supervisor)* [**breaking**] let an operator keep a setting for one print, and judge the chamber by its real fans ([#524](https://github.com/nickderobertis/printobserver/pull/524))
+- *(supervisor)* [**breaking**] report a resume only once the printer has carried on, and record pauses made elsewhere ([#522](https://github.com/nickderobertis/printobserver/pull/522))
+
+### Fixed
+
+- *(supervisor)* stop reading a dark part in shadow as moved, and measure twice before saying so ([#523](https://github.com/nickderobertis/printobserver/pull/523))
 ## [0.23.1](https://github.com/nickderobertis/printobserver/compare/v0.23.0...v0.23.1) - 2026-12-22
 
 ### Fixed

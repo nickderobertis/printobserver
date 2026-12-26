@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.25.0](https://github.com/nickderobertis/printobserver/compare/v0.22.0...v0.25.0) - 2026-12-26
+
+### Fixed
+
+- *(ci)* build pull request tests as the release budgets do, and stop an unused test helper failing releases ([#527](https://github.com/nickderobertis/printobserver/pull/527))
 ## [0.22.0](https://github.com/nickderobertis/printobserver/compare/v0.20.2...v0.22.0) - 2026-12-22
 
 ### Added
