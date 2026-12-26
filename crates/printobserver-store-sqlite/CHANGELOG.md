@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.25.0](https://github.com/nickderobertis/printobserver/compare/v0.18.0...v0.25.0) - 2026-12-26
+
+### Added
+
+- *(supervisor)* [**breaking**] let an operator keep a setting for one print, and judge the chamber by its real fans ([#524](https://github.com/nickderobertis/printobserver/pull/524))
 ## [0.18.0](https://github.com/nickderobertis/printobserver/compare/v0.11.1...v0.18.0) - 2026-11-28
 
 ### Added
